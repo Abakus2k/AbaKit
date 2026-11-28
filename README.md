@@ -368,7 +368,8 @@ bug fixed here is fixed in every app, and no app stores or copies its data anoth
 | `sqlite::write(conn, f)` | `f` in an `IMMEDIATE` transaction: committed on `Ok`, rolled back on `Err` or a panic |
 | `sqlite::refuse_writes(conn)` | `PRAGMA query_only`, read back: the lock of an app that runs without personal data |
 | `sqlite::backup_to(conn, file)` | The one way to copy: SQLite's online backup, one self-contained file, `quick_check`, never overwrites. Returns `Backup { path, bytes, schema }` |
-| `sqlite::restore_from(conn, file, MIGRATIONS)` | The one way to restore: checks the file, keeps a copy of the live database, restores through SQLite. Returns `Restore { schema, before }` |
+| `sqlite::restore_from(conn, file, MIGRATIONS)` | The one way to restore: checks the file, keeps a checked copy of the live database, restores through SQLite. Returns `Restore { schema, before }`. Refuses a damaged live database (its copy fails `quick_check`) and names the next row |
+| `sqlite::restore_over_damaged(db, file, MIGRATIONS)` | The opt-in for a damaged live database (`restore --from <file> --replace-damaged`): works on the path, keeps the damaged files byte for byte, unchecked, restores into a fresh file and moves it into place. Returns `DamagedRestore { schema, kept }` |
 | `sqlite::with_foreign_keys_off(conn, step)` | A table rebuild: foreign keys off around one `IMMEDIATE` transaction, `PRAGMA foreign_key_check` before the commit |
 | `time::now()`, `time::format(t)`, `time::parse(s)` | An instant: UTC RFC 3339 text with milliseconds, `2026-11-28T13:05:09.120Z` (what `Date.toISOString()` writes; it sorts in time order) |
 | `time::today()`, `time::day_of(t, zone)`, `time::format_day(d)`, `time::parse_day(s)` | A calendar day: `YYYY-MM-DD`, local (`TZ`), or in the app's zone |
@@ -440,6 +441,7 @@ anywhere but first.
 ```text
 <app> backup --to <file>
 <app> restore --from <file>
+<app> restore --from <file> --replace-damaged
 ```
 
 aba-kit takes no argument parser; the wiring is a match on the arguments, in `main` before the
@@ -458,7 +460,14 @@ fn data_command(db: &Path, args: &[String]) -> anyhow::Result<String> {
             let done = sqlite::restore_from(&mut conn, Path::new(file), MIGRATIONS)?;
             format!("restored; before it: {}", done.before.path.display())
         }
-        _ => anyhow::bail!("usage: hello backup --to <file> | hello restore --from <file>"),
+        ["restore", "--from", file, "--replace-damaged"] => {
+            let done = sqlite::restore_over_damaged(db, Path::new(file), MIGRATIONS)?;
+            let kept: Vec<String> = done.kept.iter().map(|p| p.display().to_string()).collect();
+            format!("restored; the damaged files as found: {}", kept.join(", "))
+        }
+        _ => anyhow::bail!(
+            "usage: hello backup --to <file> | hello restore --from <file> [--replace-damaged]"
+        ),
     })
 }
 ```
@@ -490,9 +499,23 @@ so every copy anywhere is made by `backup_to`:
   WAL mode (rows may sit in a `-wal` beside it), one that fails `quick_check`, one with a newer
   schema than the binary or with no schema version, and one with another page size.
 - A restored older copy is migrated by the app's next start, with its own `.pre-v<N>` copy.
-- A damaged live database cannot be copied (its copy fails `quick_check`), so `restore` refuses it
-  too: stop the app, move the database together with its `-wal` and `-shm` aside, start the app once
-  (a fresh database), stop it and restore.
+- **A damaged live database** cannot be copied (its copy fails `quick_check`), so the plain
+  `restore --from <file>` refuses it, and its message names the way over it; a file SQLite no
+  longer takes for a database fails `backup` and `restore` already at opening, with the same
+  pointer. **`restore --from <file> --replace-damaged`** (`sqlite::restore_over_damaged`, with the
+  app stopped) is that way. It never opens the damaged database: it checks the source as above,
+  restores it into a fresh file next to the database (`<db>.restore.part`, checked), keeps the
+  damaged files byte for byte as `<db>.damaged-<UTC stamp>` plus `-wal`, `-shm` and `-journal` for
+  each that is there (unchecked by design, never over an existing file, never removed by the
+  tool), then sets the old side files aside and moves the fresh file into place, so no old `-wal`
+  is replayed into it, and opens it with the house pragmas and `quick_check`. Exit 0 only then;
+  stdout names the kept files. When it fails before the move, the live files are untouched and
+  nothing of the attempt is left; when the move itself fails (on Windows: the app still holds the
+  files), what was set aside is put back and the message says so. The plain `restore` that refused
+  first has opened the database, and SQLite folds the `-wal` into the file when it closes; the kept
+  copy is then the file alone, with the same rows.
+- Fallback for a build without `--replace-damaged`: stop the app, move the database together with
+  its `-wal` and `-shm` aside, start the app once (a fresh database), stop it and restore.
 
 ## What is different from the original code
 
@@ -516,7 +539,7 @@ server):
 | WAL | Set, the answer not read | Checked: `open` fails when `PRAGMA journal_mode = WAL` does not answer `wal` |
 | Migration steps | `unchecked_transaction` (deferred) | `IMMEDIATE`; a step that starts with `PRAGMA foreign_keys = OFF;` runs as a table rebuild (`with_foreign_keys_off`); a `PRAGMA foreign_keys` elsewhere in a step is refused |
 | The connection in the server | `Arc<Mutex<Connection>>` and a `db` helper of its own | `Db`: `read` (writes refused), `write` (`IMMEDIATE`), `with`; the closure keeps its own error type; a panic reaches the caller, a transaction left open is rolled back |
-| Backup and restore | `backup_to` private, for the copy before an adoption; a restore is a written procedure | `backup_to` and `restore_from` public, the `backup --to` and `restore --from` subcommands; all pages in one backup step (rusqlite's `Connection::backup` takes 100 per step, so another process's write in between restarts it) |
+| Backup and restore | `backup_to` private, for the copy before an adoption; a restore is a written procedure | `backup_to` and `restore_from` public, the `backup --to` and `restore --from` subcommands; all pages in one backup step (rusqlite's `Connection::backup` takes 100 per step, so another process's write in between restarts it). A damaged live database: `restore_over_damaged` (`--replace-damaged`) keeps its files byte for byte and restores over it |
 | Time | Its own `chrono` calls | `time`: instants as UTC RFC 3339 with milliseconds, days as `YYYY-MM-DD`; the copies' names use `chrono` too |
 
 ## What is not in here

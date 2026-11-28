@@ -10,7 +10,8 @@
 //! instance and exits 0 or 1, as an image's HEALTHCHECK would run it.
 //!
 //! `hello backup --to <file>` writes a checked copy of the database, `hello restore --from <file>`
-//! puts one back; both exit 0 only when done (see "Data: one way" in the README).
+//! puts one back (`--replace-damaged` over a damaged database, its files kept as found); both
+//! exit 0 only when done (see "Data: one way" in the README).
 //!
 //! The page knows you when the request carries `X-Aba-User` and comes from a trusted peer
 //! (loopback by default, `ABA_TRUSTED_PEERS` otherwise); `ABA_DEV_USER=dev` gives every other
@@ -177,8 +178,8 @@ fn data_dir() -> PathBuf {
         .map_or_else(|| std::env::temp_dir().join("aba-kit-hello"), PathBuf::from)
 }
 
-/// `hello backup --to <file>` and `hello restore --from <file>`: Ok (the line to print) only when
-/// the copy is written and checked, or the restore is done and checked.
+/// `hello backup --to <file>` and `hello restore --from <file> [--replace-damaged]`: Ok (the line
+/// to print) only when the copy is written and checked, or the restore is done and checked.
 fn data_command(db: &Path, args: &[String]) -> anyhow::Result<String> {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     Ok(match args[..] {
@@ -191,7 +192,14 @@ fn data_command(db: &Path, args: &[String]) -> anyhow::Result<String> {
             let done = sqlite::restore_from(&mut conn, Path::new(file), MIGRATIONS)?;
             format!("restored; before it: {}", done.before.path.display())
         }
-        _ => anyhow::bail!("usage: hello backup --to <file> | hello restore --from <file>"),
+        ["restore", "--from", file, "--replace-damaged"] => {
+            let done = sqlite::restore_over_damaged(db, Path::new(file), MIGRATIONS)?;
+            let kept: Vec<String> = done.kept.iter().map(|p| p.display().to_string()).collect();
+            format!("restored; the damaged files as found: {}", kept.join(", "))
+        }
+        _ => anyhow::bail!(
+            "usage: hello backup --to <file> | hello restore --from <file> [--replace-damaged]"
+        ),
     })
 }
 
@@ -252,7 +260,7 @@ fn main() -> ExitCode {
         Some(other) => {
             eprintln!(
                 "unknown argument {other:?}; the arguments are --healthcheck, backup --to <file> \
-                 and restore --from <file>"
+                 and restore --from <file> [--replace-damaged]"
             );
             return ExitCode::from(2);
         }

@@ -22,7 +22,8 @@
 //!   subcommands: no file is created, nothing is migrated).
 //! - Use: [`Db`] in a server, [`read`] and [`write`] on a plain connection (a CLI that writes
 //!   while the server runs), [`refuse_writes`] when the app runs without personal data.
-//! - Copies: [`backup_to`] and [`restore_from`]; a checked copy before every schema upgrade.
+//! - Copies: [`backup_to`] and [`restore_from`]; a checked copy before every schema upgrade;
+//!   [`restore_over_damaged`] for the one case [`restore_from`] refuses, a damaged live database.
 //! - Schema changes: one SQL step per version; a step that rebuilds a table starts with
 //!   `PRAGMA foreign_keys = OFF;` and runs through [`with_foreign_keys_off`].
 
@@ -47,6 +48,10 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// SQLite's side files of a database: not copies of their own.
 const SIDE_FILES: [&str; 3] = ["-wal", "-shm", "-journal"];
+
+/// What a refusal of a damaged live database tells the operator: the way over it.
+const REPLACE_DAMAGED: &str = "to restore over it anyway, keeping its files as they are, use \
+    sqlite::restore_over_damaged (the subcommand: restore --from <file> --replace-damaged)";
 
 /// Opens the database at `path`, creating it if needed, and brings it to the newest schema.
 ///
@@ -78,7 +83,8 @@ pub fn open(path: &Path, migrations: &[&str]) -> Result<Connection> {
 /// Opens the existing database at `path` with the house pragmas (WAL checked), but creates no
 /// file and runs no migration: for the `backup` and `restore` subcommands, which may run with
 /// a build older or newer than the database (a copy before a deploy is taken while the old
-/// build still serves it).
+/// build still serves it). A file SQLite calls damaged ("not a database", "malformed") fails
+/// with a message that names [`restore_over_damaged`].
 pub fn open_existing(path: &Path) -> Result<Connection> {
     if !path.is_file() {
         bail!("there is no database at {}", path.display());
@@ -88,7 +94,12 @@ pub fn open_existing(path: &Path) -> Result<Connection> {
         | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let conn = Connection::open_with_flags(path, flags)
         .with_context(|| format!("opening database {}", path.display()))?;
-    configure(&conn, path)?;
+    if let Err(error) = configure(&conn, path) {
+        if is_damage(&error) {
+            return Err(error.context(format!("{} is damaged; {REPLACE_DAMAGED}", path.display())));
+        }
+        return Err(error);
+    }
     Ok(conn)
 }
 
@@ -399,11 +410,22 @@ fn utc_stamp(time: SystemTime) -> String {
 /// A free name next to `db` for a copy: `state.db.<label>-<UTC stamp>`, with `-1`, `-2`, ...
 /// when two copies fall into the same second.
 fn stamped_path(db: &Path, label: &str) -> PathBuf {
+    free_name(db, label, &utc_stamp(SystemTime::now()))
+}
+
+/// `state.db.<label>-<stamp>`, with `-1`, `-2`, ... when that name, or that name with a side
+/// file's suffix (`-wal`, `-shm`, `-journal`), is taken.
+fn free_name(db: &Path, label: &str, stamp: &str) -> PathBuf {
     let name = file_name(db);
-    let stamp = utc_stamp(SystemTime::now());
+    let free = |path: &Path| {
+        !taken(path)
+            && SIDE_FILES
+                .iter()
+                .all(|side| !taken(&with_suffix(path, side)))
+    };
     let mut candidate = db.with_file_name(format!("{name}.{label}-{stamp}"));
     let mut n = 1;
-    while taken(&candidate) {
+    while !free(&candidate) {
         candidate = db.with_file_name(format!("{name}.{label}-{stamp}-{n}"));
         n += 1;
     }
@@ -481,6 +503,42 @@ fn schema_version(conn: &Connection) -> Result<i64> {
     Ok(conn.query_row("PRAGMA user_version", [], |r| r.get(0))?)
 }
 
+/// What `PRAGMA quick_check` found when it did not answer `ok`: the database is damaged.
+#[derive(Debug)]
+struct Damaged {
+    problems: usize,
+    first: String,
+}
+
+impl std::fmt::Display for Damaged {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "quick_check found {} problem(s), the first: {}",
+            self.problems, self.first
+        )
+    }
+}
+
+impl std::error::Error for Damaged {}
+
+/// Whether `error` says a database is damaged: `quick_check` found problems, or SQLite answered
+/// "malformed" or "not a database".
+fn is_damage(error: &anyhow::Error) -> bool {
+    error.chain().any(|cause| {
+        cause.is::<Damaged>()
+            || cause
+                .downcast_ref::<rusqlite::Error>()
+                .and_then(rusqlite::Error::sqlite_error_code)
+                .is_some_and(|code| {
+                    matches!(
+                        code,
+                        rusqlite::ErrorCode::DatabaseCorrupt | rusqlite::ErrorCode::NotADatabase
+                    )
+                })
+    })
+}
+
 /// `PRAGMA quick_check`: fails unless it answers exactly `ok`. The message names how many
 /// problems there are and the first one (SQLite's words, which name pages and indexes, never a
 /// value of a row).
@@ -494,11 +552,11 @@ fn quick_check(conn: &Connection) -> Result<()> {
         })
         .context("PRAGMA quick_check")?;
     if found != ["ok"] {
-        bail!(
-            "quick_check found {} problem(s), the first: {}",
-            found.len(),
-            found.first().map_or("none", String::as_str)
-        );
+        return Err(Damaged {
+            problems: found.len(),
+            first: found.first().cloned().unwrap_or_else(|| "none".to_owned()),
+        }
+        .into());
     }
     Ok(())
 }
@@ -677,7 +735,9 @@ struct Source {
 ///    size than the live database. A connection that [`refuse_writes`] is refused too.
 /// 2. A checked copy of the live database is written next to it first,
 ///    `<file>.pre-restore-<UTC stamp>` (with [`backup_to`], so the rows still in its `-wal` are
-///    in it); the newest [`KEEP_UPGRADE_BACKUPS`] are kept. Without it, nothing is restored.
+///    in it); the newest [`KEEP_UPGRADE_BACKUPS`] are kept. Without it, nothing is restored. A
+///    damaged live database fails that copy's check, so it is refused, with a message that names
+///    the way over it: [`restore_over_damaged`].
 /// 3. The source is copied in through SQLite's backup API, in one write transaction, not as a
 ///    file copy: the live database keeps its `-wal` and `-shm` consistent and stays in WAL
 ///    mode, and another connection that has it open sees the restored state. When this step
@@ -708,12 +768,22 @@ pub fn restore_from(conn: &mut Connection, source: &Path, migrations: &[&str]) -
             found.page_size
         );
     }
-    let before = backup_to(conn, &stamped_path(&db, "pre-restore")).with_context(|| {
-        format!(
-            "copying the live database {} before the restore; nothing was restored",
-            file_name(&db)
-        )
-    })?;
+    let before = match backup_to(conn, &stamped_path(&db, "pre-restore")) {
+        Ok(copy) => copy,
+        Err(error) if is_damage(&error) => {
+            return Err(error.context(format!(
+                "the live database {} is damaged: no checked copy of it can be kept, so nothing \
+                 was restored; {REPLACE_DAMAGED}",
+                file_name(&db)
+            )));
+        }
+        Err(error) => {
+            return Err(error.context(format!(
+                "copying the live database {} before the restore; nothing was restored",
+                file_name(&db)
+            )));
+        }
+    };
     prune_copies(&db, "pre-restore-");
     {
         let from = open_read_only(source)?;
@@ -750,6 +820,235 @@ pub fn restore_from(conn: &mut Connection, source: &Path, migrations: &[&str]) -
         schema: found.schema,
         before,
     })
+}
+
+/// What [`restore_over_damaged`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DamagedRestore {
+    /// The schema version of the restored database (the source's).
+    pub schema: i64,
+    /// The damaged files as they were found, byte for byte, next to the database: first
+    /// `<file>.damaged-<UTC stamp>`, then that name with `-wal`, `-shm` and `-journal` for each
+    /// side file that was there. Not checked, by design, and never removed by aba-kit.
+    pub kept: Vec<PathBuf>,
+}
+
+/// Restores the copy at `source` over the damaged database at `path`: the one case
+/// [`restore_from`] refuses, because its checked copy of the live database fails `quick_check`.
+/// An explicit opt-in (the subcommand's `--replace-damaged`), run with the app stopped. It works
+/// on the path, not on a connection, so it also works when the file no longer opens; it never
+/// opens the damaged database, so nothing of it is changed (a closing connection would fold its
+/// `-wal` into it). It does not check that the database is damaged: on a sound one it works the
+/// same, but [`restore_from`] is the way there, because its copy is checked.
+///
+/// 1. The source is checked as by [`restore_from`] (an SQLite file, not in WAL mode, passes
+///    `quick_check`, a schema version this build knows); refused, nothing changes.
+/// 2. The source is copied through SQLite's backup API into a fresh file next to the database,
+///    `<file>.restore.part`, which must pass `quick_check` and carry the source's schema version.
+/// 3. The live files are kept as found: byte copies of the database file and of its `-wal`,
+///    `-shm` and `-journal` where they are there, as `<file>.damaged-<UTC stamp>` plus the side
+///    file's suffix, flushed to disk. Never over an existing file: the name gets `-1`, `-2`, ...
+///    when it or one of its side files' names is taken, and each copy is created new.
+/// 4. The move: the live side files are set aside (`<file>.replaced-wal`, ...), the fresh file
+///    takes the database's name in one rename, and what was set aside is removed, so no old
+///    `-wal` is ever replayed into the restored file. When a step of the move fails (on Windows:
+///    the app still has the files open), what was set aside is put back and the error says so.
+/// 5. The database is opened with the house pragmas (WAL) and must pass `quick_check`.
+///
+/// When step 1, 2 or 3 fails, the live files are untouched and nothing of the attempt stays
+/// behind (the copies of step 3 are removed again). From step 4 on, the copies of step 3 stay,
+/// and the error names them.
+pub fn restore_over_damaged(
+    path: &Path,
+    source: &Path,
+    migrations: &[&str],
+) -> Result<DamagedRestore> {
+    if !path.is_file() {
+        bail!(
+            "there is no database at {}; nothing was restored",
+            path.display()
+        );
+    }
+    let found = check_source(source, migrations.len() as i64)
+        .with_context(|| format!("{} is refused; nothing was restored", source.display()))?;
+    let untouched = |error: anyhow::Error| {
+        error.context(format!(
+            "the files of {} are untouched; nothing was restored",
+            file_name(path)
+        ))
+    };
+    let part = with_suffix(path, ".restore.part");
+    remove_with_side_files(&part);
+    if let Err(error) = write_restored(source, &part, found.schema) {
+        remove_with_side_files(&part);
+        return Err(untouched(error.context(format!(
+            "restoring {} into {}",
+            source.display(),
+            part.display()
+        ))));
+    }
+    let kept = match keep_as_found(path) {
+        Ok(kept) => kept,
+        Err(error) => {
+            remove_with_side_files(&part);
+            return Err(untouched(
+                error.context("keeping the damaged files as they were found"),
+            ));
+        }
+    };
+    let kept_at = kept[0].display().to_string();
+    if let Err(error) = swap_in(&part, path) {
+        remove_with_side_files(&part);
+        return Err(error.context(format!(
+            "putting the restored file in the place of {}; the damaged files as found are kept \
+             at {kept_at} (and its side files)",
+            file_name(path)
+        )));
+    }
+    let checked = open_existing(path).and_then(|conn| check_restored(&conn, found.schema));
+    if let Err(error) = checked {
+        return Err(error.context(format!(
+            "the restored database {} fails its check after the move; the damaged files as \
+             found are kept at {kept_at} (and its side files)",
+            file_name(path)
+        )));
+    }
+    tracing::warn!(
+        source = %source.display(),
+        schema = found.schema,
+        kept = %kept_at,
+        "damaged database replaced by a restore; its files are kept as found"
+    );
+    Ok(DamagedRestore {
+        schema: found.schema,
+        kept,
+    })
+}
+
+/// The source copied into the fresh file at `part` through SQLite's backup API, then checked:
+/// `quick_check`, the source's schema version, nothing beside it.
+fn write_restored(source: &Path, part: &Path, schema: i64) -> Result<()> {
+    {
+        let from = open_read_only(source)?;
+        let mut fresh =
+            Connection::open(part).with_context(|| format!("creating {}", part.display()))?;
+        copy_pages(&from, &mut fresh).context("copying the source")?;
+    }
+    check_restored(&open_read_only(part)?, schema).context("checking the restored file")?;
+    for side in SIDE_FILES {
+        let file = with_suffix(part, side);
+        if taken(&file) {
+            bail!("{} is beside the restored file", file.display());
+        }
+    }
+    Ok(())
+}
+
+/// Byte copies of the live files of `db` (the file, then each side file that is there) under a
+/// free `<file>.damaged-<UTC stamp>` name, flushed to disk. When one fails, the copies made so
+/// far are removed again.
+fn keep_as_found(db: &Path) -> Result<Vec<PathBuf>> {
+    let stem = stamped_path(db, "damaged");
+    let mut kept = Vec::new();
+    for suffix in ["", "-wal", "-shm", "-journal"] {
+        let live = with_suffix(db, suffix);
+        if !suffix.is_empty() && !taken(&live) {
+            continue;
+        }
+        let copy = with_suffix(&stem, suffix);
+        if let Err(error) = copy_bytes(&live, &copy) {
+            for done in &kept {
+                let _ = fs::remove_file(done);
+            }
+            return Err(error);
+        }
+        kept.push(copy);
+    }
+    sync_folder(&stem);
+    Ok(kept)
+}
+
+/// Copies the bytes of `from` into the new file `to` and flushes it; never over an existing
+/// file. A copy that fails half way is removed.
+fn copy_bytes(from: &Path, to: &Path) -> Result<()> {
+    let mut source = fs::File::open(from).with_context(|| format!("reading {}", from.display()))?;
+    let mut target = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(to)
+        .with_context(|| format!("creating {} (a copy never overwrites a file)", to.display()))?;
+    if let Err(error) = std::io::copy(&mut source, &mut target).and_then(|_| target.sync_all()) {
+        drop(target);
+        let _ = fs::remove_file(to);
+        return Err(anyhow::Error::from(error).context(format!(
+            "copying {} to {}",
+            from.display(),
+            to.display()
+        )));
+    }
+    Ok(())
+}
+
+/// Puts the fresh file at `part` in the place of the database `db`: the live side files are set
+/// aside as `<file>.replaced-wal`, ..., the fresh file takes the name in one rename, then what
+/// was set aside is removed. When a step fails, what was set aside is put back.
+fn swap_in(part: &Path, db: &Path) -> Result<()> {
+    let aside = with_suffix(db, ".replaced");
+    for side in SIDE_FILES {
+        let _ = fs::remove_file(with_suffix(&aside, side));
+    }
+    let mut set_aside = Vec::new();
+    // The -shm first: SQLite rebuilds it from the -wal, so a stop right after it loses nothing.
+    let moved = ["-shm", "-journal", "-wal"]
+        .into_iter()
+        .try_for_each(|side| {
+            let live = with_suffix(db, side);
+            if !taken(&live) {
+                return Ok(());
+            }
+            fs::rename(&live, with_suffix(&aside, side)).with_context(|| {
+                format!("setting {} aside (does the app still run?)", live.display())
+            })?;
+            set_aside.push(side);
+            Ok(())
+        })
+        .and_then(|()| {
+            fs::rename(part, db).with_context(|| {
+                format!(
+                    "moving {} to {} (does the app still run?)",
+                    part.display(),
+                    db.display()
+                )
+            })
+        });
+    let Err(error) = moved else {
+        for side in set_aside {
+            let old = with_suffix(&aside, side);
+            if let Err(error) = fs::remove_file(&old) {
+                tracing::warn!(path = %old.display(), %error, "cannot remove a side file set aside");
+            }
+        }
+        sync_folder(db);
+        return Ok(());
+    };
+    let stuck: Vec<String> = set_aside
+        .iter()
+        .rev()
+        .filter_map(|side| {
+            let old = with_suffix(&aside, side);
+            fs::rename(&old, with_suffix(db, side))
+                .err()
+                .map(|again| format!("{}: {again}", old.display()))
+        })
+        .collect();
+    if stuck.is_empty() {
+        Err(error.context("the live files are as they were"))
+    } else {
+        Err(error.context(format!(
+            "putting the side files set aside back failed too ({}): move them back by hand",
+            stuck.join("; ")
+        )))
+    }
 }
 
 /// A read-only connection that creates nothing beside the file.
@@ -1369,6 +1668,273 @@ mod tests {
         let mut conn = Connection::open_in_memory().unwrap();
         let error = restore_from(&mut conn, Path::new("copy.db"), MIGRATIONS).unwrap_err();
         assert!(format!("{error:#}").contains("needs a database file"));
+    }
+
+    /// A damaged live database as a crash leaves it: the file with its second page (the
+    /// `settings` table) broken, a `-wal` with two plans committed after the last checkpoint,
+    /// and a `-shm`. The `-wal` holds other pages than the broken one, so SQLite reads that one
+    /// from the file.
+    fn damaged_live(path: &Path) {
+        let scratch = tempfile::tempdir().unwrap();
+        let origin = scratch.path().join("state.db");
+        let conn = wal_database(&origin, 30, 0);
+        conn.execute_batch("INSERT INTO plans (user_id) VALUES ('later'), ('later')")
+            .unwrap();
+        for suffix in ["", "-wal", "-shm"] {
+            fs::copy(with_suffix(&origin, suffix), with_suffix(path, suffix)).unwrap();
+        }
+        drop(conn);
+        corrupt(path);
+    }
+
+    /// The files of the database at `path` as they are: the file, its `-wal`, its `-shm`.
+    fn files_of(path: &Path) -> Vec<Option<Vec<u8>>> {
+        ["", "-wal", "-shm"]
+            .into_iter()
+            .map(|suffix| fs::read(with_suffix(path, suffix)).ok())
+            .collect()
+    }
+
+    /// A checked copy (made by `backup_to`) of a sound database with `users` users, in `dir`.
+    fn sound_copy(dir: &Path, users: usize) -> PathBuf {
+        let conn = wal_database(&dir.join("sound.db"), users, 0);
+        backup_to(&conn, &dir.join("monday.db")).unwrap().path
+    }
+
+    fn damaged_copies(dir: &Path) -> Vec<String> {
+        fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| name.contains(".damaged-"))
+            .collect()
+    }
+
+    /// The default refuses a damaged live database (its copy fails quick_check) and names the
+    /// way over it; no copy and no change is left behind.
+    #[test]
+    fn restore_refuses_a_damaged_live_database_and_names_the_option() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("state.db");
+        damaged_live(&path);
+        let sources = tempfile::tempdir().unwrap();
+        let source = sound_copy(sources.path(), 4);
+        let mut conn = open_existing(&path).unwrap();
+        let error = restore_from(&mut conn, &source, MIGRATIONS).unwrap_err();
+        let message = format!("{error:#}");
+        assert!(
+            message.contains("the live database state.db is damaged")
+                && message.contains("nothing was restored")
+                && message.contains("sqlite::restore_over_damaged")
+                && message.contains("restore --from <file> --replace-damaged")
+                && message.contains("checking the copy")
+                && message.contains("quick_check"),
+            "{message}"
+        );
+        assert_eq!(count(&conn, "plans"), 2, "the live rows are as they were");
+        assert!(no_pre_restore_copy(dir.path()));
+        assert!(damaged_copies(dir.path()).is_empty());
+    }
+
+    /// With the option the damaged files are kept byte for byte, the source is restored, and
+    /// the damaged -wal is not replayed into it.
+    #[test]
+    fn restore_over_damaged_keeps_the_files_as_found_and_restores() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("state.db");
+        damaged_live(&path);
+        let found = files_of(&path);
+        assert!(found.iter().all(Option::is_some), "a file, a -wal, a -shm");
+        let sources = tempfile::tempdir().unwrap();
+        let source = sound_copy(sources.path(), 4);
+
+        let done = restore_over_damaged(&path, &source, MIGRATIONS).unwrap();
+        assert_eq!(done.schema, 3);
+        assert_eq!(done.kept.len(), 3);
+        let stem = &done.kept[0];
+        assert_eq!(stem.parent(), Some(dir.path()));
+        assert!(file_name(stem).starts_with("state.db.damaged-"), "{stem:?}");
+        assert_eq!(done.kept[1], with_suffix(stem, "-wal"));
+        assert_eq!(done.kept[2], with_suffix(stem, "-shm"));
+        assert_eq!(files_of(stem), found, "byte for byte");
+
+        let conn = open_existing(&path).unwrap();
+        assert_eq!(count(&conn, "settings"), 4, "the source's rows");
+        assert_eq!(count(&conn, "plans"), 0, "nothing of the damaged -wal");
+        assert_eq!(pragma::<String>(&conn, "journal_mode"), "wal");
+        assert_eq!(pragma::<String>(&conn, "quick_check"), "ok");
+        drop(conn);
+        for leftover in [
+            "state.db.restore.part",
+            "state.db.replaced-wal",
+            "state.db.replaced-shm",
+        ] {
+            assert!(!taken(&dir.path().join(leftover)), "{leftover}");
+        }
+        // The app starts on it as usual, and the kept files are still as found.
+        open(&path, MIGRATIONS).unwrap();
+        assert_eq!(files_of(stem), found);
+    }
+
+    /// A failure before the move leaves the live files exactly as they were and no copy behind.
+    #[test]
+    fn restore_over_damaged_leaves_the_live_files_when_it_fails_before_the_move() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("state.db");
+        damaged_live(&path);
+        let found = files_of(&path);
+        let sources = tempfile::tempdir().unwrap();
+        let source = sound_copy(sources.path(), 4);
+        // A source it cannot trust.
+        let text = sources.path().join("notes.txt");
+        fs::write(&text, "not a database ".repeat(10)).unwrap();
+        let error = restore_over_damaged(&path, &text, MIGRATIONS).unwrap_err();
+        assert!(
+            format!("{error:#}").contains("is refused; nothing was restored"),
+            "{error:#}"
+        );
+        // The fresh file cannot be written: a folder is in its place.
+        let part = dir.path().join("state.db.restore.part");
+        fs::create_dir(&part).unwrap();
+        let error = restore_over_damaged(&path, &source, MIGRATIONS).unwrap_err();
+        let message = format!("{error:#}");
+        assert!(
+            message.contains("the files of state.db are untouched; nothing was restored")
+                && message.contains("state.db.restore.part"),
+            "{message}"
+        );
+        assert_eq!(files_of(&path), found);
+        assert!(damaged_copies(dir.path()).is_empty());
+        assert!(part.is_dir());
+        // No database at all is refused too.
+        let error =
+            restore_over_damaged(&dir.path().join("none.db"), &source, MIGRATIONS).unwrap_err();
+        assert!(format!("{error:#}").contains("there is no database at"));
+    }
+
+    /// The app still has the -wal open (Windows refuses to move an open file): the move fails
+    /// half way, the -shm already set aside is put back, and the live files are as they were.
+    #[cfg(windows)]
+    #[test]
+    fn restore_over_damaged_puts_back_what_it_set_aside() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("state.db");
+        damaged_live(&path);
+        let found = files_of(&path);
+        let sources = tempfile::tempdir().unwrap();
+        let source = sound_copy(sources.path(), 4);
+        // FILE_SHARE_READ | FILE_SHARE_WRITE, without FILE_SHARE_DELETE, as SQLite opens it.
+        let held = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0x1 | 0x2)
+            .open(with_suffix(&path, "-wal"))
+            .unwrap();
+        let error = restore_over_damaged(&path, &source, MIGRATIONS).unwrap_err();
+        let message = format!("{error:#}");
+        assert!(
+            message.contains("the live files are as they were")
+                && message.contains("does the app still run?")
+                && message.contains("are kept at"),
+            "{message}"
+        );
+        drop(held);
+        assert_eq!(files_of(&path), found);
+        assert!(!taken(&dir.path().join("state.db.replaced-shm")));
+        assert!(!taken(&dir.path().join("state.db.restore.part")));
+        // The copies from before the move stay, as found.
+        let kept = damaged_copies(dir.path());
+        assert_eq!(kept.len(), 3, "{kept:?}");
+        let stem = dir
+            .path()
+            .join(kept.iter().min_by_key(|name| name.len()).unwrap());
+        assert_eq!(files_of(&stem), found);
+    }
+
+    /// The kept copies never overwrite a file: an earlier copy, or a name in the way, gets a
+    /// `-1`, `-2`, ... instead.
+    #[test]
+    fn restore_over_damaged_never_overwrites_a_kept_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("state.db");
+        let stamp = "20261128T142100Z";
+        let named = |name: &str| dir.path().join(name);
+        assert_eq!(
+            free_name(&path, "damaged", stamp),
+            named("state.db.damaged-20261128T142100Z")
+        );
+        fs::write(named("state.db.damaged-20261128T142100Z"), "kept earlier").unwrap();
+        assert_eq!(
+            free_name(&path, "damaged", stamp),
+            named("state.db.damaged-20261128T142100Z-1")
+        );
+        fs::write(
+            named("state.db.damaged-20261128T142100Z-1-shm"),
+            "kept earlier",
+        )
+        .unwrap();
+        assert_eq!(
+            free_name(&path, "damaged", stamp),
+            named("state.db.damaged-20261128T142100Z-2")
+        );
+
+        damaged_live(&path);
+        let sources = tempfile::tempdir().unwrap();
+        let source = sound_copy(sources.path(), 4);
+        let first = restore_over_damaged(&path, &source, MIGRATIONS).unwrap();
+        let first_files: Vec<Vec<u8>> = first.kept.iter().map(|p| fs::read(p).unwrap()).collect();
+        // Files in the way under the names of the next few seconds.
+        let now = SystemTime::now();
+        let in_the_way: Vec<PathBuf> = (0..5)
+            .map(|s| {
+                let stamp = utc_stamp(now + Duration::from_secs(s));
+                named(&format!("state.db.damaged-{stamp}"))
+            })
+            .filter(|p| !taken(p))
+            .collect();
+        for p in &in_the_way {
+            fs::write(p, "kept earlier").unwrap();
+        }
+        corrupt(&path);
+        let damaged = fs::read(&path).unwrap();
+        let second = restore_over_damaged(&path, &source, MIGRATIONS).unwrap();
+        assert_eq!(second.kept.len(), 1, "no side files this time");
+        assert!(!first.kept.contains(&second.kept[0]));
+        assert!(!in_the_way.contains(&second.kept[0]));
+        assert_eq!(fs::read(&second.kept[0]).unwrap(), damaged);
+        for (p, bytes) in first.kept.iter().zip(&first_files) {
+            assert_eq!(&fs::read(p).unwrap(), bytes, "{p:?} unchanged");
+        }
+        for p in in_the_way
+            .iter()
+            .chain([&named("state.db.damaged-20261128T142100Z")])
+        {
+            assert_eq!(fs::read_to_string(p).unwrap(), "kept earlier", "{p:?}");
+        }
+        assert_eq!(count(&open_existing(&path).unwrap(), "settings"), 4);
+    }
+
+    /// A file that SQLite no longer takes for a database: opening it names the way over it,
+    /// and restore_over_damaged, which never opens it, restores over it.
+    #[test]
+    fn a_file_that_is_no_database_any_more_is_restored_over() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("state.db");
+        drop(wal_database(&path, 3, 0));
+        let mut bytes = fs::read(&path).unwrap();
+        bytes[..100].fill(0x5a);
+        fs::write(&path, &bytes).unwrap();
+        let error = open_existing(&path).unwrap_err();
+        let message = format!("{error:#}");
+        assert!(
+            message.contains("state.db is damaged")
+                && message.contains("restore --from <file> --replace-damaged"),
+            "{message}"
+        );
+        let sources = tempfile::tempdir().unwrap();
+        let source = sound_copy(sources.path(), 4);
+        let done = restore_over_damaged(&path, &source, MIGRATIONS).unwrap();
+        assert_eq!(fs::read(&done.kept[0]).unwrap(), bytes);
+        assert_eq!(count(&open_existing(&path).unwrap(), "settings"), 4);
     }
 
     const REBUILD_PLANS: &str = "PRAGMA foreign_keys = OFF;
