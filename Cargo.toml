@@ -15,11 +15,18 @@ publish = false
 [dependencies]
 anyhow = "1"
 axum = "0.8.9"
+# `time`: instants and calendar days. The version and features the apps already use (AbaCooking,
+# AbaDay, AbaWorkout's server), so it adds nothing to their builds. Not the `time` crate: its local
+# offset is refused in a multi-threaded process on Linux.
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 maud = { version = "0.27.0", features = ["axum"] }
 # Already in axum's tree: decodes the X-Aba-Name header.
 percent-encoding = "2.3"
-rusqlite = { version = "0.43.0", features = ["bundled"] }
+# `backup`: SQLite's online backup API, for backup_to and restore_from.
+rusqlite = { version = "0.43.0", features = ["bundled", "backup"] }
 serde = { version = "1", features = ["derive"] }
+# Already in axum's tree with `rt`: sqlite::Db runs its work on spawn_blocking.
+tokio = { version = "1.54.1", features = ["rt"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
 

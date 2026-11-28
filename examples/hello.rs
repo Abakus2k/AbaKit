@@ -9,6 +9,9 @@
 //! `/healthz`, `/api/version` and `/aba/aba-theme.css`. `hello --healthcheck` probes a running
 //! instance and exits 0 or 1, as an image's HEALTHCHECK would run it.
 //!
+//! `hello backup --to <file>` writes a checked copy of the database, `hello restore --from <file>`
+//! puts one back; both exit 0 only when done (see "Data: one way" in the README).
+//!
 //! The page knows you when the request carries `X-Aba-User` and comes from a trusted peer
 //! (loopback by default, `ABA_TRUSTED_PEERS` otherwise); `ABA_DEV_USER=dev` gives every other
 //! request a user. The database lives in `DATA_DIR` (default: `aba-kit-hello` in the temp
@@ -16,15 +19,15 @@
 
 use std::{
     net::{Ipv4Addr, SocketAddr},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::ExitCode,
-    sync::{Arc, Mutex, PoisonError},
 };
 
 use aba_kit::{
     AbaUser, Identity,
     http::{self, VersionInfo},
-    sqlite, telemetry,
+    sqlite::{self, Db},
+    telemetry,
     theme::{self, NavLink, Shell},
 };
 use axum::{
@@ -36,7 +39,6 @@ use axum::{
     routing::{get, post},
 };
 use maud::{PreEscaped, html};
-use rusqlite::Connection;
 use tower_http::trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer};
 use tracing::Level;
 
@@ -59,7 +61,7 @@ const MIGRATIONS: &[&str] = &["CREATE TABLE greetings (
 #[derive(Clone)]
 struct AppState {
     identity: Identity,
-    db: Arc<Mutex<Connection>>,
+    db: Db,
 }
 
 /// This is what lets `AbaUser` be a handler argument.
@@ -69,31 +71,10 @@ impl FromRef<AppState> for Identity {
     }
 }
 
-impl AppState {
-    /// Runs `f` on the one connection, on a blocking thread.
-    async fn db<T, F>(&self, f: F) -> Result<T, StatusCode>
-    where
-        F: FnOnce(&Connection) -> rusqlite::Result<T> + Send + 'static,
-        T: Send + 'static,
-    {
-        let db = self.db.clone();
-        let outcome = tokio::task::spawn_blocking(move || {
-            let conn = db.lock().unwrap_or_else(PoisonError::into_inner);
-            f(&conn)
-        })
-        .await;
-        match outcome {
-            Ok(Ok(value)) => Ok(value),
-            Ok(Err(error)) => {
-                tracing::error!(%error, "database error");
-                Err(StatusCode::INTERNAL_SERVER_ERROR)
-            }
-            Err(error) => {
-                tracing::error!(%error, "database task failed");
-                Err(StatusCode::INTERNAL_SERVER_ERROR)
-            }
-        }
-    }
+/// A database error as the answer: logged (the SQL problem, never a value of a row), 500.
+fn failed(error: rusqlite::Error) -> StatusCode {
+    tracing::error!(%error, "database error");
+    StatusCode::INTERNAL_SERVER_ERROR
 }
 
 /// `GET /`: the page. `Option<AbaUser>` lets it also answer a request without a user.
@@ -106,14 +87,16 @@ async fn start(
         Some(user) => {
             let id = user.id.clone();
             state
-                .db(move |conn| {
+                .db
+                .read(move |conn| {
                     conn.query_row(
                         "SELECT coalesce(sum(count), 0) FROM greetings WHERE user_id = ?1",
                         [id],
                         |row| row.get::<_, i64>(0),
                     )
                 })
-                .await?
+                .await
+                .map_err(failed)?
         }
     };
     let content = html! {
@@ -151,14 +134,16 @@ async fn start(
 /// router has already refused the request if another site sent it.
 async fn greet(State(state): State<AppState>, user: AbaUser) -> Result<Redirect, StatusCode> {
     state
-        .db(move |conn| {
+        .db
+        .write(move |conn| {
             conn.execute(
                 "INSERT INTO greetings (user_id, count) VALUES (?1, 1)
                  ON CONFLICT (user_id) DO UPDATE SET count = count + 1",
                 [user.id],
             )
         })
-        .await?;
+        .await
+        .map_err(failed)?;
     Ok(Redirect::to("/"))
 }
 
@@ -186,15 +171,37 @@ fn app(state: AppState) -> Router {
         .layer(middleware::from_fn(http::security_headers))
 }
 
+/// Where the database lives: `DATA_DIR`, else `aba-kit-hello` in the temp directory.
+fn data_dir() -> PathBuf {
+    std::env::var_os("DATA_DIR")
+        .map_or_else(|| std::env::temp_dir().join("aba-kit-hello"), PathBuf::from)
+}
+
+/// `hello backup --to <file>` and `hello restore --from <file>`: Ok (the line to print) only when
+/// the copy is written and checked, or the restore is done and checked.
+fn data_command(db: &Path, args: &[String]) -> anyhow::Result<String> {
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    Ok(match args[..] {
+        ["backup", "--to", file] => {
+            let copy = sqlite::backup_to(&sqlite::open_existing(db)?, Path::new(file))?;
+            format!("{file}: {} bytes, schema {}", copy.bytes, copy.schema)
+        }
+        ["restore", "--from", file] => {
+            let mut conn = sqlite::open_existing(db)?;
+            let done = sqlite::restore_from(&mut conn, Path::new(file), MIGRATIONS)?;
+            format!("restored; before it: {}", done.before.path.display())
+        }
+        _ => anyhow::bail!("usage: hello backup --to <file> | hello restore --from <file>"),
+    })
+}
+
 async fn serve(addr: SocketAddr) -> anyhow::Result<()> {
     let identity = Identity::from_env().map_err(anyhow::Error::msg)?;
-    let data_dir = std::env::var_os("DATA_DIR")
-        .map_or_else(|| std::env::temp_dir().join("aba-kit-hello"), PathBuf::from);
+    let data_dir = data_dir();
     std::fs::create_dir_all(&data_dir)?;
-    let conn = sqlite::open(&data_dir.join("hello.db"), MIGRATIONS)?;
     let state = AppState {
         identity: identity.clone(),
-        db: Arc::new(Mutex::new(conn)),
+        db: Db::open(&data_dir.join("hello.db"), MIGRATIONS)?,
     };
 
     let listener = tokio::net::TcpListener::bind(addr).await?;
@@ -220,7 +227,8 @@ fn main() -> ExitCode {
         },
     };
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
-    match std::env::args().nth(1).as_deref() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
         None => {}
         Some("--healthcheck") => {
             return if http::healthcheck(addr) {
@@ -229,8 +237,23 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             };
         }
+        Some("backup" | "restore") => {
+            return match data_command(&data_dir().join("hello.db"), &args) {
+                Ok(line) => {
+                    println!("{line}");
+                    ExitCode::SUCCESS
+                }
+                Err(error) => {
+                    eprintln!("{error:#}");
+                    ExitCode::FAILURE
+                }
+            };
+        }
         Some(other) => {
-            eprintln!("unknown argument {other:?}; the only one is --healthcheck");
+            eprintln!(
+                "unknown argument {other:?}; the arguments are --healthcheck, backup --to <file> \
+                 and restore --from <file>"
+            );
             return ExitCode::from(2);
         }
     }

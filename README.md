@@ -12,7 +12,8 @@ them again. They were taken out of an existing app's server (axum, maud, SQLite)
 | `http` | the security headers, the guard against cross-site writes, `/healthz` and `/api/version` |
 | `theme` | `aba-theme.css` at `/aba/aba-theme.css` and the page shell for maud |
 | `telemetry` | the `tracing` setup |
-| `sqlite` | open a database with the house pragmas, migrate it by `PRAGMA user_version` |
+| `sqlite` | the data layer: open and migrate a database, the `Db` handle, backup and restore ([Data: one way](#data-one-way)) |
+| `time` | instants as UTC RFC 3339 text, calendar days as `YYYY-MM-DD` |
 | `Language` (crate root) | German (the default) or English for the six texts aba-kit writes itself |
 
 **The rule for this crate:** the API stays small, and every change is checked against the apps
@@ -40,15 +41,15 @@ builds where that checkout is):
 aba-kit = { path = "../AbaKit" }
 ```
 
-The app must use the same minor versions of `axum` (0.8), `maud` (0.27) and `rusqlite` (0.43) as
-aba-kit, because their types cross the API.
+The app must use the same minor versions of `axum` (0.8), `maud` (0.27), `rusqlite` (0.43) and,
+when it uses `time`, `chrono` (0.4) as aba-kit, because their types cross the API.
 
 ## The whole thing in one file
 
 `examples/hello.rs` is a complete small app with every piece: a themed page that shows who you
-are and counts your greetings in SQLite. Every snippet below is taken from it, except the
-English one under "Language", which is the doc test of `Language`. The example sets no
-language, so its texts are German.
+are and counts your greetings in SQLite, with the `backup` and `restore` subcommands. Every Rust
+snippet below is taken from it, except the English one under "Language", which is the doc test of
+`Language`. The example sets no language, so its texts are German.
 
 ```sh
 cargo run --example hello
@@ -335,17 +336,163 @@ const MIGRATIONS: &[&str] = &["CREATE TABLE greetings (
        count    INTEGER NOT NULL
      );"];
 
-let conn = aba_kit::sqlite::open(&data_dir.join("hello.db"), MIGRATIONS)?;
+let state = AppState {
+    identity: identity.clone(),
+    db: Db::open(&data_dir.join("hello.db"), MIGRATIONS)?,
+};
 ```
 
 `open` creates the file if needed, sets the pragmas (busy timeout 10 s, WAL, `synchronous =
-NORMAL`, `foreign_keys = ON`) and runs the missing migrations, each in its own transaction with
-its `PRAGMA user_version`. It refuses a database newer than the build. Before it upgrades an
-existing database it writes a consistent copy next to it (`hello.db.pre-v2`) and keeps the newest
+NORMAL`, `foreign_keys = ON`) and runs the missing migrations, each in its own `IMMEDIATE`
+transaction with its `PRAGMA user_version`. It refuses a database newer than the build, and one
+where WAL does not take effect (an in-memory database, a network share). Before it upgrades an
+existing database it writes a checked copy next to it (`hello.db.pre-v2`) and keeps the newest
 three, so the previous build can still start after a rollback.
 
-One connection writes. The app keeps it in `Arc<Mutex<Connection>>` and runs queries on blocking
-threads (`AppState::db` in the example). Every row is keyed by `AbaUser::id`.
+One connection writes. A server keeps it in a `Db` (`Db::open` is `open` plus the handle) and every
+handler goes through it. Every row is keyed by `AbaUser::id`. How the handle, the copies and the
+two subcommands work is the next section.
+
+## Data: one way
+
+**The rule:** every app opens, migrates, backs up and restores its SQLite database only through
+`aba_kit::sqlite` and its `Db` handle, and stores time only as `aba_kit::time` writes it. Then a
+bug fixed here is fixed in every app, and no app stores or copies its data another way.
+
+| Function | What it does |
+|---|---|
+| `sqlite::open(path, MIGRATIONS)` | Opens (creates) the database with the house pragmas, WAL checked; migrates; a checked `.pre-v<N>` copy before an upgrade |
+| `sqlite::open_existing(path)` | The same pragmas for an existing file; creates nothing, migrates nothing: for the `backup` and `restore` subcommands |
+| `sqlite::Db` | The one connection of a server: `Db::open`, `Db::new(conn)`; `db.read(f)`, `db.write(f)`, `db.with(f)` run `f` on a blocking thread; `db.lock()` for start-up and tests |
+| `sqlite::read(conn, f)` | `f` in a read transaction (one state across its queries) with writes refused |
+| `sqlite::write(conn, f)` | `f` in an `IMMEDIATE` transaction: committed on `Ok`, rolled back on `Err` or a panic |
+| `sqlite::refuse_writes(conn)` | `PRAGMA query_only`, read back: the lock of an app that runs without personal data |
+| `sqlite::backup_to(conn, file)` | The one way to copy: SQLite's online backup, one self-contained file, `quick_check`, never overwrites. Returns `Backup { path, bytes, schema }` |
+| `sqlite::restore_from(conn, file, MIGRATIONS)` | The one way to restore: checks the file, keeps a copy of the live database, restores through SQLite. Returns `Restore { schema, before }` |
+| `sqlite::with_foreign_keys_off(conn, step)` | A table rebuild: foreign keys off around one `IMMEDIATE` transaction, `PRAGMA foreign_key_check` before the commit |
+| `time::now()`, `time::format(t)`, `time::parse(s)` | An instant: UTC RFC 3339 text with milliseconds, `2026-11-28T13:05:09.120Z` (what `Date.toISOString()` writes; it sorts in time order) |
+| `time::today()`, `time::day_of(t, zone)`, `time::format_day(d)`, `time::parse_day(s)` | A calendar day: `YYYY-MM-DD`, local (`TZ`), or in the app's zone |
+
+### The handle in a server
+
+The closure's error type is the closure's own (`rusqlite::Error`, `anyhow::Error`, the app's); the
+app turns it into its answer once:
+
+```rust
+/// A database error as the answer: logged (the SQL problem, never a value of a row), 500.
+fn failed(error: rusqlite::Error) -> StatusCode {
+    tracing::error!(%error, "database error");
+    StatusCode::INTERNAL_SERVER_ERROR
+}
+
+state
+    .db
+    .write(move |conn| {
+        conn.execute(
+            "INSERT INTO greetings (user_id, count) VALUES (?1, 1)
+             ON CONFLICT (user_id) DO UPDATE SET count = count + 1",
+            [user.id],
+        )
+    })
+    .await
+    .map_err(failed)?;
+```
+
+- `write` takes the write lock before the closure runs, so two writers never deadlock; another
+  process's write is waited for (busy timeout 10 s), not failed.
+- `read` refuses a write inside it (`PRAGMA query_only` for its length): a write belongs in `write`.
+- A panic in the closure reaches the caller as the same panic; the transaction is rolled back and
+  the next call uses the connection on.
+- **A second process that writes while the server runs** (a subcommand, a script) opens its own
+  connection with `open_existing` and uses the same `sqlite::write` and `sqlite::read`. SQLite's
+  locks and the busy timeout keep the two apart.
+- **Personal data off:** `sqlite::refuse_writes(&conn)?` before `Db::new(conn)`. Every write then
+  fails, a `read` does not lift it, and `restore_from` refuses the connection.
+
+### Schema changes
+
+`MIGRATIONS` is append only: entry `i` takes the database from version `i` to `i + 1`. An
+`ALTER TABLE ... ADD COLUMN` is one step. A change SQLite cannot make in place (a new constraint,
+another column type, a dropped column with a constraint) is a table rebuild, SQLite's twelve steps,
+and **its first statement is `PRAGMA foreign_keys = OFF;`**:
+
+```sql
+PRAGMA foreign_keys = OFF;
+CREATE TABLE plans_new (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL CHECK (user_id <> '')
+);
+INSERT INTO plans_new (id, user_id) SELECT id, user_id FROM plans;
+DROP TABLE plans;
+ALTER TABLE plans_new RENAME TO plans;
+-- then the indexes, triggers and views of plans again
+```
+
+`open` runs such a step through `with_foreign_keys_off`: foreign keys off before its transaction,
+`PRAGMA foreign_key_check` before the commit (a row that points nowhere fails the step and nothing
+of it is kept), foreign keys on again after. Without it, `DROP TABLE plans` would delete every row
+that points at a plan (`ON DELETE CASCADE`); a `PRAGMA foreign_keys` written inside a step does
+nothing, because SQLite ignores it inside a transaction, so `open` refuses a step that sets it
+anywhere but first.
+
+### The two subcommands every app adds
+
+```text
+<app> backup --to <file>
+<app> restore --from <file>
+```
+
+aba-kit takes no argument parser; the wiring is a match on the arguments, in `main` before the
+server starts (from `examples/hello.rs`):
+
+```rust
+fn data_command(db: &Path, args: &[String]) -> anyhow::Result<String> {
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    Ok(match args[..] {
+        ["backup", "--to", file] => {
+            let copy = sqlite::backup_to(&sqlite::open_existing(db)?, Path::new(file))?;
+            format!("{file}: {} bytes, schema {}", copy.bytes, copy.schema)
+        }
+        ["restore", "--from", file] => {
+            let mut conn = sqlite::open_existing(db)?;
+            let done = sqlite::restore_from(&mut conn, Path::new(file), MIGRATIONS)?;
+            format!("restored; before it: {}", done.before.path.display())
+        }
+        _ => anyhow::bail!("usage: hello backup --to <file> | hello restore --from <file>"),
+    })
+}
+```
+
+`main` prints the line and exits 0 on `Ok`, prints the error (`{error:#}`) to stderr and exits 1
+on `Err`. An app that can run without personal data checks that first and refuses `restore`.
+
+### What the server's nightly copy expects from them
+
+The server's timer runs the app's own `backup` subcommand (in its container, as the app's user),
+so every copy anywhere is made by `backup_to`:
+
+- **`backup --to <file>`** exits 0 only when `<file>` is there, one self-contained SQLite file
+  (journal mode DELETE, no `-wal` or `-shm` beside it, so restic or a plain copy takes it whole)
+  that passed `quick_check`; stdout has one line with its size and schema version. Any other exit
+  code: no file at `<file>` (an unfinished `<file>.part` is removed), the reason on stderr.
+- **It never overwrites.** An existing `<file>` is an error, so the timer gives each copy a new
+  name (the date, or date and time for the copy before a deploy or a restore) and removes old ones
+  itself. A missing folder is created. No database yet is an error too ("there is no database
+  at ..."); a timer that may run before the app's first start checks for the file first.
+- It runs while the server serves: the copy holds every committed row, those still in the `-wal`
+  included, and the server's writes go on.
+- **`restore --from <file>`** runs with the app stopped (the timer's restore stops it, takes its own
+  copy with `backup --to`, restores, starts it). It exits 0 only when the database was replaced and
+  passed `quick_check`; stdout names the copy of the database from before, which it leaves next to
+  the database as `<db>.pre-restore-<UTC stamp>` (the newest three are kept). Any other exit code:
+  the live database is as it was (or, should the check after the restore fail, put back from that
+  copy; the message says which), the reason on stderr. It refuses a file that is not SQLite, one in
+  WAL mode (rows may sit in a `-wal` beside it), one that fails `quick_check`, one with a newer
+  schema than the binary or with no schema version, and one with another page size.
+- A restored older copy is migrated by the app's next start, with its own `.pre-v<N>` copy.
+- A damaged live database cannot be copied (its copy fails `quick_check`), so `restore` refuses it
+  too: stop the app, move the database together with its `-wal` and `-shm` aside, start the app once
+  (a fresh database), stop it and restore.
 
 ## What is different from the original code
 
@@ -365,14 +512,19 @@ server):
 | Navigation columns | Six, fixed | One per tab |
 | Long words | A long unbroken word widens the page unless the class has its own `overflow-wrap` (a few do); a `.kv` value like `12,34 €` is squeezed onto two lines at 320 px | `.main` breaks anywhere, and a `.kv` label and value go onto two lines when they do not fit on one (`flex-wrap`, `min-width: 0` on the value). Drop the original's copies of `.kv > div` and `.kv dd` when switching: they would come after the theme and override its `gap` and margin. **Check its other flex rows:** many of them do not wrap and have no `flex-shrink: 0` on the short side, and `.main`'s `overflow-wrap: anywhere` squeezes a short label or button in such a row apart next to an ordinary sentence. After the switch run `scripts/measure-layout.ps1 -NoFixture` on its pages and give each row that breaks `flex-wrap: wrap` or `flex-shrink: 0` on the label or button (see "Long words" under theme) |
 | Language of the shell texts and the three JSON error messages | German only | German by default, the same; `Language::English` is a setting (`Shell::page_in`, `Identity::with_language`, `http::reject_cross_site_writes_in`) |
-| Upgrade copies | Named with chrono | Same names, no chrono |
+| Upgrade copies | Named with chrono; `VACUUM INTO`, made one file | Same names; `backup_to` (online backup, one file, `quick_check`, written as `.part` first): a damaged database is not upgraded |
+| WAL | Set, the answer not read | Checked: `open` fails when `PRAGMA journal_mode = WAL` does not answer `wal` |
+| Migration steps | `unchecked_transaction` (deferred) | `IMMEDIATE`; a step that starts with `PRAGMA foreign_keys = OFF;` runs as a table rebuild (`with_foreign_keys_off`); a `PRAGMA foreign_keys` elsewhere in a step is refused |
+| The connection in the server | `Arc<Mutex<Connection>>` and a `db` helper of its own | `Db`: `read` (writes refused), `write` (`IMMEDIATE`), `with`; the closure keeps its own error type; a panic reaches the caller, a transaction left open is rolled back |
+| Backup and restore | `backup_to` private, for the copy before an adoption; a restore is a written procedure | `backup_to` and `restore_from` public, the `backup --to` and `restore --from` subcommands; all pages in one backup step (rusqlite's `Connection::backup` takes 100 per step, so another process's write in between restarts it) |
+| Time | Its own `chrono` calls | `time`: instants as UTC RFC 3339 with milliseconds, days as `YYYY-MM-DD`; the copies' names use `chrono` too |
 
 ## What is not in here
 
 These stay in each app, because they are tied to its own layout: the cache rules and the charset
 fix for served files, the static file service with the client-route fallback, compression, the
-error type with its extractors, the shutdown signal, icons, and the nightly backup (a server
-script).
+error type with its extractors, the shutdown signal, icons, and the nightly timer (a server
+script, which runs the app's own `backup` subcommand).
 
 ## Checks
 

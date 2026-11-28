@@ -7,7 +7,8 @@
 //! | [`http`] | the security headers, the guard against cross-site writes, `/healthz` and `/api/version` |
 //! | [`theme`] | `aba-theme.css` at `/aba/aba-theme.css` and the page shell for maud |
 //! | [`telemetry`] | the `tracing` setup |
-//! | [`sqlite`] | open a database with the house pragmas and migrate it by `PRAGMA user_version` |
+//! | [`sqlite`] | the data layer: open and migrate a database, the [`sqlite::Db`] handle, backup and restore |
+//! | [`time`] | instants as UTC RFC 3339 text, calendar days as `YYYY-MM-DD` |
 //!
 //! The README shows each piece in an app; `examples/hello.rs` is all of them in one binary.
 //! The rule for this crate: the API stays small, and every change is checked against the apps
@@ -22,6 +23,7 @@ mod language;
 pub mod sqlite;
 pub mod telemetry;
 pub mod theme;
+pub mod time;
 
 pub use identity::{AbaUser, Identity};
 pub use language::Language;
