@@ -40,7 +40,10 @@ param(
     # Viewport widths in CSS pixels, separated by commas.
     [string]$Widths = '320,390,900,1280',
     [string]$Chrome = 'C:\Program Files\Google\Chrome\Application\chrome.exe',
-    [int]$DebugPort = 9333,
+    # The DevTools port of the script's own Chrome. 0 (the default): Chrome picks a free one and
+    # names it in DevToolsActivePort in its profile, so a second run or another debug-enabled
+    # browser on a fixed port can never be the one that gets measured.
+    [int]$DebugPort = 0,
     # Measure the page as it is, without replacing its .page content by the fixture.
     [switch]$NoFixture,
     # When set, one PNG per width is written there (look at them, they are the proof).
@@ -206,18 +209,31 @@ function Get-PageValue([string]$Expression) {
 
 $profileDir = Join-Path ([IO.Path]::GetTempPath()) ("measure-layout-" + [guid]::NewGuid().ToString('N'))
 $chromeArgs = @(
-    '--headless=new', "--remote-debugging-port=$DebugPort", "--user-data-dir=$profileDir",
+    '--headless=new', "--remote-debugging-port=$DebugPort", "--user-data-dir=`"$profileDir`"",
     '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars', 'about:blank'
 )
 $process = Start-Process -FilePath $Chrome -ArgumentList $chromeArgs -WindowStyle Hidden -PassThru
 $failed = $false
 try {
+    # The port this Chrome listens on: with 0 it writes the one it picked into its own profile,
+    # so the address below can only be this browser's.
+    $port = $DebugPort
+    if ($port -eq 0) {
+        $portFile = Join-Path $profileDir 'DevToolsActivePort'
+        foreach ($attempt in 1..150) {
+            try { $port = [int](Get-Content -LiteralPath $portFile -TotalCount 1 -ErrorAction Stop).Trim() } catch { $port = 0 }
+            if ($port -gt 0) { break }
+            if ($process.HasExited) { throw "Chrome exited (code $($process.ExitCode)) before it opened a DevTools port" }
+            Start-Sleep -Milliseconds 200
+        }
+        if ($port -le 0) { throw "Chrome did not name its DevTools port in $portFile within 30 seconds" }
+    }
     $target = $null
     $lastError = ''
     foreach ($attempt in 1..150) {
         try {
             # Invoke-RestMethod hands the whole JSON array over as one object: loop over it.
-            $targets = Invoke-RestMethod "http://127.0.0.1:$DebugPort/json/list"
+            $targets = Invoke-RestMethod "http://127.0.0.1:$port/json/list"
             foreach ($candidate in $targets) {
                 if ($candidate.type -eq 'page') { $target = $candidate; break }
             }
@@ -226,7 +242,7 @@ try {
         } catch { $lastError = $_.Exception.Message }
         Start-Sleep -Milliseconds 200
     }
-    if (-not $target) { throw "Chrome did not offer a page on port ${DebugPort}: $lastError" }
+    if (-not $target) { throw "Chrome did not offer a page on port ${port}: $lastError" }
     $script:socket = [Net.WebSockets.ClientWebSocket]::new()
     $null = $script:socket.ConnectAsync([Uri]$target.webSocketDebuggerUrl, [Threading.CancellationToken]::None).GetAwaiter().GetResult()
     $null = Send-Cdp 'Page.enable'
