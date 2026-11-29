@@ -12,6 +12,8 @@
 //! - All three count only when the TCP peer is one of the trusted addresses: `ABA_TRUSTED_PEERS`,
 //!   exact IP addresses separated by commas, by default loopback. From any other peer the
 //!   headers are ignored, so a client cannot name itself.
+//! - Any of the three twice in one trusted request is refused with 400: the proxy appended its
+//!   header to a client's instead of replacing it.
 //! - `ABA_DEV_USER` is the user of every request without a trusted header: for local runs and
 //!   demo builds. Never set it on the server.
 //!
@@ -237,12 +239,16 @@ impl Identity {
             if !valid_id(id) {
                 return Err(IdentityRejection::Invalid(language));
             }
-            let name = headers
-                .get(NAME_HEADER)
-                .and_then(|value| value.to_str().ok())
-                .and_then(display_name)
-                .unwrap_or_else(|| id.to_owned());
-            // The same rule as for the user: two lists mean a client's list got through.
+            // The same rule for the name: two values mean a client's name got through.
+            let mut names = headers.get_all(NAME_HEADER).iter();
+            let name = match (names.next(), names.next()) {
+                (Some(_), Some(_)) => return Err(IdentityRejection::Invalid(language)),
+                (name, _) => name
+                    .and_then(|value| value.to_str().ok())
+                    .and_then(display_name)
+                    .unwrap_or_else(|| id.to_owned()),
+            };
+            // And for the list: two lists mean a client's list got through.
             let mut lists = headers.get_all(APPS_HEADER).iter();
             let apps = match (lists.next(), lists.next()) {
                 (None, _) => None,
@@ -269,7 +275,8 @@ impl Identity {
 pub enum IdentityRejection {
     /// No trusted identity header and no dev user: 401.
     Missing(Language),
-    /// A trusted `X-Aba-User` that is not one valid user id: 400.
+    /// A trusted `X-Aba-User` that is not one valid user id, or a trusted request with two
+    /// `X-Aba-Name` or two `X-Aba-Apps` values: 400.
     Invalid(Language),
 }
 
@@ -572,6 +579,35 @@ mod tests {
         assert_eq!(
             identity.resolve(ip("127.0.0.1"), &twice),
             Err(IdentityRejection::Invalid(Language::German))
+        );
+    }
+
+    /// Two names are the same mistake as two users: the proxy appended its header to a
+    /// client's. Refused, rather than show the client's name as the person's; also when one of
+    /// them is not a usable name, and only from a trusted peer.
+    #[test]
+    fn two_name_headers_are_refused() {
+        let identity = Identity::default();
+        let aba = ("x-aba-user", "aba");
+        for (first, second) in [("Mallory", "Aba"), ("Aba", "Aba"), ("%FF", "Aba"), ("", "")] {
+            let twice = headers(&[aba, ("x-aba-name", first), ("x-aba-name", second)]);
+            assert_eq!(
+                identity.resolve(ip("127.0.0.1"), &twice),
+                Err(IdentityRejection::Invalid(Language::German)),
+                "{first:?} {second:?}"
+            );
+            // From a peer that is not trusted no header counts, two names neither.
+            assert_eq!(identity.resolve(ip("198.51.100.7"), &twice), Ok(None));
+        }
+        // One name is still the name, and no name still the id.
+        let once = headers(&[aba, ("x-aba-name", "Aba")]);
+        assert_eq!(
+            identity.resolve(ip("127.0.0.1"), &once),
+            Ok(Some(user("aba", "Aba")))
+        );
+        assert_eq!(
+            identity.resolve(ip("127.0.0.1"), &headers(&[aba])),
+            Ok(Some(user("aba", "aba")))
         );
     }
 

@@ -16,7 +16,7 @@
 //!     .layer(middleware::from_fn(http::security_headers));
 //! ```
 //!
-//! - [`security_headers`]: the Content-Security-Policy and four more headers on every response.
+//! - [`security_headers`]: the Content-Security-Policy and six more headers on every response.
 //! - [`reject_cross_site_writes`]: the CSRF guard. It is a rule, not an option, for every app
 //!   that takes its user from [`crate::identity`]: the identity comes from the network, so
 //!   without the guard any web page the user opens could change the app's state. Its 403
@@ -54,7 +54,7 @@ form-action 'self'; frame-ancestors 'none'";
 /// Where [`health_router`] answers `ok`.
 pub const HEALTH_PATH: &str = "/healthz";
 
-/// Where [`health_router`] answers the [`VersionInfo`].
+/// Where [`health_router`] answers the version ([`VersionInfo`] or an app's own body).
 pub const VERSION_PATH: &str = "/api/version";
 
 const NO_STORE: [(HeaderName, &str); 1] = [(header::CACHE_CONTROL, "no-store")];
@@ -81,8 +81,26 @@ pub async fn security_headers(request: Request, next: Next) -> Response {
         "x-robots-tag",
         HeaderValue::from_static("noindex, nofollow"),
     );
+    // The identity is ambient (the proxy names the user by the source address, not a cookie),
+    // so another site's page must not get a response as a subresource: an `<img>` or `<script>`
+    // of a page, an API answer. A cross-origin `fetch` in cors mode is CORS's matter, and no app
+    // allows it. No app embeds another app's responses (each one's CSP is own origin only).
+    headers.insert(
+        CROSS_ORIGIN_RESOURCE_POLICY,
+        HeaderValue::from_static("same-origin"),
+    );
+    // A page opened from another site, or opening one, shares no window with it.
+    headers.insert(
+        CROSS_ORIGIN_OPENER_POLICY,
+        HeaderValue::from_static("same-origin"),
+    );
     response
 }
+
+const CROSS_ORIGIN_RESOURCE_POLICY: HeaderName =
+    HeaderName::from_static("cross-origin-resource-policy");
+const CROSS_ORIGIN_OPENER_POLICY: HeaderName =
+    HeaderName::from_static("cross-origin-opener-policy");
 
 /// The host (and port) an `Origin` header names: `https://app.example.org` ->
 /// `app.example.org`. None for `null` and anything that is not `scheme://host[:port]`.
@@ -270,10 +288,33 @@ fn pick_git_sha(runtime: Option<&str>, built: Option<&str>) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// `GET /healthz` (the text `ok`) and `GET /api/version` (the [`VersionInfo`] as JSON), both
+/// `GET /healthz` (the text `ok`) and `GET /api/version` (the version as JSON), both
 /// `Cache-Control: no-store`. Merge it outside an app's request-log layer: a container health
 /// check calls `/healthz` on a timer (every 30 seconds by default).
-pub fn health_router<S>(version: VersionInfo) -> Router<S>
+///
+/// The version is a [`VersionInfo`], or an app's own body that says more, with the
+/// [`VersionInfo`] flattened into it:
+///
+/// ```
+/// use aba_kit::http::{self, VersionInfo};
+/// use axum::Router;
+/// use serde::Serialize;
+///
+/// /// `{"name": ..., "version": ..., "git_sha": ..., "personal_data": false}`
+/// #[derive(Clone, Serialize)]
+/// struct Version {
+///     #[serde(flatten)]
+///     build: VersionInfo,
+///     personal_data: bool,
+/// }
+///
+/// let build = VersionInfo::new(env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"), None);
+/// let app: Router = Router::new().merge(http::health_router(Version {
+///     build,
+///     personal_data: false,
+/// }));
+/// ```
+pub fn health_router<S>(version: impl Serialize + Clone + Send + Sync + 'static) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
@@ -407,6 +448,14 @@ mod tests {
         assert_eq!(header_of(response, "referrer-policy"), "no-referrer");
         assert_eq!(header_of(response, "x-robots-tag"), "noindex, nofollow");
         assert_eq!(header_of(response, "x-frame-options"), "DENY");
+        assert_eq!(
+            header_of(response, "cross-origin-resource-policy"),
+            "same-origin"
+        );
+        assert_eq!(
+            header_of(response, "cross-origin-opener-policy"),
+            "same-origin"
+        );
     }
 
     #[test]
@@ -783,6 +832,49 @@ mod tests {
             .unwrap();
         let json: serde_json::Value = serde_json::from_str(&body_string(response).await).unwrap();
         assert!(json["git_sha"].is_null());
+    }
+
+    /// An app's own version body (AbaDay's and AbaWorkout's server's: the build flattened, plus
+    /// `personal_data`) through the same router: the same routes, the same cache rule, the
+    /// extra field in the JSON.
+    #[tokio::test]
+    async fn the_version_can_be_an_apps_own_body() {
+        #[derive(Clone, Serialize)]
+        struct Version {
+            #[serde(flatten)]
+            build: VersionInfo,
+            personal_data: bool,
+        }
+        let app: Router = Router::new().merge(health_router(Version {
+            build: version(),
+            personal_data: false,
+        }));
+        let get_of = |uri: &str| Request::builder().uri(uri).body(Body::empty()).unwrap();
+
+        let response = app.clone().oneshot(get_of(VERSION_PATH)).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(header_of(&response, "content-type"), "application/json");
+        assert_eq!(header_of(&response, "cache-control"), "no-store");
+        let json: serde_json::Value = serde_json::from_str(&body_string(response).await).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "name": "test-app",
+                "version": "1.2.3",
+                "git_sha": "0123abc",
+                "personal_data": false
+            })
+        );
+
+        let response = app.clone().oneshot(get_of(HEALTH_PATH)).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(header_of(&response, "cache-control"), "no-store");
+        assert_eq!(body_string(response).await, "ok");
+
+        // Any other `Serialize + Clone` works too, with an app state of its own.
+        let plain = health_router::<u8>(serde_json::json!({"name": "other"})).with_state(7);
+        let response = plain.oneshot(get_of(VERSION_PATH)).await.unwrap();
+        assert_eq!(body_string(response).await, r#"{"name":"other"}"#);
     }
 
     /// An app that answers a wrong method with its own JSON 405 covers these two routes as

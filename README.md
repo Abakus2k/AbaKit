@@ -129,9 +129,9 @@ axum::serve(listener, app(state).into_make_service_with_connect_info::<SocketAdd
 | `ABA_TRUSTED_PEERS` | The addresses whose identity headers count: exact IPs separated by commas. No ranges, no host names. Behind a proxy this is the address the proxy's connections arrive from, as the app sees it (in a container network, the proxy's container or the network's gateway). A list replaces the default: loopback counts only when it is listed too, and `127.0.0.2` (any other address of 127.0.0.0/8) counts only when it is listed itself | `127.0.0.1,::1` |
 | `ABA_DEV_USER` | The user of every request without a trusted header: for local runs and demo builds. **Never set it on the server** | none |
 
-A header from any other peer is ignored, so a client cannot name itself. Two `X-Aba-User` headers
-in one request are refused with 400: it means the proxy appended its header instead of replacing
-the client's.
+A header from any other peer is ignored, so a client cannot name itself. Two `X-Aba-User`, two
+`X-Aba-Name` or two `X-Aba-Apps` headers in one request are refused with 400: it means the proxy
+appended its header instead of replacing the client's.
 
 In tests, give the router a peer address with `axum::extract::connect_info::MockConnectInfo`.
 
@@ -159,10 +159,16 @@ Router::new()
     .layer(middleware::from_fn(http::security_headers))
 ```
 
-- **`security_headers`** sets five headers on every response: `Content-Security-Policy`
+- **`security_headers`** sets seven headers on every response: `Content-Security-Policy`
   (`http::CONTENT_SECURITY_POLICY`: own origin only, no inline script or style),
-  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY` and
-  `X-Robots-Tag: noindex, nofollow`. Put it outermost.
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`,
+  `X-Robots-Tag: noindex, nofollow`, `Cross-Origin-Resource-Policy: same-origin` and
+  `Cross-Origin-Opener-Policy: same-origin`. Put it outermost; it replaces what a handler set.
+  The last two matter because the identity is ambient: the proxy names the user by the source
+  address, not by a cookie, so without them another site's page could load an answer (a page, an
+  API answer) as an `<img>` or `<script>` and learn from it, and a page it opens could reach back
+  into it. An app that wants another app's page to embed one of its answers cannot do that with
+  this layer; none does (each app's CSP allows its own origin only).
 - **`reject_cross_site_writes`** is the CSRF guard. **It is a rule, not an option**, for every app
   that takes its user from `identity`: the identity comes from the network, so without the guard
   any web page the user opens could change the app's state. Every method but GET, HEAD and
@@ -177,6 +183,19 @@ Router::new()
 - **`health_router`** serves `GET /healthz` (the text `ok`) and `GET /api/version`
   (`{"name", "version", "git_sha"}`), both `Cache-Control: no-store`. The commit is the `GIT_SHA`
   of the process environment, else the one baked in at build time (`GIT_SHA=... cargo build`).
+  An app that says more in its version (since 0.2.0) passes its own `Serialize + Clone` body with
+  the `VersionInfo` flattened into it, and keeps no router of its own:
+
+```rust
+#[derive(Clone, Serialize)]
+struct Version {
+    #[serde(flatten)]
+    build: VersionInfo,
+    personal_data: bool, // {"name", "version", "git_sha", "personal_data"}
+}
+let health = http::health_router(Version { build: version, personal_data });
+```
+
   An app with its own answer for a wrong method (`method_not_allowed_fallback`, a JSON 405) gives
   the health routes the same fallback and merges them outside its request log, so a wrong method
   on them is that JSON 405 and the health check's calls stay out of the log:
@@ -554,13 +573,15 @@ server):
 |---|---|---|
 | Trusted peers | A flag `TRUST_USER_HEADER` plus loopback (`is_loopback`, so all of 127.0.0.0/8) | The list `ABA_TRUSTED_PEERS`, default `127.0.0.1` and `::1`. Once it is set only the list counts: an app that keeps the old meaning (loopback plus the list) builds the list itself and passes it to `Identity::new`; `127.0.0.2` and the like count only when listed. `Identity::new(&[], Some("default"))` is the old "flag off" |
 | No user | Always the user `default` | `Option<AbaUser>` is `None` and `AbaUser` answers 401, unless a dev user is set. An app that keeps the original's fallback user sets it in code, `Identity::new(&peers, Some("default"))`, never through `ABA_DEV_USER`, which a server never sets |
-| Display name | Not read | `X-Aba-Name` in `AbaUser::name` |
+| Display name | Not read | `X-Aba-Name` in `AbaUser::name`; two `X-Aba-Name` headers are a 400, as two users are |
 | The user id | 1 to 64 of ASCII letters, digits, `-`, `_`, `.`, `@` (so `.`, `..`, `.x` and capitals pass) | Lower-case letters and digits first, then also `-`, `_`, `.`, `@`; 1 to 64 (AbaRoot TECHSTACK.md 3b). Any other `X-Aba-User` is a 400, and `Identity::new` refuses such a dev user |
 | Two `X-Aba-User` headers | The first one counts | 400 |
 | The person's apps | Not read | `X-Aba-Apps` in `AbaUser::apps` (the proxy's list) |
 | CSRF guard | Only paths under `/api/` | Every path, so a maud app's form targets are covered |
 | CSRF guard, `Sec-Fetch-Site` against `Origin` | A foreign `Origin` (`null` included) is refused whatever `Sec-Fetch-Site` says, so a plain form POST of its own page (`Origin: null` under `no-referrer`) would be refused; its client writes with `fetch()` in `cors` mode, which sends the real origin, so it is not hit | `Sec-Fetch-Site` decides first: `same-origin` and `none` pass whatever `Origin` says, `cross-site`, `same-site` and any other value are refused; only without `Sec-Fetch-Site` does `Origin` decide (`null` refused). Changed because the old rule refused every plain form POST of a maud app |
 | `/healthz`, `/api/version` | `no-store` from the cache middleware | They set `no-store` themselves. Give `health_router` the app's `method_not_allowed_fallback` and merge it outside the request log, so a wrong method keeps its JSON 405 and `/healthz` is not logged (under http, `health_router`) |
+| The version body | `VersionInfo` only | `health_router` takes any `Serialize + Clone` body, so an app with more to say (`personal_data`) flattens `VersionInfo` into its own struct instead of copying the router |
+| Cross-origin headers | None | `Cross-Origin-Resource-Policy: same-origin` and `Cross-Origin-Opener-Policy: same-origin` on every response: another site's page cannot load an answer as a subresource or share a window with a page |
 | Navigation columns | Six, fixed | One per tab |
 | Long words | A long unbroken word widens the page unless the class has its own `overflow-wrap` (a few do); a `.kv` value like `12,34 €` is squeezed onto two lines at 320 px | `.main` breaks anywhere, and a `.kv` label and value go onto two lines when they do not fit on one (`flex-wrap`, `min-width: 0` on the value). Drop the original's copies of `.kv > div` and `.kv dd` when switching: they would come after the theme and override its `gap` and margin. **Check its other flex rows:** many of them do not wrap and have no `flex-shrink: 0` on the short side, and `.main`'s `overflow-wrap: anywhere` squeezes a short label or button in such a row apart next to an ordinary sentence. After the switch run `scripts/measure-layout.ps1 -NoFixture` on its pages and give each row that breaks `flex-wrap: wrap` or `flex-shrink: 0` on the label or button (see "Long words" under theme) |
 | Language of the shell texts and the three JSON error messages | German only | German by default, the same; `Language::English` is a setting (`Shell::page_in`, `Identity::with_language`, `http::reject_cross_site_writes_in`) |
