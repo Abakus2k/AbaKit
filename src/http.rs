@@ -623,20 +623,22 @@ mod tests {
         const PASS: StatusCode = StatusCode::OK;
         const REFUSED: StatusCode = StatusCode::FORBIDDEN;
         const HOST: &str = "app.example.org";
-        // What Sec-Fetch-Site says (None: not sent; two entries: the header twice).
-        let sites: [(&str, &[&str]); 9] = [
+        // What Sec-Fetch-Site says (None: not sent; two entries: the header twice). "not
+        // readable" is a value outside visible ASCII: a header may carry it, `to_str` refuses it.
+        let sites: [(&str, &[&str]); 10] = [
             ("not sent", &[]),
             ("same-origin", &["same-origin"]),
             ("none", &["none"]),
             ("cross-site", &["cross-site"]),
             ("same-site", &["same-site"]),
             ("unknown value", &["same-orign"]),
+            ("not readable", &["sämë-origin"]),
             ("empty", &[""]),
             ("twice", &["same-origin", "same-origin"]),
             ("twice, mixed", &["same-origin", "cross-site"]),
         ];
-        // What Origin says.
-        let origins: [(&str, Option<&str>); 6] = [
+        // What Origin says ("not readable" as above).
+        let origins: [(&str, Option<&str>); 7] = [
             ("not sent", None),
             ("this host", Some("https://app.example.org")),
             ("another host", Some("https://evil.example")),
@@ -649,6 +651,7 @@ mod tests {
                 Some("https://app.example.org:8443"),
             ),
             ("null", Some("null")),
+            ("not readable", Some("https://äpp.example.org")),
         ];
         let want = |site: &str, origin: &str| match site {
             "same-origin" | "none" => PASS,
@@ -697,7 +700,13 @@ mod tests {
                 rows += 1;
             }
         }
-        assert_eq!(rows, 54);
+        assert_eq!(rows, 70);
+        // The two unreadable values really are what the rows say: accepted as header values,
+        // refused by `to_str`.
+        for value in ["sämë-origin", "https://äpp.example.org"] {
+            let value = axum::http::HeaderValue::from_str(value).unwrap();
+            assert!(value.to_str().is_err(), "{value:?}");
+        }
     }
 
     /// What a browser sends with a form POST of this app's own page: every page is served with
@@ -795,6 +804,36 @@ mod tests {
             assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED, "{uri}");
             assert_eq!(body_string(response).await, "the app says no", "{uri}");
         }
+    }
+
+    /// The README's other way: the health routes take the app's fallback themselves and are
+    /// merged next to the app's own routes (which carry their own fallback and the request log),
+    /// not inside them. A wrong method still gets the app's answer everywhere.
+    #[tokio::test]
+    async fn the_health_routes_can_carry_the_apps_fallback_outside_its_log() {
+        async fn no() -> (StatusCode, &'static str) {
+            (StatusCode::METHOD_NOT_ALLOWED, "the app says no")
+        }
+        let health = health_router(version()).method_not_allowed_fallback(no);
+        let logged = Router::new()
+            .route("/api/things", get(|| async { "list" }))
+            .method_not_allowed_fallback(no);
+        let app: Router = Router::new().merge(health).merge(logged);
+        for uri in [HEALTH_PATH, VERSION_PATH, "/api/things"] {
+            let request = Request::builder()
+                .method(Method::DELETE)
+                .uri(uri)
+                .body(Body::empty())
+                .unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
+            assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED, "{uri}");
+            assert_eq!(body_string(response).await, "the app says no", "{uri}");
+        }
+        let healthz = Request::builder()
+            .uri(HEALTH_PATH)
+            .body(Body::empty())
+            .unwrap();
+        assert_eq!(app.oneshot(healthz).await.unwrap().status(), StatusCode::OK);
     }
 
     #[test]

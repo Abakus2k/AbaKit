@@ -2,8 +2,9 @@
 //! of the app names the user in request headers, and the app believes them only from that proxy.
 //!
 //! The contract:
-//! - `X-Aba-User`: the stable user id, for example `aba`. 1 to 64 characters out of ASCII
-//!   letters, digits and `-`, `_`, `.`, `@`.
+//! - `X-Aba-User`: the stable user id, for example `aba`. 1 to 64 characters out of lower-case
+//!   ASCII letters, digits and `-`, `_`, `.`, `@`, starting with a letter or a digit (the rule of
+//!   AbaRoot TECHSTACK.md 3b). Any other id is refused with 400.
 //! - `X-Aba-Name`: the display name, percent-encoded UTF-8. Optional; the id stands in for it.
 //! - `X-Aba-Apps`: the app ids this person may use, separated by commas (`notes,photos,wiki`),
 //!   as the proxy knows them. Optional; [`AbaUser::apps`] is `None` without it, and an app
@@ -99,13 +100,18 @@ fn loopback() -> Vec<IpAddr> {
     ]
 }
 
-/// The rule for a user id: short, and safe in a file name, a URL and a log line.
+/// The rule for a user id (AbaRoot TECHSTACK.md 3b): 1 to 64 characters of lower-case ASCII
+/// letters and digits, with `-`, `_`, `.` and `@` allowed after the first one. Short, and safe in
+/// a file name, a URL and a log line: `.` and `..` are never an id (an app may put the id into a
+/// file name), and no two ids differ only in case (a file system that ignores case would hand
+/// one person's file to the other).
 fn valid_id(id: &str) -> bool {
-    !id.is_empty()
-        && id.len() <= 64
+    let plain = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit();
+    id.len() <= 64
+        && id.bytes().next().is_some_and(plain)
         && id
             .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'@'))
+            .all(|b| plain(b) || matches!(b, b'-' | b'_' | b'.' | b'@'))
 }
 
 /// The rule for an app id (the ids the sign-on proxy gives its apps): lower-case letters,
@@ -157,7 +163,8 @@ impl Identity {
             && !valid_id(id)
         {
             return Err(format!(
-                "{DEV_USER_ENV} must be a user id (letters, digits, - _ . @; at most 64), got {id:?}"
+                "{DEV_USER_ENV} must be a user id (lower-case letters, digits, - _ . @, starting \
+                 with a letter or a digit; at most 64), got {id:?}"
             ));
         }
         Ok(Identity(Arc::new(Rules {
@@ -516,7 +523,26 @@ mod tests {
         let identity = Identity::default();
         let peer = ip("127.0.0.1");
         let (too_long, longest) = ("x".repeat(65), "x".repeat(64));
-        for bad in ["a b", "anna/../x", "", "ä", too_long.as_str()] {
+        for bad in [
+            "a b",
+            "anna/../x",
+            "",
+            "ä",
+            too_long.as_str(),
+            // Not a file name an app may build from the id: no leading dot (so no `.` or `..`),
+            // and no other sign first.
+            ".",
+            "..",
+            ".anna",
+            "-anna",
+            "_anna",
+            "@anna",
+            // No capitals: `Anna` and `anna` would be two people in a database but one file on
+            // a file system that ignores case.
+            "Anna",
+            "ANNA",
+            "anna.B",
+        ] {
             let got = identity.resolve(peer, &headers(&[("x-aba-user", bad)]));
             assert_eq!(
                 got,
@@ -529,6 +555,9 @@ mod tests {
             "anna.b",
             "a_b-c",
             "aba@example.org",
+            "0anna",
+            "anna.",
+            "a..b",
             longest.as_str(),
         ] {
             let got = identity.resolve(peer, &headers(&[("x-aba-user", good)]));
@@ -565,7 +594,13 @@ mod tests {
             identity.resolve(ip("127.0.0.1"), &aba),
             Ok(Some(user("aba", "aba")))
         );
-        assert!(Identity::new(&loopback(), Some("a b")).is_err());
+        // The dev user follows the same rule as the header.
+        for bad in ["a b", "", ".", "..", ".dev", "Dev", "DEFAULT"] {
+            assert!(Identity::new(&loopback(), Some(bad)).is_err(), "{bad:?}");
+        }
+        for good in ["default", "dev", "anna.b", "0dev"] {
+            assert!(Identity::new(&loopback(), Some(good)).is_ok(), "{good:?}");
+        }
     }
 
     #[test]

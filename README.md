@@ -73,8 +73,13 @@ ABA_DEV_USER=aba cargo run --example hello
 No app stores passwords or a user table. A sign-on proxy in front of the app names the user in
 request headers, and the app believes them only from that proxy:
 
-- `X-Aba-User`: the stable user id, for example `aba`. 1 to 64 characters out of ASCII letters,
-  digits and `-`, `_`, `.`, `@`. It keys the user's rows, the same in every app.
+- `X-Aba-User`: the stable user id, for example `aba`. 1 to 64 characters out of lower-case ASCII
+  letters, digits and `-`, `_`, `.`, `@`, starting with a letter or a digit (the rule of AbaRoot
+  TECHSTACK.md 3b). It keys the user's rows, the same in every app. Any other id is a 400, and
+  `ABA_DEV_USER` follows the same rule: so `.` and `..` are never a user id (an app may put the id
+  into a file name), and `Anna` cannot be a second person next to `anna` (one file on a file
+  system that ignores case). An app that builds a file name from the id on Windows still refuses
+  the reserved names (`con`, `nul`, `com1`) itself.
 - `X-Aba-Name`: the display name, percent-encoded UTF-8. Optional; the id stands in for it.
 - `X-Aba-Apps`: the app ids this person may use, separated by commas (`notes,photos,wiki`), as
   the proxy knows them. Optional. `AbaUser::apps` is `None` without it and for the dev user; an
@@ -121,7 +126,7 @@ axum::serve(listener, app(state).into_make_service_with_connect_info::<SocketAdd
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `ABA_TRUSTED_PEERS` | The addresses whose identity headers count: exact IPs separated by commas. No ranges, no host names. Behind a proxy this is the address the proxy's connections arrive from, as the app sees it (in a container network, the proxy's container or the network's gateway) | `127.0.0.1,::1` |
+| `ABA_TRUSTED_PEERS` | The addresses whose identity headers count: exact IPs separated by commas. No ranges, no host names. Behind a proxy this is the address the proxy's connections arrive from, as the app sees it (in a container network, the proxy's container or the network's gateway). A list replaces the default: loopback counts only when it is listed too, and `127.0.0.2` (any other address of 127.0.0.0/8) counts only when it is listed itself | `127.0.0.1,::1` |
 | `ABA_DEV_USER` | The user of every request without a trusted header: for local runs and demo builds. **Never set it on the server** | none |
 
 A header from any other peer is ignored, so a client cannot name itself. Two `X-Aba-User` headers
@@ -172,6 +177,17 @@ Router::new()
 - **`health_router`** serves `GET /healthz` (the text `ok`) and `GET /api/version`
   (`{"name", "version", "git_sha"}`), both `Cache-Control: no-store`. The commit is the `GIT_SHA`
   of the process environment, else the one baked in at build time (`GIT_SHA=... cargo build`).
+  An app with its own answer for a wrong method (`method_not_allowed_fallback`, a JSON 405) gives
+  the health routes the same fallback and merges them outside its request log, so a wrong method
+  on them is that JSON 405 and the health check's calls stay out of the log:
+
+```rust
+let health = http::health_router(version).method_not_allowed_fallback(method_not_allowed);
+Router::new()
+    .merge(health)
+    .merge(logged) // the app's routes: its own method_not_allowed_fallback, then its TraceLayer
+```
+
 - **`healthcheck(addr)`** is for an image's `HEALTHCHECK`. A minimal runtime image has no shell
   and no curl, so the binary asks itself:
 
@@ -528,14 +544,15 @@ server):
 
 | Piece | The original app | aba-kit |
 |---|---|---|
-| Trusted peers | A flag `TRUST_USER_HEADER` plus loopback | The list `ABA_TRUSTED_PEERS`, default loopback. `Identity::new(&[], Some("default"))` is the old "flag off" |
-| No user | Always the user `default` | `Option<AbaUser>` is `None` and `AbaUser` answers 401, unless a dev user is set |
+| Trusted peers | A flag `TRUST_USER_HEADER` plus loopback (`is_loopback`, so all of 127.0.0.0/8) | The list `ABA_TRUSTED_PEERS`, default `127.0.0.1` and `::1`. Once it is set only the list counts: an app that keeps the old meaning (loopback plus the list) builds the list itself and passes it to `Identity::new`; `127.0.0.2` and the like count only when listed. `Identity::new(&[], Some("default"))` is the old "flag off" |
+| No user | Always the user `default` | `Option<AbaUser>` is `None` and `AbaUser` answers 401, unless a dev user is set. An app that keeps the original's fallback user sets it in code, `Identity::new(&peers, Some("default"))`, never through `ABA_DEV_USER`, which a server never sets |
 | Display name | Not read | `X-Aba-Name` in `AbaUser::name` |
+| The user id | 1 to 64 of ASCII letters, digits, `-`, `_`, `.`, `@` (so `.`, `..`, `.x` and capitals pass) | Lower-case letters and digits first, then also `-`, `_`, `.`, `@`; 1 to 64 (AbaRoot TECHSTACK.md 3b). Any other `X-Aba-User` is a 400, and `Identity::new` refuses such a dev user |
 | Two `X-Aba-User` headers | The first one counts | 400 |
 | The person's apps | Not read | `X-Aba-Apps` in `AbaUser::apps` (the proxy's list) |
 | CSRF guard | Only paths under `/api/` | Every path, so a maud app's form targets are covered |
 | CSRF guard, `Sec-Fetch-Site` against `Origin` | A foreign `Origin` (`null` included) is refused whatever `Sec-Fetch-Site` says, so a plain form POST of its own page (`Origin: null` under `no-referrer`) would be refused; its client writes with `fetch()` in `cors` mode, which sends the real origin, so it is not hit | `Sec-Fetch-Site` decides first: `same-origin` and `none` pass whatever `Origin` says, `cross-site`, `same-site` and any other value are refused; only without `Sec-Fetch-Site` does `Origin` decide (`null` refused). Changed because the old rule refused every plain form POST of a maud app |
-| `/healthz`, `/api/version` | `no-store` from the cache middleware | They set `no-store` themselves. Merge the router before `method_not_allowed_fallback`, so a wrong method keeps its JSON 405 |
+| `/healthz`, `/api/version` | `no-store` from the cache middleware | They set `no-store` themselves. Give `health_router` the app's `method_not_allowed_fallback` and merge it outside the request log, so a wrong method keeps its JSON 405 and `/healthz` is not logged (under http, `health_router`) |
 | Navigation columns | Six, fixed | One per tab |
 | Long words | A long unbroken word widens the page unless the class has its own `overflow-wrap` (a few do); a `.kv` value like `12,34 €` is squeezed onto two lines at 320 px | `.main` breaks anywhere, and a `.kv` label and value go onto two lines when they do not fit on one (`flex-wrap`, `min-width: 0` on the value). Drop the original's copies of `.kv > div` and `.kv dd` when switching: they would come after the theme and override its `gap` and margin. **Check its other flex rows:** many of them do not wrap and have no `flex-shrink: 0` on the short side, and `.main`'s `overflow-wrap: anywhere` squeezes a short label or button in such a row apart next to an ordinary sentence. After the switch run `scripts/measure-layout.ps1 -NoFixture` on its pages and give each row that breaks `flex-wrap: wrap` or `flex-shrink: 0` on the label or button (see "Long words" under theme) |
 | Language of the shell texts and the three JSON error messages | German only | German by default, the same; `Language::English` is a setting (`Shell::page_in`, `Identity::with_language`, `http::reject_cross_site_writes_in`) |
