@@ -21,18 +21,22 @@ that use it before it is committed.
 
 Built and tested with stable Rust 1.97.1 (edition 2024).
 
-**Licence:** none is granted yet (`license = "UNLICENSED"`): all rights reserved for now.
+**Licence:** `MIT OR Apache-2.0`: either [LICENSE-MIT](LICENSE-MIT) or [LICENSE-APACHE](LICENSE-APACHE),
+at your option. Unless you explicitly state otherwise, any contribution intentionally submitted for
+inclusion in this crate, as defined in the Apache-2.0 license, is dual licensed as above, without
+any additional terms or conditions.
 
 ## Add it to an app
 
 ```toml
 [dependencies]
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", branch = "main" }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.1.0" }
 ```
 
-`Cargo.lock` pins the commit it fetched; `cargo update -p aba-kit` moves it to the newest `main`.
-To pin one commit, write `rev = "<commit>"` instead of `branch`. The repository is public, so this
-needs no token and no key: a CI runner and an image build fetch it like any other git dependency.
+The tag names a release, and `Cargo.lock` pins the commit it points to. To follow the newest `main`
+instead, write `branch = "main"` (`cargo update -p aba-kit` then moves the lock); to pin one commit,
+write `rev = "<commit>"`. The repository is public, so this needs no token and no key: a CI runner
+and an image build fetch it like any other git dependency.
 
 To work on the crate next to an app, point the app at a checkout instead (a path dependency only
 builds where that checkout is):

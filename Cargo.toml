@@ -7,7 +7,7 @@ description = "Shared pieces of small Rust web apps behind a sign-on proxy: iden
 version = "0.1.0"
 repository = "https://github.com/Abakus2k/AbaKit"
 edition = "2024"
-license = "UNLICENSED"
+license = "MIT OR Apache-2.0"
 publish = false
 
 # An app must use the same axum, maud and rusqlite minor versions, because their types cross
