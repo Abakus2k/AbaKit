@@ -30,10 +30,11 @@ any additional terms or conditions.
 
 ```toml
 [dependencies]
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.1.0" }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.2.0" }
 ```
 
-The tag names a release, and `Cargo.lock` pins the commit it points to. To follow the newest `main`
+The tag names a release, and `Cargo.lock` pins the commit it points to. Every tag stays as it was
+(`v0.1.0` keeps working); what each one brought is in [CHANGELOG.md](CHANGELOG.md). To follow the newest `main`
 instead, write `branch = "main"` (`cargo update -p aba-kit` then moves the lock); to pin one commit,
 write `rev = "<commit>"`. The repository is public, so this needs no token and no key: a CI runner
 and an image build fetch it like any other git dependency.
