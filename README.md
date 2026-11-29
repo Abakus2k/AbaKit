@@ -423,7 +423,15 @@ state
   process's write is waited for (busy timeout 10 s), not failed.
 - `read` refuses a write inside it (`PRAGMA query_only` for its length): a write belongs in `write`.
 - A panic in the closure reaches the caller as the same panic; the transaction is rolled back and
-  the next call uses the connection on.
+  the next call uses the connection on. In a handler that means hyper drops the connection. An app
+  that answers its own JSON 500 instead wraps its router in tower-http's `CatchPanicLayer`
+  (feature `catch-panic`), which catches this panic like any other in a handler
+  (`tests/db_panic.rs`):
+
+```rust
+.layer(tower_http::catch_panic::CatchPanicLayer::custom(json_500)) // fn(Box<dyn Any + Send>) -> Response
+```
+
 - **A second process that writes while the server runs** (a subcommand, a script) opens its own
   connection with `open_existing` and uses the same `sqlite::write` and `sqlite::read`. SQLite's
   locks and the busy timeout keep the two apart.
@@ -559,7 +567,7 @@ server):
 | Upgrade copies | Named with chrono; `VACUUM INTO`, made one file | Same names; `backup_to` (online backup, one file, `quick_check`, written as `.part` first): a damaged database is not upgraded |
 | WAL | Set, the answer not read | Checked: `open` fails when `PRAGMA journal_mode = WAL` does not answer `wal` |
 | Migration steps | `unchecked_transaction` (deferred) | `IMMEDIATE`; a step that starts with `PRAGMA foreign_keys = OFF;` runs as a table rebuild (`with_foreign_keys_off`); a `PRAGMA foreign_keys` elsewhere in a step is refused |
-| The connection in the server | `Arc<Mutex<Connection>>` and a `db` helper of its own | `Db`: `read` (writes refused), `write` (`IMMEDIATE`), `with`; the closure keeps its own error type; a panic reaches the caller, a transaction left open is rolled back |
+| The connection in the server | `Arc<Mutex<Connection>>` and a `db` helper of its own | `Db`: `read` (writes refused), `write` (`IMMEDIATE`), `with`; the closure keeps its own error type; a panic reaches the caller (where the original's helper answered a JSON 500, tower-http's `CatchPanicLayer::custom` does), a transaction left open is rolled back |
 | Backup and restore | `backup_to` private, for the copy before an adoption; a restore is a written procedure | `backup_to` and `restore_from` public, the `backup --to` and `restore --from` subcommands; all pages in one backup step (rusqlite's `Connection::backup` takes 100 per step, so another process's write in between restarts it). A damaged live database: `restore_over_damaged` (`--replace-damaged`) keeps its files byte for byte and restores over it |
 | Time | Its own `chrono` calls | `time`: instants as UTC RFC 3339 with milliseconds, days as `YYYY-MM-DD`; the copies' names use `chrono` too |
 

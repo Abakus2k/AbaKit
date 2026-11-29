@@ -36,8 +36,8 @@ serde_json = "1"
 tempfile = "3.27.0"
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "net"] }
 tower = { version = "0.5.3", features = ["util"] }
-# examples/hello.rs: request spans.
-tower-http = { version = "0.7.1", features = ["trace"] }
+# examples/hello.rs: request spans; tests/db_panic.rs: the README's answer to a panic in a closure.
+tower-http = { version = "0.7.1", features = ["trace", "catch-panic"] }
 
 [lints.rust]
 # On Windows, link.exe prints "creating library" lines in some locales; they are not problems.
