@@ -37,8 +37,10 @@
 //! ```
 //!
 //! The stylesheet holds the design tokens (custom properties on `:root`, light and dark by
-//! `prefers-color-scheme`), the base rules, the shell and navigation, and the generic building
-//! blocks (`.card`, `.page-head`, `.btn`, `.input`, `.badge`, `.note`, `.error-box`, `.kv`).
+//! `prefers-color-scheme`, or as `data-theme="light"` or `"dark"` on `<html>` says), the base
+//! rules, the shell and navigation, the generic building blocks (`.card`, `.page-head`, `.btn`,
+//! `.input`, `.badge`, `.note`, `.error-box`, `.kv`) and the classes of the aba-ui crate's
+//! widgets (toasts, sheet, spinner, segmented control, tabs, stepper, search field, fields).
 //! It needs nothing from another origin and no inline style, so it works under
 //! [`crate::http::CONTENT_SECURITY_POLICY`].
 //!
@@ -264,6 +266,45 @@ mod tests {
         assert!(dark_tokens.len() > 10, "{dark_tokens:?}");
         let unknown: Vec<_> = dark_tokens.difference(&tokens).collect();
         assert!(unknown.is_empty(), "dark-only tokens: {unknown:?}");
+    }
+
+    /// The declarations (`name`, `value`) of the first block whose opening line, trimmed, is
+    /// `opening`, up to its closing brace.
+    fn declarations(opening: &str) -> Vec<(String, String)> {
+        let mut lines = CSS.lines().skip_while(|line| line.trim() != opening);
+        assert!(lines.next().is_some(), "no block {opening}");
+        lines
+            .take_while(|line| line.trim() != "}")
+            .filter_map(|line| line.trim().strip_suffix(';'))
+            .filter_map(|line| line.split_once(": "))
+            .map(|(name, value)| (name.to_string(), value.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn a_picked_theme_repeats_the_systems_values_exactly() {
+        let light = declarations(":root {");
+        // The media block's `:root {` line carries no declaration; its closing brace ends it.
+        let dark = declarations("@media (prefers-color-scheme: dark) {");
+        assert!(dark.len() > 10, "{dark:?}");
+        // data-theme="dark": the dark set, then its color-scheme.
+        let mut expected = dark.clone();
+        expected.push(("color-scheme".into(), "dark".into()));
+        assert_eq!(declarations(r#":root[data-theme="dark"] {"#), expected);
+        // data-theme="light": the light values of the same tokens (the dark set changes colours
+        // and the shadow only), then its color-scheme.
+        let mut expected: Vec<_> = dark
+            .iter()
+            .map(|(name, _)| {
+                let value = light
+                    .iter()
+                    .find(|(n, _)| n == name)
+                    .unwrap_or_else(|| panic!("{name} not in light"));
+                value.clone()
+            })
+            .collect();
+        expected.push(("color-scheme".into(), "light".into()));
+        assert_eq!(declarations(r#":root[data-theme="light"] {"#), expected);
     }
 
     #[test]
