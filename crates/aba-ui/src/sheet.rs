@@ -1,0 +1,194 @@
+//! The modal sheet on a native `<dialog>` (a bottom sheet on a phone, a centred panel on a wide
+//! screen) and the confirmation built on it.
+
+use leptos::prelude::*;
+use wasm_bindgen::JsCast;
+
+use crate::icon::{Icon, icon};
+use crate::layer::{BackGuard, back_closes_guarded};
+use crate::toast::{ToastArea, Toasts};
+use crate::util::uid;
+
+/// A modal sheet: the browser keeps the focus inside, and Escape, the backdrop and the close
+/// button close it; with `back_closes` the phone's back gesture closes it too (see
+/// [`crate::layer`]). The content is built only while it is open.
+///
+/// It provides a [`BackGuard`] to its content: a form with unsaved changes can hold it open on
+/// every one of those ways out. With the app's [`Toasts`] in context, the app-wide toast area
+/// hides while the sheet is open and the sheet shows the toasts inside itself.
+///
+/// The back gesture reaches a modal dialog two ways: as a history step (popstate), and in Chrome
+/// on Android as the dialog's own close request (`cancel`, then `close`, with no history step),
+/// as Escape does on a PC. A `cancel` is refused while the guard holds; when the browser does not
+/// let it be refused (no user action since the last refusal), the dialog closes and is shown
+/// again at once.
+#[component]
+pub fn Sheet(
+    /// Open or closed; the sheet sets it to `false` when it closes itself.
+    open: RwSignal<bool>,
+    /// The heading.
+    #[prop(into)]
+    title: Signal<String>,
+    /// The phone's back gesture closes the sheet (a history entry while it is open).
+    #[prop(optional)]
+    back_closes: bool,
+    /// The accessible name of the close button.
+    #[prop(into, default = "Close".into())]
+    close_label: Signal<String>,
+    children: ChildrenFn,
+) -> impl IntoView {
+    let toasts = use_context::<Toasts>();
+    let dialog = NodeRef::<leptos::html::Dialog>::new();
+    let title_id = uid("sheet-title");
+    // Whether this sheet counts as open for the toasts.
+    let counted = StoredValue::new(false);
+    // Provided inside the body below, not here: a component shares its parent's owner, and a
+    // context provided here would replace a guard the page provides for itself.
+    let guard = if back_closes {
+        back_closes_guarded(open)
+    } else {
+        BackGuard::new()
+    };
+    // A `cancel` the guard held that the browser closed anyway: the `close` shows it again.
+    let reopen = StoredValue::new(false);
+    // The close button and the backdrop: closed unless the guard holds.
+    let request_close = move || {
+        if !guard.holds() {
+            open.set(false);
+        }
+    };
+    let on_cancel = move |ev: web_sys::Event| {
+        if guard.holds() {
+            if ev.cancelable() {
+                ev.prevent_default();
+            } else {
+                reopen.set_value(true);
+            }
+        }
+    };
+    let on_close = move |_| {
+        if !open.get_untracked() {
+            // Closed through `open` (the effect below).
+            return;
+        }
+        let held = reopen.get_value() || guard.holds();
+        reopen.set_value(false);
+        if held {
+            if let Some(d) = dialog.get_untracked() {
+                let _ = d.show_modal();
+            }
+        } else {
+            open.set(false);
+        }
+    };
+    Effect::new(move |_| {
+        let is_open = open.get();
+        if let Some(d) = dialog.get() {
+            if is_open && !d.open() {
+                let _ = d.show_modal();
+            } else if !is_open && d.open() {
+                d.close();
+            }
+        }
+        if counted.get_value() != is_open {
+            counted.set_value(is_open);
+            if let Some(t) = toasts {
+                t.sheet_opened(is_open);
+            }
+        }
+    });
+    on_cleanup(move || {
+        if counted.get_value()
+            && let Some(t) = toasts
+        {
+            t.sheet_opened(false);
+        }
+    });
+    view! {
+        <dialog
+            node_ref=dialog
+            class="sheet"
+            aria-labelledby=title_id.clone()
+            on:cancel=on_cancel
+            on:close=on_close
+            on:click=move |ev| {
+                let on_backdrop = ev
+                    .target()
+                    .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+                    .is_some_and(|el| el.tag_name().eq_ignore_ascii_case("dialog"));
+                if on_backdrop {
+                    request_close();
+                }
+            }
+        >
+            <div class="sheet-inner">
+                <header class="sheet-head">
+                    <h2 id=title_id.clone()>{move || title.get()}</h2>
+                    <button
+                        class="icon-btn"
+                        type="button"
+                        aria-label=move || close_label.get()
+                        on:click=move |_| request_close()
+                    >
+                        {icon(Icon::Close)}
+                    </button>
+                </header>
+                <div class="sheet-body">
+                    {move || {
+                        open.get()
+                            .then(|| {
+                                provide_context(guard);
+                                children()
+                            })
+                    }}
+                </div>
+                {move || {
+                    (open.get() && toasts.is_some()).then(|| view! { <ToastArea in_sheet=true /> })
+                }}
+            </div>
+        </dialog>
+    }
+}
+
+/// "Delete this?" in a sheet: the question, Cancel, and the confirm button (red by default).
+/// The confirm button runs `on_confirm` and leaves closing to it, so a failed action can keep
+/// the sheet open with `busy` back to false.
+#[component]
+pub fn ConfirmSheet(
+    open: RwSignal<bool>,
+    #[prop(into)] title: Signal<String>,
+    /// The question or the consequence, one paragraph.
+    #[prop(into)]
+    text: Signal<String>,
+    on_confirm: Callback<()>,
+    #[prop(into, default = "Confirm".into())] confirm_label: Signal<String>,
+    #[prop(into, default = "Cancel".into())] cancel_label: Signal<String>,
+    /// The confirm button is the danger one (a delete); `false` makes it the primary one.
+    #[prop(default = true)]
+    danger: bool,
+    /// While true the confirm button is disabled (the action runs).
+    #[prop(optional, into)]
+    busy: Signal<bool>,
+    #[prop(optional)] back_closes: bool,
+    #[prop(into, default = "Close".into())] close_label: Signal<String>,
+) -> impl IntoView {
+    let confirm_class = if danger { "btn danger" } else { "btn primary" };
+    view! {
+        <Sheet open title back_closes close_label>
+            <p>{move || text.get()}</p>
+            <div class="btn-row">
+                <button class="btn" type="button" on:click=move |_| open.set(false)>
+                    {move || cancel_label.get()}
+                </button>
+                <button
+                    class=confirm_class
+                    type="button"
+                    disabled=move || busy.get()
+                    on:click=move |_| on_confirm.run(())
+                >
+                    {move || confirm_label.get()}
+                </button>
+            </div>
+        </Sheet>
+    }
+}

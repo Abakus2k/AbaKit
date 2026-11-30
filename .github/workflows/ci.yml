@@ -1,7 +1,9 @@
 name: CI
 
-# Formatting, lints and tests of the crate on every push to main and every pull request. The
-# apps pin a tag, so this is what stands behind a tag: cut one only on a green run.
+# Formatting, lints and tests of both crates on every push to main and every pull request:
+# aba-kit (jobs check and windows) and aba-ui (job ui: the wasm32 build the apps make, and its
+# markup tests on the host). The apps pin a tag, so this is what stands behind a tag: cut one only
+# on a green run.
 #
 # The repo is public, so its hosted minutes are free; the guards stay anyway (AbaRoot TECHSTACK.md
 # 2h): paths-ignore for files that cannot change what the checks see, one run per branch (a newer
@@ -63,14 +65,54 @@ jobs:
           restore-keys: |
             cargo-${{ runner.os }}-${{ env.RUST_VERSION }}-
 
+      # Both crates (`cargo fmt` alone would format the root package only).
       - name: Format
-        run: cargo fmt --check
+        run: cargo fmt --all --check
 
       - name: Clippy
         run: cargo clippy --all-targets --locked -- -D warnings
 
       - name: Test
         run: cargo test --locked
+
+  # aba-ui: the apps build it for wasm32 (without Leptos' ssr feature), so that build and its
+  # clippy run here; its tests render the widgets to HTML on the host (with ssr, switched on by
+  # the test build only) and compare the shell with aba-kit's maud shell. Its own cache: the
+  # wasm32 target and Leptos are not in the check job's.
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update -c clippy -t wasm32-unknown-unknown
+          rustup default "$RUST_VERSION"
+          rustc --version
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: cargo-ui-${{ runner.os }}-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            cargo-ui-${{ runner.os }}-${{ env.RUST_VERSION }}-
+
+      - name: Build for wasm32
+        run: cargo build -p aba-ui --target wasm32-unknown-unknown --locked
+
+      - name: Clippy for wasm32
+        run: cargo clippy -p aba-ui --target wasm32-unknown-unknown --locked -- -D warnings
+
+      - name: Clippy on the host (tests included)
+        run: cargo clippy -p aba-ui --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test -p aba-ui --locked
 
   # One test exists only on Windows (sqlite: restore_over_damaged puts back what it set aside,
   # because Windows refuses to move a file another handle holds open), and AbaDay's PC instance

@@ -1,0 +1,43 @@
+[package]
+name = "aba-ui"
+description = "Shared Leptos widgets of the Aba apps: toasts, sheets, icons, form fields, switches and the page shell, styled by aba-kit's aba-theme.css"
+version = "0.3.0"
+repository = "https://github.com/Abakus2k/AbaKit"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Client side only: everything here builds for wasm32-unknown-unknown and needs nothing of
+# aba-kit's server crates. The app picks Leptos' mode (`csr`) in its own Cargo.toml; the versions
+# are the ones the apps lock (Leptos 0.8.23, wasm-bindgen 0.2.130, web-sys 0.3.107).
+[dependencies]
+js-sys = "0.3.107"
+leptos = "0.8.23"
+wasm-bindgen = "0.2.130"
+web-sys = { version = "0.3.107", features = [
+    "Document",
+    "Element",
+    "Event",
+    "EventTarget",
+    "History",
+    "HtmlDialogElement",
+    "HtmlElement",
+    "HtmlInputElement",
+    "KeyboardEvent",
+    "PointerEvent",
+    "PopStateEvent",
+    "Storage",
+    "Window",
+] }
+
+# The markup tests render the widgets to HTML on the host (Leptos renders HTML only with its
+# `ssr` feature, which a test build switches on here and an app never sees) and compare the shell
+# with aba-kit's maud Shell. aba-kit does not build for wasm32, so they are host-only.
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+aba-kit = { path = "../.." }
+leptos = { version = "0.8.23", features = ["ssr"] }
+maud = "0.27.0"
+
+[lints.rust]
+# On Windows, link.exe prints "creating library" lines in some locales; they are not problems.
+linker_messages = "allow"

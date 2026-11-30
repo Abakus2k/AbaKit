@@ -1,10 +1,15 @@
+# The repo root is the workspace root and the aba-kit package (a git dependency finds either crate
+# by its name). aba-ui is a member of its own: it builds for wasm32, aba-kit (axum, tokio,
+# rusqlite) does not. Commands in this folder act on aba-kit alone unless they name `-p aba-ui`
+# or `--workspace`.
 [workspace]
 resolver = "3"
+members = ["crates/aba-ui"]
 
 [package]
 name = "aba-kit"
 description = "Shared pieces of small Rust web apps behind a sign-on proxy: identity, security headers, CSRF guard, health, theme, tracing, SQLite"
-version = "0.2.0"
+version = "0.3.0"
 repository = "https://github.com/Abakus2k/AbaKit"
 edition = "2024"
 license = "MIT OR Apache-2.0"
