@@ -616,7 +616,7 @@ fn a_field_labels_its_control_and_names_its_lines() {
         norm(&format!(
             concat!(
                 r#"<div class="field-group"><label class="field" for="{id}">Name<span class="req" aria-hidden="true"> *</span></label>"#,
-                r#"<input id="{id}" class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-invalid="true" aria-describedby="{id}-help {id}-error">"#,
+                r#"<input id="{id}" class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-required="true" aria-invalid="true" aria-describedby="{id}-help {id}-error">"#,
                 r#"<p id="{id}-help" class="hint">As it shows on the list.</p><p id="{id}-error" class="field-error">Too long.</p></div>"#
             ),
             id = id

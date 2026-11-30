@@ -105,6 +105,10 @@ fn autocorrect_off_area(node: NodeRef<leptos::html::Textarea>) {
 /// The frame of a field: the label (with a red star when required), the control (children),
 /// a help line and an error line. The control carries `id`; the fields below build it for
 /// their own control, an app uses it around a control of its own.
+///
+/// `required` shows the star and gives the fields' controls `aria-required="true"`, never the
+/// native `required` attribute: the app checks the value and shows the problem in `error`, so a
+/// form never gets the browser's own validation bubble or its invalid glow.
 #[component]
 pub fn Field(
     #[prop(into)] label: Signal<String>,
@@ -163,7 +167,7 @@ pub fn TextField(
                 autocomplete=plain.then_some("off")
                 autocapitalize=plain.then_some("none")
                 spellcheck=plain.then_some("false")
-                required=required
+                aria-required=required.then_some("true")
                 aria-invalid=move || error.get().map(|_| "true")
                 aria-describedby=described
                 placeholder=move || placeholder.get()
@@ -215,7 +219,7 @@ pub fn NumberField(
                 type="text"
                 inputmode=if decimal { "decimal" } else { "numeric" }
                 autocomplete="off"
-                required=required
+                aria-required=required.then_some("true")
                 aria-invalid=move || error.get().map(|_| "true")
                 aria-describedby=described
                 placeholder=move || placeholder.get()
@@ -270,7 +274,7 @@ pub fn TextArea(
                 autocomplete=plain.then_some("off")
                 autocapitalize=plain.then_some("none")
                 spellcheck=plain.then_some("false")
-                required=required
+                aria-required=required.then_some("true")
                 aria-invalid=move || error.get().map(|_| "true")
                 aria-describedby=described
                 placeholder=move || placeholder.get()
@@ -316,8 +320,10 @@ where
     let id = uid("f");
     let control_id = id.clone();
     let described = move || described_by(&control_id, help.get().is_some(), error.get().is_some());
+    // Tracks the value as well: a value the app sets later that is not among the options is
+    // listed then too (the list is keyed, so a re-run keeps the other options' nodes).
     let listed = move || {
-        let current = value.get_untracked();
+        let current = value.get();
         select_options(options.get(), current.as_ref())
     };
     view! {
@@ -325,7 +331,7 @@ where
             <select
                 id=id.clone()
                 class="input"
-                required=required
+                aria-required=required.then_some("true")
                 aria-invalid=move || error.get().map(|_| "true")
                 aria-describedby=described
                 on:change=move |ev| {
