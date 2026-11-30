@@ -1,0 +1,95 @@
+# AbaKit's fragment of the infrastructure map (written 2026-11-30).
+#
+# What this repo owns: the two Rust crates (aba-kit, the server side, at the repo root; aba-ui,
+# the Leptos widgets, in crates/aba-ui), its public GitHub repository with the release tags the
+# apps pin, and the CI workflow that stands behind every tag. Nothing of it runs live: it is a
+# library that the apps compile in. pc2024 and GitHub are AbaRoot's ids; the apps' build and
+# deploy nodes belong to the apps' own fragments and are referred to here by id only. Which tag
+# an app pins is decided in that app's Cargo.toml, so the link labels name the file, not the tag.
+# An app whose fragment is not public declares its own link to store:abakit-repo.
+#
+# Sources (read, not remembered): Cargo.toml, CHANGELOG.md, README.md, .github/workflows/ci.yml,
+# git tag and git remote of this checkout, and the aba-kit lines of the apps' Cargo.toml files
+# (2026-11-30).
+# Schema: D:\Workspaces\Git\AbaGIT\docs\infra.md
+# Check:  C:\Users\mail\AppData\Local\Programs\AbaGIT\abagit.exe infra --check --repo AbaKit
+
+schema = 1
+
+# ------------------------------------------------------------------ Source and releases
+
+[[node]]
+id = "store:abakit-repo"
+name = "AbaKit working copy (crates aba-kit and aba-ui)"
+in = "host:pc2024"
+type = "git working copy, D:\\Workspaces\\Git\\AbaKit"
+group = "Source and releases"
+notes = '''
+One Cargo workspace: the package aba-kit at the root (identity, security headers and the guard against cross-site writes, health routes, the theme aba-theme.css and the maud page shell, tracing, the SQLite data layer, time) and the package aba-ui in crates/aba-ui (Leptos 0.8 widgets for the apps' wasm32 clients: toasts, sheet, icons, form fields, switches, the page shell's twin). Both carry one version and one tag.
+
+Releases are annotated tags that are never moved: v0.1.0, v0.2.0 and v0.3.0 (the first with aba-ui and the grown stylesheet); a tag is cut only on a commit whose CI run is green. An app moves to a new tag in its own Cargo.toml and runs its own tests. The repository is public under MIT OR Apache-2.0, so a CI runner or an image build fetches it as a plain git dependency without credentials.
+
+AbaDay builds on the PC with the sibling checkout mounted (see its fragment); the other apps fetch the tag from GitHub.
+'''
+doc = "README.md"
+
+[[link]]
+from = "store:abakit-repo"
+to = "ext:github"
+kind = "sync"
+label = "git push origin main and the release tags (Abakus2k/AbaKit, public)"
+what = "the repository, branch main, and the release tags (v0.1.0 to v0.3.0 in 2026-11)"
+schedule = "by hand; a tag only after a green CI run of its commit"
+retention = "git history; a tag is never moved or deleted"
+doc = "CHANGELOG.md"
+
+[[extend]]
+id = "ext:github"
+urls = ["https://github.com/Abakus2k/AbaKit"]
+notes = "From AbaKit: public repository Abakus2k/AbaKit, branch main, release tags vX.Y.Z (never moved); the crates aba-kit and aba-ui are fetched from here by the apps' builds."
+
+# ------------------------------------------------------------------ CI
+
+[[node]]
+id = "ext:abakit-ci"
+name = "GitHub Actions: AbaKit CI"
+type = "GitHub Actions workflow (ci.yml)"
+group = "CI"
+urls = ["https://github.com/Abakus2k/AbaKit/actions"]
+notes = '''
+On every push to main and every pull request (not on a tag push; documentation and .claude changes are skipped): job check (cargo fmt over both crates, clippy with warnings as errors and the aba-kit tests on Linux), job ui (aba-ui built and linted for wasm32-unknown-unknown, then its clippy and markup tests on the host) and job windows (clippy and the aba-kit tests on Windows, where one restore test runs only). Rust 1.97.1 pinned, 15 minutes per job, a newer push cancels an older run, read-only workflow permissions and no secret. A tag is cut only on a commit whose run is green. Public repository: hosted minutes are free.
+'''
+doc = ".github/workflows/ci.yml"
+
+[[link]]
+from = "store:abakit-repo"
+to = "ext:abakit-ci"
+kind = "deploy"
+label = "git push origin main runs CI (Linux, wasm32, Windows)"
+doc = ".github/workflows/ci.yml"
+
+# ------------------------------------------------------------------ The apps that pin a tag
+
+[[link]]
+from = "store:abakit-repo"
+to = "svc:abaday-build"
+kind = "deploy"
+label = "aba-kit (the tag AbaDay's Cargo.toml pins)"
+notes = "The server side only (identity, http, theme and shell, sqlite). AbaDay is a maud app: it takes no aba-ui."
+doc = "CHANGELOG.md"
+
+[[link]]
+from = "store:abakit-repo"
+to = "svc:abaworkout-server-build"
+kind = "deploy"
+label = "aba-kit (the tag AbaWorkout's server/Cargo.toml pins)"
+notes = "The server side only; the AbaWorkout client is a Svelte app and takes no aba-ui."
+doc = "CHANGELOG.md"
+
+[[link]]
+from = "store:abakit-repo"
+to = "ext:abacooking-image-build"
+kind = "deploy"
+label = "aba-kit (the tag AbaCooking's crates/server/Cargo.toml pins)"
+notes = "Fetched from GitHub by its CI and image builds. Its Leptos client is to move onto aba-ui from v0.3.0 with its theme half, after its production week (docs/aba-ui-migration.md)."
+doc = "docs/aba-ui-migration.md"
