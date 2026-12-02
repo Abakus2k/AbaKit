@@ -88,8 +88,8 @@ doc = "CHANGELOG.md"
 
 [[link]]
 from = "store:abakit-repo"
-to = "ext:abacooking-image-build"
+to = "ext:abakitchen-image-build"
 kind = "deploy"
-label = "aba-kit (the tag AbaCooking's crates/server/Cargo.toml pins)"
+label = "aba-kit (the tag AbaKitchen's crates/server/Cargo.toml pins)"
 notes = "Fetched from GitHub by its CI and image builds. Its Leptos client is to move onto aba-ui from v0.3.0 with its theme half, after its production week (docs/aba-ui-migration.md)."
 doc = "docs/aba-ui-migration.md"

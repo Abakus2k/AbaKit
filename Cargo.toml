@@ -20,7 +20,7 @@ publish = false
 [dependencies]
 anyhow = "1"
 axum = "0.8.9"
-# `time`: instants and calendar days. The version and features the apps already use (AbaCooking,
+# `time`: instants and calendar days. The version and features the apps already use (AbaKitchen,
 # AbaDay, AbaWorkout's server), so it adds nothing to their builds. Not the `time` crate: its local
 # offset is refused in a multi-threaded process on Linux.
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }

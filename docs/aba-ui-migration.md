@@ -1,7 +1,7 @@
 # Moving a Leptos app onto aba-ui
 
 aba-ui (`crates/aba-ui`, from tag `v0.3.0`) was taken out of the hand-built widgets of two Leptos
-apps, AbaCooking (to be renamed AbaKitchen) and a second, private app, and unified into one API. This page says,
+apps, AbaKitchen (AbaCooking until 2026-11-30) and a second, private app, and unified into one API. This page says,
 per app, which of its items maps to which aba-ui item, what the app changes, and what stays in the
 app and why. The props and classes of every widget are in the [README](../README.md#aba-ui-the-leptos-widgets).
 
@@ -32,14 +32,14 @@ app and why. The props and classes of every widget are in the [README](../README
    rules) can go; aba-ui tests them. Keep the app's own tests and run its check list (the
    layout measurement, a look at both themes, the phone's back gesture in a sheet).
 
-## AbaCooking (AbaKitchen)
+## AbaKitchen (AbaCooking until 2026-11-30)
 
 From `crates/web/src/ui.rs`, `crates/web/src/lib.rs` and `crates/web/style/main.css`. The kit took
 this app's drawings and looks where the two apps differed for the icons, the toasts and the sheet,
 so most of it switches without a visible change. Planned after its production week, together with
-its theme half (AbaCooking T127).
+its theme half (AbaKitchen T127).
 
-| AbaCooking | aba-ui | What the app changes |
+| AbaKitchen | aba-ui | What the app changes |
 |---|---|---|
 | `Notices`, `Notice`, `NoticeAction`, `use_notices` | `Toasts`, `Toast`, `ToastAction`, `use_toasts` | Provide `Toasts::new().with_config(ToastConfig { info_ms: 3500, error_ms: 8000, max_shown: 3 }).with_dismiss_label("Meldung schließen")` to keep its times and its stack of three. |
 | `notices.info(text)` | `toasts.info(text)` | Nothing else. |
@@ -61,7 +61,7 @@ its theme half (AbaCooking T127).
 
 **Its icons.** Every drawing is identical; only the names change.
 
-| AbaCooking | aba-ui | AbaCooking | aba-ui |
+| AbaKitchen | aba-ui | AbaKitchen | aba-ui |
 |---|---|---|---|
 | `Week` | `Calendar` | `Trash` | `Trash` |
 | `Shop` | `Cart` | `Plus` | `Plus` |
@@ -85,7 +85,7 @@ block) and the copied building blocks (about 300 lines, AbaRoot's survey of 2026
 `.stepper*`, `.check-line`, `.field-error`, `.input[aria-invalid="true"]`. Its own tokens
 (`--bar`, `--hs-*`, `--lvl-*`, `--heart` and the like), the `.seg` rating bar and its screens stay.
 
-**Stays in AbaCooking, and why.**
+**Stays in AbaKitchen, and why.**
 
 | Item | Why it stays |
 |---|---|
