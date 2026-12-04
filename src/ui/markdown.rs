@@ -29,7 +29,8 @@ pub fn markdown(source: &str) -> Markup {
 
 /// Markdown in a block (`div.md`), with the options of 0.5.0: heading ids, links to another site
 /// in a new tab, task lists and the app's own pass over the text outside code. `lang` is the
-/// page's language (the words a screen reader hears after a link that opens a new tab).
+/// page's language (the words a screen reader hears after a link that opens a new tab and before
+/// a task item).
 ///
 /// ```
 /// use aba_kit::Lang;
@@ -43,7 +44,10 @@ pub fn markdown(source: &str) -> Markup {
 ///     .render()
 ///     .into_string();
 /// assert!(page.contains("<h2 id=\"steps\">Steps</h2>"));
-/// assert!(page.contains("<input class=\"md-task\" type=\"checkbox\" disabled checked>"));
+/// assert!(page.contains(
+///     "<input class=\"md-task\" type=\"checkbox\" disabled checked aria-hidden=\"true\">\
+///      <span class=\"sr-only\">Done: </span>Flour"
+/// ));
 /// assert!(page.contains("target=\"_blank\" rel=\"noopener noreferrer\""));
 /// assert!(page.contains("<span class=\"sr-only\"> (opens in a new tab)</span>"));
 /// ```

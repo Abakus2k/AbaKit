@@ -1012,7 +1012,7 @@ fn data_table() {
 // ---- every palette ---------------------------------------------------------------------------
 
 /// The pages of the area, as the gallery lists them.
-const PAGES: [&str; 11] = [
+const PAGES: [&str; 17] = [
     "/widgets/buttons",
     "/widgets/progress",
     "/widgets/chips",
@@ -1024,6 +1024,14 @@ const PAGES: [&str; 11] = [
     "/widgets/rating",
     "/widgets/badge",
     "/widgets/table",
+    // 0.5.0: the chosen card of the radio row, the progress tones, the current and quiet rows,
+    // the flash notice, the chips' option states, the stacked table.
+    "/widgets/choice-rating-radio",
+    "/widgets/choice-progress",
+    "/widgets/rows-more",
+    "/widgets/notice-more",
+    "/widgets/choice-chips",
+    "/widgets/table-more",
 ];
 
 /// Every page in every palette, light and dark: clean and not wider than the screen. The
@@ -1046,7 +1054,13 @@ fn every_page_in_every_palette_and_scheme() {
                 s.assert_no_overflow();
                 if matches!(
                     page,
-                    "/widgets/chips" | "/widgets/empty-notice" | "/widgets/table"
+                    "/widgets/chips"
+                        | "/widgets/empty-notice"
+                        | "/widgets/table"
+                        | "/widgets/choice-rating-radio"
+                        | "/widgets/choice-progress"
+                        | "/widgets/rows-more"
+                        | "/widgets/notice-more"
                 ) {
                     let name = page.trim_start_matches("/widgets/");
                     s.screenshot(&format!("{name}-{}", view.slug()));

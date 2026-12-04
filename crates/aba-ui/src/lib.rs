@@ -55,12 +55,9 @@ pub mod flows;
 pub mod theme;
 
 // What each worker puts at the crate root: one file each (src/api/), so no two edit one list.
+// blocks and choice are the 0.5.0 wave's.
 mod api;
-// New in the 0.5.0 wave and empty until their workers add a name (the integrator then drops the
-// two allows).
-#[allow(unused_imports)]
 pub use api::blocks::*;
-#[allow(unused_imports)]
 pub use api::choice::*;
 pub use api::existing::*;
 pub use api::flows::*;

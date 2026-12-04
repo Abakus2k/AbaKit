@@ -6,8 +6,10 @@ crates are named:
 - `aba-kit` (the repo root, `aba_kit` in code): the server side, everything below up to
   [aba-ui](#aba-ui-the-leptos-widgets-and-flows), including the maud twins of the widgets
   ([ui](#ui-the-maud-twins)).
-- `aba-core` (`crates/aba-core`): what both sides share, with no dependencies: the language and
-  the built-in German and English texts, the icon drawings, the palettes, the token table.
+- `aba-core` (`crates/aba-core`): what both sides share: the language and the built-in German
+  and English texts, the icon drawings, the palettes, the token table, and the one Markdown
+  renderer. It has no dependencies without features; its feature `markdown` adds pulldown-cmark
+  (pure Rust), which aba-kit and aba-ui turn on.
 - `aba-ui` (`crates/aba-ui`, `aba_ui` in code): the Leptos widgets and flows of the client side,
   styled by aba-kit's `aba-theme.css`. It builds for wasm32 and needs nothing of aba-kit's server
   crates. See [aba-ui](#aba-ui-the-leptos-widgets-and-flows).
@@ -946,7 +948,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `RemovableChips<T>` | `items`, `on_remove`, (`remove_label` built-in, `label`, `empty_focus`) | `.chip.removable`, `.chip-remove` |
 | `Disclosure` | `title`, children, (`open`, `count`, `on_toggle`, `heading` (2 to 6: the title as a heading in the summary), `id`, `bind: Bind<bool>` (the open state the app holds; the person's toggle writes back)) | `details.disclosure`, `.disclosure-body` |
 | `EmptyState` | `title`, (`text`, `icon`, children: the action) | `.empty`, `.empty-title`, `.empty-text` |
-| `Notice` | (`kind: NoticeKind` Info, Ok, Warn, Error; `title`, `text`, `announce`, `icon`, children, `actions`, `flash`: fades and folds away after 3 s, CSS only, stays under reduced motion) | `.notice` (+ kind, `.flash`), `.notice-body`, `.notice-title`, `.notice-actions` |
+| `Notice` | (`kind: NoticeKind` Info, Ok, Warn, Error; `title`, `text`, `announce`, `icon`, children, `actions`, `flash`: fades and folds away after 3 s, CSS only, stays under reduced motion; a kept flash starts over when its `text` or `title` changes) | `.notice` (+ kind, `.flash`), `.notice-body`, `.notice-title`, `.notice-actions` |
 | `CardHead` | `title`, (`level` 2 or 3, `id`, children: the aside) | `.card-head` |
 | `RowList`, `Row` | `RowList` (`label`), children; `Row` `title`, (`meta`, `value`, `href`, children: an action, `actions` (buttons or forms after the value), `below` (a fold the row wide), `current` (`aria-current="step"`, an edge and a bold title), `quiet` (muted)) | `.rows`, `.row` (`.quiet`), `.row-main`, `.row-title`, `.row-meta`, `.row-value`, `.row-actions`, `.row-below` |
 | `Tiles`, `Tile` | `Tiles` (`label`), children; `Tile` `name`, (`about`, `href`, `planned`) | `.tiles`, `.tile`, `.tile-name`, `.tile-about` |
@@ -982,7 +984,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `KeyboardShortcuts` | `shortcuts: Vec<Shortcut>` (`Shortcut::key(key, label, action)`, `::digits(from, to, label, action)`, `::go(label, action)`), (`help`, `enabled`) | page shortcuts, never in a field, with Ctrl, Alt or Meta, under a dialog or on a repeat; `enabled` is the app's setting that switches one-key shortcuts off (WCAG 2.1.4) |
 | `KeyHint` | `keys: Vec<(Keys, Signal<String>)>`, (`lead`) | the one-line hint, hidden on touch screens |
 | `ImagePicker` | `bind: Bind<Option<String>>` (a `data:` URL), (`max_bytes` 10 MB, `on_file`, `alt`, labels, `disabled`, `capture: Option<CameraSide>` (a second button, "Take a photo", that opens the camera), `capture_label` built-in, `busy`, `preview` true: false hands the file to `on_file` without reading it, for an app that uploads and shows the server's copy) | choose, preview, choose another, remove; refuses a file too large or not a picture |
-| `Markdown` | `text`, (`lang`, `heading_ids` (GitHub's ids, made unique), `external_links` (a new tab, `rel="noopener noreferrer"`, and a screen-reader hint), `task_lists`, `text_hook: Callback<String, Option<String>>`) | pulldown-cmark through `aba_core::markdown`, the one renderer of both twins; raw HTML as text, only safe links and pictures. The hook gets each run of text outside code, alt text and raw HTML, unescaped, and returns HTML it escaped itself (or `None` to keep the text); everything new is off by default, so the HTML of 0.4 stays byte for byte |
+| `Markdown` | `text`, (`lang`, `heading_ids` (GitHub's ids, made unique, never the shell's `main`), `external_links` (a new tab, `rel="noopener noreferrer"`, and a screen-reader hint), `task_lists` (a drawn checkbox, its state a word for a screen reader), `text_hook: Callback<String, Option<String>>`) | pulldown-cmark through `aba_core::markdown`, the one renderer of both twins; raw HTML as text, only safe links and pictures. The hook gets each run of text outside code, alt text and raw HTML, unescaped, and returns HTML it escaped itself (or `None` to keep the text); everything new is off by default, so the HTML of 0.4 stays byte for byte |
 | `debounced(signal, ms)`, `Debounce` | | a signal that follows after a quiet time; tickets for the newest answer |
 
 ### The theme in a Leptos app

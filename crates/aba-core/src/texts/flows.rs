@@ -63,6 +63,11 @@ crate::strings! {
         /// Put in by the 0.5.0 foundation for the blocks worker (Markdown; this file belongs to
         /// the flows worker): what a screen reader hears after a link that opens a new tab.
         opens_in_new_tab: "(opens in a new tab)", "(öffnet in einem neuen Tab)";
+        /// What a screen reader hears before a done item of a Markdown task list (its checkbox
+        /// is hidden from it: a disabled checkbox without a name is an unlabelled control).
+        task_done: "Done:", "Erledigt:";
+        /// The same before an open item.
+        task_open: "Open:", "Offen:";
     }
 }
 

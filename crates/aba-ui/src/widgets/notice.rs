@@ -83,7 +83,9 @@ pub fn Notice(
     /// seconds it fades and folds its height away (CSS only, class `flash`), so what follows moves
     /// up into its place; it waits while the pointer is over it or the focus in it, and under
     /// reduced motion it stays. It stays in the accessibility tree (read in page order). Give it
-    /// no actions: they would go with it.
+    /// no actions: they would go with it. A flash that stays mounted shows again, from the
+    /// start, whenever its `text` or `title` changes (a second "Saved (2)."), so the app may
+    /// keep one and change its words, or mount a new one per event.
     #[prop(optional)]
     flash: bool,
     /// Another icon than the kind's.
@@ -98,8 +100,22 @@ pub fn Notice(
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     let own = notice_class(kind, flash);
+    let root = NodeRef::<leptos::html::Div>::new();
+    if flash {
+        // The fold animation runs once per element and keeps its folded end: when the words
+        // change, start it over, so the new words show and fold away in their turn.
+        Effect::new(move |seen: Option<()>| {
+            title.track();
+            text.track();
+            if seen.is_some()
+                && let Some(element) = root.get_untracked()
+            {
+                restart_flash(&element);
+            }
+        });
+    }
     view! {
-        <div class=class_attr(own, class) role=announce.then(|| kind.role())>
+        <div node_ref=root class=class_attr(own, class) role=announce.then(|| kind.role())>
             {draw(icon.unwrap_or(kind.icon()))}
             <div class="notice-body">
                 {move || title.get().map(|line| view! { <p class="notice-title">{line}</p> })}
@@ -109,6 +125,15 @@ pub fn Notice(
             {actions.map(|actions| view! { <div class="notice-actions">{actions.run()}</div> })}
         </div>
     }
+}
+
+/// Starts a flash's fade and fold over: the class `flash` off, a style flush (reading the
+/// height), and on again, so the browser sees a new animation.
+fn restart_flash(element: &web_sys::HtmlElement) {
+    let classes = element.class_list();
+    let _ = classes.remove_1("flash");
+    let _ = element.offset_height();
+    let _ = classes.add_1("flash");
 }
 
 /// The classes of a notice's root: `notice <kind>`, and `flash` for a flash.

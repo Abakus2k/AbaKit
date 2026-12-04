@@ -649,9 +649,16 @@ img.avatar.whole {
     white-space: nowrap;
   }
 
-  /* An empty cell (a total row's last column) shows no label of its own. */
+  /* An empty cell (a total row's last column) shows no label of its own. It is hidden as
+     .sr-only hides, not with display: none, so it stays a cell of its row to a screen reader and
+     every later cell keeps its column header. */
   .table-wrap.stacked .table td:empty {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
   }
 
   .table-wrap.stacked .table tbody tr,

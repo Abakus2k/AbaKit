@@ -355,7 +355,24 @@ fn part_columns() -> Vec<Column<Part>> {
     ]
 }
 
+/// Columns with the note in the middle, so an empty note is an empty cell between two full ones.
+fn gap_columns() -> Vec<Column<Part>> {
+    vec![
+        Column::text("Ingredient", |p: &Part| p.name.to_string()),
+        Column::text("Note", |p: &Part| p.note.to_string()),
+        Column::text("Per day", |p: &Part| format!("{} g", p.per_day)).numeric(),
+    ]
+}
+
 fn table_more() -> AnyView {
+    let salt = Part {
+        name: "Salt",
+        per_day: 1.0,
+        per_batch: 7.0,
+        cost: 0.01,
+        note: "",
+        extra: false,
+    };
     let total = Part {
         name: "Total",
         per_day: 115.0,
@@ -417,6 +434,17 @@ fn table_more() -> AnyView {
             },
         )}
         {state(
+            "table-stacked-gap",
+            view! {
+                <DataTable
+                    caption="A row with an empty note"
+                    columns=gap_columns()
+                    rows=vec![salt, parts()[2].clone()]
+                    stacked=true
+                />
+            },
+        )}
+        {state(
             "table-wide-not-stacked",
             view! {
                 <DataTable
@@ -446,7 +474,24 @@ fn table_more() -> AnyView {
 
 fn notice_more() -> AnyView {
     let saves = RwSignal::new(0_u32);
+    let rounds = RwSignal::new(1_u32);
     view! {
+        {state(
+            "notice-flash-kept",
+            view! {
+                <Button
+                    label="Save again"
+                    id="flash-again"
+                    on_click=Callback::new(move |()| rounds.update(|n| *n += 1))
+                />
+                <Notice
+                    kind=NoticeKind::Ok
+                    text=Signal::derive(move || format!("Saved ({}).", rounds.get()))
+                    announce=true
+                    flash=true
+                />
+            },
+        )}
         {state(
             "notice-flash",
             view! { <Notice kind=NoticeKind::Ok text="Saved." announce=true flash=true /> },

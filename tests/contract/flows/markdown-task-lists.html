@@ -1,7 +1,7 @@
-<!-- flows/markdown-task-lists: Markdown with task_lists of "- [x] Flour\n- [ ] Sugar": a disabled checkbox per item. The maud twin matches it (0.5.0). -->
+<!-- flows/markdown-task-lists: Markdown with task_lists of "- [x] Flour\n- [ ] Sugar", English: a disabled checkbox per item, hidden from a screen reader, which hears the state as a word instead (span.sr-only, flows.task_done or task_open). The maud twin matches it (0.5.0). -->
 <div class="md">
   <ul>
-    <li><input class="md-task" type="checkbox" disabled checked>Flour</li>
-    <li><input class="md-task" type="checkbox" disabled>Sugar</li>
+    <li><input class="md-task" type="checkbox" disabled checked aria-hidden="true"><span class="sr-only">Done: </span>Flour</li>
+    <li><input class="md-task" type="checkbox" disabled aria-hidden="true"><span class="sr-only">Open: </span>Sugar</li>
   </ul>
 </div>

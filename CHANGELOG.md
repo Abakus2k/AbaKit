@@ -31,8 +31,8 @@ tests.
   needs `.as_ref()`, and `button_form` can no longer be named as a `fn` pointer with `Button` in
   its type. No app does either (checked read-only 2026-12-04).
 - `aba_core::texts::Widgets` and `Flows` gain fields (`widgets.rating_clear_hint`,
-  `flows.opens_in_new_tab`, `flows.take_photo`): an app that builds these structs itself (none
-  does; they come from `texts(lang)`) adds them.
+  `flows.opens_in_new_tab`, `flows.take_photo`, `flows.task_done`, `flows.task_open`): an app
+  that builds these structs itself (none does; they come from `texts(lang)`) adds them.
 
 ### aba-kit features
 
@@ -135,9 +135,13 @@ tests.
   to 0; the stars are then described by a hint (`clear_hint`, built in: the new text
   `widgets.rating_clear_hint`). Leptos only. Fixture `widgets/star-rating-clearable`.
 - `RadioGroup` takes `row` (maud `RadioGroup::row()`): the row form, up to six short choices side
-  by side with equal widths on one line that never wraps (six fit at 320 px), each at least 44 px
-  high, its hint under its title, the legend shown (`fieldset.radio-group.inline`). For a scale of
-  1 to 5 with "low" and "high", or Yes / No. Fixture `widgets/radio-group-row`.
+  by side with equal widths on one line that never wraps, each at least 44 px high, its hint
+  under its title, the legend shown (`fieldset.radio-group.inline`). For a scale of 1 to 5 with
+  "low" and "high", or Yes / No. Six fit whole at 320 px even inside a card when each title is at
+  most two digits and each hint at most about seven letters ("niedrig"; fewer choices leave room
+  for longer ones; a longer word still breaks rather than overlap its neighbour). The chosen card
+  is filled with the primary colour (its text on-primary), as a chosen chip is. Fixture
+  `widgets/radio-group-row`.
 - `ProgressBar` and `Meter` take `hide_label` (the label in `.sr-only`: a cell whose column header
   names it; the bar keeps its name), `decorative` (`aria-hidden` on the whole row and no
   `aria-labelledby` on the bar: inside a link whose text already says the numbers) and `announce`
@@ -175,7 +179,9 @@ tests.
 - `Notice` takes `flash` (`bool`, maud `Notice::flash()`): the sign of what just happened, in its
   place; after 3 s it fades and folds its height away (CSS only), waits while hovered, shows in
   full while the focus is in it, stays in the accessibility tree (height 0, never hidden) and
-  under reduced motion stays as it is. Fixture `widgets/notice-flash`.
+  under reduced motion stays as it is. A Leptos flash that stays mounted starts over (shows again,
+  then folds) whenever its `text` or `title` changes, so an app may keep one notice for a second
+  "Saved" or mount a new one per event. Fixture `widgets/notice-flash`.
 - `NoticeKind::Info` draws `Icon::Info` (an i in a circle) in both twins, no longer the speech
   bubble (`MessageCircle`). Fixture `widgets/notice-info`.
 - `Avatar` takes `colour` (the app's own colour behind the initials or the picture, set through
@@ -199,13 +205,17 @@ tests.
   `to_html` gives the same bytes as in 0.4 (a test compares it with the renderer of 0.4).
   - Heading ids: lower case, a space is `-`, letters, digits, `-` and `_` stay, the rest goes;
     unique per document with `-1`, `-2`; taken from the text as written (before the hook); a
-    heading without a letter or digit gets none.
+    heading without a letter or digit gets none. A heading never takes an id of the shell
+    (`aba_core::markdown::RESERVED_IDS`, today `main`, the skip link's target): `# Main` is
+    `main-1`.
   - Outside links (`http:`, `https:` in any case, `//`): `target="_blank"
     rel="noopener noreferrer"` and, at the end of the link, `span.sr-only` with
     `texts.flows.opens_in_new_tab` in the page's language. `mailto:` and the app's own addresses
     stay as they are.
-  - Task lists: `input.md-task[type=checkbox][disabled]` (`[checked]` when done) at the start of
-    the item.
+  - Task lists: `input.md-task[type=checkbox][disabled][aria-hidden=true]` (`[checked]` when
+    done) at the start of the item, then `span.sr-only` with the state for a screen reader in the
+    page's language (`texts.flows.task_done` "Done: ", `task_open` "Open: "), so the item is no
+    unlabelled control.
   - The text hook gets each run of text joined and unescaped, and returns HTML to put in its place
     or `None`; it is not called for code blocks, inline code, a picture's alt text or raw HTML
     (which stays text, so the hook cannot turn a person's HTML into markup by mistake).
@@ -312,15 +322,18 @@ tests.
   fill Highlight stripes (a shape, not only a colour), and a thin bar 6 px, so its fill shows
   inside its border.
 - `.radio-group.inline`: the row form of the radio group (flex row, no wrap, equal widths, gap
-  6 px, 4 px under 360 px, cards at least 48 px high, the radio circle not drawn: the input
-  covers the card as on a chip). In forced colours the chosen card takes the selection colours.
+  6 px, 3 px under 360 px, cards at least 48 px high with no side padding, the hint 0.7rem and
+  0.65rem under 360 px, the radio circle not drawn: the input covers the card as on a chip; the
+  chosen card filled with `--primary`, its title and hint `--on-primary`). In forced colours the
+  chosen card takes the selection colours.
 - 55-blocks.css: `.row-actions`, `.row-below`, `.row[aria-current]` (3 px `--primary` edge,
   `Highlight` in forced colours), `.row.quiet`; the heading inside a disclosure's summary;
   `.notice.flash` and its `aba-notice-fold` animation (none under reduced motion);
   `.avatar.xlarge`, `.avatar.fill`, `img.avatar.whole`, `.avatar.crop`, `.avatar-picture`;
   `.img.fill`, `.img-fallback.fill`; `.table tfoot td`; `.table-wrap.stacked` below 700 px (rows as
   a grid of labelled cells; a header without sort buttons read, not shown; a header with them a
-  bar of only the sortable columns; an empty cell hidden).
+  bar of only the sortable columns; an empty cell hidden as `.sr-only` hides, so it stays a cell
+  and every later cell of its row keeps its column header).
 - 65-markdown.css: task items (`.md-task`, no bullet), `scroll-margin-top` on a heading with an
   id.
 - 20-shell.css: `.shell.full-screen` (one screen high, `100vh` then `100dvh`, no overflow, no tab
@@ -335,6 +348,8 @@ tests.
 - `flows.take_photo`: "Take a photo" / "Foto aufnehmen".
 - `flows.opens_in_new_tab`: "(opens in a new tab)" / "(öffnet in einem neuen Tab)", the hint at
   the end of an outside link in Markdown.
+- `flows.task_done` and `flows.task_open`: "Done:" / "Erledigt:" and "Open:" / "Offen:", what a
+  screen reader hears before a Markdown task item.
 
 ### Scripts
 

@@ -285,6 +285,21 @@ fn a_table_with_a_footer_a_row_class_and_the_stacked_phone_layout() {
                 s.ax_of(&at("table-stacked", "thead th")).role,
                 "columnheader"
             );
+            // An empty cell in the middle of a body row takes no room but stays a cell, so the
+            // cell after it keeps its own column header.
+            let gap = at("table-stacked-gap", "tbody tr:first-child td:nth-child(2)");
+            assert_eq!(s.text(&gap), "", "the middle cell is empty");
+            let (_, _, gap_w, gap_h) = rect(&s, &gap);
+            assert!(gap_w <= 1.5 && gap_h <= 1.5, "{gap_w} x {gap_h}");
+            let node = s.ax_of(&gap);
+            assert!(!node.ignored, "the empty cell is still read");
+            assert_eq!(node.role, "cell");
+            let after = at("table-stacked-gap", "tbody tr:first-child td:nth-child(3)");
+            assert_eq!(s.ax_of(&after).role, "cell");
+            assert_eq!(
+                style_of(&s, &after, Some("::before"), "content"),
+                "\"Per day\""
+            );
             // The wide one does not scroll sideways: its frame is as wide as the page allows.
             let (_, _, frame_w, _) = rect(&s, &at("table-stacked-wide", ".table-wrap"));
             let scroll: f64 = s.eval(&format!(
@@ -368,6 +383,32 @@ fn a_flash_folds_away_in_its_place_and_info_draws_the_info_icon() {
     assert!(
         after < before - 20.0,
         "the line moved up: {before} to {after}"
+    );
+
+    // A flash that stays mounted shows again when its words change, and folds again after.
+    let kept = at("notice-flash-kept", ".notice");
+    s.wait_until(
+        &format!(
+            "document.querySelector({}).getBoundingClientRect().height < 0.5",
+            js_string(&kept)
+        ),
+        8_000,
+    );
+    s.click("#flash-again");
+    s.wait_until(
+        &format!(
+            "(() => {{ const e = document.querySelector({}); return e.textContent.includes('Saved (2).') \
+             && e.getBoundingClientRect().height > 20 && getComputedStyle(e).opacity === '1'; }})()",
+            js_string(&kept)
+        ),
+        2_000,
+    );
+    s.wait_until(
+        &format!(
+            "document.querySelector({}).getBoundingClientRect().height < 0.5",
+            js_string(&kept)
+        ),
+        8_000,
     );
     s.assert_clean();
 
@@ -529,14 +570,29 @@ fn markdown_with_heading_ids_outside_links_task_lists_and_a_text_hook() {
     assert_eq!(s.count(&format!("{all} a[target]")), 2);
     assert_eq!(s.attr(&format!("{all} a[href^='mailto']"), "target"), None);
 
-    // Task lists: disabled checkboxes, read as checked or not, no bullet.
+    // Task lists: disabled checkboxes, drawn only (no unlabelled control in the accessibility
+    // tree); the state is a word a screen reader hears, no bullet.
     assert_eq!(s.count(&format!("{all} .md-task")), 3);
     assert_eq!(s.count(&format!("{all} .md-task:checked")), 1);
     assert_eq!(s.count(&format!("{all} .md-task:not(:disabled)")), 0);
-    let tick = s.ax_of(&format!("{all} .md-task:checked"));
+    for tick in [".md-task:checked", ".md-task:not(:checked)"] {
+        let node = s.ax_of(&format!("{all} {tick}"));
+        assert!(node.ignored, "{tick} is hidden from a screen reader");
+    }
     assert_eq!(
-        (tick.role.as_str(), tick.prop("checked").as_str()),
-        ("checkbox", "true")
+        s.count(&format!("{all} li > .md-task + span.sr-only")),
+        3,
+        "each task says its state"
+    );
+    assert_eq!(
+        s.text(&format!("{all} li:has(> .md-task:checked) > span.sr-only")),
+        "Done:"
+    );
+    assert_eq!(
+        s.text(&format!(
+            "{all} li:has(> .md-task:not(:checked)) > span.sr-only"
+        )),
+        "Open:"
     );
     assert_eq!(
         style(&s, &format!("{all} li:has(> .md-task)"), "list-style-type"),
@@ -556,9 +612,16 @@ fn markdown_with_heading_ids_outside_links_task_lists_and_a_text_hook() {
     assert_eq!(s.count(&format!("{all} code sub")), 0);
     assert!(s.text(&format!("{all} pre code")).contains("m_m"));
 
-    // German: the hint after an outside link follows the app's language.
+    // German: the hint after an outside link and a task's state follow the app's language.
     s.open("/flows/markdown-options", View::phone().lang("de"));
     s.assert_ax("link", "the shop (öffnet in einem neuen Tab)");
+    assert_eq!(
+        s.text(&at(
+            "markdown-task-lists",
+            "li:has(> .md-task:checked) > span.sr-only"
+        )),
+        "Erledigt:"
+    );
     s.assert_clean();
 }
 

@@ -22,7 +22,8 @@
 //!   (`target="_blank" rel="noopener noreferrer"`) and say so to a screen reader in the page's
 //!   language (`span.sr-only` with `texts.flows.opens_in_new_tab` at the end of the link);
 //! - task lists (`- [x] done`, `- [ ] open`): a disabled checkbox `input.md-task` at the start of
-//!   the item;
+//!   the item, hidden from a screen reader (`aria-hidden`), which hears the state as a word in
+//!   the page's language instead (`span.sr-only` with `texts.flows.task_done` or `task_open`);
 //! - a text hook ([`to_html_with`]'s `text`): the app's own pass over the text outside code
 //!   (symbols, units), on whole runs of text.
 //!
@@ -100,8 +101,10 @@ impl MarkdownOptions {
     }
 
     /// Headings get GitHub's ids (`## Next time (B2)` is `next-time-b2`), unique in the document
-    /// (a second `## Steps` is `steps-1`, a third `steps-2`). A heading without a letter or a
-    /// digit gets none.
+    /// (a second `## Steps` is `steps-1`, a third `steps-2`) and never one of the shell's own
+    /// ([`RESERVED_IDS`]: `# Main` is `main-1`, as `main#main` is the skip link's target). A
+    /// heading without a letter or a digit gets none. The app's own ids on the same page (a
+    /// field's) are not known here: keep them apart from the headings' words, or leave this off.
     pub const fn heading_ids(mut self, on: bool) -> Self {
         self.heading_ids = on;
         self
@@ -116,15 +119,16 @@ impl MarkdownOptions {
         self
     }
 
-    /// `- [x] done` and `- [ ] open` are task items: a disabled checkbox (`input.md-task`) at
-    /// the start of the item.
+    /// `- [x] done` and `- [ ] open` are task items: a disabled checkbox (`input.md-task`,
+    /// `aria-hidden`) at the start of the item, then the state for a screen reader
+    /// (`span.sr-only`, "Done: " or "Open: " in [`lang`](Self::lang)).
     pub const fn task_lists(mut self, on: bool) -> Self {
         self.task_lists = on;
         self
     }
 
     /// The page's language, for the words a screen reader hears after a link that opens a new
-    /// tab (German by default, as every built-in text).
+    /// tab and before a task item (German by default, as every built-in text).
     pub const fn lang(mut self, lang: Lang) -> Self {
         self.lang = lang;
         self
@@ -144,6 +148,10 @@ pub type TextHook<'a> = &'a dyn Fn(&str) -> Option<String>;
 pub fn to_html(src: &str) -> String {
     to_html_with(src, MarkdownOptions::new(), None)
 }
+
+/// The ids of the page around the Markdown that a heading id must not repeat: the shell's
+/// `main#main` (both shells; the skip link's target). A heading "Main" gets `main-1`.
+pub const RESERVED_IDS: &[&str] = &["main"];
 
 /// What an open link or picture became.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -181,7 +189,8 @@ pub fn to_html_with(src: &str, options: MarkdownOptions, text: Option<TextHook<'
     let mut open: Vec<Open> = Vec::new();
     // The heading being read: where its start is in `events`, and its text so far.
     let mut heading: Option<(usize, String)> = None;
-    let mut ids: HashSet<String> = HashSet::new();
+    // The ids the page has already: a heading never takes one of them.
+    let mut ids: HashSet<String> = RESERVED_IDS.iter().map(|id| id.to_string()).collect();
     let mut in_code_block = 0_usize;
     let in_picture = |open: &[Open]| open.contains(&Open::Image);
 
@@ -294,9 +303,17 @@ pub fn to_html_with(src: &str, options: MarkdownOptions, text: Option<TextHook<'
                 }
             }
             Event::TaskListMarker(done) => {
-                let checked = if done { " checked" } else { "" };
+                // The checkbox is drawn only: a screen reader hears the state as a word.
+                let flows = &texts(options.lang).flows;
+                let (checked, state) = if done {
+                    (" checked", flows.task_done)
+                } else {
+                    ("", flows.task_open)
+                };
+                let state = escape_text(state);
                 events.push(Event::InlineHtml(CowStr::from(format!(
-                    "<input class=\"md-task\" type=\"checkbox\" disabled{checked}>"
+                    "<input class=\"md-task\" type=\"checkbox\" disabled{checked} \
+                     aria-hidden=\"true\"><span class=\"sr-only\">{state} </span>"
                 ))));
             }
             other => events.push(other),
@@ -538,6 +555,22 @@ mod tests {
     }
 
     #[test]
+    fn a_heading_never_takes_the_shells_main_id() {
+        let ids = MarkdownOptions::new().heading_ids(true);
+        let h = to_html_with("# Main\n\n## main\n\n## Main-1", ids, None);
+        for part in [
+            "<h1 id=\"main-1\">Main</h1>",
+            "<h2 id=\"main-2\">main</h2>",
+            "<h2 id=\"main-1-1\">Main-1</h2>",
+        ] {
+            assert!(h.contains(part), "{part} in {h}");
+        }
+        assert!(!h.contains("id=\"main\""), "{h}");
+        // Only with heading ids on: no id at all without them.
+        assert_eq!(to_html("# Main"), "<h1>Main</h1>\n");
+    }
+
+    #[test]
     fn links_to_another_site_open_in_a_new_tab_and_say_so() {
         let options = MarkdownOptions::new()
             .external_links(true)
@@ -597,18 +630,34 @@ mod tests {
         let off = to_html(src);
         assert!(!off.contains("<input"), "{off}");
         assert!(off.contains("<li>[x] Flour</li>"), "{off}");
-        let on = to_html_with(src, MarkdownOptions::new().task_lists(true), None);
+        let on = to_html_with(
+            src,
+            MarkdownOptions::new().task_lists(true).lang(Lang::English),
+            None,
+        );
+        // The checkbox is drawn only; a screen reader hears the state as a word.
         assert!(
             on.contains(
-                "<li><input class=\"md-task\" type=\"checkbox\" disabled checked>Flour</li>"
+                "<li><input class=\"md-task\" type=\"checkbox\" disabled checked \
+                 aria-hidden=\"true\"><span class=\"sr-only\">Done: </span>Flour</li>"
             ),
             "{on}"
         );
         assert!(
-            on.contains("<li><input class=\"md-task\" type=\"checkbox\" disabled>Sugar</li>"),
+            on.contains(
+                "<li><input class=\"md-task\" type=\"checkbox\" disabled aria-hidden=\"true\">\
+                 <span class=\"sr-only\">Open: </span>Sugar</li>"
+            ),
             "{on}"
         );
         assert!(on.contains("<li>plain</li>"), "{on}");
+        // German by default.
+        let de = to_html_with(src, MarkdownOptions::new().task_lists(true), None);
+        assert!(
+            de.contains("<span class=\"sr-only\">Erledigt: </span>Flour")
+                && de.contains("<span class=\"sr-only\">Offen: </span>Sugar"),
+            "{de}"
+        );
     }
 
     #[test]

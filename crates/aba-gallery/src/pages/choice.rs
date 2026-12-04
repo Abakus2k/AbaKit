@@ -201,10 +201,24 @@ fn scale() -> Vec<RadioOption<u8>> {
     ]
 }
 
+/// Six choices, the first without a value, with a German hint at each end: the row form's
+/// tightest case.
+fn six() -> Vec<RadioOption<String>> {
+    vec![
+        RadioOption::new(String::new(), "–"),
+        RadioOption::new(text("1"), "1").hint("niedrig"),
+        RadioOption::new(text("2"), "2"),
+        RadioOption::new(text("3"), "3"),
+        RadioOption::new(text("4"), "4"),
+        RadioOption::new(text("5"), "5").hint("hoch"),
+    ]
+}
+
 fn rating_radio() -> AnyView {
     let dish = RwSignal::new(2_u8);
     let mood = RwSignal::new(3_u8);
     let sleep = RwSignal::new(String::new());
+    let sleep_card = RwSignal::new(text("1"));
     let done = RwSignal::new(text("yes"));
     view! {
         {state(
@@ -233,15 +247,16 @@ fn rating_radio() -> AnyView {
                     name="sleep"
                     bind=sleep
                     row=true
-                    options=vec![
-                        RadioOption::new(String::new(), "–"),
-                        RadioOption::new(text("1"), "1").hint("niedrig"),
-                        RadioOption::new(text("2"), "2"),
-                        RadioOption::new(text("3"), "3"),
-                        RadioOption::new(text("4"), "4"),
-                        RadioOption::new(text("5"), "5").hint("hoch"),
-                    ]
+                    options=six()
                 />
+            },
+        )}
+        {state(
+            "radio-group-row-card",
+            view! {
+                <div class="card">
+                    <RadioGroup label="Sleep" name="sleep-card" bind=sleep_card row=true options=six() />
+                </div>
             },
         )}
         {state(

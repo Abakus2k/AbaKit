@@ -149,6 +149,20 @@ fn radio_row_page(ctx: &Ctx) -> Markup {
                 }
             }
         }))
+        // The tightest place: six choices inside a card, the first one chosen.
+        (state("radio-row-card", html! {
+            div class="card" {
+                (RadioGroup::new("Sleep", "sleep-card")
+                    .row()
+                    .option("", "–", None)
+                    .option("1", "1", Some("niedrig"))
+                    .option("2", "2", None)
+                    .option("3", "3", None)
+                    .option("4", "4", None)
+                    .option("5", "5", Some("hoch"))
+                    .value("1"))
+            }
+        }))
     }
 }
 

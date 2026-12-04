@@ -7,9 +7,11 @@
 //! choice is a card the whole of which is the tap target.
 //!
 //! The row form (`row`, 0.5.0; `fieldset.radio-group.inline`) puts up to six short choices side by
-//! side with equal widths, a scale of 1 to 5 with "low" and "high" as hints: the row never wraps
-//! (six fit at 320 px), each choice is at least 44 px high, its hint sits under its title and the
-//! legend shows. The radio circle is not drawn there; the chosen card is filled and ringed.
+//! side with equal widths, a scale of 1 to 5 with "low" and "high" as hints: the row never wraps,
+//! each choice is at least 44 px high, its hint sits under its title and the legend shows. Six
+//! fit whole at 320 px even inside a card with titles of at most two digits and hints of at most
+//! about seven letters ("niedrig"; fewer choices leave room for longer ones). The radio circle
+//! is not drawn there; the chosen card is filled with the primary colour, as a chosen chip is.
 
 use leptos::prelude::*;
 

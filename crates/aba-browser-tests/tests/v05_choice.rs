@@ -95,6 +95,37 @@ fn assert_one_even_row(s: &Session, selector: &str, count: usize) {
     }
 }
 
+/// The words of 16 characters or less inside the radio rows that are broken across two lines:
+/// the probe of scripts/measure-layout.ps1, over every `.radio-group.inline` on the page.
+fn broken_words_in_rows(s: &Session) -> Vec<String> {
+    s.eval(
+        "(() => { const found = []; \
+         document.querySelectorAll('.radio-group.inline').forEach(scope => { \
+           const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT); \
+           for (let node; (node = walker.nextNode());) { \
+             const re = /\\S+/g; let m; \
+             while ((m = re.exec(node.nodeValue))) { \
+               if (m[0].length > 16) continue; \
+               const range = document.createRange(); \
+               range.setStart(node, m.index); range.setEnd(node, m.index + m[0].length); \
+               const tops = new Set([...range.getClientRects()].map(q => Math.round(q.top))); \
+               if (tops.size > 1) found.push(m[0]); \
+             } \
+           } \
+         }); \
+         return found; })()",
+    )
+}
+
+/// No word inside a radio row is broken across two lines.
+fn assert_words_whole(s: &Session, at: &str) {
+    let broken = broken_words_in_rows(s);
+    assert!(
+        broken.is_empty(),
+        "words broken in a radio row at {at}: {broken:?}"
+    );
+}
+
 // ---- buttons (T46) ---------------------------------------------------------------------------
 
 #[test]
@@ -362,6 +393,9 @@ fn the_row_form_of_a_radio_group_is_one_even_row_with_its_legend() {
         assert_one_even_row(&s, &at("radio-group-row", ".radio-card"), 5);
         assert_one_even_row(&s, &at("radio-group-row-six", ".radio-card"), 6);
         assert_one_even_row(&s, &at("radio-group-row-words", ".radio-card"), 3);
+        // Six inside a card, the tightest place: still one row, and "niedrig" stays whole.
+        assert_one_even_row(&s, &at("radio-group-row-card", ".radio-card"), 6);
+        assert_words_whole(&s, &view.slug());
         // The legend shows above the row; a hint sits under its title.
         let legend = &boxes(&s, &at("radio-group-row", "legend"))[0];
         let card = &boxes(&s, &at("radio-group-row", ".radio-card"))[0];
@@ -405,19 +439,43 @@ fn the_row_form_of_a_radio_group_is_one_even_row_with_its_legend() {
         10_000,
     );
     s.assert_ax("group", "Mood");
-    // The chosen card is drawn as chosen (the fill and ring of the stacked form).
-    assert_ne!(
-        style(
-            &s,
-            &at("radio-group-row", ".radio-card:nth-of-type(4)"),
-            "background-color"
+    // The chosen card is filled with the primary colour and its text is on-primary, as a chosen
+    // chip: told apart by more than a tint (the row form draws no radio circle).
+    let (primary, on_primary): (String, String) = (
+        s.eval(
+            "(() => { const e = document.createElement('i'); e.style.color = 'var(--primary)'; \
+             document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; })()",
         ),
+        s.eval(
+            "(() => { const e = document.createElement('i'); e.style.color = 'var(--on-primary)'; \
+             document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; })()",
+        ),
+    );
+    let chosen = at("radio-group-row", ".radio-card:nth-of-type(4)");
+    assert_eq!(style(&s, &chosen, "background-color"), primary);
+    assert_eq!(style(&s, &chosen, "color"), on_primary);
+    assert_eq!(
+        style(&s, &format!("{chosen} .radio-card-title"), "color"),
+        on_primary
+    );
+    assert_ne!(
         style(
             &s,
             &at("radio-group-row", ".radio-card:nth-of-type(1)"),
             "background-color"
-        )
+        ),
+        primary
     );
+    // The chosen card's hint ("niedrig", the card of "1") is on-primary too, not the muted grey.
+    let hinted = at(
+        "radio-group-row-card",
+        ".radio-card:nth-of-type(2) .radio-card-hint",
+    );
+    assert!(s.exists(&at(
+        "radio-group-row-card",
+        ".radio-card:nth-of-type(2) input:checked"
+    )));
+    assert_eq!(style(&s, &hinted, "color"), on_primary);
     // Forced colours: the chosen card takes the selection colours.
     s.forced_colors(true);
     assert_eq!(
@@ -453,6 +511,28 @@ fn maud_radio_row_is_one_even_row_and_posts_its_choice() {
         &at("radio-row-form", "fieldset:nth-of-type(2) .radio-card"),
         6,
     );
+    // Six inside a card at 320 px, the tightest place: one row, and no word broken ("niedrig"
+    // broke as "niedri" / "g" before the row form's cards lost their side padding).
+    assert_one_even_row(&s, &at("radio-row-card", ".radio-card"), 6);
+    assert_words_whole(&s, "320 px");
+    assert_eq!(
+        style(
+            &s,
+            &at("radio-row-card", ".radio-card:nth-of-type(2)"),
+            "background-color"
+        ),
+        style(
+            &s,
+            &at("radio-row-form", "button[type='submit']"),
+            "background-color"
+        ),
+        "the chosen card is filled as a primary button is"
+    );
+    for view in [View::small_phone().lang("de").dark(), EN] {
+        s.open_page("/maud/choice-radio-row", view);
+        assert_words_whole(&s, &view.slug());
+    }
+    s.open_page("/maud/choice-radio-row", View::small_phone().lang("en"));
     s.assert_no_overflow();
 
     click_centered(

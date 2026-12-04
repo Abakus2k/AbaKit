@@ -244,7 +244,9 @@ impl RadioGroup {
     }
 
     /// The row form (0.5.0): up to six short choices side by side with equal widths, a hint
-    /// under its title, the legend above; the row never wraps.
+    /// under its title, the legend above; the row never wraps. Six fit whole at 320 px even
+    /// inside a card with titles of at most two digits and hints of at most about seven letters
+    /// ("niedrig"; fewer choices leave room for longer ones).
     ///
     /// ```
     /// use aba_kit::ui::RadioGroup;

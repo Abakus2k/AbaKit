@@ -534,6 +534,22 @@ fn the_image_picker_with_a_camera_and_busy() {
         view! { <ImagePicker bind=picture capture=CameraSide::Environment /> }.to_html()
     });
     check("flows/image-picker-capture", &html);
+    // The fixture leaves the drawings open ({{*}}): the camera button draws the camera, the
+    // choose button the picture (0.5.0 shipped once with the picture on both).
+    let drawn = |which: aba_ui::icon::Icon| {
+        aba_contract::norm(&en(move || aba_ui::icon::icon(which).to_html()))
+    };
+    let norm = aba_contract::norm(&html);
+    for (which, label) in [
+        (aba_ui::icon::Icon::Image, "Choose a picture"),
+        (aba_ui::icon::Icon::Camera, "Take a photo"),
+    ] {
+        let button = format!(
+            "<label class=\"btn file-btn\">{}<span>{label}</span>",
+            drawn(which)
+        );
+        assert!(norm.contains(&button), "{which:?} on {label}: {norm}");
+    }
     let html = en(|| {
         let picture = RwSignal::new(Some(DOT.to_string()));
         view! { <ImagePicker bind=picture busy=true /> }.to_html()
