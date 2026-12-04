@@ -33,7 +33,7 @@ pub fn pages(area: Area) -> Vec<PageDef> {
             PageDef {
                 slug: "choice-rating-radio",
                 title: "Clearable rating, radio row",
-                about: "0.5.0: a rating the chosen star takes back; short choices side by side.",
+                about: "0.5.0: a rating the chosen star takes back; short choices side by side. 0.5.2: an option read in its own words, quiet when chosen.",
                 frame: Frame::Gallery,
                 view: rating_radio,
             },
@@ -252,6 +252,8 @@ fn rating_radio() -> AnyView {
     let done = RwSignal::new(text("yes"));
     let day = RwSignal::new(6_u8);
     let week = RwSignal::new(3_u8);
+    let sleep_quiet = RwSignal::new(String::new());
+    let plan_quiet = RwSignal::new(String::new());
     view! {
         {state(
             "star-rating-clearable",
@@ -322,8 +324,62 @@ fn rating_radio() -> AnyView {
                 />
             },
         )}
+        // 0.5.2: "–" (no entry) is read as "no entry" and quiet when chosen; "3" carries the
+        // app's class. The same states as the maud page /maud/patch-radio-quiet.
+        {state(
+            "radio-group-quiet",
+            view! {
+                <RadioGroup
+                    label="Sleep"
+                    name="sleep-quiet"
+                    bind=sleep_quiet
+                    row=true
+                    options=quiet_scale()
+                    option_spoken=Callback::new(|v: String| {
+                        if v.is_empty() { text("no entry") } else { String::new() }
+                    })
+                    option_quiet=Callback::new(|v: String| v.is_empty())
+                    option_class=Callback::new(|v: String| {
+                        if v == "3" { text("marked") } else { String::new() }
+                    })
+                />
+                <p id="sleep-quiet-chosen" class="muted">
+                    {move || sleep_quiet.get()}
+                </p>
+            },
+        )}
+        {state(
+            "radio-group-quiet-stacked",
+            view! {
+                <RadioGroup
+                    label="Plan"
+                    name="plan-quiet"
+                    bind=plan_quiet
+                    options=vec![
+                        RadioOption::new(String::new(), "None yet"),
+                        RadioOption::new(text("light"), "Light").hint("Three days a week"),
+                    ]
+                    option_spoken=Callback::new(|v: String| {
+                        if v.is_empty() { text("No plan chosen yet") } else { String::new() }
+                    })
+                    option_quiet=Callback::new(|v: String| v.is_empty())
+                />
+            },
+        )}
     }
     .into_any()
+}
+
+/// "–" (no entry) and 1 to 5 with its ends as hints (0.5.2's quiet option).
+fn quiet_scale() -> Vec<RadioOption<String>> {
+    vec![
+        RadioOption::new(String::new(), "–"),
+        RadioOption::new(text("1"), "1").hint("low"),
+        RadioOption::new(text("2"), "2"),
+        RadioOption::new(text("3"), "3"),
+        RadioOption::new(text("4"), "4"),
+        RadioOption::new(text("5"), "5").hint("high"),
+    ]
 }
 
 // ---- progress and meter ----------------------------------------------------------------------

@@ -161,20 +161,30 @@
    place; CSS only, so a page without a script does it too. It stays in the accessibility tree
    (height 0, never hidden), read in page order. It waits while the pointer is over it, and the
    focus in it shows it in full again (the fold starts anew when the focus leaves). Under reduced
-   motion nothing fades or moves: it stays. */
+   motion nothing fades or moves: it stays.
+
+   The fold goes from the notice's own height (height: auto, interpolated through
+   interpolate-size), so what follows moves up all the way through the fold (0.5.2). Before, it
+   folded max-height from 20rem: a notice of 50 to 70 px kept its full height until about 89 % of
+   the fold and then jumped away in about 40 ms, after some 0.3 s of empty space. A browser
+   without interpolate-size switches the height at once part-way through the fold; max-height
+   still folds there as before. */
 
 @keyframes aba-notice-fold {
   0% {
+    height: auto;
     max-height: 20rem;
     opacity: 1;
   }
 
   40% {
+    height: auto;
     max-height: 20rem;
     opacity: 0;
   }
 
   100% {
+    height: 0;
     max-height: 0;
     margin-block: 0;
     padding-block: 0;
@@ -185,6 +195,7 @@
 
 .notice.flash {
   overflow: hidden;
+  interpolate-size: allow-keywords;
   animation: aba-notice-fold 0.6s ease-in 3s forwards;
 }
 

@@ -5,6 +5,101 @@ Each release is a tag (`vX.Y.Z`) that is never moved. An app moves to a new one 
 client), then its own tests. From 0.3.0 the repo holds two crates with one version and one tag:
 aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
+## 0.5.2 (2026-12-04)
+
+Fixes from the four app moves onto 0.5.1 (AbaDay, AbaWorkout's web app, AbaGems and AbaGamble's
+stonks view), and the radio option's own words and quiet state (T59). Compatible: nothing an app
+on 0.5.1 uses changed its name, type or markup, so an app moves with the tag line and
+`cargo update -p aba-kit -p aba-ui -p aba-core` (a static app copies the two `/aba/` files again);
+the additions are new optional props, a new builder and new harness helpers. Each fix has a test
+that fails without it (crates/aba-browser-tests/tests/v052.rs, the contract tests).
+
+### Accessibility
+
+- **The keyboard's focus never ends under the tab bar** (WCAG 2.4.11, Focus Not Obscured; found
+  live in AbaGems at 390 px: 9 of its 69 Tab stops ended under the bar, and every kit app with a
+  tab bar had the gap). Below 900 px the document has `scroll-padding-bottom: calc(var(--nav-h) +
+  var(--safe-b) + 8px)`, so the browser scrolls a control that gets the focus until it ends above
+  the bar (it stopped at the window's bottom edge, under the bar); from 900 px, with the side
+  navigation, the padding is 0. A text area is scrolled until the line with its caret is above the
+  bar (Chrome reveals the caret, not the whole box). A test tabs through a long form at 390 and
+  320 px and at a 640 px high window and checks every Tab stop (20-shell.css).
+- **A radio option can say its own words and be quiet** (T59; AbaDay's check-in, whose "–" for
+  "no entry" was read as a bare sign and filled like an answer since its move onto 0.5.1).
+  aba-ui's `RadioGroup` takes `option_spoken: Callback<T, String>` (the option's words for a
+  screen reader, read in place of its title: the title is `aria-hidden` and a `span.sr-only` with
+  the words follows it), `option_quiet: Callback<T, bool>` (a choice that is no answer:
+  `label.radio-card.quiet`, which chosen is drawn on the quieter surface with muted words and a
+  2 px muted edge instead of the primary fill; in forced colours a thick selection-coloured edge
+  without the fill) and `option_class: Callback<T, String>` (the app's class on the option's
+  `label.radio-card`), each asked per value as on the chips (`RadioOption`'s fields are public,
+  so a new field would have broken an app's struct literal). The maud twin has a new builder
+  `aba_kit::ui::RadioOption` (`new(value, title)`, `.hint(..)`, `.spoken(..)`, `.quiet()`,
+  `.class(..)`) and `RadioGroup::choice(option)`; `RadioGroup::option(value, title, hint)` is
+  unchanged. A blank text is none. Fixture `widgets/radio-group-quiet`, compared with both twins.
+
+### Layout (aba-theme.css)
+
+- **A radio group in a stack of fields keeps 12 px from the field above** (AbaDay: a scale or
+  yes/no field after a text or number field sat 0 px under it, an order its person can set). In
+  `.fields`, a settings section and a sheet's body every `.field-group` or `fieldset` (a radio
+  group, chips) after another one starts 12 px down
+  (`:is(.field-group, fieldset) + :is(.field-group, fieldset)`); a radio group's own bottom margin
+  collapses with it (block flow), so two of them stay 12 px apart (35-forms.css).
+- **The flash notice folds from its own height** (AbaDay's "Saved" strip): the fold animates
+  `height` from `auto` to 0 (`interpolate-size: allow-keywords`), so what follows moves up through
+  the whole fold. It folded `max-height` from 20rem, so a 50 to 70 px notice kept its height until
+  about 89 % of the fold and then jumped away in about 40 ms, after some 0.3 s of empty space. The
+  animation keeps its name (`aba-notice-fold`), timing and the hover, focus and reduced-motion
+  rules. A browser without `interpolate-size` drops the height part-way through the fold
+  (55-blocks.css).
+- **A badge keeps its words whole** (AbaWorkout's web app: "Superset" broke in the middle at 320 px
+  in a flex row of its own). `.badge` has `overflow-wrap: break-word` (no break inside a word
+  counts for its narrowest width, so a group of badges in a flex row is never squeezed to one
+  letter; its words still wrap between them), `max-width: 100%` and `overflow-x: clip` (a single
+  word wider than the badge's place, a long address, is cut at its edge rather than make the page
+  wider than the phone) (30-blocks.css). An app's own `flex: none` around its badges can go.
+- **The way back in the eyebrow line is a 44 px target** (AbaDay's `.back-link`):
+  `.eyebrow > a` (not a button-like link) gets the tap target `.card-head > a` has had since 0.4.1;
+  its negative margins keep the line's height and the text's place (30-blocks.css).
+
+### maud twins
+
+- `Field::number(..).maxlength(n)` writes `maxlength` (AbaDay took a text field with the decimal
+  keypad for a number with a limit): the number is a text input, where the limit works.
+
+### The browser-test harness (aba-browser-tests)
+
+- `Session::screenshot` keeps the page's view (AbaWorkout's web app; its review measured a
+  1264 px wide page on a 320 px view after one screenshot): chromiumoxide's whole-page capture ends
+  by clearing the emulated size, which the harness now puts back right after the shot.
+- `Session::click` on a form control also accepts a hit inside the control's own label that is
+  not another control (AbaWorkout's web app: a kit switch's track covers its input, and the click
+  was refused as covered).
+- `Session::assert_clean_except_loads(&["/api/savefile"])` (AbaWorkout's web app): skips only the
+  browser's "Failed to load resource" line for one of the paths; a CSP violation, an exception or
+  a console error that names the same path still fails, which `assert_clean_except` lets through.
+- The browser test of the disclosure (`w2_widgets.rs`) waits for the first toggle event before it
+  clicks again: the browser folds two toggle events that are still queued into one, and on the
+  new scroll padding the two clicks came fast enough for that.
+
+### Scripts
+
+- `scripts/measure-layout.ps1`'s fixture has a sixth row of an app's own: a group of badges
+  beside the long sentence with no remedy, whose words must stay whole.
+
+### Docs
+
+- docs/adopt-v0.4.md: the pins are v0.5.2; a static app links `/aba/...?v=0.5.2`, the version
+  without the `v` (AbaGems: the doc said `?v=v0.5.1`, a value the kit-bump tool does not move);
+  AbaDay's "no entry" option row names `RadioOption::spoken` and `quiet`.
+- docs/conventions.md: the focus above the tab bar (section 5); the harness's new helpers, and that
+  a service worker which stores its shell while it installs reads each answer's body as it comes
+  (AbaWorkout's web app: its worker held six unread answers over the test server's HTTP/1.1 and
+  its install never ended) (section 10).
+- docs/markup-contract.md: `widgets/radio-group-quiet` (sections 2 and 6). README: the new props,
+  the maud `RadioOption`, the focus above the tab bar, the badges, the harness helpers.
+
 ## 0.5.1 (2026-12-04)
 
 Fixes from the app rewrites onto 0.4.1 and 0.5.0 (the batch-4 reports): no public Rust API

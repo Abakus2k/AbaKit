@@ -1,4 +1,4 @@
-# The markup contract (0.5.0)
+# The markup contract (0.5.0, 0.5.2)
 
 What each widget, flow and maud twin renders: elements, classes, ARIA and data attributes for its
 main states. The fixtures in `tests/contract/<area>/<name>.html` are the exact form (each starts
@@ -106,6 +106,12 @@ Added in 0.5.0:
 | Avatar | `widgets/avatar-fill`, `avatar-whole`, `avatar-crop` | sizes `.xlarge` (96 px) and `.fill`; `img.avatar.whole`; a crop is `span.avatar.crop[role=img][aria-label] > img.avatar-picture[alt=""][width][height]` (position and zoom through CSSOM, no markup); a colour is CSSOM only (no markup) |
 | ImageWithFallback | `widgets/image-fill`, `image-fallback-fill` | `img.img.fill`, `span.img-fallback.fill` |
 
+Added in 0.5.2:
+
+| Widget | Fixtures | Notes |
+|---|---|---|
+| RadioGroup | `widgets/radio-group-quiet` | per option: its own words for a screen reader (`span.radio-card-title[aria-hidden=true]` followed by `span.sr-only` with the words, so a "–" is read as "no entry"; the hint, if any, after them), a quiet chosen state (`label.radio-card.quiet`: chosen, the quieter surface and a 2 px muted edge instead of the primary fill), the app's class on `label.radio-card`. Leptos: `option_spoken`, `option_quiet`, `option_class` (asked per value); maud: `RadioOption::spoken`, `::quiet`, `::class` with `RadioGroup::choice`. A blank text is none |
+
 ## 3. Flows
 
 | Flow | Fixtures | Notes |
@@ -155,7 +161,7 @@ Added in 0.5.0:
 | badge | `widgets/badge`, `widgets/badge-ok-icon`, `widgets/badge-title` |
 | chips (static) | `widgets/chips-static` |
 | chips that act | `widgets/chips-check-options`, `widgets/chips-radio-options` |
-| radio group | `widgets/radio-group-row` |
+| radio group | `widgets/radio-group-row`, `widgets/radio-group-quiet` |
 | buttons | `widgets/button-named`, `widgets/link-button-named` |
 | button form | `maud/button-form`, `maud/button-form-icon` |
 | field rows | `existing/field-text`, `existing/field-number-unit`, `existing/field-select`, `existing/field-textarea`, `existing/field-switch`, `existing/field-date-range`, `existing/field-text-keyboard`, `existing/field-text-native-required`, `existing/field-select-groups`, `existing/field-select-hidden-label`, `existing/field-checkbox-label-view`, `existing/field-label-aside`, `maud/field-file` |

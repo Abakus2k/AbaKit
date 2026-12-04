@@ -479,6 +479,14 @@ fn disclosure() {
     let counted = at("disclosure-count", "summary");
     assert_eq!(s.text("#toggles"), "0");
     s.click(&counted);
+    // The browser queues a details element's toggle event and folds two that are still queued
+    // into one (the HTML spec's toggle task tracker): a second click before the first event ran
+    // can leave a single event with no change in it. Wait for the first (0.5.2: the run on the
+    // shell's scroll padding clicked fast enough to fold them).
+    s.wait_until(
+        "document.querySelector('#toggles').textContent === '1'",
+        2_000,
+    );
     s.click(&counted);
     s.wait_until(
         "document.querySelector('#toggles').textContent === '2'",

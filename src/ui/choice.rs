@@ -226,9 +226,77 @@ pub fn radio_chips(
 pub struct RadioGroup {
     legend: String,
     name: String,
-    options: Vec<(String, String, Option<String>)>,
+    options: Vec<RadioOption>,
     value: Option<String>,
     row: bool,
+}
+
+/// One choice of a [`RadioGroup`] with everything it can say about itself (0.5.2), for
+/// [`RadioGroup::choice`]: the value the form sends, its title, a hint under the title, its own
+/// words for a screen reader, a quiet chosen state and a class of the app. aba-ui's `RadioGroup`
+/// has the same as `option_spoken`, `option_quiet` and `option_class`, with the same markup.
+///
+/// ```
+/// use aba_kit::ui::{RadioGroup, RadioOption};
+/// use maud::Render;
+///
+/// let sleep = RadioGroup::new("Sleep", "sleep").row()
+///     .choice(RadioOption::new("", "–").spoken("no entry").quiet())
+///     .option("1", "1", Some("low"))
+///     .value("")
+///     .render().into_string();
+/// assert!(sleep.contains(r#"<label class="radio-card quiet">"#));
+/// assert!(sleep.contains(r#"<span class="radio-card-title" aria-hidden="true">–</span><span class="sr-only">no entry</span>"#));
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RadioOption {
+    value: String,
+    title: String,
+    hint: Option<String>,
+    spoken: Option<String>,
+    quiet: bool,
+    class: Option<String>,
+}
+
+impl RadioOption {
+    /// A choice: the value the form sends and its title.
+    pub fn new(value: impl Into<String>, title: impl Into<String>) -> RadioOption {
+        RadioOption {
+            value: value.into(),
+            title: title.into(),
+            hint: None,
+            spoken: None,
+            quiet: false,
+            class: None,
+        }
+    }
+
+    /// A hint under the title ("low" under 1).
+    pub fn hint(mut self, hint: impl Into<String>) -> RadioOption {
+        self.hint = Some(hint.into());
+        self
+    }
+
+    /// The choice's own words for a screen reader, read in place of its title (the title gets
+    /// `aria-hidden`, a `span.sr-only` with the words follows it): "no entry" for a "–". A blank
+    /// text is none.
+    pub fn spoken(mut self, words: impl Into<String>) -> RadioOption {
+        self.spoken = Some(words.into());
+        self
+    }
+
+    /// A choice that is no answer: chosen, it is drawn quiet (`label.radio-card.quiet`), not filled
+    /// like an answer.
+    pub fn quiet(mut self) -> RadioOption {
+        self.quiet = true;
+        self
+    }
+
+    /// A class of the app on the choice's `label.radio-card`; a blank text is none.
+    pub fn class(mut self, class: impl Into<String>) -> RadioOption {
+        self.class = Some(class.into());
+        self
+    }
 }
 
 impl RadioGroup {
@@ -264,13 +332,22 @@ impl RadioGroup {
 
     /// A choice: the value the form sends, its title and an optional hint.
     pub fn option(
-        mut self,
+        self,
         value: impl Into<String>,
         title: impl Into<String>,
         hint: Option<&str>,
     ) -> RadioGroup {
-        self.options
-            .push((value.into(), title.into(), hint.map(str::to_string)));
+        let option = RadioOption::new(value, title);
+        self.choice(match hint {
+            Some(hint) => option.hint(hint),
+            None => option,
+        })
+    }
+
+    /// A choice with its own words for a screen reader, a quiet state or the app's class
+    /// (0.5.2): a [`RadioOption`].
+    pub fn choice(mut self, option: RadioOption) -> RadioGroup {
+        self.options.push(option);
         self
     }
 
@@ -286,13 +363,20 @@ impl Render for RadioGroup {
         html! {
             fieldset class=(if self.row { "radio-group inline" } else { "radio-group" }) {
                 legend { (self.legend) }
-                @for (value, title, hint) in &self.options {
-                    label class="radio-card" {
-                        input type="radio" name=(self.name) value=(value)
-                            checked[self.value.as_deref() == Some(value.as_str())];
+                @for option in &self.options {
+                    @let spoken = option.spoken.as_deref().filter(|s| !s.trim().is_empty());
+                    @let own = if option.quiet { "radio-card quiet" } else { "radio-card" };
+                    label class=(class_list(own, &[option.class.as_deref().map(str::trim)])) {
+                        input type="radio" name=(self.name) value=(option.value)
+                            checked[self.value.as_deref() == Some(option.value.as_str())];
                         span class="radio-card-text" {
-                            span class="radio-card-title" { (title) }
-                            @if let Some(hint) = hint { span class="radio-card-hint" { (hint) } }
+                            span class="radio-card-title" aria-hidden=[spoken.map(|_| "true")] {
+                                (option.title)
+                            }
+                            @if let Some(words) = spoken { span class="sr-only" { (words) } }
+                            @if let Some(hint) = &option.hint {
+                                span class="radio-card-hint" { (hint) }
+                            }
                         }
                     }
                 }
@@ -398,6 +482,42 @@ mod tests {
         assert!(
             stacked.starts_with(r#"<fieldset class="radio-group">"#),
             "{stacked}"
+        );
+    }
+
+    #[test]
+    fn a_radio_option_speaks_its_own_words_is_quiet_and_carries_a_class() {
+        let html = RadioGroup::new("Sleep", "sleep")
+            .choice(RadioOption::new("", "–").spoken("no entry").quiet())
+            .choice(RadioOption::new("1", "1").hint("low").class(" late "))
+            .choice(RadioOption::new("2", "2").spoken("  ").class(""))
+            .value("")
+            .render()
+            .into_string();
+        assert!(
+            html.contains(r#"<label class="radio-card quiet"><input type="radio" name="sleep" value="" checked><span class="radio-card-text"><span class="radio-card-title" aria-hidden="true">–</span><span class="sr-only">no entry</span></span></label>"#),
+            "{html}"
+        );
+        assert!(
+            html.contains(r#"<label class="radio-card late"><input type="radio" name="sleep" value="1"><span class="radio-card-text"><span class="radio-card-title">1</span><span class="radio-card-hint">low</span>"#),
+            "{html}"
+        );
+        // Blank words and a blank class are none: the title is read, the card has its own class.
+        assert!(
+            html.contains(r#"<label class="radio-card"><input type="radio" name="sleep" value="2"><span class="radio-card-text"><span class="radio-card-title">2</span></span></label>"#),
+            "{html}"
+        );
+        assert_eq!(html.matches("aria-hidden").count(), 1, "{html}");
+        // `option` is a choice without the extras.
+        assert_eq!(
+            RadioGroup::new("A", "a")
+                .option("x", "X", Some("y"))
+                .render()
+                .into_string(),
+            RadioGroup::new("A", "a")
+                .choice(RadioOption::new("x", "X").hint("y"))
+                .render()
+                .into_string()
         );
     }
 

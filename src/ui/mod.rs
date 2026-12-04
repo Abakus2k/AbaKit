@@ -20,7 +20,7 @@
 //! | [`ProgressBar`], [`Meter`] (and [`ProgressTone`]) | `progress` | `ProgressBar`, `Meter` | `widgets/progress*`, `widgets/meter*` |
 //! | [`Badge`], [`badge`] | `badge` | `Badge` | `widgets/badge*` |
 //! | [`card_head`], [`rows`] ([`Row`]), [`tiles`], [`chips`], [`Disclosure`], [`disclosure`] | `blocks` | `CardHead`, `RowList`, `Tiles`, `Chips`, `Disclosure` | `widgets/card-head`, `widgets/row-list*`, `widgets/tiles`, `widgets/chips-static`, `widgets/disclosure*` |
-//! | [`link_chips`], [`check_chips`], [`radio_chips`] ([`ChipsLegend`]), [`RadioGroup`], [`stars`] | `choice` | `LinkChips`, `CheckChips`, `RadioChips`, `RadioGroup`, `StarRating` (read-only) | `widgets/chips-*`, `widgets/radio-group*`, `widgets/star-rating-readonly` |
+//! | [`link_chips`], [`check_chips`], [`radio_chips`] ([`ChipsLegend`]), [`RadioGroup`] ([`RadioOption`]), [`stars`] | `choice` | `LinkChips`, `CheckChips`, `RadioChips`, `RadioGroup`, `StarRating` (read-only) | `widgets/chips-*`, `widgets/radio-group*`, `widgets/star-rating-readonly` |
 //! | [`Table`] | `table` | `DataTable` (without sorting by script) | `widgets/table*` |
 //! | [`Field`] | `field` | `TextField`, `NumberField`, `Select`, `TextArea`, `Checkbox` | `existing/field-*`, `maud/field-file` |
 //! | [`Markdown`], [`markdown`] | `markdown` | `Markdown` | `flows/markdown*` |

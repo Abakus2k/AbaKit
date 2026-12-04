@@ -1,6 +1,6 @@
-# Moving an app onto AbaKit v0.5.1 (one rewrite agent per app)
+# Moving an app onto AbaKit v0.5.2 (one rewrite agent per app)
 
-The recipe one rewrite agent follows to move ONE app onto AbaKit v0.5.1 in one change. After the
+The recipe one rewrite agent follows to move ONE app onto AbaKit v0.5.2 in one change. After the
 move the app defines no widget of its own, no CSS rule for a kit class and no token: every widget
 and every repeating workflow comes from the kit, so a UI bug fixed in the kit is fixed in the app
 with the next tag (AbaRoot decision 22).
@@ -22,14 +22,15 @@ the gap.
 
 | Kind | Change |
 |---|---|
-| Leptos client | its web crate: `aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.1" }`, Leptos `0.8.23` with `csr`; its server crate: `aba-kit` on the same tag. Then `cargo update -p aba-kit -p aba-ui -p aba-core` (all three move together) |
-| maud server | `aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.1" }`, `cargo update -p aba-kit -p aba-core` |
-| static app (no kit server) | copy `assets/aba-theme.css` and `assets/aba-boot.js` from the tag (an app that vendors them with a tool of its own runs that tool against the tag): `git show v0.5.1:assets/aba-theme.css`, or the files of cargo's checkout of the tag, never a kit working tree (it may hold CSS of the next release) |
+| Leptos client | its web crate: `aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.2" }`, Leptos `0.8.23` with `csr`; its server crate: `aba-kit` on the same tag. Then `cargo update -p aba-kit -p aba-ui -p aba-core` (all three move together) |
+| maud server | `aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.2" }`, `cargo update -p aba-kit -p aba-core` |
+| static app (no kit server) | copy `assets/aba-theme.css` and `assets/aba-boot.js` from the tag (an app that vendors them with a tool of its own runs that tool against the tag): `git show v0.5.2:assets/aba-theme.css`, or the files of cargo's checkout of the tag, never a kit working tree (it may hold CSS of the next release) |
 
 An app that was on 0.1.0 or 0.2.0 reads the 0.2.0 and 0.3.0 entries of the CHANGELOG too
 (stricter user ids, two `X-Aba-Name` headers a 400, CORP and COOP headers). The CI's and the
 image build's `--locked` need the new `Cargo.lock` in the same commit. A later `v0.5.x` patch tag
-changes no API (only fixes): an app moves to it with the tag line and the same `cargo update`.
+changes no API an app uses (fixes, and additions only where they break nothing, as 0.5.2's): an
+app moves to it with the tag line and the same `cargo update`.
 
 **One look.** Every app shows the kit's default palette, `aba` (AbaRoot decision 23: one look,
 default aba): `Palette::Aba` (`Look::default()`), and `data-palette="aba"` on the boot script. The
@@ -52,9 +53,12 @@ person's own pick in the theme picker still wins over it.
    two copied files at the same paths.
 
    **A static app whose service worker answers `/aba/` from its cache first** links the two
-   files with the kit's tag as a version: `/aba/aba-theme.css?v=v0.5.1` and
-   `/aba/aba-boot.js?v=v0.5.1` in `index.html` and in the worker's list, written (and checked)
-   by the app's tool that copies the files. Without it the first visit after a new kit tag draws
+   files with the kit's version, the tag without its `v`: `/aba/aba-theme.css?v=0.5.2` and
+   `/aba/aba-boot.js?v=0.5.2` in `index.html` and in the worker's list, written (and checked)
+   by the app's tool that copies the files. The tool that moves an app to a new kit tag changes
+   only a value of that shape (`0.5.2`, not `v0.5.2`): a page that wrote `?v=v0.5.1`, as this doc
+   said until 0.5.2, stays on the old value after a move, so write the version without the `v`.
+   Without the version the first visit after a new kit tag draws
    the new page with the previous tag's stylesheet: the address stays the same, so the worker
    answers from its old store (listing the files in the worker does not prevent this).
 2. **The root is `AppFrame`.** It replaces the app's own shell and navigation, skip link,
@@ -392,7 +396,7 @@ data or screens; it keeps using kit widgets inside.
 
 | The app's piece | Kit |
 |---|---|
-| `Shell` + `ThemeSwitch` + `init_theme` | `AppFrame` (the default palette aba); `ThemeSection`; `aba-boot.js` with `data-legacy-key` (re-vendor `aba-theme.css` and add `aba-boot.js` with its theme tool, both linked with `?v=<tag>`: its service worker answers `/aba/` from its cache, section 2 step 1) |
+| `Shell` + `ThemeSwitch` + `init_theme` | `AppFrame` (the default palette aba); `ThemeSection`; `aba-boot.js` with `data-legacy-key` (re-vendor `aba-theme.css` and add `aba-boot.js` with its theme tool, both linked with `?v=<version>`, the tag without its `v` (`?v=0.5.2`): its service worker answers `/aba/` from its cache, section 2 step 1) |
 | hand-written `.btn` buttons and links, `div.page` | `Button`, `LinkButton`, `Page` |
 | its progress tables | `DataTable` (a `Meter` or `ProgressBar` in a cell through `Column::new`; `hide_label` when the column header names it) |
 | `Md` / `md_html` with its symbol pass | `Markdown` with `text_hook` (its `symbols_html` already has the hook's contract: unescaped text in, escaped HTML or `None` out) |
@@ -416,7 +420,7 @@ data or screens; it keeps using kit widgets inside.
 |---|---|
 | `Shell::page_in`; its own task-local look middleware (`views::with_look`, `REQUEST_LOOK`) | `Shell::page_current` with the layer `theme::with_look` and `LOOK = Look::palette(Palette::Aba)` (or `Shell::page_themed` with `ThemeCookie`) |
 | goal bars (`<progress>`, four colour steps, pace word) | `Meter` (`low`, `high`, `optimum` give the colour steps) or `ProgressBar`; inside their link `decorative`; the time bar `ProgressBar::thin().neutral()`, `warn()` once the target passed |
-| choice (a fieldset of large radio buttons), `.choice*` rules | `RadioGroup` (`RadioGroup::row()` for a short scale); its "no entry" option keeps a visible "–" (a kit gap: no per-option class or accessible text in `RadioOption`) |
+| choice (a fieldset of large radio buttons), `.choice*` rules | `RadioGroup` (`RadioGroup::row()` for a short scale); its "no entry" option is `.choice(RadioOption::new("", "–").spoken("no entry").quiet())` (0.5.2: read as "no entry", not filled like an answer when chosen) |
 | tiles, rows, card heads; its `has-actions` rows (tasks, check-in fields) | `tiles`, `rows`, `card_head`; `Row::titled(..).actions(..).below(disclosure(..))` |
 | CSS-only toast, `error_box`, `done_strip` | `toasts`, `ErrorBox`, `Notice` (the strip: `Notice::new(NoticeKind::Ok, ..).announced().flash()`) |
 | `button_form`, inline forms; `move_form`, `later_form` | `button_form` (with a `Button` with `aria_label` and `title`, or an `IconButton`) |

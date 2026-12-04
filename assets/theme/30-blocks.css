@@ -35,6 +35,20 @@
   color: var(--muted);
 }
 
+/* A text link in the eyebrow line (the way back above a heading) is a 44 px target, as a card
+   head's link is (0.5.2): its negative margins keep the line as high as the text and the text
+   where it was. A link that looks like a button keeps its own frame. */
+.eyebrow > a:not(.btn):not(.icon-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin-block: -10px;
+  margin-inline-start: -8px;
+  padding-inline: 8px;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;
@@ -150,10 +164,16 @@
   margin: 6px 0;
 }
 
+/* A badge keeps its words whole (0.5.2): squeezed in an app's flex row, a group of badges is as
+   narrow as its widest word, never one letter ("Superset" broke in the middle at 320 px). Its
+   words wrap between them; break-word, unlike the page's anywhere, counts no break inside a word
+   for the badge's narrowest width. A single word wider than the badge's place (a long address)
+   is cut at the badge's edge rather than make the page wider than the phone. */
 .badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  max-width: 100%;
   padding: 2px 9px;
   border-radius: 999px;
   background: var(--surface-2);
@@ -161,6 +181,8 @@
   font-size: 0.8rem;
   font-weight: 600;
   line-height: 1.5;
+  overflow-wrap: break-word;
+  overflow-x: clip;
 }
 
 .badge .icon {

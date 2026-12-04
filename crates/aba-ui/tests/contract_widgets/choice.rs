@@ -16,6 +16,7 @@ pub(super) const TESTED: &[&str] = &[
     "widgets/badge-title",
     "widgets/star-rating-clearable",
     "widgets/radio-group-row",
+    "widgets/radio-group-quiet",
     "widgets/progress-warn",
     "widgets/progress-thin",
     "widgets/progress-decorative",
@@ -204,6 +205,104 @@ fn a_radio_group_in_the_row_form_is_a_labelled_row_of_short_choices() {
             />
         }
     });
+}
+
+/// The app's class on a radio option in the 0.5.2 fixture: the theme has no rule for it.
+const RADIO_APP_CLASS: &str = "marked";
+
+/// The fixture's scale: "–" and 1 to 5, the ends with hints.
+fn quiet_scale() -> Vec<RadioOption<String>> {
+    vec![
+        RadioOption::new(String::new(), "–"),
+        RadioOption::new(text("1"), "1").hint("low"),
+        RadioOption::new(text("2"), "2"),
+        RadioOption::new(text("3"), "3"),
+        RadioOption::new(text("4"), "4"),
+        RadioOption::new(text("5"), "5").hint("high"),
+    ]
+}
+
+#[test]
+fn a_radio_option_speaks_its_own_words_is_quiet_and_carries_the_apps_class() {
+    // 0.5.2 (T59): the "no entry" dash of a check-in is read as words, not as a sign, and is not
+    // filled like an answer when it is chosen.
+    let html = in_lang(Lang::English, || {
+        let sleep = RwSignal::new(String::new());
+        view! {
+            <RadioGroup
+                label="Sleep"
+                name="sleep"
+                bind=sleep
+                row=true
+                options=quiet_scale()
+                option_spoken=Callback::new(|v: String| {
+                    if v.is_empty() { text("no entry") } else { String::new() }
+                })
+                option_quiet=Callback::new(|v: String| v.is_empty())
+                option_class=Callback::new(|v: String| {
+                    if v == "3" { text(RADIO_APP_CLASS) } else { String::new() }
+                })
+            />
+        }
+        .to_html()
+    });
+    aba_contract::assert_csp_clean(&html);
+    aba_contract::assert_styled(&html, aba_kit::theme::CSS, &[RADIO_APP_CLASS]);
+    aba_contract::assert_fixture("widgets/radio-group-quiet", &html);
+    // Without the three callbacks the options render as in 0.5.1 (the row fixture's form).
+    let plain = render(Lang::English, || {
+        let sleep = RwSignal::new(String::new());
+        view! { <RadioGroup label="Sleep" bind=sleep row=true options=quiet_scale() /> }
+    });
+    assert!(
+        !plain.contains("quiet") && !plain.contains("sr-only") && !plain.contains("aria-hidden"),
+        "{plain}"
+    );
+    // The stacked cards take the same: a quiet option, its words, a blank text is none.
+    let stacked = render(Lang::English, || {
+        let plan = RwSignal::new(text("light"));
+        view! {
+            <RadioGroup
+                label="Plan"
+                bind=plan
+                options=vec![
+                    RadioOption::new(String::new(), "None yet"),
+                    RadioOption::new(text("light"), "Light"),
+                ]
+                option_spoken=Callback::new(|v: String| {
+                    if v.is_empty() { text("No plan chosen yet") } else { text("  ") }
+                })
+                option_quiet=Callback::new(|v: String| v.is_empty())
+            />
+        }
+    });
+    assert!(
+        stacked.contains(r#"<label class="radio-card quiet">"#)
+            && stacked.contains(r#"<span class="sr-only">No plan chosen yet</span>"#),
+        "{stacked}"
+    );
+    assert_eq!(stacked.matches("aria-hidden").count(), 1, "{stacked}");
+    assert_eq!(stacked.matches("sr-only").count(), 1, "{stacked}");
+}
+
+#[test]
+fn the_quiet_option_has_its_rules_and_forced_colours() {
+    let css = aba_kit::theme::CSS;
+    for selector in [
+        ".radio-card.quiet:has(input:checked)",
+        ".radio-group.inline .radio-card.quiet:has(input:checked)",
+        ".radio-group.inline .radio-card.quiet:has(input:checked) .radio-card-hint",
+    ] {
+        assert!(css.contains(selector), "no rule {selector}");
+    }
+    let forced: String = css
+        .split("@media (forced-colors: active)")
+        .skip(1)
+        .collect();
+    assert!(
+        forced.contains(".radio-group.inline .radio-card.quiet:has(input:checked)"),
+        "no forced-colors rule for the quiet option"
+    );
 }
 
 // ---- progress and meter (T49) ----------------------------------------------------------------

@@ -504,6 +504,17 @@ a {
    (bottom tab bar on a phone, side navigation from 900 px, with section headings and lines), and
    the full-screen shell of a view with its own composer. */
 
+/* Below 900 px the tab bar is fixed over the bottom of the window. A control that gets the
+   keyboard's focus is scrolled into view by the browser, which by itself stops at the window's
+   bottom edge: the control could end under the bar, completely hidden (WCAG 2.4.11, Focus Not
+   Obscured; 0.5.2, found live in an app: 9 of 69 Tab stops at 390 px). The document's scroll
+   padding keeps the bar's height, its safe area and 8 px free at the bottom, so a focused control
+   is scrolled up until it ends above the bar. A full-screen view's document does not scroll and
+   its main has no bar under it; from 900 px the navigation is a side bar (no padding). */
+html {
+  scroll-padding-bottom: calc(var(--nav-h) + var(--safe-b) + 8px);
+}
+
 .skip-link {
   position: absolute;
   inset-inline-start: -9999px;
@@ -645,6 +656,10 @@ a {
 }
 
 @media (min-width: 900px) {
+  html {
+    scroll-padding-bottom: 0;
+  }
+
   .shell {
     display: grid;
     /* minmax(0, 1fr), not 1fr: the page's column never grows to the min-content of what it
@@ -823,6 +838,20 @@ a {
   color: var(--muted);
 }
 
+/* A text link in the eyebrow line (the way back above a heading) is a 44 px target, as a card
+   head's link is (0.5.2): its negative margins keep the line as high as the text and the text
+   where it was. A link that looks like a button keeps its own frame. */
+.eyebrow > a:not(.btn):not(.icon-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin-block: -10px;
+  margin-inline-start: -8px;
+  padding-inline: 8px;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;
@@ -938,10 +967,16 @@ a {
   margin: 6px 0;
 }
 
+/* A badge keeps its words whole (0.5.2): squeezed in an app's flex row, a group of badges is as
+   narrow as its widest word, never one letter ("Superset" broke in the middle at 320 px). Its
+   words wrap between them; break-word, unlike the page's anywhere, counts no break inside a word
+   for the badge's narrowest width. A single word wider than the badge's place (a long address)
+   is cut at the badge's edge rather than make the page wider than the phone. */
 .badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  max-width: 100%;
   padding: 2px 9px;
   border-radius: 999px;
   background: var(--surface-2);
@@ -949,6 +984,8 @@ a {
   font-size: 0.8rem;
   font-weight: 600;
   line-height: 1.5;
+  overflow-wrap: break-word;
+  overflow-x: clip;
 }
 
 .badge .icon {
@@ -1214,8 +1251,10 @@ label.field.sr-only {
    a stack that is block flow for sure: .fields (a form or a part of one that stacks its fields;
    the app opts in with the class), a settings section and a sheet's body. Never in an app's own
    grid or flex row of fields: there a margin would add to the row's gap and push a field beside
-   another one down. */
-:where(.fields, .settings-section, .sheet-body) > .field-group + .field-group {
+   another one down. A group of choices (a fieldset: a radio group, chips) counts as a field
+   (0.5.2: a radio group right after a text field sat 0 px under its control, an order a person
+   can set in an app); a radio group's own bottom margin collapses with this one (block flow). */
+:where(.fields, .settings-section, .sheet-body) > :is(.field-group, fieldset) + :is(.field-group, fieldset) {
   margin-top: 12px;
 }
 
@@ -2464,6 +2503,22 @@ a.chip[aria-current="page"]::before {
   }
 }
 
+/* A quiet option (0.5.2, `quiet`): a choice that is no answer, such as a "–" for "no entry",
+   preset on every field of a new day. Chosen, it is not filled like an answer: the page's quieter
+   surface, muted words and a 2 px muted edge (twice the edge of a card that is not chosen, so the
+   choice shows by shape as well as by colour). */
+.radio-card.quiet:has(input:checked),
+.radio-group.inline .radio-card.quiet:has(input:checked) {
+  border-color: var(--muted);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--muted);
+  color: var(--muted);
+}
+
+.radio-group.inline .radio-card.quiet:has(input:checked) .radio-card-hint {
+  color: var(--muted);
+}
+
 @media (forced-colors: active) {
   .radio-card:has(input:checked) {
     border-width: 3px;
@@ -2480,6 +2535,19 @@ a.chip[aria-current="page"]::before {
 
   .radio-group.inline .radio-card:has(input:checked) .radio-card-hint {
     color: HighlightText;
+  }
+
+  /* A quiet option chosen in the row form: no selection fill, only the thick edge in the
+     selection colour. */
+  .radio-group.inline .radio-card.quiet:has(input:checked) {
+    border-color: Highlight;
+    background: Canvas;
+    box-shadow: none;
+    color: CanvasText;
+  }
+
+  .radio-group.inline .radio-card.quiet:has(input:checked) .radio-card-hint {
+    color: CanvasText;
   }
 }
 
@@ -2723,20 +2791,30 @@ a.chip[aria-current="page"]::before {
    place; CSS only, so a page without a script does it too. It stays in the accessibility tree
    (height 0, never hidden), read in page order. It waits while the pointer is over it, and the
    focus in it shows it in full again (the fold starts anew when the focus leaves). Under reduced
-   motion nothing fades or moves: it stays. */
+   motion nothing fades or moves: it stays.
+
+   The fold goes from the notice's own height (height: auto, interpolated through
+   interpolate-size), so what follows moves up all the way through the fold (0.5.2). Before, it
+   folded max-height from 20rem: a notice of 50 to 70 px kept its full height until about 89 % of
+   the fold and then jumped away in about 40 ms, after some 0.3 s of empty space. A browser
+   without interpolate-size switches the height at once part-way through the fold; max-height
+   still folds there as before. */
 
 @keyframes aba-notice-fold {
   0% {
+    height: auto;
     max-height: 20rem;
     opacity: 1;
   }
 
   40% {
+    height: auto;
     max-height: 20rem;
     opacity: 0;
   }
 
   100% {
+    height: 0;
     max-height: 0;
     margin-block: 0;
     padding-block: 0;
@@ -2747,6 +2825,7 @@ a.chip[aria-current="page"]::before {
 
 .notice.flash {
   overflow: hidden;
+  interpolate-size: allow-keywords;
   animation: aba-notice-fold 0.6s ease-in 3s forwards;
 }
 

@@ -321,7 +321,8 @@ impl Field {
         self
     }
 
-    /// At most `n` characters (a text field or a text area: `maxlength`). The server still checks.
+    /// At most `n` characters (a text field, a number or a text area: `maxlength`; the number
+    /// since 0.5.2). The server still checks.
     pub fn maxlength(mut self, n: u32) -> Field {
         self.maxlength = Some(n);
         self
@@ -468,7 +469,8 @@ impl Render for Field {
                         div class="input-unit" {
                             input id=(id) name=(name) class="input" type="text" inputmode="decimal"
                                 autocomplete=(autocomplete.unwrap_or("off")) value=[value]
-                                placeholder=[placeholder] autofocus[focus] required[native]
+                                placeholder=[placeholder] maxlength=[self.maxlength]
+                                autofocus[focus] required[native]
                                 aria-required=[required] aria-invalid=[invalid]
                                 aria-describedby=[described] disabled[self.disabled];
                             @if let Some(unit) = unit {
@@ -725,6 +727,23 @@ mod tests {
             .render()
             .into_string();
         assert!(area.contains(r#"maxlength="500" autofocus"#), "{area}");
+        // 0.5.2: a number (a text input with the decimal keypad) keeps its limit too; it wrote
+        // none before, so an app took a text field for a number with a limit.
+        let number = Field::number("w", "Weight")
+            .maxlength(12)
+            .render()
+            .into_string();
+        assert!(
+            number.contains(r#"inputmode="decimal" autocomplete="off" maxlength="12">"#),
+            "{number}"
+        );
+        assert!(
+            !Field::number("w", "Weight")
+                .render()
+                .into_string()
+                .contains("maxlength"),
+            "no limit unless asked"
+        );
     }
 
     #[test]

@@ -59,7 +59,7 @@ check) are under Feather's MIT licence; its copyright line and permission notice
 
 ```toml
 [dependencies]
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.1" }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.2" }
 ```
 
 A Leptos client takes `aba-ui` from the same tag in its own crate (see
@@ -90,7 +90,7 @@ names no feature gets everything, as before. A server that keeps no database, ab
 for musl without a C toolchain (a gate, a static site's server), leaves it out:
 
 ```toml
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.1", default-features = false }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.2", default-features = false }
 ```
 
 What stays is pure Rust: identity (the id rule, `AbaUser`), http (security headers, the CSRF
@@ -429,7 +429,17 @@ together must fit the phone: five tabs with one word of 13 letters fit at 320 px
 sets no minimum beyond its 24 px drawing: the pill beside it (12 px a side, 8 px below 360 px)
 narrows first, so seven tabs with icons and short words fit from 320 px. When the words do not
 fit, the segmented bar scrolls sideways inside its place and the radio row wraps onto a second
-line; the tab bar has no such way out, so keep its labels short.
+line; the tab bar has no such way out, so keep its labels short. A badge keeps its words whole
+too (0.5.2): its narrowest width is its longest word (`overflow-wrap: break-word`, which counts no
+break inside a word for that width), so a group of badges in an app's flex row beside a long text
+is never squeezed to one letter; a single word wider than the badge's place is cut at its edge.
+
+**The focus above the tab bar (0.5.2).** Below 900 px the tab bar is fixed over the bottom of the
+window, and a control that gets the keyboard's focus would be scrolled only to the window's
+bottom edge, under the bar (WCAG 2.4.11). The document's `scroll-padding-bottom` is the bar's
+height, its safe area and 8 px, so every focused control ends above the bar; a text area is
+scrolled until the line with the caret is above it (the browser reveals the caret, not the whole
+box). Nothing for an app to do: it comes with the stylesheet.
 
 **Your own flex rows need one of two remedies.** `overflow-wrap: anywhere` lowers the minimum width
 of every flex item in `.main` to one letter, not only of the items that hold a long word. In a row
@@ -532,9 +542,9 @@ html! {
 | `ProgressBar`, `Meter` (native `<progress>` and `<meter>`; `.hide_label()`, `.decorative()`, `.announce()`; the bar also `.tone(ProgressTone)`, `.neutral()`, `.warn()`, `.thin()`) | `ProgressBar`, `Meter` |
 | `card_head(heading, aside)`, `card_head_level`, `rows([Row::new(title, value).meta(..)])` (`Row::titled(title)` without a value, `.actions(markup)`, `.below(markup)`, `.current()`, `.quiet()`), `tiles([Tile::link(name, href).about(..), Tile::planned(name)])`, `chips(items)`, `disclosure(summary, open, body)` and `Disclosure::new(summary, body)` (`.open(..)`, `.heading(level)`, `.id(..)`, `.class(..)`) | `CardHead`, `RowList`, `Tiles`, `Chips`, `Disclosure` |
 | `badge(kind, icon, text)` and `Badge::new(text)` (`.kind`, `.icon`, `.title`, `.class`) | `Badge` |
-| `link_chips(label, [LinkChip::new(text, href).current(..)])`, `check_chips`, `radio_chips` (`ChoiceChip` with `.disabled(..)`, `.class(..)`, `.title(..)`; the legend a text, screen-reader only, or `ChipsLegend::shown(text)`), `RadioGroup::new(legend, name).option(..)` (`.row()`: up to six short choices on one line), `stars(lang, value, max)` | `LinkChips`, `CheckChips`, `RadioChips`, `RadioGroup`, `Stars` |
+| `link_chips(label, [LinkChip::new(text, href).current(..)])`, `check_chips`, `radio_chips` (`ChoiceChip` with `.disabled(..)`, `.class(..)`, `.title(..)`; the legend a text, screen-reader only, or `ChipsLegend::shown(text)`), `RadioGroup::new(legend, name).option(..)` (`.row()`: up to six short choices on one line; `.choice(RadioOption::new(value, title))` with `.hint(..)`, `.spoken(words)`: read in place of the title, `.quiet()`: not filled like an answer when chosen, `.class(..)`, 0.5.2), `stars(lang, value, max)` | `LinkChips`, `CheckChips`, `RadioChips`, `RadioGroup`, `Stars` |
 | `Table::new(caption).column(..).numeric_column(..).row([..])` (`.row_with_class(class, [..])`, `.footer_row([..])`, `.stacked()`: labelled cells below 700 px) | `DataTable` (without sorting) |
-| `Field::text`, `::number` (`.unit`), `::textarea`, `::select` (`.group(label, options)`), `::checkbox`, `::switch`, `::file` (`.accept(types)`, `.multiple()`), `::custom` (`.id`, `.value`, `.checked`, `.help`, `.error`, `.required`, `.native_required()`, `.maxlength(n)`, `.autofocus()`, `.min`, `.max`, `.inputmode`, `.enterkeyhint`, `.hide_label()`, `.label_markup(markup)`, `.label_aside(markup)`) | `TextField`, `NumberField`, `TextArea`, `Select`, `Checkbox`, `Field` |
+| `Field::text`, `::number` (`.unit`), `::textarea`, `::select` (`.group(label, options)`), `::checkbox`, `::switch`, `::file` (`.accept(types)`, `.multiple()`), `::custom` (`.id`, `.value`, `.checked`, `.help`, `.error`, `.required`, `.native_required()`, `.maxlength(n)` (a number's too since 0.5.2), `.autofocus()`, `.min`, `.max`, `.inputmode`, `.enterkeyhint`, `.hide_label()`, `.label_markup(markup)`, `.label_aside(markup)`) | `TextField`, `NumberField`, `TextArea`, `Select`, `Checkbox`, `Field` |
 | `markdown(source)` (the rules of 0.4) and `Markdown::new(lang, source)` (`.heading_ids()`, `.external_links()`, `.task_lists()`, `.text_hook(&fn)`, `.content_lang(..)`, `.class(..)`): the same renderer as aba-ui (`aba_core::markdown`) | `Markdown` |
 | `settings_section(heading, body)`, `theme_section(lang, back, look)` (the theme picker under "Theme") | `SettingsSection`, `ThemeSection` |
 | `theme_picker(lang, back, scheme, palette)`: posts to `/aba/theme` (`THEME_PATH`) | `ThemePicker` |
@@ -834,7 +844,7 @@ tag and serves `/aba/` (`theme::router()`, under "theme" above):
 
 ```toml
 [dependencies]
-aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.1" }
+aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.2" }
 leptos = { version = "0.8.23", features = ["csr"] }
 ```
 
@@ -963,7 +973,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `Avatar` | `name`, (`src`, `size: AvatarSize` Small, Medium, Large, XLarge (96 px), Fill (as wide as its box); `decorative`, `colour` (the app's colour, CSSOM; the initials black or white by contrast), `whole` (the whole picture, rounded corners), `crop: Signal<AvatarCrop>` (position and zoom in the frame), `on_load` (the picture's natural size)) | `.avatar` (`.xlarge`, `.fill`, `.whole`, `.crop`), `.avatar-picture` |
 | `ImageWithFallback` | `src`, `alt`, (`srcset`, `sizes`, `width`, `height`, `eager`, `failed`, `fill`: covers a framed parent); with an empty `alt` the fallback frame is hidden from screen readers | `.img`, `.img-fallback` (`.fill`) |
 | `Slider` | `label`, `bind: Bind<f64>`, (`min`, `max` 100, `step` 1, `unit`, `format`, `name`, `help`, `disabled`) | `.slider-row`, `.slider`, `.slider-value` |
-| `RadioGroup<T>` | `label`, `options: Signal<Vec<RadioOption<T>>>` (`RadioOption::new(value, title).hint(..)`), `bind`, (`name`, `hide_label`, `disabled`, `row`: up to six short choices side by side, a 1-5 scale; a word never breaks: a card is at least as wide as its longest word, and the row wraps onto a second line only when the words of all choices do not fit, 0.5.1) | `.radio-group` (`.inline` for the row), `.radio-card`, `.radio-card-title`, `.radio-card-hint` |
+| `RadioGroup<T>` | `label`, `options: Signal<Vec<RadioOption<T>>>` (`RadioOption::new(value, title).hint(..)`), `bind`, (`name`, `hide_label`, `disabled`, `row`: up to six short choices side by side, a 1-5 scale; a word never breaks: a card is at least as wide as its longest word, and the row wraps onto a second line only when the words of all choices do not fit, 0.5.1; per option, asked per value as on the chips, 0.5.2: `option_spoken: Callback<T, String>` its own words for a screen reader in place of its title, "no entry" for a "–"; `option_quiet: Callback<T, bool>` a choice that is no answer, not filled like one when chosen; `option_class: Callback<T, String>` the app's class) | `.radio-group` (`.inline` for the row), `.radio-card` (`.quiet`), `.radio-card-title`, `.radio-card-hint` |
 | `StarRating` | `bind: Bind<u8>`, (`max` 5, `label` built-in, `name`, `disabled`, `clearable` (the chosen star again sets 0), `clear_hint` built-in) | `fieldset.stars`, `.star` (`.on`) |
 | `Stars` | `value: Signal<u8>`, (`max` 5): one image "4 of 5 stars" | `.stars.readonly`, `.star` |
 | `Heart` | `bind: Bind<bool>`, (`label` built-in, `disabled`) | `.icon-btn.heart[aria-pressed]` |
@@ -1061,13 +1071,18 @@ behaviour: keyboard paths, the focus after each step, names and roles in Chrome'
 tree, timers, the history layer, forced colours and reduced motion. The files: `smoke.rs`,
 `w1_existing.rs` (the widgets of 0.3), `w2_widgets.rs`, `w3_flows.rs`, `w4_maud.rs`,
 `w5_themes.rs`, the additions of 0.5.0 in `v05_fields.rs`, `v05_choice.rs`, `v05_blocks.rs`,
-`v05_flows.rs`, and the fixes of 0.5.1 in `v051.rs`. The helpers are in docs/conventions.md,
-section 10. Since 0.5.1 a click lands only on the element it names: one that something else covers
-(a phone's fixed tab bar) is scrolled to the middle of the window first, and when it is still
-covered the test fails and names the cover. A page's service worker starts (`offline(true)` takes
-the page off the network), `wait_loaded` waits for a new page parsed to the end (a server's answer
-to a form), and `open_url(url, view)` opens any address in a view, a deployed copy of an app
-among them, with `assert_clean_except(&["/api/"])` for a test bed without the app's backend.
+`v05_flows.rs`, the fixes of 0.5.1 in `v051.rs` and those of 0.5.2 in `v052.rs`. The helpers are
+in docs/conventions.md, section 10. Since 0.5.1 a click lands only on the element it names: one
+that something else covers (a phone's fixed tab bar) is scrolled to the middle of the window first,
+and when it is still covered the test fails and names the cover; since 0.5.2 a hit inside a form
+control's own label counts (a switch's track over its input). A page's service worker starts
+(`offline(true)` takes the page off the network), `wait_loaded` waits for a new page parsed to the
+end (a server's answer to a form), and `open_url(url, view)` opens any address in a view, a
+deployed copy of an app among them, with `assert_clean_except(&["/api/"])` for a test bed without
+the app's backend, or `assert_clean_except_loads(&["/api/savefile"])` (0.5.2), which skips only
+the browser's failed load of that path and still fails on a CSP violation, an exception or a
+console error that names it. A screenshot keeps the page's view (0.5.2; the whole-page capture
+cleared the emulated size, so later checks ran at the headless window's width).
 
 In the repository's folder (PowerShell; a shared `CARGO_TARGET_DIR` is fine, cargo takes turns):
 

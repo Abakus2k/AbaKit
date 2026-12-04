@@ -1,0 +1,14 @@
+<!-- widgets/radio-group-quiet: RadioGroup in the row form whose options say more about themselves
+     (0.5.2): "–" (no entry) is read in its own words (the title aria-hidden, span.sr-only with
+     the words after it) and is quiet when chosen (label.radio-card.quiet); "3" carries the app's
+     class. Leptos: option_spoken, option_quiet, option_class. Twin (maud RadioOption::spoken,
+     ::quiet, ::class with RadioGroup::choice). -->
+<fieldset class="radio-group inline">
+  <legend>Sleep</legend>
+  <label class="radio-card quiet"><input type="radio" name="sleep" value="" checked><span class="radio-card-text"><span class="radio-card-title" aria-hidden="true">–</span><span class="sr-only">no entry</span></span></label>
+  <label class="radio-card"><input type="radio" name="sleep" value="1"><span class="radio-card-text"><span class="radio-card-title">1</span><span class="radio-card-hint">low</span></span></label>
+  <label class="radio-card"><input type="radio" name="sleep" value="2"><span class="radio-card-text"><span class="radio-card-title">2</span></span></label>
+  <label class="radio-card marked"><input type="radio" name="sleep" value="3"><span class="radio-card-text"><span class="radio-card-title">3</span></span></label>
+  <label class="radio-card"><input type="radio" name="sleep" value="4"><span class="radio-card-text"><span class="radio-card-title">4</span></span></label>
+  <label class="radio-card"><input type="radio" name="sleep" value="5"><span class="radio-card-text"><span class="radio-card-title">5</span><span class="radio-card-hint">high</span></span></label>
+</fieldset>

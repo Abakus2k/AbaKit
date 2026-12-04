@@ -12,10 +12,17 @@
 //! fit whole at 320 px even inside a card with titles of at most two digits and hints of at most
 //! about seven letters ("niedrig"; fewer choices leave room for longer ones). The radio circle
 //! is not drawn there; the chosen card is filled with the primary colour, as a chosen chip is.
+//!
+//! Per option (0.5.2, asked per value as the chips' `option_class` is): a class of the app on its
+//! `label.radio-card` (`option_class`), its own words for a screen reader (`option_spoken`: the
+//! title is then `aria-hidden` and `span.sr-only` with the words follows it, so a "–" is read as
+//! "no entry", not as a sign) and a quiet chosen state (`option_quiet`: `label.radio-card.quiet`,
+//! a choice that is no answer is not filled like one when chosen). The maud twin's
+//! `RadioOption` has the same three.
 
 use leptos::prelude::*;
 
-use super::common::class_attr;
+use super::common::{class_attr, join_class};
 use crate::form::Bind;
 use crate::util::uid;
 
@@ -53,6 +60,56 @@ fn group_class(row: bool) -> &'static str {
     }
 }
 
+/// An option card's classes: `radio-card`, `quiet` for a choice that is no answer, then the app's
+/// class (none when it is blank).
+pub(crate) fn card_class(quiet: bool, app: Option<String>) -> String {
+    join_class(
+        if quiet {
+            "radio-card quiet"
+        } else {
+            "radio-card"
+        },
+        app,
+    )
+}
+
+/// What an option says about itself beyond its title and hint (0.5.2): the app's class, its own
+/// words for a screen reader and whether it is quiet. Each is asked per value, inside the view,
+/// so a signal the callback reads makes it follow.
+struct OptionLook<T: 'static> {
+    class: Option<Callback<T, String>>,
+    spoken: Option<Callback<T, String>>,
+    quiet: Option<Callback<T, bool>>,
+}
+
+// By hand: a derive would ask `T: Copy`, and a `Callback` is `Copy` for every `T`.
+impl<T: 'static> Clone for OptionLook<T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T: 'static> Copy for OptionLook<T> {}
+
+impl<T: Clone + Send + Sync + 'static> OptionLook<T> {
+    fn class(self, value: T) -> impl Fn() -> String + Send + Sync + 'static {
+        move || {
+            let quiet = self.quiet.is_some_and(|f| f.run(value.clone()));
+            card_class(quiet, self.class.map(|f| f.run(value.clone())))
+        }
+    }
+
+    /// The option's own words for a screen reader; `None` when the callback is missing or its
+    /// text is blank (the title is read then).
+    fn spoken(self, value: T) -> impl Fn() -> Option<String> + Send + Sync + Clone + 'static {
+        move || {
+            self.spoken
+                .map(|f| f.run(value.clone()))
+                .filter(|t| !t.trim().is_empty())
+        }
+    }
+}
+
 /// A few large choices, one tap each: a plan, a mode, a size. For a short word each, use
 /// `Segmented` or `RadioChips`, or `row` for a labelled scale; the stacked cards are for choices
 /// that need a line of explanation.
@@ -69,6 +126,16 @@ fn group_class(row: bool) -> &'static str {
 ///     RadioOption::new("light".to_string(), "Light").hint("Three days a week"),
 ///     RadioOption::new("full".to_string(), "Full"),
 /// ] />
+/// ```
+///
+/// A "no entry" option drawn as a dash (0.5.2): read as "no entry", and quiet when chosen.
+///
+/// ```ignore
+/// <RadioGroup label="Sleep" bind=sleep row=true options=vec![
+///     RadioOption::new(String::new(), "–"), RadioOption::new("1".to_string(), "1").hint("low"), /* .. */
+/// ]
+///     option_spoken=Callback::new(|v: String| if v.is_empty() { "no entry".into() } else { String::new() })
+///     option_quiet=Callback::new(|v: String| v.is_empty()) />
 /// ```
 #[component]
 pub fn RadioGroup<T>(
@@ -89,10 +156,28 @@ pub fn RadioGroup<T>(
     row: bool,
     #[prop(optional, into)] disabled: Signal<bool>,
     #[prop(optional, into)] class: MaybeProp<String>,
+    /// A class of the app on an option's `label.radio-card` (0.5.2), to mark or colour it with a
+    /// token of its own; an empty text is none.
+    #[prop(optional)]
+    option_class: Option<Callback<T, String>>,
+    /// An option's own words for a screen reader (0.5.2), read in place of its title: the title
+    /// gets `aria-hidden` and `span.sr-only` with the words follows it ("no entry" for a "–").
+    /// An empty text is none (the title is read).
+    #[prop(optional)]
+    option_spoken: Option<Callback<T, String>>,
+    /// An option that is no answer (0.5.2): chosen, it is drawn quiet (`label.radio-card.quiet`:
+    /// the quieter surface, muted words, a 2 px muted edge), not filled like an answer.
+    #[prop(optional)]
+    option_quiet: Option<Callback<T, bool>>,
 ) -> impl IntoView
 where
     T: Clone + PartialEq + ToString + Send + Sync + 'static,
 {
+    let look = OptionLook {
+        class: option_class,
+        spoken: option_spoken,
+        quiet: option_quiet,
+    };
     let group = name.get_untracked().unwrap_or_else(|| uid("radio"));
     let legend = if hide_label {
         view! { <legend class="sr-only">{move || label.get()}</legend> }.into_any()
@@ -111,8 +196,14 @@ where
                     let on = move || bind.value.with(|current| *current == mine);
                     let shown = on.clone();
                     let group = group.clone();
+                    let card = look.class(value.clone());
+                    let spoken = look.spoken(value.clone());
+                    let hidden = {
+                        let spoken = spoken.clone();
+                        move || spoken().map(|_| "true")
+                    };
                     view! {
-                        <label class="radio-card">
+                        <label class=card>
                             <input
                                 type="radio"
                                 name=group
@@ -126,7 +217,12 @@ where
                                 }
                             />
                             <span class="radio-card-text">
-                                <span class="radio-card-title">{title}</span>
+                                <span class="radio-card-title" aria-hidden=hidden>
+                                    {title}
+                                </span>
+                                {move || {
+                                    spoken().map(|words| view! { <span class="sr-only">{words}</span> })
+                                }}
                                 {hint.map(|hint| view! { <span class="radio-card-hint">{hint}</span> })}
                             </span>
                         </label>
@@ -154,5 +250,16 @@ mod tests {
     fn the_row_form_is_a_second_class() {
         assert_eq!(group_class(false), "radio-group");
         assert_eq!(group_class(true), "radio-group inline");
+    }
+
+    #[test]
+    fn a_card_is_quiet_and_carries_the_apps_class_when_asked() {
+        assert_eq!(card_class(false, None), "radio-card");
+        assert_eq!(card_class(true, None), "radio-card quiet");
+        assert_eq!(
+            card_class(true, Some("late".into())),
+            "radio-card quiet late"
+        );
+        assert_eq!(card_class(false, Some("  ".into())), "radio-card");
     }
 }

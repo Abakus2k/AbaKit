@@ -1,4 +1,4 @@
-# AbaKit conventions (0.4.0 and 0.5.0; section 13: the 0.5.0 wave)
+# AbaKit conventions (0.4.0 to 0.5.2; section 13: the 0.5.0 wave)
 
 The rule book for every widget, flow and maud twin in AbaKit. Goal (AbaRoot decision 22): every
 widget and repeating workflow the apps need lives here, modular and tested; apps own no widget
@@ -109,7 +109,10 @@ its partial, its fixtures, its gallery page and its browser tests.
 - Focus: always visible (`:focus-visible`, the `--focus` token, 3 px); after a dialog or a
   confirm-in-place closes the focus returns to its trigger; a control that goes away while it
   has the focus hands it to its neighbour; after a navigation the focus goes to the new page's
-  `main` (AppFrame).
+  `main` (AppFrame). Below 900 px a focused control is never hidden under the fixed tab bar
+  (WCAG 2.4.11): the document's `scroll-padding-bottom` keeps the bar's height free (0.5.2;
+  a text area is scrolled until its caret's line is above the bar). Something else an app fixes
+  over the bottom of the window needs the same room.
 - Keyboard shortcuts on one character (a letter, a digit, `?`, Space: `KeyboardShortcuts`) can be
   pressed by accident with speech input (WCAG 2.1.4): an app with such keys offers a setting that
   switches them off and passes it to `KeyboardShortcuts` as `enabled` (or to
@@ -214,14 +217,14 @@ At most `ABA_BROWSERS` (default 2) Chromes per test binary run at once.
 | `open(path, view)` / `open_page(path, view)` / `open_raw(path)` / `open_url(url, view)` | a gallery page (waits for `data-gallery-ready`, checks the build is this checkout's), any page with the view's query, a path as it is, any address as it is in the view's size and scheme (a deployed copy; 0.5.1) |
 | `View::phone()`, `small_phone()`, `desktop()`, `View::new(360)`, `.dark()`, `.light()`, `.system()`, `.palette("ember")`, `.lang("en")`, `View::all()` | width 320/390/1280 or any, scheme, palette, language |
 | `check_page(path)` | every view of `View::all()`: clean, no overflow, a screenshot |
-| `click`, `focus`, `press("Shift+Tab")`, `type_text`, `drag(sel, dx, dy)` | input as a person makes it (CDP Input). `click` clicks the middle of the element only when it is the topmost element there (or something inside it, the nearest control it sits in, or the control of its label; never the page, `main` or a scrolling frame around it, which means it is clipped); a covered or clipped one is scrolled to the middle of the window first, and when it is still covered the test fails naming the cover (0.5.1: a phone's fixed tab bar took clicks meant for the page) |
+| `click`, `focus`, `press("Shift+Tab")`, `type_text`, `drag(sel, dx, dy)` | input as a person makes it (CDP Input). `click` clicks the middle of the element only when it is the topmost element there (or something inside it, the nearest control it sits in, or the control of its label; for a form control also anything inside its own label that is not another control, 0.5.2: a switch's track covers its input; never the page, `main` or a scrolling frame around it, which means it is clipped); a covered or clipped one is scrolled to the middle of the window first, and when it is still covered the test fails naming the cover (0.5.1: a phone's fixed tab bar took clicks meant for the page) |
 | `focused()`, `text`, `attr`, `count`, `exists`, `outer_html`, `eval`, `wait_for`, `wait_until`, `wait_loaded`, `sleep_ms` | reading the page; `wait_loaded(condition)` also waits until the page is parsed to the end: use it for what a new page shows (a server's answer to a form can show its first part while a later one is still parsed) |
 | `posted()`, `wait_posted(rows)` | the maud gallery's "posted" state: the `name=value` rows a form sent, and the wait for exactly those on a page parsed to the end |
 | `broken_words(selector)` | the words of 16 characters or less inside the matching elements that break across two lines (measure-layout.ps1's probe; a break right after a hyphen is allowed) |
 | `ax_tree()`, `ax_of(sel)`, `assert_ax(role, name)` | the accessibility tree as Chrome computes it |
-| `problems()`, `assert_clean()`, `assert_clean_except(&["/api/"])`, `assert_no_overflow()` | console errors, exceptions and CSP violations since the page opened (all, or all but those containing one of the texts); `scrollWidth > clientWidth` with the elements that stick out |
-| `forced_colors(on)`, `reduced_motion(on)`, `offline(on)`, `cookies()`, `reload()` | emulation and state; a page's service worker starts and answers (0.5.1), and `offline(true)` takes the page off the network |
-| `screenshot(name)` | `<target>/aba-screens/<checkout>/<test>/<name>.png` |
+| `problems()`, `assert_clean()`, `assert_clean_except(&["/api/"])`, `assert_clean_except_loads(&["/api/savefile"])`, `assert_no_overflow()` | console errors, exceptions and CSP violations since the page opened (all, or all but those containing one of the texts, or all but the browser's "Failed to load resource" line of one of the paths, 0.5.2: a CSP violation or a console error that names the path still fails); `scrollWidth > clientWidth` with the elements that stick out |
+| `forced_colors(on)`, `reduced_motion(on)`, `offline(on)`, `cookies()`, `reload()` | emulation and state; a page's service worker starts and answers (0.5.1), and `offline(true)` takes the page off the network. A worker that stores its shell while it installs reads each answer's body as it comes (`cache.addAll`, or `put` right after each fetch): the test server speaks HTTP/1.1, so Chrome opens at most six connections to it, and a worker that holds six unread answers stalls its own install for ever (0.5.2, found by an app's worker) |
+| `screenshot(name)` | `<target>/aba-screens/<checkout>/<test>/<name>.png`; the page keeps its view (0.5.2: the whole-page capture cleared the emulated size, so later checks ran at the headless window's width) |
 
 Screenshots are for looking at, not compared: pixel baselines differ between Windows and Linux
 fonts and would not be stable on one platform either (font hinting, GPU); none is committed.

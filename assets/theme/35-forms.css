@@ -121,8 +121,10 @@ label.field.sr-only {
    a stack that is block flow for sure: .fields (a form or a part of one that stacks its fields;
    the app opts in with the class), a settings section and a sheet's body. Never in an app's own
    grid or flex row of fields: there a margin would add to the row's gap and push a field beside
-   another one down. */
-:where(.fields, .settings-section, .sheet-body) > .field-group + .field-group {
+   another one down. A group of choices (a fieldset: a radio group, chips) counts as a field
+   (0.5.2: a radio group right after a text field sat 0 px under its control, an order a person
+   can set in an app); a radio group's own bottom margin collapses with this one (block flow). */
+:where(.fields, .settings-section, .sheet-body) > :is(.field-group, fieldset) + :is(.field-group, fieldset) {
   margin-top: 12px;
 }
 

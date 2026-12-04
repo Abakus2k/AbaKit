@@ -2,6 +2,17 @@
    (bottom tab bar on a phone, side navigation from 900 px, with section headings and lines), and
    the full-screen shell of a view with its own composer. */
 
+/* Below 900 px the tab bar is fixed over the bottom of the window. A control that gets the
+   keyboard's focus is scrolled into view by the browser, which by itself stops at the window's
+   bottom edge: the control could end under the bar, completely hidden (WCAG 2.4.11, Focus Not
+   Obscured; 0.5.2, found live in an app: 9 of 69 Tab stops at 390 px). The document's scroll
+   padding keeps the bar's height, its safe area and 8 px free at the bottom, so a focused control
+   is scrolled up until it ends above the bar. A full-screen view's document does not scroll and
+   its main has no bar under it; from 900 px the navigation is a side bar (no padding). */
+html {
+  scroll-padding-bottom: calc(var(--nav-h) + var(--safe-b) + 8px);
+}
+
 .skip-link {
   position: absolute;
   inset-inline-start: -9999px;
@@ -143,6 +154,10 @@
 }
 
 @media (min-width: 900px) {
+  html {
+    scroll-padding-bottom: 0;
+  }
+
   .shell {
     display: grid;
     /* minmax(0, 1fr), not 1fr: the page's column never grows to the min-content of what it

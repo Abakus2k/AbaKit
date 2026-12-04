@@ -519,6 +519,22 @@ a.chip[aria-current="page"]::before {
   }
 }
 
+/* A quiet option (0.5.2, `quiet`): a choice that is no answer, such as a "–" for "no entry",
+   preset on every field of a new day. Chosen, it is not filled like an answer: the page's quieter
+   surface, muted words and a 2 px muted edge (twice the edge of a card that is not chosen, so the
+   choice shows by shape as well as by colour). */
+.radio-card.quiet:has(input:checked),
+.radio-group.inline .radio-card.quiet:has(input:checked) {
+  border-color: var(--muted);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--muted);
+  color: var(--muted);
+}
+
+.radio-group.inline .radio-card.quiet:has(input:checked) .radio-card-hint {
+  color: var(--muted);
+}
+
 @media (forced-colors: active) {
   .radio-card:has(input:checked) {
     border-width: 3px;
@@ -535,6 +551,19 @@ a.chip[aria-current="page"]::before {
 
   .radio-group.inline .radio-card:has(input:checked) .radio-card-hint {
     color: HighlightText;
+  }
+
+  /* A quiet option chosen in the row form: no selection fill, only the thick edge in the
+     selection colour. */
+  .radio-group.inline .radio-card.quiet:has(input:checked) {
+    border-color: Highlight;
+    background: Canvas;
+    box-shadow: none;
+    color: CanvasText;
+  }
+
+  .radio-group.inline .radio-card.quiet:has(input:checked) .radio-card-hint {
+    color: CanvasText;
   }
 }
 

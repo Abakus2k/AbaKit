@@ -25,7 +25,9 @@
   (flex-wrap: wrap on the row, flex-shrink: 0 on the label, flex-shrink: 0 on the button) and
   must pass. The other two are the hazard (no remedy; min-width: 0 on the text side, which does
   not help) and must squeeze their label: if they do not, the check is blind or the README's
-  advice is stale, and the width fails.
+  advice is stale, and the width fails. A sixth row (0.5.2) puts a group of badges beside the
+  sentence with no remedy: the badges keep their words whole (a badge's narrowest width is its
+  longest word).
 
   The fixture (0.5.1) also holds a segmented bar of four choices with one long German word
   (Leicht, Mittel, Schwer, Wahnsinnig) on the page and inside a card, a radio row of six choices
@@ -164,6 +166,10 @@ $probe = @'
     '<div class="t-row t-keep"><a class="btn" href="#">Bearbeiten</a><span>' + SENTENCE + '</span></div>' +
     '<div class="t-row" data-hazard="none"><span>Gelesen</span><span>' + SENTENCE + '</span></div>' +
     '<div class="t-row t-minw" data-hazard="minwidth"><span>Gelesen</span><span>' + SENTENCE + '</span></div>' +
+    // 0.5.2: badges in such a row with no remedy keep their words whole ("Supersatz" broke in the
+    // middle at 320 px before): a badge counts no break inside a word for its narrowest width.
+    '<div class="t-row"><span>' + SENTENCE + '</span><div class="badges">' +
+    '<span class="badge info">Supersatz</span><span class="badge">Aufwärmen</span></div></div>' +
     '</div>' +
     SEGMENTED + '<div class="card">' + SEGMENTED + RADIO_ROW + '</div>';
   if (useFixture) {

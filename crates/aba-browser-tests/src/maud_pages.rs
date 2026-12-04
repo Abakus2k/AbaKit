@@ -73,6 +73,11 @@ const GALLERY_CSS: &str = "\
   align-items: center;
   gap: 8px;
 }
+.gallery-squeeze {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
 ";
 
 /// `?lang=de|en&scheme=&palette=` (as the Leptos gallery).
@@ -192,8 +197,10 @@ mod blocks;
 mod choice;
 mod fields;
 mod flows;
+// The 0.5.2 fixes' pages.
+mod patch;
 
-/// Every page: the ones above, then the 0.5.0 workers'.
+/// Every page: the ones above, then the 0.5.0 workers', then 0.5.2's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
     PAGES
         .iter()
@@ -201,6 +208,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(choice::PAGES)
         .chain(blocks::PAGES)
         .chain(flows::PAGES)
+        .chain(patch::PAGES)
 }
 
 /// The routes of the maud gallery (absolute paths, merged into the test server).

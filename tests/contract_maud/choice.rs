@@ -4,7 +4,7 @@
 //! CSP and the stylesheet, as the tests in `contract_maud.rs` do. Start with `use super::*;` to get
 //! `check`, `EN`, `aba_kit::ui::*` names imported there and `maud::{Markup, Render, html}`.
 
-use aba_kit::ui::{Badge, ChipsLegend, ProgressTone};
+use aba_kit::ui::{Badge, ChipsLegend, ProgressTone, RadioOption};
 
 use super::*;
 
@@ -18,6 +18,7 @@ pub(super) const TESTED: &[&str] = &[
     "widgets/chips-radio-options",
     "widgets/badge-title",
     "widgets/radio-group-row",
+    "widgets/radio-group-quiet",
     "widgets/progress-warn",
     "widgets/progress-thin",
     "widgets/progress-decorative",
@@ -121,6 +122,26 @@ fn the_row_form_of_a_radio_group_matches_its_fixture() {
         .option("5", "5", Some("high"))
         .value("3");
     check("widgets/radio-group-row", scale.render());
+}
+
+#[test]
+fn a_radio_option_with_its_own_words_a_quiet_state_and_a_class_matches_its_fixture() {
+    // 0.5.2 (T59): the maud RadioOption, the same markup as aba-ui's option_spoken, option_quiet
+    // and option_class.
+    let sleep = RadioGroup::new("Sleep", "sleep")
+        .row()
+        .choice(RadioOption::new("", "–").spoken("no entry").quiet())
+        .choice(RadioOption::new("1", "1").hint("low"))
+        .option("2", "2", None)
+        .choice(RadioOption::new("3", "3").class("marked"))
+        .option("4", "4", None)
+        .option("5", "5", Some("high"))
+        .value("");
+    let html = sleep.render().into_string();
+    aba_contract::assert_fixture("widgets/radio-group-quiet", &html);
+    assert_csp_clean(&html);
+    // The app's own class has no rule in the theme.
+    assert_styled(&html, CSS, &["marked"]);
 }
 
 // ---- progress and meter (T49) ----------------------------------------------------------------

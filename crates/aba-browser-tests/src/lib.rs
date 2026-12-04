@@ -439,10 +439,12 @@ const OVERFLOW_JS: &str = r##"(() => {
 /// selector as a JavaScript string; `__SCROLL__` scrolls the element to the middle of the window
 /// first. A hit on the element, on something inside it, on the nearest control it sits in (an
 /// icon in a button, a hidden input in its label) or on the control of the label it is part of (a
-/// radio card's input covers its text) is a click on it, as a mouse makes it. Any other element
-/// it sits in is no hit: the page, main or a scrolling frame there means that the element is
-/// clipped (a frame scrolled away from it) or takes no pointer, and the click would go to that
-/// element instead.
+/// radio card's input covers its text) is a click on it, as a mouse makes it. So is, for a form
+/// control, a hit on anything inside its own label that is not another control (0.5.2: a
+/// switch's track covers its input, and a click there switches it). Any other element it sits in
+/// is no hit: the page, main or a scrolling frame there means that the element is clipped (a
+/// frame scrolled away from it) or takes no pointer, and the click would go to that element
+/// instead.
 const CLICK_POINT_JS: &str = r##"(() => {
   const e = document.querySelector(__SEL__);
   if (!e) return "no element " + __SEL__;
@@ -458,8 +460,13 @@ const CLICK_POINT_JS: &str = r##"(() => {
   const control = e.closest("a, button, label, summary, select, [role=button], [role=tab], " +
     "[role=option], [role=switch], [role=checkbox], [role=radio], [role=menuitem], " +
     "[tabindex]:not([tabindex='-1'])");
+  // A form control's own label: a hit inside it (a switch's track over the input) clicks the
+  // control, unless the hit is on another control in the label (a link in its text).
+  const own = label && label.control === e && top && label.contains(top) &&
+    (() => { const c = top.closest("a, button, input, select, textarea, summary, label");
+             return c === label || c === e; })();
   if (top && (top === e || e.contains(top) || (top !== e && top === control) ||
-      (label && label.control === top))) {
+      (label && label.control === top) || own)) {
     return [x, y];
   }
   const name = (n) => !n ? "nothing" : n.tagName.toLowerCase() + (n.id ? "#" + n.id : "") +
@@ -524,6 +531,8 @@ pub struct Session {
     name: String,
     /// The emulated `prefers-color-scheme`, `forced-colors` and `prefers-reduced-motion`.
     media: (String, bool, bool),
+    /// The view whose size is emulated (the last one opened), so a screenshot can put it back.
+    view: Option<View>,
     _profile: tempfile::TempDir,
 }
 
@@ -599,6 +608,7 @@ impl Session {
             problems,
             name: name.to_string(),
             media: ("light".into(), false, false),
+            view: None,
             _profile: profile,
         }
     }
@@ -693,6 +703,19 @@ impl Session {
     /// The view's viewport and colour scheme, and the problems cleared, before a page opens.
     fn emulate(&mut self, view: View) {
         self.clear_problems();
+        self.set_size(view);
+        self.view = Some(view);
+        self.media.0 = if view.scheme == "dark" {
+            "dark"
+        } else {
+            "light"
+        }
+        .to_string();
+        self.set_media();
+    }
+
+    /// The view's width and height as the page's viewport (a phone's below 900 px).
+    fn set_size(&self, view: View) {
         let mobile = view.width < 900;
         let metrics = SetDeviceMetricsOverrideParams::new(
             i64::from(view.width),
@@ -703,13 +726,6 @@ impl Session {
         self.rt
             .block_on(self.page.execute(metrics))
             .expect("the viewport");
-        self.media.0 = if view.scheme == "dark" {
-            "dark"
-        } else {
-            "light"
-        }
-        .to_string();
-        self.set_media();
     }
 
     /// Takes the page offline (`true`: every request of the page fails as without a network, a
@@ -1178,6 +1194,23 @@ impl Session {
         );
     }
 
+    /// [`Session::assert_clean`], except for a failed load of one of `paths` (0.5.2): only the
+    /// browser's own "Failed to load resource" console line whose address names one of them is
+    /// skipped (a test bed without the app's backend: `&["/api/savefile"]`). A CSP violation, an
+    /// exception or a console error that names the same path still fails, which
+    /// [`Session::assert_clean_except`] lets through.
+    pub fn assert_clean_except_loads(&self, paths: &[&str]) {
+        let problems: Vec<String> = self
+            .problems()
+            .into_iter()
+            .filter(|p| !is_failed_load_of(p, paths))
+            .collect();
+        assert!(
+            problems.is_empty(),
+            "the page reported problems (other than a failed load of {paths:?}): {problems:#?}"
+        );
+    }
+
     /// Panics when the page is wider than the viewport (`scrollWidth > clientWidth`), naming the
     /// elements that stick out.
     pub fn assert_no_overflow(&self) {
@@ -1188,7 +1221,10 @@ impl Session {
     }
 
     /// Writes a screenshot of the whole page to
-    /// `<target>/aba-screens/<checkout>/<test>/<name>.png` and returns its path.
+    /// `<target>/aba-screens/<checkout>/<test>/<name>.png` and returns its path. The page keeps
+    /// its view afterwards (0.5.2): chromiumoxide's whole-page capture ends by clearing the
+    /// emulated size, so later checks ran at the headless window's size (1264 px wide after a
+    /// shot of a 320 px view); the view's size is put back right after the shot.
     pub fn screenshot(&self, name: &str) -> PathBuf {
         let checkout = repo_root()
             .file_name()
@@ -1217,6 +1253,9 @@ impl Session {
                     .screenshot(ScreenshotParams::builder().full_page(true).build()),
             )
             .unwrap_or_else(|e| panic!("screenshot {name}: {e}"));
+        if let Some(view) = self.view {
+            self.set_size(view);
+        }
         std::fs::write(&path, png).expect("the screenshot file");
         path
     }
@@ -1341,4 +1380,49 @@ async fn listen(page: &Page, problems: Arc<Mutex<Vec<String>>>) {
 /// `text` as a JavaScript string literal.
 pub fn js_string(text: &str) -> String {
     serde_json::to_string(text).expect("a string is JSON")
+}
+
+/// Whether `problem` is the browser's "Failed to load resource" line for an address whose path
+/// is one of `paths` (its query and fragment aside), or lies under one that ends in `/`.
+fn is_failed_load_of(problem: &str, paths: &[&str]) -> bool {
+    let Some(rest) = problem.strip_prefix("console: Failed to load resource") else {
+        return false;
+    };
+    let url = rest.rsplit(' ').next().unwrap_or_default();
+    let path = match url.split_once("://") {
+        Some((_, after)) => after.find('/').map_or("/", |at| &after[at..]),
+        None => url,
+    };
+    let path = path.split(['?', '#']).next().unwrap_or(path);
+    paths
+        .iter()
+        .any(|p| path == *p || (p.ends_with('/') && path.starts_with(p)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_failed_load_of_a_named_path_is_skipped() {
+        let load = "console: Failed to load resource: the server responded with a status of 404 \
+                    (Not Found) http://127.0.0.1:4000/api/savefile";
+        assert!(is_failed_load_of(load, &["/api/savefile"]));
+        assert!(is_failed_load_of(
+            &format!("{load}?v=2"),
+            &["/x", "/api/savefile"]
+        ));
+        assert!(is_failed_load_of(load, &["/api/"]));
+        // Another path, a longer one, or no prefix of a folder.
+        assert!(!is_failed_load_of(load, &["/api/save"]));
+        assert!(!is_failed_load_of(load, &["/api/savefile/more"]));
+        // Any other problem that names the path is no failed load.
+        for other in [
+            "CSP: connect-src blocked http://127.0.0.1:4000/api/savefile at :0",
+            "console.error: could not read /api/savefile",
+            "exception: Uncaught TypeError /api/savefile",
+        ] {
+            assert!(!is_failed_load_of(other, &["/api/savefile"]), "{other}");
+        }
+    }
 }

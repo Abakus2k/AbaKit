@@ -369,9 +369,15 @@ fn feedback_has_the_roles_and_names_a_screen_reader_needs() {
             .any(|n| n.role == "image" || n.role.starts_with("graphics")),
         "an icon is in the accessibility tree"
     );
-    // The retry is a link to the same page; the empty state's action leads on.
+    // The retry is a link to the same page; the empty state's action leads on. The path is the
+    // same before and after the retry, so the wait looks for a new document (0.5.2: under load
+    // the next click went to the page that was being left, and its link never led on).
+    let _: bool = s.eval("(window.__abaOld = true, true)");
     click_centered(&s, "[data-state='error-box-details-retry'] a.btn");
-    s.wait_until("location.pathname === '/maud/feedback'", 5_000);
+    s.wait_loaded(
+        "location.pathname === '/maud/feedback' && !window.__abaOld",
+        5_000,
+    );
     s.assert_clean();
     click_centered(&s, "[data-state='empty-state'] a.btn");
     s.wait_until("location.pathname === '/maud/forms'", 5_000);
