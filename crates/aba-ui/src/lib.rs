@@ -1,8 +1,9 @@
-//! aba-ui: the Leptos widgets of the Aba apps, styled by aba-kit's `aba-theme.css`, so the
-//! next app does not build its toasts, sheets and fields again.
+//! aba-ui: the Leptos widgets and flows of the Aba apps, styled by aba-kit's `aba-theme.css`.
+//! An app owns no widget of its own: a UI bug fixed here is fixed in every app.
 //!
 //! | Module | What an app gets |
 //! |---|---|
+//! | [`lang`] | the app's language ([`provide_lang`]) and the built-in German and English texts ([`texts`]) |
 //! | [`toast`] | [`Toasts`] and [`ToastArea`]: short messages over the page, with an action (undo) |
 //! | [`sheet`] | [`Sheet`] on a native `<dialog>` and [`ConfirmSheet`] |
 //! | [`layer`] | the back gesture closes a sheet or a menu: [`back_closes`], [`BackGuard`], [`close_then`] |
@@ -10,20 +11,28 @@
 //! | [`icon`](mod@icon) | one icon set: [`Icon`] and [`icon()`](fn@icon) |
 //! | [`choice`] | [`Segmented`] and [`Tabs`] |
 //! | [`stepper`] | [`Stepper`]: − value + |
-//! | [`theme`] | [`ThemeSwitch`]: light, dark or the system's, on `<html data-theme>` |
 //! | [`search`] | [`SearchField`] with its clear button |
 //! | [`form`] | [`Field`], [`TextField`], [`NumberField`], [`TextArea`], [`Select`], [`Checkbox`] |
 //! | [`shell`] | [`Shell`], [`NavLink`] and [`Page`]: the twin of aba-kit's maud page shell |
 //! | [`util`] | [`uid`] and [`Load`] |
+//! | [`widgets`] | buttons, progress, chips, disclosure, empty state, notice, card head, rows, tiles, avatar, slider, radio group, rating, badge, table |
+//! | [`flows`] | app frame, settings sections, confirm inline, editor frame, load view, message page, offline note, shortcuts, image picker, Markdown, debounce |
+//! | [`theme`] | the theme: scheme and palette, [`ThemeSwitch`] and the theme picker |
 //!
-//! Every text a person reads is a prop. The defaults are English; an app in another language
-//! passes its own words, as plain text or as a signal that follows its language switch.
+//! Every text a person reads has a built-in German and English version (`aba_core::texts`); the
+//! app provides its language once ([`provide_lang`]) and passes a text only to say something
+//! else. docs/conventions.md is the rule book for every widget; docs/markup-contract.md fixes the
+//! markup a widget and its maud twin (aba-kit's `ui` module) render.
 //!
 //! Everything builds for `wasm32-unknown-unknown` and needs nothing of aba-kit's server crates.
 //! The app picks Leptos' mode (`csr`) in its own `Cargo.toml`. On the host the widgets render to
 //! HTML (that is how their markup is tested) and leave the document, the history and storage
 //! alone.
 
+// Foundation.
+pub mod lang;
+
+// W1: the widgets of 0.3.
 pub mod choice;
 pub mod feedback;
 pub mod form;
@@ -33,19 +42,26 @@ pub mod search;
 pub mod sheet;
 pub mod shell;
 pub mod stepper;
-pub mod theme;
 pub mod toast;
 pub mod util;
 
-pub use choice::{Segmented, Tabs};
-pub use feedback::{ErrorBox, Spinner};
-pub use form::{Bind, Checkbox, Field, NumberField, Select, TextArea, TextField, TextKind, bind};
-pub use icon::{Icon, icon};
-pub use layer::{BackGuard, back_closes, back_closes_guarded, close_then, is_layer_state};
-pub use search::SearchField;
-pub use sheet::{ConfirmSheet, Sheet};
-pub use shell::{NavLink, Page, Shell, nav_active};
-pub use stepper::Stepper;
-pub use theme::{Theme, ThemeSwitch, apply_theme, init_theme};
-pub use toast::{Toast, ToastArea, ToastConfig, ToastPlace, Toasts, use_toasts};
-pub use util::{Load, spawn_load, uid};
+// W2: the new widgets.
+pub mod widgets;
+
+// W3: the flows.
+pub mod flows;
+
+// W5: the theme.
+pub mod theme;
+
+// What each worker puts at the crate root: one file each (src/api/), so no two edit one list.
+mod api;
+pub use api::existing::*;
+pub use api::flows::*;
+pub use api::themes::*;
+pub use api::widgets::*;
+
+pub use aba_core::{check_entries, fill, plural, strings};
+pub use lang::{
+    Lang, LangContext, Texts, in_lang, lang, provide_lang, text, text_or, texts, use_lang,
+};

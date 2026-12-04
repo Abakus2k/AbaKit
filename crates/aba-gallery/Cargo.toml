@@ -1,0 +1,31 @@
+[package]
+name = "aba-gallery"
+description = "AbaKit's gallery: every widget and flow of aba-ui in every state, in both schemes, every palette and both languages; the browser tests open its pages"
+version = "0.4.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# A static Leptos app built with trunk (crates/aba-gallery/Trunk.toml) for wasm32. Not for host
+# builds: it turns on Leptos' `csr`, and aba-ui's host tests turn on `ssr` (Cargo.toml at the
+# root says to leave it out of `--workspace` host commands).
+[dependencies]
+aba-core = { path = "../aba-core" }
+aba-ui = { path = "../aba-ui" }
+console_error_panic_hook = "0.1.7"
+leptos = { version = "0.8.23", features = ["csr"] }
+leptos_router = "0.8.17"
+wasm-bindgen = "0.2.130"
+web-sys = { version = "0.3.107", features = [
+    "Document",
+    "Element",
+    "History",
+    "HtmlElement",
+    "Location",
+    "Url",
+    "UrlSearchParams",
+    "Window",
+] }
+
+[lints.rust]
+linker_messages = "allow"

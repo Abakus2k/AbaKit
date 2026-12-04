@@ -1,0 +1,81 @@
+/* Owner: W1 (existing widgets). The form building blocks and the error box: inputs and selects, field labels
+   and groups, fieldsets, the help line (.hint) and .error-box. */
+
+.input,
+select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+textarea.input {
+  resize: vertical;
+}
+
+.input.short {
+  max-width: 140px;
+}
+
+label.field {
+  display: block;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin-bottom: 4px;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+fieldset {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+legend {
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.hint {
+  font-size: 0.875rem;
+  color: var(--muted);
+  margin: 0.25rem 0 0.75rem;
+}
+
+.error-box {
+  border: 1px solid var(--danger);
+  background: var(--danger-soft);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin: 12px 0;
+}
+
+.error-title {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-weight: 600;
+}
+
+.error-title .icon {
+  color: var(--danger);
+  margin-top: 2px;
+}
+
+.error-details {
+  margin: 0 0 8px;
+  padding-left: 1.2rem;
+  font-size: 0.9rem;
+}

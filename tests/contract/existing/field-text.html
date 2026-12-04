@@ -1,0 +1,8 @@
+<!-- existing/field-text: TextField: required, with a value, a help line and an error (announced), a name for a form post. The value is also an attribute (the Leptos field sets attribute and property). Twin: a field row (W4). -->
+<div class="field-group">
+  <label class="field" for="{{f}}">Title<span class="req" aria-hidden="true"> *</span></label>
+  <input id="{{f}}" name="title" class="input" type="text" value="Soup"
+    aria-required="true" aria-invalid="true" aria-describedby="{{f}}-help {{f}}-error">
+  <p id="{{f}}-help" class="hint">As it shows in the list.</p>
+  <p id="{{f}}-error" class="field-error" role="alert">The title is too long.</p>
+</div>

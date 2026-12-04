@@ -1,0 +1,14 @@
+<!-- flows/settings-delete-armed: DeleteEverything after the first confirmation, English: the first question in place (an alert); its Continue opens the second confirmation (a ConfirmSheet, W1's markup). -->
+<section class="settings-section danger-zone" aria-labelledby="{{s}}">
+  <h2 id="{{s}}">Delete everything</h2>
+  <p>Deletes every entry on this device. This cannot be undone.</p>
+  <label class="check-line"><input id="{{c}}" type="checkbox" checked><span>Download a safety copy first</span></label>
+  <div class="notice error" role="alert">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg>
+    <div class="notice-body"><p>Really delete everything?</p></div>
+    <div class="notice-actions">
+      <button class="btn danger" type="button"><span>Continue</span></button>
+      <button class="btn" type="button"><span>Cancel</span></button>
+    </div>
+  </div>
+</section>

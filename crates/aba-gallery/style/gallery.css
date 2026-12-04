@@ -1,0 +1,93 @@
+/* The gallery's own frame (owner: foundation): the bar with the areas and the scheme, palette
+   and language switches, the page lists and the frame of each state. Everything else on a page
+   is the kit's own look from aba-theme.css. Classes start with gallery-. */
+
+.gallery-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.gallery-home {
+  font-weight: 800;
+  color: var(--primary-strong);
+  text-decoration: none;
+}
+
+.gallery-areas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.gallery-areas a {
+  color: var(--text);
+}
+
+.gallery-areas a[aria-current="page"] {
+  color: var(--primary-strong);
+  font-weight: 700;
+}
+
+.gallery-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.gallery-switches label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.gallery-switches select {
+  width: auto;
+  min-height: 36px;
+  padding: 4px 8px;
+}
+
+.gallery-main {
+  padding: 16px;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+
+.gallery-page {
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.gallery-list {
+  padding-left: 1.2rem;
+}
+
+.gallery-list li {
+  margin: 4px 0;
+}
+
+.gallery-state {
+  margin: 0 0 24px;
+  padding: 0 0 16px;
+  border-bottom: 1px dashed var(--border);
+}
+
+.gallery-state > h2 {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.gallery-boot-error {
+  padding: 16px;
+  color: var(--danger);
+}

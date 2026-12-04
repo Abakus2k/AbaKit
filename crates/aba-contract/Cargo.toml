@@ -1,0 +1,14 @@
+[package]
+name = "aba-contract"
+description = "The markup contract of AbaKit's widgets: a normaliser for rendered HTML and the compare against the fixtures in tests/contract (tests only)"
+version = "0.4.0"
+repository = "https://github.com/Abakus2k/AbaKit"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# No dependencies: aba-kit's and aba-ui's host tests use it, and it must not change their builds.
+[dependencies]
+
+[lints.rust]
+linker_messages = "allow"

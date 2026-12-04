@@ -1,0 +1,175 @@
+/* Owner: W1 (existing widgets). The page shell: the skip link, the shell, main, page and the navigation
+   (bottom tab bar on a phone, side navigation from 900 px). */
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 100;
+  background: var(--surface);
+  color: var(--text);
+  padding: 10px 16px;
+  border-radius: 10px;
+}
+
+.skip-link:focus {
+  left: 16px;
+}
+
+.shell {
+  min-height: 100vh;
+}
+
+.main {
+  padding: 16px 16px calc(var(--nav-h) + var(--safe-b) + 32px);
+  outline: none;
+  /* A text may hold one long unbroken word: a path, a web address, a long compound. It breaks
+     inside the page instead of making the page wider than the phone (the fixed tab bar would
+     grow with it and lose its right-hand tabs). The property is inherited, so every heading,
+     paragraph, list line and label in the page gets it. It also lowers every flex item's
+     minimum width to one letter, so a flex row of an app's own that does not wrap needs
+     flex-wrap: wrap, or flex-shrink: 0 on its label or button (README, "Long words"). */
+  overflow-wrap: anywhere;
+}
+
+.page {
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding-bottom: var(--safe-b);
+}
+
+.brand {
+  display: none;
+}
+
+.nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  /* One column per tab, whatever their number (six tabs are 65 px each at 390 px). */
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+
+.nav-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--nav-h);
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.nav-link .icon {
+  width: 24px;
+  height: 24px;
+  padding: 2px 12px;
+  box-sizing: content-box;
+  border-radius: 999px;
+}
+
+/* Small phones (320 px): the labels still fit at this size. */
+@media (max-width: 359px) {
+  .nav-link {
+    font-size: 0.7rem;
+  }
+
+  .nav-link .icon {
+    padding: 2px 8px;
+  }
+}
+
+.nav-link[aria-current="page"] {
+  color: var(--primary-strong);
+}
+
+.nav-link[aria-current="page"] .icon {
+  background: var(--primary-soft);
+}
+
+@media (min-width: 900px) {
+  .shell {
+    display: grid;
+    grid-template-columns: 232px 1fr;
+  }
+
+  .nav {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    border-top: none;
+    border-right: 1px solid var(--border);
+    padding: 20px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    color: var(--primary-strong);
+    font-weight: 800;
+    font-size: 1.15rem;
+    text-decoration: none;
+  }
+
+  .brand .icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .nav-list {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .nav-link {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 48px;
+    padding: 0 12px;
+    border-radius: 12px;
+    font-size: 0.95rem;
+  }
+
+  .nav-link .icon {
+    padding: 0;
+    background: none;
+  }
+
+  .nav-link:hover {
+    background: var(--surface-2);
+  }
+
+  .nav-link[aria-current="page"] {
+    background: var(--primary-soft);
+  }
+
+  .nav-link[aria-current="page"] .icon {
+    background: none;
+  }
+
+  .main {
+    padding: 32px 40px 48px;
+  }
+}

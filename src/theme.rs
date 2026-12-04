@@ -61,7 +61,7 @@ use axum::{
 };
 use maud::{DOCTYPE, Markup, PreEscaped, html};
 
-use crate::Language;
+use crate::{Language, language::KitTexts};
 
 /// The stylesheet.
 pub const CSS: &str = include_str!("../assets/aba-theme.css");
@@ -69,8 +69,20 @@ pub const CSS: &str = include_str!("../assets/aba-theme.css");
 /// Where [`router`] serves [`CSS`].
 pub const CSS_PATH: &str = "/aba/aba-theme.css";
 
+/// The boot script: sets the theme on `<html>` before the first paint (an external file, so the
+/// CSP needs no inline script). A static app copies it next to the stylesheet. Owner in the
+/// 0.4.0 wave: W5 (themes), who fills it in; the foundation serves a script that does nothing.
+pub const BOOT_JS: &str = include_str!("../assets/aba-boot.js");
+
+/// Where [`router`] serves [`BOOT_JS`].
+pub const BOOT_PATH: &str = "/aba/aba-boot.js";
+
 /// Changes with the stylesheet, so a browser revalidates with one cheap request.
 static ETAG: LazyLock<String> = LazyLock::new(|| format!("\"{:016x}\"", fnv1a(CSS.as_bytes())));
+
+/// The same for the boot script.
+static BOOT_ETAG: LazyLock<String> =
+    LazyLock::new(|| format!("\"{:016x}\"", fnv1a(BOOT_JS.as_bytes())));
 
 /// FNV-1a, 64 bit: a content hash for the ETag (not for anything security related).
 fn fnv1a(bytes: &[u8]) -> u64 {
@@ -79,17 +91,38 @@ fn fnv1a(bytes: &[u8]) -> u64 {
     })
 }
 
-/// `GET /aba/aba-theme.css`: the stylesheet, `Cache-Control: no-cache` with an ETag (the
-/// browser asks every time and gets a 304 while the file is the same).
+/// `GET /aba/aba-theme.css` (the stylesheet) and `GET /aba/aba-boot.js` (the boot script), each
+/// `Cache-Control: no-cache` with an ETag (the browser asks every time and gets a 304 while the
+/// file is the same).
 pub fn router<S>() -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
-    Router::new().route(CSS_PATH, get(css))
+    Router::new()
+        .route(CSS_PATH, get(css))
+        .route(BOOT_PATH, get(boot_js))
 }
 
 async fn css(headers: HeaderMap) -> Response {
-    let etag = ETAG.as_str();
+    revalidated(&headers, ETAG.as_str(), "text/css; charset=utf-8", CSS)
+}
+
+async fn boot_js(headers: HeaderMap) -> Response {
+    revalidated(
+        &headers,
+        BOOT_ETAG.as_str(),
+        "text/javascript; charset=utf-8",
+        BOOT_JS,
+    )
+}
+
+/// `body` as `content_type` with `etag`, or a 304 when the request's `If-None-Match` names it.
+fn revalidated(
+    headers: &HeaderMap,
+    etag: &'static str,
+    content_type: &'static str,
+    body: &'static str,
+) -> Response {
     let unchanged = headers
         .get(header::IF_NONE_MATCH)
         .and_then(|value| value.to_str().ok())
@@ -103,8 +136,8 @@ async fn css(headers: HeaderMap) -> Response {
     if unchanged {
         (StatusCode::NOT_MODIFIED, caching).into_response()
     } else {
-        let content_type = [(header::CONTENT_TYPE, "text/css; charset=utf-8")];
-        (caching, content_type, CSS).into_response()
+        let content_type = [(header::CONTENT_TYPE, content_type)];
+        (caching, content_type, body).into_response()
     }
 }
 
@@ -374,6 +407,27 @@ mod tests {
         }
         let response = get_css(Some("\"another-version\"")).await;
         assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn the_boot_script_is_served_as_javascript() {
+        let response = router::<()>()
+            .oneshot(
+                Request::builder()
+                    .uri(BOOT_PATH)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        // nosniff (security_headers) refuses a script served as anything else.
+        assert_eq!(
+            header_of(&response, "content-type"),
+            "text/javascript; charset=utf-8"
+        );
+        assert_eq!(header_of(&response, "cache-control"), "no-cache");
+        assert_eq!(body_string(response).await, BOOT_JS);
     }
 
     #[test]

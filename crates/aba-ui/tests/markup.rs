@@ -777,3 +777,19 @@ fn no_widget_writes_an_inline_style_or_script() {
         assert!(!all.contains(forbidden), "{forbidden}");
     }
 }
+
+/// The markup contract (docs/markup-contract.md): the widgets of 0.3 against their fixtures in
+/// tests/contract/existing/, which their maud twins (aba-kit's `ui`) match too. The foundation
+/// put in the two that already match; W1 adds every fixture of the folder once the widget is
+/// changed to it, and `assert_every_fixture_tested` then lists them all.
+#[test]
+fn the_existing_widgets_match_the_contract() {
+    let spinner = in_lang(Lang::English, || view! { <Spinner /> }.to_html());
+    aba_contract::assert_fixture("existing/spinner", &spinner);
+    let error = in_lang(Lang::English, || {
+        view! { <ErrorBox message="Not saved." /> }.to_html()
+    });
+    aba_contract::assert_fixture("existing/error-box", &error);
+    aba_contract::assert_csp_clean(&spinner);
+    aba_contract::assert_styled(&error, maud_theme::CSS, &[]);
+}

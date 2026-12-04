@@ -1,7 +1,12 @@
 //! The language of the six texts aba-kit writes itself: [`Language`].
+//!
+//! Since 0.4.0 the language is `aba_core::Lang` (German, English), the same type aba-ui provides
+//! to its widgets, re-exported here as [`Lang`](crate::Lang) and, for the code of 0.3, as
+//! [`Language`]. The built-in texts of the widgets and their maud twins are in
+//! `aba_core::texts`; the six below are aba-kit's own.
 
-/// The language of the six texts aba-kit writes itself. Everything else on a page or in an error
-/// is the app's; this changes exactly these:
+/// The language of the six texts aba-kit writes itself (and of the maud twins' built-in texts).
+/// Everything else on a page or in an error is the app's; this changes exactly these:
 ///
 /// | Where | German (the default) | English |
 /// |---|---|---|
@@ -44,58 +49,58 @@
 ///     http::reject_cross_site_writes_in,
 /// ));
 /// ```
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum Language {
-    /// What aba-kit has always written.
-    #[default]
-    German,
-    /// The same six texts in English.
-    English,
+pub use aba_core::Lang as Language;
+
+/// The six texts, as methods of [`Language`] inside the crate.
+pub(crate) trait KitTexts: Copy {
+    /// The value of `<html lang>`.
+    fn html_lang(self) -> &'static str;
+    /// The text of the skip link in the page shell.
+    fn skip_link(self) -> &'static str;
+    /// The `aria-label` of the navigation in the page shell.
+    fn nav_label(self) -> &'static str;
+    /// The message of the 401 for a request without a user.
+    fn not_signed_in(self) -> &'static str;
+    /// The message of the 400 for a malformed `X-Aba-User`.
+    fn invalid_user(self) -> &'static str;
+    /// The message of the 403 for a write from another site.
+    fn cross_site_write(self) -> &'static str;
 }
 
-impl Language {
-    /// The value of `<html lang>`.
-    pub(crate) const fn html_lang(self) -> &'static str {
-        match self {
-            Language::German => "de",
-            Language::English => "en",
-        }
+impl KitTexts for Language {
+    fn html_lang(self) -> &'static str {
+        self.code()
     }
 
-    /// The text of the skip link in the page shell.
-    pub(crate) const fn skip_link(self) -> &'static str {
+    fn skip_link(self) -> &'static str {
         match self {
             Language::German => "Zum Inhalt springen",
             Language::English => "Skip to content",
         }
     }
 
-    /// The `aria-label` of the navigation in the page shell.
-    pub(crate) const fn nav_label(self) -> &'static str {
+    fn nav_label(self) -> &'static str {
         match self {
             Language::German => "Hauptnavigation",
             Language::English => "Main navigation",
         }
     }
 
-    /// The message of the 401 for a request without a user.
-    pub(crate) const fn not_signed_in(self) -> &'static str {
+    fn not_signed_in(self) -> &'static str {
         match self {
             Language::German => "Nicht angemeldet",
             Language::English => "Not signed in",
         }
     }
 
-    /// The message of the 400 for a malformed `X-Aba-User`.
-    pub(crate) const fn invalid_user(self) -> &'static str {
+    fn invalid_user(self) -> &'static str {
         match self {
             Language::German => "Ungültiger Benutzer im X-Aba-User-Header",
             Language::English => "Invalid user in the X-Aba-User header",
         }
     }
 
-    /// The message of the 403 for a write from another site.
-    pub(crate) const fn cross_site_write(self) -> &'static str {
+    fn cross_site_write(self) -> &'static str {
         match self {
             Language::German => "Änderungen nur aus der App selbst",
             Language::English => "Changes only from the app itself",
@@ -154,6 +159,17 @@ mod tests {
             .zip(texts(Language::English))
         {
             assert_ne!(german, english);
+        }
+    }
+
+    /// The maud shell and aba-ui's Leptos shell say the same: the Leptos side reads the two
+    /// shell texts from aba-core's table of the existing widgets (W1 keeps these two keys).
+    #[test]
+    fn the_shell_texts_are_the_widgets_texts() {
+        for language in Language::ALL {
+            let table = aba_core::texts(language).existing;
+            assert_eq!(language.skip_link(), table.skip_to_content);
+            assert_eq!(language.nav_label(), table.main_navigation);
         }
     }
 }

@@ -41,7 +41,7 @@ use axum::{
 };
 use serde::Serialize;
 
-use crate::Language;
+use crate::{Language, language::KitTexts};
 
 /// Content-Security-Policy of every response. Everything stays on the app's own origin: no
 /// CDN, no external font, no analytics, no inline script, no inline style.

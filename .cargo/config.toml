@@ -1,0 +1,4 @@
+# `cargo xtask css`: writes assets/theme/00-tokens.css (once the token table generates it) and
+# assets/aba-theme.css from the partials in assets/theme/ (crates/xtask).
+[alias]
+xtask = "run --quiet --package xtask --"

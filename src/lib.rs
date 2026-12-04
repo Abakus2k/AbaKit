@@ -9,13 +9,15 @@
 //! | [`telemetry`] | the `tracing` setup |
 //! | [`sqlite`] | the data layer: open and migrate a database, the [`sqlite::Db`] handle, backup and restore |
 //! | [`time`] | instants as UTC RFC 3339 text, calendar days as `YYYY-MM-DD` |
+//! | [`ui`] | the maud twins of aba-ui's widgets: the same markup and classes, server-rendered |
 //!
 //! The README shows each piece in an app; `examples/hello.rs` is all of them in one binary.
-//! The rule for this crate: the API stays small, and every change is checked against the apps
-//! that use it.
+//! The rule for this crate: every change is checked against the apps that use it, and a widget
+//! a maud page can use has the same markup as its aba-ui twin (docs/markup-contract.md).
 //!
 //! The six texts aba-kit writes itself (three in the page shell, three JSON error messages) are
-//! German unless the app sets a [`Language`].
+//! German unless the app sets a [`Language`] ([`Lang`], the same type aba-ui provides to its
+//! widgets). The maud twins' built-in texts come from `aba_core::texts`, as aba-ui's do.
 
 pub mod http;
 pub mod identity;
@@ -24,7 +26,9 @@ pub mod sqlite;
 pub mod telemetry;
 pub mod theme;
 pub mod time;
+pub mod ui;
 
+pub use aba_core::{Lang, strings};
 pub use identity::{AbaUser, Identity};
 pub use language::Language;
 

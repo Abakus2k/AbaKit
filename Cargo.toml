@@ -1,15 +1,34 @@
-# The repo root is the workspace root and the aba-kit package (a git dependency finds either crate
-# by its name). aba-ui is a member of its own: it builds for wasm32, aba-kit (axum, tokio,
-# rusqlite) does not. Commands in this folder act on aba-kit alone unless they name `-p aba-ui`
-# or `--workspace`.
+# The repo root is the workspace root and the aba-kit package (a git dependency finds every crate
+# by its name). Commands in this folder act on aba-kit alone unless they name `-p <crate>` or
+# `--workspace`.
+#
+# | Crate | Builds for | What it is |
+# |---|---|---|
+# | aba-kit (here) | host | the server side: identity, http, theme and maud shell, maud twins (`ui`), sqlite, time |
+# | crates/aba-core | host and wasm32 | the data both sides share: language and texts, icons, palettes and tokens |
+# | crates/aba-ui | wasm32 (tests on the host) | the Leptos widgets and flows |
+# | crates/aba-gallery | wasm32 (trunk) | every widget and flow in every state; the browser tests open it |
+# | crates/aba-browser-tests | host | serves the gallery under the production CSP and drives headless Chrome |
+# | crates/aba-contract | host | the markup contract's normaliser and fixture compare (tests only) |
+# | crates/xtask | host | `cargo xtask css`: the token CSS and aba-theme.css from their sources |
+#
+# Host commands leave the gallery out (`--workspace --exclude aba-gallery`): it turns on Leptos'
+# `csr` feature, and aba-ui's tests turn on `ssr`; one build of both would unify the two.
 [workspace]
 resolver = "3"
-members = ["crates/aba-ui"]
+members = [
+    "crates/aba-core",
+    "crates/aba-ui",
+    "crates/aba-contract",
+    "crates/aba-gallery",
+    "crates/aba-browser-tests",
+    "crates/xtask",
+]
 
 [package]
 name = "aba-kit"
-description = "Shared pieces of small Rust web apps behind a sign-on proxy: identity, security headers, CSRF guard, health, theme, tracing, SQLite"
-version = "0.3.0"
+description = "Shared pieces of small Rust web apps behind a sign-on proxy: identity, security headers, CSRF guard, health, theme, maud widgets, tracing, SQLite"
+version = "0.4.0"
 repository = "https://github.com/Abakus2k/AbaKit"
 edition = "2024"
 license = "MIT OR Apache-2.0"
@@ -18,6 +37,9 @@ publish = false
 # An app must use the same axum, maud and rusqlite minor versions, because their types cross
 # the API.
 [dependencies]
+# The language, the built-in texts, the icon drawings and the palettes the maud twins share
+# with aba-ui (no dependencies of its own).
+aba-core = { path = "crates/aba-core", version = "0.4.0" }
 anyhow = "1"
 axum = "0.8.9"
 # `time`: instants and calendar days. The version and features the apps already use (AbaKitchen,
@@ -36,6 +58,8 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
 
 [dev-dependencies]
+# tests/contract_maud.rs: the maud twins against the markup contract's fixtures.
+aba-contract = { path = "crates/aba-contract" }
 http-body-util = "0.1.5"
 serde_json = "1"
 tempfile = "3.27.0"

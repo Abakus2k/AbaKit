@@ -1,9 +1,10 @@
 name: CI
 
-# Formatting, lints and tests of both crates on every push to main and every pull request:
-# aba-kit (jobs check and windows) and aba-ui (job ui: the wasm32 build the apps make, and its
-# markup tests on the host). The apps pin a tag, so this is what stands behind a tag: cut one only
-# on a green run.
+# Formatting, lints and tests of every crate on every push to main and every pull request:
+# the host crates (job check: aba-kit, aba-core, aba-ui's markup tests, aba-contract, xtask, the
+# browser-test crate's build), the wasm32 builds the apps make (job ui: aba-core, aba-ui, the
+# gallery), the gallery in headless Chrome under the production CSP (job browser), and aba-kit on
+# Windows. The apps pin a tag, so this is what stands behind a tag: cut one only on a green run.
 #
 # The repo is public, so its hosted minutes are free; the guards stay anyway (AbaRoot TECHSTACK.md
 # 2h): paths-ignore for files that cannot change what the checks see, one run per branch (a newer
@@ -34,9 +35,13 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  # The apps' toolchain (AbaRoot TECHSTACK.md 2a). Pinned so a new Rust release cannot break the
-  # run by adding a clippy lint; bump it together with the apps.
+  # The apps' toolchain (AbaRoot TECHSTACK.md 2a; rust-toolchain.toml says the same). Pinned so a
+  # new Rust release cannot break the run by adding a clippy lint; bump it together with the apps.
   RUST_VERSION: "1.97.1"
+  # The gallery's bundler (AbaRoot TECHSTACK.md 2a).
+  TRUNK_VERSION: "0.22.1"
+  # trunk asks GitHub for a newer version on every run otherwise.
+  TRUNK_SKIP_VERSION_CHECK: "true"
   # No debug info and no incremental state: a smaller target/ and cache.
   CARGO_INCREMENTAL: "0"
   CARGO_PROFILE_DEV_DEBUG: "0"
@@ -44,7 +49,7 @@ env:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
 
@@ -65,23 +70,25 @@ jobs:
           restore-keys: |
             cargo-${{ runner.os }}-${{ env.RUST_VERSION }}-
 
-      # Both crates (`cargo fmt` alone would format the root package only).
+      # Every crate (`cargo fmt` alone would format the root package only).
       - name: Format
         run: cargo fmt --all --check
 
+      # The host crates. Not the gallery: it turns on Leptos' csr feature, and aba-ui's tests turn
+      # on ssr; one build of both would unify them (job ui checks it for wasm32).
       - name: Clippy
-        run: cargo clippy --all-targets --locked -- -D warnings
+        run: cargo clippy --workspace --exclude aba-gallery --all-targets --locked -- -D warnings
 
+      # The browser tests run in their own job (they need the gallery built first).
       - name: Test
-        run: cargo test --locked
+        run: cargo test --workspace --exclude aba-gallery --exclude aba-browser-tests --locked
 
-  # aba-ui: the apps build it for wasm32 (without Leptos' ssr feature), so that build and its
-  # clippy run here; its tests render the widgets to HTML on the host (with ssr, switched on by
-  # the test build only) and compare the shell with aba-kit's maud shell. Its own cache: the
-  # wasm32 target and Leptos are not in the check job's.
+  # The wasm32 builds the apps make (without Leptos' ssr feature): aba-core and aba-ui as a Leptos
+  # app depends on them, and the gallery (csr). Its own cache: the wasm32 target and Leptos are
+  # not in the check job's.
   ui:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
 
@@ -102,17 +109,69 @@ jobs:
           restore-keys: |
             cargo-ui-${{ runner.os }}-${{ env.RUST_VERSION }}-
 
-      - name: Build for wasm32
+      - name: Build aba-ui for wasm32
         run: cargo build -p aba-ui --target wasm32-unknown-unknown --locked
 
       - name: Clippy for wasm32
-        run: cargo clippy -p aba-ui --target wasm32-unknown-unknown --locked -- -D warnings
+        run: cargo clippy -p aba-core -p aba-ui -p aba-gallery --target wasm32-unknown-unknown --locked -- -D warnings
 
-      - name: Clippy on the host (tests included)
-        run: cargo clippy -p aba-ui --all-targets --locked -- -D warnings
+  # The gallery built with trunk and every browser test in headless Chrome (preinstalled on the
+  # runner) under the production CSP. The screenshots are kept as an artifact when a test fails.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
 
-      - name: Test
-        run: cargo test -p aba-ui --locked
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update -t wasm32-unknown-unknown
+          rustup default "$RUST_VERSION"
+          rustc --version
+
+      - name: Install trunk
+        run: |
+          base="https://github.com/trunk-rs/trunk/releases/download/v${TRUNK_VERSION}"
+          file="trunk-x86_64-unknown-linux-gnu.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$file" "$base/$file"
+          expected="$(curl -sSfL "$base/$file.sha256" | awk '{print $1}')"
+          echo "$expected  $RUNNER_TEMP/$file" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf "$RUNNER_TEMP/$file" -C "$HOME/.local/bin" trunk
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/trunk" --version
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: cargo-browser-${{ runner.os }}-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            cargo-browser-${{ runner.os }}-${{ env.RUST_VERSION }}-
+
+      - name: Build the gallery
+        working-directory: crates/aba-gallery
+        run: trunk build --locked
+
+      - name: Browser tests
+        run: |
+          export ABA_CHROME="$(command -v google-chrome || command -v google-chrome-stable)"
+          "$ABA_CHROME" --version
+          cargo test -p aba-browser-tests --locked
+        env:
+          ABA_GALLERY_DIST: ${{ github.workspace }}/crates/aba-gallery/dist
+
+      - name: Keep the screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: target/aba-screens
+          retention-days: 7
+          if-no-files-found: ignore
 
   # One test exists only on Windows (sqlite: restore_over_damaged puts back what it set aside,
   # because Windows refuses to move a file another handle holds open), and AbaDay's PC instance

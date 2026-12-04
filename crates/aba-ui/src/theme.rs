@@ -9,8 +9,15 @@
 //! Storage can be missing or refused (a private window, blocked site data): every read and write
 //! goes through the `Result`s web-sys returns for a throwing call (the try/catch of JavaScript),
 //! and a refusal changes nothing but the memory.
+//!
+//! Owner in the 0.4.0 wave: W5 (themes): palettes times schemes, the `aba_theme` cookie, the
+//! [`ThemePicker`] (submodule `picker`, file `src/theme/picker.rs`) and the move from the 0.3
+//! `localStorage` key. Further submodules go into `src/theme/` and are declared here.
 
 use leptos::prelude::*;
+
+mod picker;
+pub use picker::ThemePicker;
 
 use crate::choice::Segmented;
 use crate::util::{in_browser, root_element};

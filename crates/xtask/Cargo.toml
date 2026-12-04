@@ -1,0 +1,14 @@
+[package]
+name = "xtask"
+description = "AbaKit's build tasks: `cargo xtask css` writes the token CSS and aba-theme.css from their sources"
+version = "0.4.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+# The token table (aba_core::tokens::generated_css).
+aba-core = { path = "../aba-core" }
+
+[lints.rust]
+linker_messages = "allow"

@@ -1,0 +1,20 @@
+<!-- themes/theme-picker: ThemePicker, English, with ember and dark chosen, on /settings: one form, the same with and without a script (each button posts to /aba/theme; the Leptos picker handles the submit in place). Twin (W4). -->
+<form class="theme-picker" method="post" action="/aba/theme">
+  <input type="hidden" name="back" value="/settings">
+  <fieldset class="segmented">
+    <legend>Scheme</legend>
+    <div class="segmented-options">
+      <button type="submit" name="scheme" value="system" aria-pressed="false">System</button>
+      <button type="submit" name="scheme" value="light" aria-pressed="false">Light</button>
+      <button type="submit" name="scheme" value="dark" aria-pressed="true">Dark</button>
+    </div>
+  </fieldset>
+  <fieldset class="swatches">
+    <legend>Colours</legend>
+    <button class="swatch" type="submit" name="palette" value="aba" data-palette="aba" aria-pressed="false"><span class="swatch-colors" aria-hidden="true"></span><span>Green</span></button>
+    <button class="swatch" type="submit" name="palette" value="ember" data-palette="ember" aria-pressed="true"><span class="swatch-colors" aria-hidden="true"></span><span>Ember</span></button>
+    <button class="swatch" type="submit" name="palette" value="ocean" data-palette="ocean" aria-pressed="false"><span class="swatch-colors" aria-hidden="true"></span><span>Ocean</span></button>
+    <button class="swatch" type="submit" name="palette" value="plum" data-palette="plum" aria-pressed="false"><span class="swatch-colors" aria-hidden="true"></span><span>Plum</span></button>
+    <button class="swatch" type="submit" name="palette" value="contrast" data-palette="contrast" aria-pressed="false"><span class="swatch-colors" aria-hidden="true"></span><span>High contrast</span></button>
+  </fieldset>
+</form>

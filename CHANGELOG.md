@@ -3,7 +3,38 @@
 Each release is a tag (`vX.Y.Z`) that is never moved. An app moves to a new one by changing the
 `tag` in its `Cargo.toml` and running `cargo update -p aba-kit` (and `-p aba-ui` for a Leptos
 client), then its own tests. From 0.3.0 the repo holds two crates with one version and one tag:
-aba-kit and aba-ui.
+aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
+
+## 0.4.0 (unreleased)
+
+The widget library (AbaRoot decision 22): every widget and repeating flow the apps need, in the
+kit, with a maud twin for every widget a server-rendered page can use, themes, a gallery and
+browser tests. Breaking changes are allowed in this release; each is listed. The workers' parts
+are in `changelog.d/` until the release folds them in here.
+
+Foundation (2026-12-04):
+- **aba-core**, a new crate (no dependencies, host and wasm32) that aba-kit and aba-ui both depend
+  on: `Lang` (German, the default, and English), the `strings!` macro with `check_entries`,
+  `fill` and `plural`, the built-in German and English texts of every widget
+  (`aba_core::texts(lang)`), the icon drawings (`Icon`, moved from aba-ui), the palettes and
+  schemes, the token table and the contrast ratio.
+- Breaking: `aba_kit::Language` is now `aba_core::Lang` (the same variants `German`, `English`;
+  also exported as `aba_kit::Lang`); its six texts stay as they were.
+- Breaking: `aba_ui::Icon` is `aba_core::icon::Icon` re-exported (same variants and `paths()`);
+  `aba_ui::icon()` is unchanged.
+- aba-ui: a language context (`provide_lang`, `use_lang`, `lang`, `texts`, `text`, `text_or`,
+  `in_lang`); a widget without a provider speaks German. `aba_ui::strings!` (and
+  `aba_kit::strings!`) is the table macro two apps had byte-identical.
+- aba-theme.css is generated from ordered partials in `assets/theme/` (`cargo xtask css`); the
+  served file, its path and every 0.3 class stay. A test fails when the committed file differs
+  from its partials.
+- aba-kit's theme router also serves `/aba/aba-boot.js` (the theme before the first paint; filled
+  in by the themes part).
+- The gallery (`crates/aba-gallery`), the browser-test harness (`crates/aba-browser-tests`:
+  headless Chrome over the DevTools protocol, the production CSP, a free port per run), the markup
+  contract (`docs/markup-contract.md`, fixtures in `tests/contract/`, `crates/aba-contract`),
+  `docs/conventions.md`, `rust-toolchain.toml` (1.97.1), CI jobs for the gallery and the browser
+  tests.
 
 ## 0.3.0 (2026-11-30)
 

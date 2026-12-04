@@ -1,2 +1,4 @@
 /target
 *.log
+# The gallery built by trunk (the browser tests build or reuse it).
+/crates/aba-gallery/dist

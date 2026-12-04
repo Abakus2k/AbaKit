@@ -1,0 +1,14 @@
+# trunk 0.22.1. From crates/aba-gallery, with CARGO_TARGET_DIR set as docs/conventions.md says:
+#   trunk build          writes crates/aba-gallery/dist (the browser tests serve it)
+#   cargo run -p aba-browser-tests --bin aba-gallery-serve   serves dist under the production CSP
+# Not `trunk serve`: its live-reload script is inline and the CSP refuses it; the browser tests'
+# server also serves /aba/ (stylesheet, boot script, theme endpoint) and the maud pages.
+
+[build]
+target = "index.html"
+dist = "dist"
+public_url = "/"
+filehash = true
+# CSP: no inline script. Instead of Trunk's inline module loader, an external one (boot.js,
+# copied unhashed to the root) reads the hashed names here (the Leptos apps' pattern).
+pattern_script = "<script type=\"module\" src=\"{base}boot.js\" data-js=\"{base}{js}\" data-wasm=\"{base}{wasm}\"></script>"

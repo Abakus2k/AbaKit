@@ -1,0 +1,16 @@
+<!-- existing/toast-area: ToastArea at the top with an info, an error (an alert) and an undo toast, English (the x is the built-in "Dismiss"). Leptos only; the maud twin is maud/toast-flash. -->
+<div class="toasts top" role="status" aria-live="polite">
+  <div class="toast">
+    <div class="toast-text"><p>Saved.</p></div>
+    <button class="icon-btn" type="button" aria-label="Dismiss"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></button>
+  </div>
+  <div class="toast error" role="alert">
+    <div class="toast-text"><p>Not saved.</p><ul><li>Name is empty.</li></ul></div>
+    <button class="icon-btn" type="button" aria-label="Dismiss"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></button>
+  </div>
+  <div class="toast">
+    <div class="toast-text"><p>Deleted.</p></div>
+    <button class="toast-action" type="button">Undo</button>
+    <button class="icon-btn" type="button" aria-label="Dismiss"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></button>
+  </div>
+</div>

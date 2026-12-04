@@ -1,0 +1,28 @@
+[package]
+name = "aba-browser-tests"
+description = "AbaKit's browser tests: serves the gallery (and the maud twins' pages) under the production CSP on 127.0.0.1 and drives headless Chrome over the DevTools protocol"
+version = "0.4.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+# The server side: the production CSP and CSRF guard (http), the stylesheet and boot script
+# (theme), the maud twins (ui).
+aba-kit = { path = "../.." }
+axum = "0.8.9"
+# The DevTools protocol client: mature (6 M downloads, 0.9.1 of 2026-02), tokio-based, typed
+# CDP including Accessibility, Emulation and Input, Windows and Linux. No fetcher: it drives the
+# Chrome that is installed.
+chromiumoxide = { version = "0.9.1", default-features = false, features = ["bytes"] }
+futures-util = "0.3"
+maud = "0.27.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# A scratch profile per browser: Chrome refuses two instances on one profile.
+tempfile = "3.27.0"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "time", "sync"] }
+tower-http = { version = "0.7.1", features = ["fs"] }
+
+[lints.rust]
+linker_messages = "allow"

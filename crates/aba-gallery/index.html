@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>AbaKit gallery</title>
+    <!-- The theme on <html> before the first paint, then the shared look, both served by aba-kit's
+         theme router (/aba/) in the browser tests' server; then the gallery's own frame. -->
+    <script src="/aba/aba-boot.js"></script>
+    <link rel="stylesheet" href="/aba/aba-theme.css" />
+    <link data-trunk rel="css" href="style/gallery.css" />
+    <!-- The app. Trunk.toml's pattern_script replaces this link with an external loader (boot.js). -->
+    <link data-trunk rel="rust" data-bin="aba-gallery" data-wasm-opt="0" />
+    <link data-trunk rel="copy-file" href="boot.js" />
+  </head>
+  <body>
+    <noscript>The gallery needs JavaScript and WebAssembly.</noscript>
+  </body>
+</html>

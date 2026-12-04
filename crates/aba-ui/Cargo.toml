@@ -1,7 +1,7 @@
 [package]
 name = "aba-ui"
-description = "Shared Leptos widgets of the Aba apps: toasts, sheets, icons, form fields, switches and the page shell, styled by aba-kit's aba-theme.css"
-version = "0.3.0"
+description = "Shared Leptos widgets and flows of the Aba apps: toasts, sheets, icons, form fields, buttons, chips, settings, message pages and the app frame, styled by aba-kit's aba-theme.css"
+version = "0.4.0"
 repository = "https://github.com/Abakus2k/AbaKit"
 edition = "2024"
 license = "MIT OR Apache-2.0"
@@ -10,30 +10,74 @@ publish = false
 # Client side only: everything here builds for wasm32-unknown-unknown and needs nothing of
 # aba-kit's server crates. The app picks Leptos' mode (`csr`) in its own Cargo.toml; the versions
 # are the ones the apps lock (Leptos 0.8.23, wasm-bindgen 0.2.130, web-sys 0.3.107).
+#
+# Every dependency a worker of the 0.4.0 wave needs is here already (docs/conventions.md): a
+# worker does not edit this file. No leptos-use: its hooks the widgets need (media queries,
+# online state, event listeners, storage) are a few lines of web-sys each, and its tree is large.
 [dependencies]
+# The language, the built-in texts, the icon drawings and the palettes, shared with aba-kit.
+aba-core = { path = "../aba-core", version = "0.4.0" }
 js-sys = "0.3.107"
 leptos = "0.8.23"
+# The Markdown block (flows): CommonMark to HTML; raw HTML in the source is shown as text. The
+# version and features the Leptos apps already lock.
+pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
 wasm-bindgen = "0.2.130"
+wasm-bindgen-futures = "0.4.80"
 web-sys = { version = "0.3.107", features = [
+    "AddEventListenerOptions",
+    "Blob",
+    "BlobPropertyBag",
+    "CustomEvent",
+    "DataTransfer",
     "Document",
+    "DomRect",
+    "DomTokenList",
     "Element",
     "Event",
     "EventTarget",
+    "File",
+    "FileList",
+    "FileReader",
+    "FocusEvent",
     "History",
+    "HtmlAnchorElement",
+    "HtmlButtonElement",
+    "HtmlCollection",
     "HtmlDialogElement",
+    "HtmlDocument",
     "HtmlElement",
+    "HtmlFormElement",
+    "HtmlImageElement",
     "HtmlInputElement",
+    "HtmlSelectElement",
+    "HtmlTextAreaElement",
     "KeyboardEvent",
+    "Location",
+    "MediaQueryList",
+    "MediaQueryListEvent",
+    "MouseEvent",
+    "Navigator",
+    "Node",
+    "NodeList",
     "PointerEvent",
     "PopStateEvent",
+    "ProgressEvent",
+    "ScrollBehavior",
+    "ScrollIntoViewOptions",
+    "ScrollLogicalPosition",
     "Storage",
+    "StorageEvent",
+    "Url",
     "Window",
 ] }
 
 # The markup tests render the widgets to HTML on the host (Leptos renders HTML only with its
-# `ssr` feature, which a test build switches on here and an app never sees) and compare the shell
-# with aba-kit's maud Shell. aba-kit does not build for wasm32, so they are host-only.
+# `ssr` feature, which a test build switches on here and an app never sees) and compare them with
+# the markup contract's fixtures (aba-contract) and the shell with aba-kit's maud Shell. aba-kit
+# does not build for wasm32, so they are host-only.
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+aba-contract = { path = "../aba-contract" }
 aba-kit = { path = "../.." }
 leptos = { version = "0.8.23", features = ["ssr"] }
 maud = "0.27.0"

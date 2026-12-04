@@ -41,7 +41,7 @@ use axum::{
 };
 use percent_encoding::percent_decode_str;
 
-use crate::Language;
+use crate::{Language, language::KitTexts};
 
 /// The header with the user id. Public because an app that asks another app behind the same
 /// proxy for something on a person's behalf sets it on its own request: keep it.

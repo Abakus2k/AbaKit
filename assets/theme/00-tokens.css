@@ -1,0 +1,96 @@
+/* Owner: W5 (themes). The design tokens: the custom properties on :root for each palette and
+   scheme. Kept by hand until W5 generates this file from the token table in
+   crates/aba-core/src/tokens.rs (cargo xtask css); then it is never edited by hand. */
+
+:root {
+  --bg: #f6f5f0;
+  --surface: #ffffff;
+  --surface-2: #eeede6;
+  --text: #1c1f1b;
+  --muted: #565d53;
+  --border: #d6d4c9;
+  --primary: #2f6b3a;
+  --primary-strong: #22502b;
+  --on-primary: #ffffff;
+  --primary-soft: #e2eedf;
+  --focus: #1a5fb4;
+  --danger: #b3261e;
+  --on-danger: #ffffff;
+  --danger-soft: #fbe8e5;
+  --warn-bg: #fcefdc;
+  --warn-text: #6e3510;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 18px rgb(0 0 0 / 0.05);
+  --radius: 14px;
+  --nav-h: 64px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141713;
+    --surface: #1d211c;
+    --surface-2: #272c26;
+    --text: #e8ebe4;
+    --muted: #a8b0a1;
+    --border: #384036;
+    --primary: #8fcf98;
+    --primary-strong: #b2e2b8;
+    --on-primary: #0e1a10;
+    --primary-soft: #233629;
+    --focus: #8ab4ff;
+    --danger: #ff8a7f;
+    --on-danger: #2a0805;
+    --danger-soft: #3a1d1a;
+    --warn-bg: #3a2a16;
+    --warn-text: #f5cf9f;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  }
+}
+
+/* A theme the person picked: data-theme="light" or "dark" on <html> (aba-ui's ThemeSwitch sets
+   it) wins over the system's preference; without the attribute the two blocks above decide.
+   The values are the two sets above, repeated exactly (a test compares them), so an app does
+   not copy them into its own stylesheet. */
+
+:root[data-theme="light"] {
+  --bg: #f6f5f0;
+  --surface: #ffffff;
+  --surface-2: #eeede6;
+  --text: #1c1f1b;
+  --muted: #565d53;
+  --border: #d6d4c9;
+  --primary: #2f6b3a;
+  --primary-strong: #22502b;
+  --on-primary: #ffffff;
+  --primary-soft: #e2eedf;
+  --focus: #1a5fb4;
+  --danger: #b3261e;
+  --on-danger: #ffffff;
+  --danger-soft: #fbe8e5;
+  --warn-bg: #fcefdc;
+  --warn-text: #6e3510;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 18px rgb(0 0 0 / 0.05);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #141713;
+  --surface: #1d211c;
+  --surface-2: #272c26;
+  --text: #e8ebe4;
+  --muted: #a8b0a1;
+  --border: #384036;
+  --primary: #8fcf98;
+  --primary-strong: #b2e2b8;
+  --on-primary: #0e1a10;
+  --primary-soft: #233629;
+  --focus: #8ab4ff;
+  --danger: #ff8a7f;
+  --on-danger: #2a0805;
+  --danger-soft: #3a1d1a;
+  --warn-bg: #3a2a16;
+  --warn-text: #f5cf9f;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  color-scheme: dark;
+}
