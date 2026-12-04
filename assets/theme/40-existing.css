@@ -252,10 +252,14 @@ dialog.sheet::backdrop {
   background: var(--surface);
 }
 
+/* Every choice keeps 1em of room for the check mark, half on each side of its label; the chosen
+   one has all of it in front of its label, where the mark stands. So no choice is wider for
+   being chosen, and the bar keeps its width whichever is chosen (and when none is). */
 .segmented-options button {
+  position: relative;
   min-width: 0;
   min-height: 44px;
-  padding: 4px 14px;
+  padding: 4px calc(14px + 0.5em);
   border: 0;
   border-inline-end: 1px solid var(--control-border);
   background: transparent;
@@ -268,25 +272,45 @@ dialog.sheet::backdrop {
   cursor: pointer;
 }
 
-/* On a phone, four choices or more share the width: less room beside each word. */
+.segmented-options button[aria-pressed="true"] {
+  padding-inline: calc(14px + 1em) 14px;
+}
+
+/* On a phone, four choices or more share the width: less room beside each word and no room kept
+   for the mark. Such a bar fills its place, so its columns are one width whatever is chosen, and
+   the mark stands in the line of the chosen label (it takes room in the first line only, so a
+   label that wraps keeps its whole column from the second line on). */
 @media (max-width: 699px) {
   .segmented-options:has(> button:nth-child(4)) button {
     padding-inline: 6px;
+  }
+
+  .segmented-options:has(> button:nth-child(4)) button[aria-pressed="true"]::before {
+    position: static;
+    margin-inline: 0 0.3em;
   }
 }
 
 /* Small phones: room for five choices in one row. */
 @media (max-width: 359px) {
   .segmented-options button {
-    padding-inline: 6px;
+    padding-inline: calc(6px + 0.5em);
     font-size: 0.875rem;
+  }
+
+  .segmented-options button[aria-pressed="true"] {
+    padding-inline: calc(6px + 1em) 6px;
   }
 }
 
-/* The check mark is drawn, not read: the button's aria-pressed says it. */
+/* The check mark is drawn, not read: the button's aria-pressed says it. It takes no room in the
+   line (position: absolute at its place in the line, then 1em back into the room the padding
+   keeps), so it stands just before the label's first line and never changes a width. (The rule
+   above for four choices or more on a phone puts it back into the line.) */
 .segmented-options button[aria-pressed="true"]::before {
   content: "\2713" / "";
-  margin-inline-end: 0.3em;
+  position: absolute;
+  margin-inline-start: -1em;
 }
 
 .segmented-options button:last-child {

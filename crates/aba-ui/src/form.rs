@@ -377,7 +377,9 @@ pub fn clean_signed(text: &str, decimal: bool, negative: bool) -> String {
 ///
 /// Without `decimal` a typed separator is kept as well ("7,5" never silently becomes "75"):
 /// the field shows itself invalid with the built-in `existing.whole_number` error (the app's
-/// `error` wins when it passes one), and the app's parse of the text fails as it should.
+/// `error` wins when it passes one), and the app's parse of the text fails as it should. The
+/// error follows the typed text, so it shows as well when the app's setter ignores a text it
+/// cannot parse and keeps its old value.
 ///
 /// A phone's decimal keyboard may have no minus key (iOS): a field that takes negative numbers
 /// often is better a [`TextField`] the app parses, or a [`crate::Stepper`].
@@ -405,11 +407,23 @@ pub fn NumberField(
 ) -> impl IntoView {
     let id = control_id(id);
     let has_unit = unit.get_untracked().is_some();
-    // A whole-number field keeps a typed separator and says what is wrong with it.
+    // A whole-number field keeps a typed separator and says what is wrong with it. It looks at
+    // the text the person typed as well as at the app's value: an app whose setter ignores a
+    // text it cannot parse keeps its old value ("7") while the field still shows "7,5". The
+    // typed text counts as long as the app's value is the one it had right after that input.
     let whole_number = text(|t| t.existing.whole_number);
+    let last_input: RwSignal<Option<(String, String)>> = RwSignal::new(None);
     let error: MaybeProp<String> = Signal::derive(move || {
         error.get().or_else(|| {
-            (!decimal && bind.value.with(|v| has_separator(v))).then(|| whole_number.get())
+            if decimal {
+                return None;
+            }
+            let value = bind.value.get();
+            let typed_separator = last_input.with(|t| {
+                t.as_ref()
+                    .is_some_and(|(text, seen)| *seen == value && has_separator(text))
+            });
+            (has_separator(&value) || typed_separator).then(|| whole_number.get())
         })
     })
     .into();
@@ -450,7 +464,10 @@ pub fn NumberField(
                 {
                     input.set_value(&cleaned);
                 }
-                bind.set.run(cleaned);
+                bind.set.run(cleaned.clone());
+                if !decimal {
+                    last_input.set(Some((cleaned, bind.value.get_untracked())));
+                }
             }
             on:keydown=enter_handler(on_enter)
         />

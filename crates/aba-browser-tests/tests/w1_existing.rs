@@ -930,7 +930,7 @@ fn fields_one_under_the_other_keep_their_distance() {
     let mut s = Session::new();
     for view in [View::small_phone().lang("en"), View::desktop().lang("en")] {
         s.open("/existing/fields", view);
-        let groups = rects(&s, "[data-state='text-kinds'] .field-group");
+        let groups = rects(&s, "[data-state='text-kinds'] .fields > .field-group");
         assert!(groups.len() >= 2);
         for pair in groups.windows(2) {
             let gap = pair[1][1] - (pair[0][1] + pair[0][3]);
@@ -941,6 +941,113 @@ fn fields_one_under_the_other_keep_their_distance() {
             );
         }
     }
+    s.assert_clean();
+}
+
+#[test]
+fn fields_side_by_side_in_an_apps_grid_stay_on_one_line() {
+    let mut s = Session::new();
+    for view in [View::small_phone().lang("en"), View::desktop().lang("en")] {
+        s.open("/existing/fields", view);
+        // Two columns with a 16 px gap (an app's own grid): the kit adds no margin of its own.
+        let groups = rects(&s, "[data-state='fields-side-by-side'] .field-group");
+        let labels = rects(&s, "[data-state='fields-side-by-side'] label.field");
+        assert_eq!(groups.len(), 3);
+        assert!(
+            (labels[0][1] - labels[1][1]).abs() < 0.5,
+            "the second label of the row sits lower at {}: {labels:?}",
+            view.slug()
+        );
+        let row_gap = groups[2][1] - (groups[0][1] + groups[0][3]);
+        assert!(
+            (row_gap - 16.0).abs() < 0.5,
+            "the next row is {row_gap} px under the first, not the grid's 16 at {}",
+            view.slug()
+        );
+        assert_eq!(
+            style(
+                &s,
+                "[data-state='fields-side-by-side'] .field-group:nth-child(2)",
+                "margin-top"
+            ),
+            "0px"
+        );
+    }
+    s.assert_clean();
+}
+
+#[test]
+fn a_segmented_bar_keeps_its_width_whichever_option_is_chosen() {
+    let mut s = Session::new();
+    for view in [View::desktop().lang("en"), View::phone().lang("en")] {
+        s.open("/existing/choice", view);
+        for name in ["segmented", "segmented-many"] {
+            let bar = format!("[data-state='{name}'] .segmented-options");
+            let count = s.count(&format!("{bar} button"));
+            assert!(count >= 3);
+            let mut widths = Vec::new();
+            for i in 1..=count {
+                let button = format!("{bar} button:nth-child({i})");
+                s.click(&button);
+                s.wait_until(
+                    &format!(
+                        "document.querySelector({}).getAttribute('aria-pressed') === 'true'",
+                        js_string(&button)
+                    ),
+                    2_000,
+                );
+                widths.push(rect(&s, &bar)[2]);
+            }
+            for w in &widths {
+                assert!(
+                    (w - widths[0]).abs() < 0.5,
+                    "{name} changes its width with the choice at {}: {widths:?}",
+                    view.slug()
+                );
+            }
+            // The mark takes no room in the line, except in a phone's bar of four or more, which
+            // fills its place (its first line holds the mark, the next lines the whole column).
+            let pressed = format!("{bar} button[aria-pressed=true]");
+            let place: String = s.eval(&format!(
+                "getComputedStyle(document.querySelector({}), '::before').position",
+                js_string(&pressed)
+            ));
+            let in_line = view.width < 700 && count >= 4;
+            assert_eq!(place, if in_line { "static" } else { "absolute" });
+        }
+        s.assert_no_overflow();
+        s.screenshot(&format!("segmented-chosen-last-{}", view.slug()));
+    }
+    s.assert_clean();
+}
+
+#[test]
+fn a_whole_number_field_says_it_is_wrong_when_the_app_ignores_the_text() {
+    let mut s = Session::new();
+    s.open("/existing/fields", View::phone().lang("en"));
+    let field = "#portions-field";
+    let error = "[data-state='number-whole-parsed'] .field-error";
+    assert_eq!(value(&s, field), "4");
+    assert!(!s.exists(error));
+    s.focus(field);
+    s.press("Control+a");
+    // Two input events: "7" (the app takes it), then "7,5" (its setter ignores it).
+    s.type_text("7");
+    s.type_text(",5");
+    // The field keeps what was typed; the app took only the "7" its setter could parse.
+    assert_eq!(value(&s, field), "7,5");
+    assert_eq!(s.text("#portions-value"), "7");
+    s.wait_for(error, 2_000);
+    assert_eq!(s.attr(field, "aria-invalid").as_deref(), Some("true"));
+    // Back to a whole number: fine again.
+    s.press("Backspace");
+    s.press("Backspace");
+    assert_eq!(value(&s, field), "7");
+    s.wait_until(
+        "!document.querySelector(\"[data-state='number-whole-parsed'] .field-error\")",
+        2_000,
+    );
+    assert_eq!(s.attr(field, "aria-invalid"), None);
     s.assert_clean();
 }
 

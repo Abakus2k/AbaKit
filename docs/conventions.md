@@ -157,7 +157,7 @@ fails a test on any CSP violation of the page.
   | `10-base.css` | base | box sizing, body, headings, links, focus ring, `.sr-only`, `.muted`, `.icon` |
   | `20-shell.css` | widgets of 0.3 | skip link, shell, main, page, navigation with sections |
   | `30-blocks.css` | new widgets | `.card`, `.page-head`, `.eyebrow`, `.btn*`, `.btn-row`, `.icon-btn`, `.badges`/`.badge`, `.note`, `.kv`, `.empty` |
-  | `35-forms.css` | widgets of 0.3 | `.input`, `select`, `textarea.input`, `label.field`, `.field-group`, `fieldset`, `legend`, `.hint`, `.input-unit`, `.error-box` |
+  | `35-forms.css` | widgets of 0.3 | `.input`, `select`, `textarea.input`, `label.field`, `.field-group`, `.fields`, `fieldset`, `legend`, `.hint`, `.input-unit`, `.error-box` |
   | `40-existing.css` | widgets of 0.3 | the widgets of 0.3 |
   | `50-widgets.css` | new widgets | the new widgets, the table |
   | `60-flows.css` | flows | the flows |

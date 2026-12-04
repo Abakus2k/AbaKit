@@ -464,8 +464,9 @@ a.chip[aria-current="page"]::before {
 }
 
 /* A text link beside the heading ("All") is a 44 px target; its negative margins keep the
-   line as high as the text and its right edge where the text ended. */
-.card-head > a {
+   line as high as the text and its right edge where the text ended. A link that looks like a
+   button (a LinkButton, an icon button) keeps its own frame. */
+.card-head > a:not(.btn):not(.icon-btn) {
   display: inline-flex;
   align-items: center;
   justify-content: center;

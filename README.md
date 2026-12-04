@@ -56,7 +56,7 @@ copyright line and permission notice are in
 
 ```toml
 [dependencies]
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.4.0" }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.4.1" }
 ```
 
 A Leptos client takes `aba-ui` from the same tag in its own crate (see
@@ -256,7 +256,7 @@ sets a [language](#language-the-six-texts-aba-kit-writes-itself).
 `aba-theme.css` holds the design tokens, the base rules, the shell with its navigation (bottom tab
 bar on phones, side navigation from 900 px), the generic building blocks (`.card`, `.page-head`,
 `.eyebrow`, `.btn` with `.primary`, `.danger`, `.ghost`, `.big`, `.btn-row`, `.icon-btn`, `.input`,
-`label.field`, `.field-group`, `.badge`, `.note`, `.error-box`, `.kv`) and the classes of every
+`label.field`, `.field-group`, `.fields`, `.badge`, `.note`, `.error-box`, `.kv`) and the classes of every
 aba-ui widget and flow and of every maud twin. It needs nothing from another origin and no inline
 style. It is generated (`cargo xtask css`) from the token table in `aba_core::tokens` and the
 ordered partials in `assets/theme/`; a test fails when the committed file differs.
@@ -768,7 +768,7 @@ tag and serves `/aba/` (`theme::router()`, under "theme" above):
 
 ```toml
 [dependencies]
-aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.4.0" }
+aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.4.1" }
 leptos = { version = "0.8.23", features = ["csr"] }
 ```
 
@@ -864,11 +864,11 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `ToastArea` | (`place`: `ToastPlace::Bottom` or `Top`; `in_sheet`) | `.toasts`, `.toast` (`.error`), `.toast-text`, `.toast-action` |
 | `Sheet` | `open: RwSignal<bool>`, `title`, children (built while open), (`back_closes`, `close_label` built-in, `described_by`) | `dialog.sheet`, `.sheet-inner`, `.sheet-head`, `.sheet-body` |
 | `ConfirmSheet` | `open`, `title`, `text`, `on_confirm`, (`confirm_label`, `cancel_label`, `close_label` built-in, `danger` true, `busy`, `back_closes`); opens on Cancel | the sheet's, `.btn-row` |
-| `Segmented<T>` | `label`, `options: Vec<(T, Signal<String>)>`, `value: Bind<T>`, (`on_change`, `hide_label`, `option_class`, `disabled`); one row of equal columns (a long choice wraps inside its column), the chosen one with a check mark | `fieldset.segmented`, `.segmented-options`, `button[aria-pressed]` |
+| `Segmented<T>` | `label`, `options: Vec<(T, Signal<String>)>`, `value: Bind<T>`, (`on_change`, `hide_label`, `option_class`, `disabled`); one row of equal columns (a long choice wraps inside its column), the chosen one with a check mark that changes no width | `fieldset.segmented`, `.segmented-options`, `button[aria-pressed]` |
 | `Tabs<T>` | `label`, `options`, `value: Bind<T>`, children (the panel), (`marked: Callback<T, bool>`, `marked_label` built-in, `on_change`); the ARIA tabs pattern | `.tabs`, `.tab[aria-selected]`, `.tab-dot`, `.tab-panel` |
 | `Stepper` | `value: Signal<f64>`, `min`, `max`, `step`, `on_change`, `label`, (`unit`, `decimals`, `format`, `less_label`, `more_label` built-in); a step rounds to the decimals of the value and the step (an `f32` value has no binary noise) | `.stepper`, `.stepper-label`, `.stepper-controls` |
 | `SearchField` | `value: Bind<String>`, `label`, (`placeholder`, `clear_label` built-in, `icon`, `on_enter`, `name`); Enter never submits a form around it | `.search-field`, `.input.search`, `.search-clear` |
-| `Field` | `label`, `id`, children (the control), (`help`, `error`, `required`) | `.field-group`, `label.field`, `.req`, `.hint`, `.field-error` |
+| `Field` | `label`, `id`, children (the control), (`help`, `error`, `required`); fields one under the other are 12 px apart in a `.fields` stack (the app's form or a part of it), a `SettingsSection` and a `Sheet`, never in the app's own grid or flex row | `.field-group`, `label.field`, `.req`, `.hint`, `.field-error`; `.fields` on the app's stack |
 | `TextField` | `label`, `bind`, (`help`, `error`, `placeholder`, `kind: TextKind` Prose, Plain, Email, Password, NewPassword, Url, Tel, Date, Time; `required`, `disabled`, `readonly`, `maxlength`, `name`, `id`, `autocomplete`, `on_enter`) | the field's, `.input` |
 | `NumberField` | as TextField without `kind`, plus (`decimal`, `negative`, `unit`); without `decimal` a typed separator stays and the field is invalid with the built-in `existing.whole_number` error | `.input`, `.input-unit`, `.unit` |
 | `TextArea` | as TextField, plus (`rows` 4, `grow`) | `textarea.input` (`.grow`) |

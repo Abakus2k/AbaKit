@@ -66,8 +66,12 @@ label.field {
   gap: 4px;
 }
 
-/* Fields one under the other: the next label keeps its distance from the control above. */
-.field-group + .field-group {
+/* Fields one under the other: the next label keeps its distance from the control above. Only in
+   a stack that is block flow for sure: .fields (a form or a part of one that stacks its fields;
+   the app opts in with the class), a settings section and a sheet's body. Never in an app's own
+   grid or flex row of fields: there a margin would add to the row's gap and push a field beside
+   another one down. */
+:where(.fields, .settings-section, .sheet-body) > .field-group + .field-group {
   margin-top: 12px;
 }
 

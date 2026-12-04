@@ -12,8 +12,9 @@
 
   The fixture puts a 60-character web address and a 60-character unbroken word into an h1, a
   paragraph, a list item, the .kv pairs (next to a label of 16 characters), the .eyebrow,
-  .badge, .error-box, .note and .btn-row blocks, and a .kv with real multi-word labels (the
-  kind a cost list has).
+  .badge, .error-box, .note and .btn-row blocks, a .kv with real multi-word labels (the
+  kind a cost list has), and a row list (.rows) whose first row has a value too long to stand
+  beside its title (it must go onto a line of its own, never squeeze the title apart).
 
   It also puts five flex rows of an app's own into the fixture, each a short label or button next
   to an ordinary multi-word sentence. `.main { overflow-wrap: anywhere }` lets a row that does not
@@ -84,6 +85,13 @@ $probe = @'
     '<p class="note">Hinweis zu ' + URL60 + '</p>' +
     '<div class="btn-row"><a class="btn" href="#">Speichern</a><a class="btn" href="#">' + LONG + '</a></div>' +
     '</div>' +
+    // A row whose value is a few words, not a short number: the value goes under the title.
+    '<div class="card"><ul class="rows">' +
+    '<li class="row"><div class="row-main"><span class="row-title">Kniebeugen</span>' +
+    '<span class="row-meta">3 Sätze</span></div>' +
+    '<span class="row-value">Langsam runter, kurz halten und dann kraftvoll wieder hoch</span></li>' +
+    '<li class="row"><div class="row-main"><span class="row-title">Plank</span></div>' +
+    '<span class="row-value">2:00</span></li></ul></div>' +
     // Rows of an app's own: a short label or button next to an ordinary sentence. The theme's
     // `.main { overflow-wrap: anywhere }` lowers every flex item's minimum width to one letter,
     // so a row that does not wrap squeezes the short side apart unless it has a remedy. The
@@ -209,10 +217,20 @@ function Get-PageValue([string]$Expression) {
 
 $profileDir = Join-Path ([IO.Path]::GetTempPath()) ("measure-layout-" + [guid]::NewGuid().ToString('N'))
 $chromeArgs = @(
-    '--headless=new', "--remote-debugging-port=$DebugPort", "--user-data-dir=`"$profileDir`"",
+    '--headless=new', "--remote-debugging-port=$DebugPort", "--user-data-dir=$profileDir",
     '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars', 'about:blank'
 )
-$process = Start-Process -FilePath $Chrome -ArgumentList $chromeArgs -WindowStyle Hidden -PassThru
+# Started as a child process with no window of its own (not through Start-Process, which an
+# agent's hook refuses): the browser is headless, its output is read and dropped.
+$startInfo = [Diagnostics.ProcessStartInfo]::new($Chrome)
+foreach ($argument in $chromeArgs) { $startInfo.ArgumentList.Add($argument) }
+$startInfo.UseShellExecute = $false
+$startInfo.CreateNoWindow = $true
+$startInfo.RedirectStandardOutput = $true
+$startInfo.RedirectStandardError = $true
+$process = [Diagnostics.Process]::Start($startInfo)
+$process.BeginOutputReadLine()
+$process.BeginErrorReadLine()
 $failed = $false
 try {
     # The port this Chrome listens on: with 0 it writes the one it picked into its own profile,

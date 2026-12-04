@@ -573,6 +573,20 @@ fn fields() -> AnyView {
     let amount = RwSignal::new("1,5".to_string());
     let change = RwSignal::new("-2,5".to_string());
     let servings = RwSignal::new(String::new());
+    let height = RwSignal::new("172".to_string());
+    let weight = RwSignal::new("68,5".to_string());
+    let born = RwSignal::new("1990".to_string());
+    // An app's own number behind a whole-number field: its setter takes only a text that parses
+    // and ignores the rest.
+    let portions = RwSignal::new(4_u32);
+    let portions_bind = Bind::new(
+        Signal::derive(move || portions.get().to_string()),
+        move |text: String| {
+            if let Ok(n) = text.parse::<u32>() {
+                portions.set(n);
+            }
+        },
+    );
     let notes = RwSignal::new("First line".to_string());
     let grow = RwSignal::new(String::new());
     let place = RwSignal::new(Some(1_u8));
@@ -629,12 +643,24 @@ fn fields() -> AnyView {
         {state(
             "text-kinds",
             view! {
-                <TextField label="E-mail" bind=mail kind=TextKind::Email />
-                <TextField label="Password" bind=password kind=TextKind::Password />
-                <TextField label="Web address" bind=url kind=TextKind::Url />
-                <TextField label="Phone" bind=tel kind=TextKind::Tel />
-                <TextField label="Day" bind=day kind=TextKind::Date />
-                <TextField label="Time" bind=time kind=TextKind::Time />
+                <div class="fields">
+                    <TextField label="E-mail" bind=mail kind=TextKind::Email />
+                    <TextField label="Password" bind=password kind=TextKind::Password />
+                    <TextField label="Web address" bind=url kind=TextKind::Url />
+                    <TextField label="Phone" bind=tel kind=TextKind::Tel />
+                    <TextField label="Day" bind=day kind=TextKind::Date />
+                    <TextField label="Time" bind=time kind=TextKind::Time />
+                </div>
+            },
+        )}
+        {state(
+            "fields-side-by-side",
+            view! {
+                <div class="gallery-pair">
+                    <NumberField label="Height" bind=height unit="cm" />
+                    <NumberField label="Weight" bind=weight decimal=true unit="kg" />
+                    <NumberField label="Year of birth" bind=born />
+                </div>
             },
         )}
         {state(
@@ -686,6 +712,13 @@ fn fields() -> AnyView {
             view! {
                 <NumberField label="Servings" bind=servings id="servings-field" />
                 <p class="muted" id="servings-value">{move || servings.get()}</p>
+            },
+        )}
+        {state(
+            "number-whole-parsed",
+            view! {
+                <NumberField label="Portions" bind=portions_bind id="portions-field" />
+                <p class="muted" id="portions-value">{move || portions.get()}</p>
             },
         )}
         {state("textarea", view! { <TextArea label="Notes" bind=notes /> })}

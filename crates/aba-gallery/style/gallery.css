@@ -87,6 +87,14 @@
   color: var(--muted);
 }
 
+/* An app's own row of fields side by side (a grid with a gap, as an app's profile form has):
+   the kit's field spacing must not push the second field down. */
+.gallery-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
 .gallery-boot-error {
   padding: 16px;
   color: var(--danger);

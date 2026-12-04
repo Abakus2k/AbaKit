@@ -1182,6 +1182,12 @@ fn a_card_head_link_is_a_44_px_target_on_the_heading_line() {
             "{link:?} {head:?}"
         );
         assert!((heading[1] + heading[3] / 2.0 - (link[1] + link[3] / 2.0)).abs() < 3.0);
+        // A LinkButton in a card head keeps the button's own frame: no text-link padding and
+        // no negative margins that would push its border into the card's padding.
+        let button = at("card-head-variants", ".card-head:nth-of-type(4) > a.btn");
+        assert_eq!(style(&s, &button, "padding-left"), "16px");
+        assert_eq!(style(&s, &button, "margin-top"), "0px");
+        assert_eq!(style(&s, &button, "margin-right"), "0px");
     }
     s.assert_clean();
 }

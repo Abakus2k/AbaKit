@@ -22,8 +22,8 @@ the gap.
 
 | Kind | Change |
 |---|---|
-| Leptos client | its web crate: `aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.4.0" }`, Leptos `0.8.23` with `csr`; its server crate: `aba-kit` on the same tag. Then `cargo update -p aba-kit -p aba-ui -p aba-core` (all three move together) |
-| maud server | `aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.4.0" }`, `cargo update -p aba-kit -p aba-core` |
+| Leptos client | its web crate: `aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.4.1" }`, Leptos `0.8.23` with `csr`; its server crate: `aba-kit` on the same tag. Then `cargo update -p aba-kit -p aba-ui -p aba-core` (all three move together) |
+| maud server | `aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.4.1" }`, `cargo update -p aba-kit -p aba-core` |
 | static app (no kit server) | copy `assets/aba-theme.css` and `assets/aba-boot.js` from the tag (an app that vendors them with a tool of its own runs that tool against the tag) |
 
 An app that was on 0.1.0 or 0.2.0 reads the 0.2.0 and 0.3.0 entries of the CHANGELOG too
@@ -118,7 +118,9 @@ person's own pick in the theme picker still wins over it.
    `Toast`/`toasts` (the flash after a form post), `Button`, `IconButton`, `button_form`,
    `ProgressBar`, `Meter`, `card_head`, `rows`, `tiles`, `badge`, `chips`, `disclosure`,
    `Table`, `stars`, `link_chips`, `check_chips`, `radio_chips`, `RadioGroup`, `Field`. Their
-   built-in words come from the page's `Lang`.
+   built-in words come from the page's `Lang`. A form (or the part of one) that stacks its
+   fields one under the other carries the class `fields` (from 0.4.1: 12 px between them); a
+   row of fields side by side is the app's own grid with its own `gap`.
 3. **Theme picker.** The settings page shows `theme_picker(lang, path, look.scheme,
    look.palette)`, or links to `/aba/theme?back=<path>&lang=<de|en>&default=aba` (the theme
    page every app gets).

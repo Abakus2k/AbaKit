@@ -9,8 +9,9 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
 Fixes the first app rewrites onto 0.4.0 found in the kit. **No public Rust API changed:** no prop,
 function, type or variant was added, removed or changed. The changes are CSS rules, markup,
-behaviour, accessibility and docs; the only new item is one built-in text
-(`texts.existing.whole_number`, German and English) that the number field shows. An app moves
+behaviour, accessibility and docs; the only new items are one built-in text
+(`texts.existing.whole_number`, German and English) that the number field shows and one CSS
+class an app may put on its markup (`.fields`, a stack of fields one under the other). An app moves
 with the tag line and `cargo update -p aba-kit -p aba-ui -p aba-core`; a static app copies the
 two `/aba/` files again.
 
@@ -30,21 +31,30 @@ two `/aba/` files again.
 - The tab bar: `grid-auto-columns: minmax(0, 1fr)`, and a long label wraps (or breaks a long
   word) inside its tab (`.nav-label`), so one long label can no longer widen the bar past the
   screen at 320 px or make the tabs uneven.
-- Fields one under the other (`.field-group + .field-group`) are 12 px apart instead of about
-  4. A form that already spaces its fields with a `gap` gets the 12 px on top and can drop its gap.
+- Fields one under the other are 12 px apart instead of about 4, inside a stack that is block
+  flow for sure: the new opt-in class `.fields` (a form, or the part of one, that stacks its
+  fields: `form class="fields"`), a `SettingsSection` and a `Sheet`'s body
+  (`:where(.fields, .settings-section, .sheet-body) > .field-group + .field-group`). Fields in an
+  app's own grid or flex row are not touched: a margin there would add to the row's gap and push
+  a field beside another one 12 px down.
 - `.btn` centres every line of a wrapped label (`text-align: center`; a `LinkButton`, which is
   a link, kept its lines left-aligned).
 - `.sr-only` text is not selectable, so words only a screen reader hears are not copied along
   with the visible text.
-- A text link in a `.card-head` (`.card-head > a`, its "All") is a 44 px tap target; negative
-  margins keep the heading's line as high as before.
+- A text link in a `.card-head` (its "All"; `.card-head > a` that is not a `.btn` or an
+  `.icon-btn`) is a 44 px tap target; negative margins keep the heading's line as high as before.
+  A `LinkButton` there keeps its own frame.
 - `Segmented` stays one row: equal columns, as wide as the longest choice needs and never wider
   than their place; on a small phone the columns share the width and a long choice wraps inside
   its column (smaller padding and text below 360 px). Before, five choices broke into two rows
   without a line between them.
 - `Segmented`'s chosen option shows a check mark (drawn, not read: `content: "✓" / ""`) besides
   its tint and bar, so the choice never rests on colour alone. The theme picker's schemes get
-  it too.
+  it too. The mark takes no room of its own: every option keeps 1em of padding for it (half on
+  each side of its label; the chosen one has all of it in front), so the bar is as wide
+  whichever option is chosen. On a phone, a bar of four or more options keeps no such room: it
+  fills its place, so its columns stay one width, and the mark stands in the first line of the
+  chosen label.
 
 ### Behaviour and accessibility (aba-ui)
 
@@ -61,7 +71,8 @@ two `/aba/` files again.
   shows itself invalid (`aria-invalid`, the error line) with the built-in text "Enter a whole
   number, without a comma or point." / "Bitte eine ganze Zahl eingeben, ohne Komma oder Punkt.";
   the app's own `error` wins. The app's value is the text as typed, so its parse fails as it
-  should instead of reading 75.
+  should instead of reading 75. The error follows the typed text too, so it also shows when the
+  app's setter ignores a text it cannot parse and keeps its old value.
 - `ThemePicker`: the scheme buttons are one Tab stop with a roving `tabindex` (the chosen
   scheme), and the arrow keys, Home and End choose, as in `Segmented`. The `tabindex` is written
   in the browser only, so the no-script markup (fixture `themes/theme-picker`) and the maud twin,

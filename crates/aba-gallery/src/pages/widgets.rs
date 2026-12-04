@@ -676,6 +676,9 @@ fn card_rows_tiles() -> AnyView {
                     <CardHead title="A heading so long that it has to wrap onto several lines beside its link on a small phone">
                         <a href="/tasks">"See everything"</a>
                     </CardHead>
+                    <CardHead title="With a link button">
+                        <LinkButton href="/widgets/buttons" label="Open all" />
+                    </CardHead>
                 </div>
             },
         )}
