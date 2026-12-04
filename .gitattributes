@@ -1,0 +1,5 @@
+# The stylesheet and the boot script are served as they are committed, and tests compare them byte
+# for byte with what `cargo xtask css` generates (aba-kit's `CSS` is include_str! of the file, its
+# ETag a hash of it): the same bytes on every platform, so LF also in a Windows checkout.
+*.css text eol=lf
+*.js text eol=lf
