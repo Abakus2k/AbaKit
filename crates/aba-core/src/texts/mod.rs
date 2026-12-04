@@ -5,13 +5,13 @@
 //! aba-ui reads them through its language context (`aba_ui::texts()`, reactive); aba-kit's maud
 //! twins read them with the page's [`Lang`] (`aba_core::texts(lang)`), so both sides say the same.
 //!
-//! | File | Owner (0.4.0 wave) | Texts of |
-//! |---|---|---|
-//! | `existing.rs` | W1 existing widgets | toasts, sheet, confirm sheet, spinner, error box, search, stepper, fields, shell |
-//! | `widgets.rs` | W2 new widgets | buttons, chips, progress, empty state, notice, rating, table, ... |
-//! | `flows.rs` | W3 flows | app frame, settings sections, confirm inline, editor, load view, message pages, ... |
-//! | `maud.rs` | W4 maud twins | texts only a server-rendered page has |
-//! | `themes.rs` | W5 themes | the theme picker: schemes, palettes |
+//! | File | Owner (0.4.0 wave) | Owner (0.5.0 wave, docs/conventions.md section 13) | Texts of |
+//! |---|---|---|---|
+//! | `existing.rs` | W1 existing widgets | fields | toasts, sheet, confirm sheet, spinner, error box, search, stepper, fields, shell |
+//! | `widgets.rs` | W2 new widgets | choice | buttons, chips, progress, empty state, notice, rating, table, ... |
+//! | `flows.rs` | W3 flows | flows | app frame, settings sections, confirm inline, editor, load view, message pages, ... |
+//! | `maud.rs` | W4 maud twins | frozen | texts only a server-rendered page has |
+//! | `themes.rs` | W5 themes | frozen | the theme picker: schemes, palettes |
 //!
 //! Declare a key in its area's table with [`strings!`](crate::strings):
 //! `key: "English", "Deutsch";`. Placeholders are `{name}` ([`fill`](crate::fill)); counts are

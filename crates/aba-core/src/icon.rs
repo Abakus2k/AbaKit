@@ -4,9 +4,10 @@
 //! icon. aba-theme.css sizes them with `.icon` (20 px; 24 px in a navigation tab, 14 px in a
 //! badge).
 //!
-//! Owner in the 0.4.0 wave: W1 (existing widgets). Moved here from aba-ui's `icon.rs` unchanged.
+//! Owner in the 0.4.0 wave: W1 (existing widgets), moved here from aba-ui's `icon.rs` unchanged; in
+//! the 0.5.0 wave: choice (docs/conventions.md, section 13).
 //!
-//! Heart, star, check, close, warning, external, refresh and image follow Feather Icons
+//! Heart, star, check, close, warning, external, refresh, image and info follow Feather Icons
 //! (<https://feathericons.com>); the others were drawn for the apps this set came from. The names
 //! say what is drawn; [`Icon::Back`] is the long chevron of a "back" link (kept under its 0.3 name),
 //! [`Icon::ChevronLeft`] the short one of a pager.
@@ -57,6 +58,7 @@ pub enum Icon {
     External,
     Heart,
     Image,
+    Info,
     Leaf,
     MapPin,
     Menu,
@@ -84,7 +86,7 @@ pub enum Icon {
 
 impl Icon {
     /// Every icon, in the order of the enum.
-    pub const ALL: [Icon; 44] = [
+    pub const ALL: [Icon; 45] = [
         Icon::ArrowDown,
         Icon::ArrowUp,
         Icon::Back,
@@ -106,6 +108,7 @@ impl Icon {
         Icon::External,
         Icon::Heart,
         Icon::Image,
+        Icon::Info,
         Icon::Leaf,
         Icon::MapPin,
         Icon::Menu,
@@ -182,6 +185,13 @@ impl Icon {
             ],
             Icon::Image => &[
                 "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8.5 7a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3zM21 15l-5-5L5 21",
+            ],
+            // An i in a circle (Feather's "info", on the set's 9 px circle): what a notice of the
+            // kind Info draws (0.5.0).
+            Icon::Info => &[
+                "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z",
+                "M12 16v-5",
+                "M12 8h.01",
             ],
             Icon::Leaf => &[
                 "M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10zM2 21c0-3 1.9-5.4 5.1-6",
@@ -265,29 +275,30 @@ mod tests {
             Icon::External => 18,
             Icon::Heart => 19,
             Icon::Image => 20,
-            Icon::Leaf => 21,
-            Icon::MapPin => 22,
-            Icon::Menu => 23,
-            Icon::MessageCircle => 24,
-            Icon::MessageSquare => 25,
-            Icon::Minus => 26,
-            Icon::Pause => 27,
-            Icon::People => 28,
-            Icon::Person => 29,
-            Icon::Pin => 30,
-            Icon::Play => 31,
-            Icon::Plus => 32,
-            Icon::Pot => 33,
-            Icon::Refresh => 34,
-            Icon::Search => 35,
-            Icon::Send => 36,
-            Icon::Shaker => 37,
-            Icon::Sliders => 38,
-            Icon::Star => 39,
-            Icon::Stop => 40,
-            Icon::Swap => 41,
-            Icon::Trash => 42,
-            Icon::Warning => 43,
+            Icon::Info => 21,
+            Icon::Leaf => 22,
+            Icon::MapPin => 23,
+            Icon::Menu => 24,
+            Icon::MessageCircle => 25,
+            Icon::MessageSquare => 26,
+            Icon::Minus => 27,
+            Icon::Pause => 28,
+            Icon::People => 29,
+            Icon::Person => 30,
+            Icon::Pin => 31,
+            Icon::Play => 32,
+            Icon::Plus => 33,
+            Icon::Pot => 34,
+            Icon::Refresh => 35,
+            Icon::Search => 36,
+            Icon::Send => 37,
+            Icon::Shaker => 38,
+            Icon::Sliders => 39,
+            Icon::Star => 40,
+            Icon::Stop => 41,
+            Icon::Swap => 42,
+            Icon::Trash => 43,
+            Icon::Warning => 44,
         }
     }
 

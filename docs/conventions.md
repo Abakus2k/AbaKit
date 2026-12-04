@@ -1,4 +1,4 @@
-# AbaKit conventions (0.4.0)
+# AbaKit conventions (0.4.0; section 13 for the 0.5.0 wave)
 
 The rule book for every widget, flow and maud twin in AbaKit. Goal (AbaRoot decision 22): every
 widget and repeating workflow the apps need lives here, modular and tested; apps own no widget
@@ -159,8 +159,10 @@ fails a test on any CSP violation of the page.
   | `30-blocks.css` | new widgets | `.card`, `.page-head`, `.eyebrow`, `.btn*`, `.btn-row`, `.icon-btn`, `.badges`/`.badge`, `.note`, `.kv`, `.empty` |
   | `35-forms.css` | widgets of 0.3 | `.input`, `select`, `textarea.input`, `label.field`, `.field-group`, `.fields`, `fieldset`, `legend`, `.hint`, `.input-unit`, `.error-box` |
   | `40-existing.css` | widgets of 0.3 | the widgets of 0.3 |
-  | `50-widgets.css` | new widgets | the new widgets, the table |
+  | `50-widgets.css` | new widgets | progress and meter, chips, slider, radio group, stars and heart |
+  | `55-blocks.css` | new widgets | disclosure, notice, card head, rows, tiles, avatar and image, the table (split out of `50-widgets.css` in 0.5.0, rules unchanged) |
   | `60-flows.css` | flows | the flows |
+  | `65-markdown.css` | flows | the Markdown block `.md` (split out of `60-flows.css` in 0.5.0, rules unchanged) |
   | `70-themes.css` | themes | theme picker and swatches, the theme preview, cross-cutting forced-colors rules |
   | `80-maud.css` | maud twins | rules only a server-rendered page needs (flash toast, one-button form) |
 
@@ -247,8 +249,8 @@ and sets `ABA_GALLERY_DIST`.
 |---|---|
 | shared | `Cargo.toml`, `crates/*/Cargo.toml`, `rust-toolchain.toml`, `.cargo/config.toml`, `.github/workflows/ci.yml`, `crates/aba-core/src/{lib.rs,lang.rs,texts/mod.rs}`, `crates/aba-ui/src/{lib.rs,lang.rs,api/mod.rs}`, `crates/aba-contract/**`, `crates/xtask/**`, `crates/aba-gallery/{Trunk.toml,index.html,boot.js,style/gallery.css,src/main.rs,src/app.rs,src/pages/mod.rs}`, `crates/aba-browser-tests/{src/lib.rs,src/server.rs,src/bin/**,tests/smoke.rs}`, `assets/theme/10-base.css`, `assets/aba-theme.css` (generated), `src/{lib.rs,language.rs,http.rs,identity.rs,sqlite.rs,time.rs,telemetry.rs}`, the docs, `CHANGELOG.md`, `README.md` |
 | widgets of 0.3 | `crates/aba-ui/src/{choice,feedback,form,icon,layer,search,sheet,shell,stepper,toast,util}.rs`, `crates/aba-ui/src/api/existing.rs`, `crates/aba-ui/tests/markup.rs`, `crates/aba-core/src/icon.rs`, `crates/aba-core/src/texts/existing.rs`, `assets/theme/{20-shell,35-forms,40-existing}.css`, `tests/contract/existing/*`, `crates/aba-gallery/src/pages/existing.rs`, `crates/aba-browser-tests/tests/w1_existing.rs` |
-| new widgets | `crates/aba-ui/src/widgets/**`, `crates/aba-ui/src/api/widgets.rs`, `crates/aba-ui/tests/contract_widgets.rs`, `crates/aba-core/src/texts/widgets.rs`, `assets/theme/{30-blocks,50-widgets}.css`, `tests/contract/widgets/*`, `crates/aba-gallery/src/pages/widgets.rs`, `crates/aba-browser-tests/tests/w2_widgets.rs` |
-| flows | `crates/aba-ui/src/flows/**`, `crates/aba-ui/src/api/flows.rs`, `crates/aba-ui/tests/contract_flows.rs`, `crates/aba-core/src/texts/flows.rs`, `assets/theme/60-flows.css`, `tests/contract/flows/*`, `crates/aba-gallery/src/pages/flows.rs`, `crates/aba-browser-tests/tests/w3_flows.rs` |
+| new widgets | `crates/aba-ui/src/widgets/**`, `crates/aba-ui/src/api/widgets.rs`, `crates/aba-ui/tests/contract_widgets.rs`, `crates/aba-core/src/texts/widgets.rs`, `assets/theme/{30-blocks,50-widgets,55-blocks}.css`, `tests/contract/widgets/*`, `crates/aba-gallery/src/pages/widgets.rs`, `crates/aba-browser-tests/tests/w2_widgets.rs` |
+| flows | `crates/aba-ui/src/flows/**`, `crates/aba-core/src/markdown.rs`, `crates/aba-ui/src/api/flows.rs`, `crates/aba-ui/tests/contract_flows.rs`, `crates/aba-core/src/texts/flows.rs`, `assets/theme/{60-flows,65-markdown}.css`, `tests/contract/flows/*`, `crates/aba-gallery/src/pages/flows.rs`, `crates/aba-browser-tests/tests/w3_flows.rs` |
 | maud twins | `src/ui/**`, `tests/contract_maud.rs`, `crates/aba-core/src/texts/maud.rs`, `assets/theme/80-maud.css`, `tests/contract/maud/*`, `crates/aba-browser-tests/src/maud_pages.rs`, `crates/aba-browser-tests/tests/w4_maud.rs` |
 | themes | `crates/aba-core/src/{theme,tokens,contrast}.rs`, `crates/aba-core/src/texts/themes.rs`, `crates/aba-ui/src/theme.rs`, `crates/aba-ui/src/theme/**`, `crates/aba-ui/src/api/themes.rs`, `crates/aba-ui/tests/contract_themes.rs`, `src/theme.rs`, `assets/aba-boot.js`, `assets/theme/{00-tokens,70-themes}.css`, `tests/contract/themes/*`, `crates/aba-gallery/src/pages/themes.rs`, `crates/aba-browser-tests/tests/w5_themes.rs`, `docs/themes.md` |
 
@@ -265,3 +267,88 @@ Names other code calls stay stable within a minor version: the 0.3 names (`Spinn
 `aba_core::theme::{Scheme, Palette}` with `ALL`, `as_str`, `name`, `parse`, and
 `aba_kit::theme::{router, CSS, CSS_PATH, BOOT_JS, BOOT_PATH, THEME_PATH, Shell, NavLink}`. A text
 key is never renamed or deleted (an app or a twin may read it); its words may change.
+
+## 13. Parallel work: the 0.5.0 wave
+
+0.5.0 (the kit's tasks T46 to T57, the gaps the first app rewrites onto 0.4.0 found; the feature
+split of T37 was done by the foundation) is built by four workers at once. Each works in
+its own plain clone of `main` and edits only the files it owns; the foundation commit froze
+everything else and gave every worker its own file wherever an area's file would have been
+shared ("slot" files). The integrator copies nothing by hand: each worker copies its own files
+back, the integrator regenerates, checks and commits. The same pattern serves a later wave.
+
+What the foundation already did for the wave (so no worker needs a shared file for it):
+
+- aba-kit's feature `sqlite` (default) holds the data layer; `default-features = false` is pure
+  Rust and builds for musl without a C toolchain (CI checks it).
+- `aba_core::markdown` (feature `markdown`, on in aba-ui and aba-kit) is the one Markdown
+  renderer; aba-ui's `Markdown` flow calls it and the maud twin `aba_kit::ui::markdown` (the
+  blocks worker's) will too. `aba_ui::flows::markdown::{to_html, safe_url}` are unchanged.
+- `Icon::Info` (Feather's i in a circle) exists; the blocks worker gives it to `NoticeKind::Info`
+  in both twins, the choice worker adds the other new icons.
+- The text key `texts.flows.opens_in_new_tab` exists (for the Markdown's external links).
+- web-sys features `VisibilityState` and `HtmlDetailsElement` are on in aba-ui.
+- The maud badge moved to `src/ui/badge.rs` and the maud notice to `src/ui/notice.rs` (paths
+  under `aba_kit::ui` unchanged); `src/ui/mod.rs` re-exports every worker module with a glob, so a
+  worker adds a public maud name in its own file only. A helper there is `pub(crate)` or
+  `pub(super)`, never `pub`.
+- `50-widgets.css` was split into `50-widgets.css` (choice) and `55-blocks.css` (blocks), and the
+  Markdown rules out of `60-flows.css` into `65-markdown.css` (blocks); no rule changed.
+
+### Who owns what
+
+A worker edits only the files in its row (and creates new files only where its row says). An
+existing fixture stays as it is (the change is additive); a new fixture's name starts with its
+widget's prefix (`widgets/progress-warn`, `widgets/row-list-actions`, `flows/message-secondary`).
+A fixture only the maud twin renders goes into `tests/contract/maud/`.
+
+| Worker | Tasks | Files |
+|---|---|---|
+| fields | T47 (all), Page `class` (T50, issue 6), the toasts' top offset (T55, issue 91), T56 (the look of every maud page: `theme::with_look`, `current_look`, `Shell::page_current` or the like) | `crates/aba-ui/src/{form,shell,toast}.rs`, `crates/aba-ui/src/api/existing.rs`, `crates/aba-core/src/texts/existing.rs`, `src/ui/{field,toast}.rs`, `src/theme.rs`, `examples/hello.rs`, `assets/theme/{35-forms,40-existing}.css`, `tests/contract/existing/*`, new `tests/contract/maud/field-*` and `maud/toast-*`, `crates/aba-ui/tests/markup.rs`, `tests/contract_maud/fields.rs`, `crates/aba-gallery/src/pages/existing.rs`, `crates/aba-browser-tests/src/server.rs` (the T56 layer), `crates/aba-browser-tests/src/maud_pages/fields.rs`, `crates/aba-browser-tests/tests/{w1_existing,v05_fields}.rs`, `docs/changes-0.5.0/fields.md` |
+| choice | T46 (all), T48 (all), T49 (all), the new icons (T57, issue 86) | `crates/aba-ui/src/widgets/{button,chips,badge,rating,radio,progress}.rs`, `crates/aba-ui/src/api/choice.rs`, `crates/aba-core/src/icon.rs`, `crates/aba-core/src/texts/widgets.rs`, `src/ui/{button,choice,progress,badge}.rs`, `assets/theme/{30-blocks,50-widgets}.css`, `tests/contract/widgets/{button,icon-button,link-button,chips,badge,star-rating,heart,radio-group,progress,meter,slider}*`, new `tests/contract/maud/button-form*`, `crates/aba-ui/tests/contract_widgets/choice.rs`, `tests/contract_maud/choice.rs`, `crates/aba-gallery/src/pages/choice.rs`, `crates/aba-browser-tests/src/maud_pages/choice.rs`, `crates/aba-browser-tests/tests/v05_choice.rs`, `docs/changes-0.5.0/choice.md` |
+| blocks | T50 (Row actions, below, current, quiet; Disclosure heading, id, controlled open; `measure-layout.ps1 -OpenDetails`), T51 (all), T52 (all, with the maud twin), the notice flash (T53, issue 53) and `NoticeKind::Info` drawing `Icon::Info` (T40 item 3), the image fill and the avatar (T57, issues 7 and 84) | `crates/aba-ui/src/widgets/{card,disclosure,table,notice,avatar}.rs`, `crates/aba-ui/src/flows/markdown.rs`, `crates/aba-ui/src/api/blocks.rs`, `crates/aba-core/src/markdown.rs`, `src/ui/{blocks,table,notice,markdown}.rs`, `assets/theme/{55-blocks,65-markdown}.css`, `tests/contract/widgets/{card-head,row-list,tiles,disclosure,table,notice,avatar,image}*`, `tests/contract/flows/markdown*`, `crates/aba-ui/tests/contract_widgets/blocks.rs`, `crates/aba-ui/tests/contract_flows/blocks.rs`, `tests/contract_maud/blocks.rs`, `crates/aba-gallery/src/pages/blocks.rs`, `crates/aba-browser-tests/src/maud_pages/blocks.rs`, `crates/aba-browser-tests/tests/v05_blocks.rs`, `scripts/measure-layout.ps1`, `docs/changes-0.5.0/blocks.md` |
+| flows | T53 (MessagePage, LoadView), T54 (all, with the maud `settings_section` and `theme_section`), T55 (AppFrame `full_screen`, Toasts made before the frame, EditorFrame `bar_when`), the image picker (T57, issue 88) | `crates/aba-ui/src/flows/{confirm,debounce,editor,frame,image,keys,load,message,offline,settings}.rs`, `crates/aba-ui/src/feedback.rs`, `crates/aba-ui/src/api/flows.rs`, `crates/aba-core/src/texts/flows.rs` (keep `opens_in_new_tab`), `src/ui/{feedback,settings}.rs`, `assets/theme/{20-shell,60-flows}.css`, `tests/contract/flows/*` except `markdown*`, new `tests/contract/maud/{message,settings}*`, `crates/aba-ui/tests/contract_flows.rs` (keep `mod blocks;` and `blocks::TESTED` in its coverage test), `tests/contract_maud/flows.rs`, `crates/aba-gallery/src/pages/flows.rs`, `crates/aba-browser-tests/src/maud_pages/flows.rs`, `crates/aba-browser-tests/tests/{w3_flows,v05_flows}.rs`, `docs/changes-0.5.0/flows.md` |
+
+Frozen for the wave (no worker edits them; a needed change goes into the worker's
+`docs/changes-0.5.0/<key>.md` under "Kit issues and questions"): every `Cargo.toml` and
+`Cargo.lock`, `rust-toolchain.toml`, `.cargo/`, `.github/`, `src/{lib,http,identity,language,sqlite,telemetry,time}.rs`,
+`src/ui/{mod,icon,util,theme_picker}.rs`, `crates/aba-core/src/{lib,lang,theme,tokens,contrast}.rs`,
+`crates/aba-core/src/texts/{mod,maud,themes}.rs`, `crates/aba-ui/src/{lib,lang,util,layer,sheet,choice,stepper,search,icon,theme}.rs`,
+`crates/aba-ui/src/theme/**`, `crates/aba-ui/src/api/{mod,widgets,themes}.rs`,
+`crates/aba-ui/src/widgets/{mod,common,empty,slider}.rs`, `crates/aba-ui/src/flows/mod.rs`,
+`crates/aba-contract/**`, `crates/xtask/**`, the gallery apart from the page files above,
+`crates/aba-browser-tests/src/{lib,maud_pages}.rs`, `crates/aba-browser-tests/src/bin/**`,
+`crates/aba-browser-tests/tests/{smoke,w2_widgets,w4_maud,w5_themes}.rs`, `assets/aba-boot.js`,
+`assets/theme/{10-base,70-themes,80-maud}.css`, `tests/contract_maud.rs`,
+`crates/aba-ui/tests/{contract_widgets,contract_themes}.rs`, `tests/{db_panic,telemetry}.rs`, the
+fixtures not named above, `README.md`, `CHANGELOG.md`, `docs/*.md`, `infra.toml`, the licences.
+Generated, so regenerated in a clone but never copied back: `assets/aba-theme.css` and
+`assets/theme/00-tokens.css` (`cargo xtask css`).
+
+### The slot files
+
+| Shared file (frozen) | Each worker's own file | How it is joined |
+|---|---|---|
+| `crates/aba-ui/src/api/widgets.rs` | `api/choice.rs`, `api/blocks.rs` (fields and flows own `api/existing.rs`, `api/flows.rs`) | lib.rs `pub use api::<file>::*` |
+| `src/ui/mod.rs` | the worker's modules | a glob re-export per module |
+| `crates/aba-ui/tests/contract_widgets.rs` | `tests/contract_widgets/{choice,blocks}.rs` (child modules) | the coverage test joins each module's `TESTED` |
+| `crates/aba-ui/tests/contract_flows.rs` (flows') | `tests/contract_flows/blocks.rs` | the same |
+| `tests/contract_maud.rs` | `tests/contract_maud/<key>.rs` | `all_tested()`: the `maud/` folder coverage and the section-6 check |
+| `crates/aba-gallery/src/pages/widgets.rs` | `pages/{choice,blocks}.rs`: `pages(area)` | `Area::pages()` appends them to every area |
+| `crates/aba-browser-tests/src/maud_pages.rs` | `src/maud_pages/<key>.rs`: `PAGES` | `all_pages()`: index and routes |
+| the browser tests of 0.4 | `tests/v05_<key>.rs` | a test binary each (CI runs them all) |
+| `CHANGELOG.md`, `README.md`, `docs/*.md` | `docs/changes-0.5.0/<key>.md` | the integrator folds them in and deletes the folder |
+
+### Building in a clone
+
+Every cargo and trunk command of the wave uses one shared target folder (`CARGO_TARGET_DIR`, the
+one the worker's brief names), with `CARGO_PROFILE_DEV_DEBUG=0` and `CARGO_INCREMENTAL=0` (CI's
+settings: no debug info, no incremental state, so the folder stays small; the same settings in
+every clone, or the shared dependencies are built twice). Never `cargo clean` it. A build that
+says "Blocking waiting for file lock" waits for another clone's build.
+
+Each worker runs the checks of section 9 and CI's steps (`.github/workflows/ci.yml`) in its clone,
+where only its own changes are: `rustfmt` on its own files, `cargo xtask css` (then `--check`),
+clippy on the host and for wasm32, the host tests, its browser test file and the 0.4 browser test
+files of its area. Its clone holds no other worker's change, so everything must compile and pass
+there; the integrator then runs the whole suite on the joined tree.

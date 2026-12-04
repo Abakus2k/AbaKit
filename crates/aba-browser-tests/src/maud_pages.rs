@@ -1,4 +1,5 @@
-//! Owner: W4 (maud twins). The maud twins' gallery: every twin of `aba_kit::ui` in its states, on
+//! Owner: W4 (maud twins) in 0.4.0; frozen in the 0.5.0 wave, whose workers add their pages in
+//! src/maud_pages/<key>.rs. The maud twins' gallery: every twin of `aba_kit::ui` in its states, on
 //! pages rendered by aba-kit's maud `Shell`, served by the test server under the production CSP
 //! (the same server as the Leptos gallery), so tests/w4_maud.rs tests them as the Leptos pages
 //! are tested. Paths start with `/maud`: `/maud` lists the pages, `/maud/<slug>` is one page.
@@ -185,6 +186,23 @@ const PAGES: &[Page] = &[
     },
 ];
 
+// The 0.5.0 wave (docs/conventions.md, section 13): this file is frozen; each worker adds its
+// pages in its own module (src/maud_pages/<key>.rs), whose `PAGES` follow the ones above.
+mod blocks;
+mod choice;
+mod fields;
+mod flows;
+
+/// Every page: the ones above, then the 0.5.0 workers'.
+fn all_pages() -> impl Iterator<Item = &'static Page> {
+    PAGES
+        .iter()
+        .chain(fields::PAGES)
+        .chain(choice::PAGES)
+        .chain(blocks::PAGES)
+        .chain(flows::PAGES)
+}
+
 /// The routes of the maud gallery (absolute paths, merged into the test server).
 pub fn router<S>() -> Router<S>
 where
@@ -210,8 +228,7 @@ async fn index(Query(query): Query<PageQuery>, theme: ThemeCookie) -> Markup {
         Some(code) => format!("?lang={code}"),
         None => String::new(),
     };
-    let links: Vec<(String, &Page)> = PAGES
-        .iter()
+    let links: Vec<(String, &Page)> = all_pages()
         .map(|page| (format!("/maud/{}{suffix}", page.slug), page))
         .collect();
     SHELL.page_themed(
@@ -274,7 +291,7 @@ async fn page(
     Query(query): Query<PageQuery>,
     theme: ThemeCookie,
 ) -> Response {
-    match PAGES.iter().find(|page| page.slug == slug) {
+    match all_pages().find(|page| page.slug == slug) {
         Some(page) => render_page(page, &query, theme, None).into_response(),
         None => not_found(&query, theme),
     }
@@ -286,7 +303,7 @@ async fn post_page(
     theme: ThemeCookie,
     Form(fields): Form<Vec<(String, String)>>,
 ) -> Response {
-    match PAGES.iter().find(|page| page.slug == slug) {
+    match all_pages().find(|page| page.slug == slug) {
         Some(page) => render_page(page, &query, theme, Some(fields)).into_response(),
         None => not_found(&query, theme),
     }

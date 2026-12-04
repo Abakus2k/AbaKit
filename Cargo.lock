@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "aba-browser-tests"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "aba-contract",
  "aba-kit",
@@ -21,15 +21,18 @@ dependencies = [
 
 [[package]]
 name = "aba-contract"
-version = "0.4.1"
+version = "0.5.0"
 
 [[package]]
 name = "aba-core"
-version = "0.4.1"
+version = "0.5.0"
+dependencies = [
+ "pulldown-cmark",
+]
 
 [[package]]
 name = "aba-gallery"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "aba-core",
  "aba-ui",
@@ -42,7 +45,7 @@ dependencies = [
 
 [[package]]
 name = "aba-kit"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "aba-contract",
  "aba-core",
@@ -65,7 +68,7 @@ dependencies = [
 
 [[package]]
 name = "aba-ui"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "aba-contract",
  "aba-core",
@@ -73,7 +76,6 @@ dependencies = [
  "js-sys",
  "leptos",
  "maud",
- "pulldown-cmark",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -2971,7 +2973,7 @@ checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
 
 [[package]]
 name = "xtask"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "aba-core",
 ]

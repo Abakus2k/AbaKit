@@ -1,19 +1,22 @@
 //! AbaKit's build tasks (`cargo xtask css`), as a library so their tests can call them.
 //!
-//! The stylesheet is written from ordered partials, one per owner (docs/conventions.md, "CSS"):
+//! The stylesheet is written from ordered partials, one per owner (docs/conventions.md, "CSS";
+//! the owners of the 0.5.0 wave, section 13):
 //!
-//! | Partial | Owner | What |
+//! | Partial | Owner (0.5.0) | What |
 //! |---|---|---|
-//! | `00-tokens.css` | W5 | the tokens, generated from `aba_core::tokens` once W5 builds the table |
-//! | `10-base.css` | foundation (frozen) | box sizing, body, headings, links, focus ring, `.sr-only`, `.muted`, `.icon` |
-//! | `20-shell.css` | W1 | skip link, shell, main, page, navigation |
-//! | `30-blocks.css` | W2 | card, page head, eyebrow, buttons, icon button, badges, note, `.kv`, `.empty` |
-//! | `35-forms.css` | W1 | inputs, selects, field labels and groups, fieldsets, `.hint`, `.error-box` |
-//! | `40-existing.css` | W1 | the widgets of 0.3 |
-//! | `50-widgets.css` | W2 | the new widgets |
-//! | `60-flows.css` | W3 | the flows |
-//! | `70-themes.css` | W5 | theme picker, palette rules, forced colours |
-//! | `80-maud.css` | W4 | rules only a server-rendered page needs |
+//! | `00-tokens.css` | generated | the tokens, generated from `aba_core::tokens` |
+//! | `10-base.css` | frozen | box sizing, body, headings, links, focus ring, `.sr-only`, `.muted`, `.icon` |
+//! | `20-shell.css` | flows | skip link, shell, main, page, navigation |
+//! | `30-blocks.css` | choice | card, page head, eyebrow, buttons, icon button, badges, note, `.kv`, `.empty` |
+//! | `35-forms.css` | fields | inputs, selects, field labels and groups, fieldsets, `.hint`, `.error-box` |
+//! | `40-existing.css` | fields | the widgets of 0.3 |
+//! | `50-widgets.css` | choice | progress and meter, chips, slider, radio group, stars and heart |
+//! | `55-blocks.css` | blocks | disclosure, notice, card head, rows, tiles, avatar and image, data table |
+//! | `60-flows.css` | flows | the flows |
+//! | `65-markdown.css` | blocks | the Markdown block |
+//! | `70-themes.css` | frozen | theme picker, palette rules, forced colours |
+//! | `80-maud.css` | frozen | rules only a server-rendered page needs |
 //!
 //! `assets/aba-theme.css` is [`HEADER`] and the partials in file-name order, one blank line
 //! between them; it is committed (static apps copy it from a tag) and aba-kit serves it. The

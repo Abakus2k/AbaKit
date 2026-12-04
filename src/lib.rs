@@ -7,13 +7,18 @@
 //! | [`http`] | the security headers, the guard against cross-site writes, `/healthz` and `/api/version` |
 //! | [`theme`] | `aba-theme.css` at `/aba/aba-theme.css` and the page shell for maud |
 //! | [`telemetry`] | the `tracing` setup |
-//! | [`sqlite`] | the data layer: open and migrate a database, the [`sqlite::Db`] handle, backup and restore |
+//! | `sqlite` | the data layer: open and migrate a database, the `sqlite::Db` handle, backup and restore (feature `sqlite`, on by default) |
 //! | [`time`] | instants as UTC RFC 3339 text, calendar days as `YYYY-MM-DD` |
 //! | [`ui`] | the maud twins of aba-ui's widgets: the same markup and classes, server-rendered |
 //!
 //! The README shows each piece in an app; `examples/hello.rs` is all of them in one binary.
 //! The rule for this crate: every change is checked against the apps that use it, and a widget
 //! a maud page can use has the same markup as its aba-ui twin (docs/markup-contract.md).
+//!
+//! Features: `sqlite` (default) is the data layer, the one part that needs a C compiler
+//! (rusqlite's bundled SQLite) and the tokio runtime. With `default-features = false` the crate is
+//! pure Rust and builds for `x86_64-unknown-linux-musl` without a C toolchain: identity, http,
+//! theme, the maud twins, telemetry, time and the language stay.
 //!
 //! The six texts aba-kit writes itself (three in the page shell, three JSON error messages) are
 //! German unless the app sets a [`Language`] ([`Lang`], the same type aba-ui provides to its
@@ -22,6 +27,7 @@
 pub mod http;
 pub mod identity;
 mod language;
+#[cfg(feature = "sqlite")]
 pub mod sqlite;
 pub mod telemetry;
 pub mod theme;

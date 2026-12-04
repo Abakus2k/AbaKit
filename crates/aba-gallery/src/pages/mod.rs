@@ -1,4 +1,5 @@
-//! The registry of the gallery's pages, one file per worker (owner of this file: foundation).
+//! The registry of the gallery's pages, one file per worker (owner of this file: foundation; frozen
+//! in the 0.5.0 wave, whose owners are in docs/conventions.md, section 13).
 //!
 //! A worker adds pages only in its own file's `pages()`; this file joins them. Each page shows
 //! every state of its widgets, each state in a [`state`] section that a browser test finds by
@@ -10,6 +11,10 @@ pub mod existing;
 pub mod flows;
 pub mod themes;
 pub mod widgets;
+// The 0.5.0 wave (docs/conventions.md, section 13): the widgets area is shared by two workers,
+// so `widgets.rs` is frozen and each of them adds pages from its own file (to any area).
+pub mod blocks;
+pub mod choice;
 
 /// An area of the gallery: one per worker.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,14 +55,18 @@ impl Area {
         Area::ALL.into_iter().find(|a| a.slug() == slug)
     }
 
-    /// The area's pages, in the order its worker lists them.
+    /// The area's pages, in the order its worker lists them, then the pages the 0.5.0 slot files
+    /// (`choice.rs`, `blocks.rs`) add to it.
     pub fn pages(self) -> Vec<PageDef> {
-        match self {
+        let mut pages = match self {
             Area::Existing => existing::pages(),
             Area::Widgets => widgets::pages(),
             Area::Flows => flows::pages(),
             Area::Themes => themes::pages(),
-        }
+        };
+        pages.extend(choice::pages(self));
+        pages.extend(blocks::pages(self));
+        pages
     }
 }
 

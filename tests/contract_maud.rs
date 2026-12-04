@@ -32,6 +32,30 @@ fn check(name: &str, markup: Markup) {
     assert_styled(&html, CSS, &[]);
 }
 
+// The 0.5.0 wave (docs/conventions.md, section 13): this file is frozen; each worker's new maud
+// twin tests are in its own module (tests/contract_maud/<key>.rs), which uses `check` and `EN`
+// above through `use super::*;` and lists what it compares in its `TESTED`.
+#[path = "contract_maud/blocks.rs"]
+mod blocks;
+#[path = "contract_maud/choice.rs"]
+mod choice;
+#[path = "contract_maud/fields.rs"]
+mod fields;
+#[path = "contract_maud/flows.rs"]
+mod flows;
+
+/// Every fixture the tests compare: this file's and the 0.5.0 workers' modules'.
+fn all_tested() -> Vec<&'static str> {
+    TESTED
+        .iter()
+        .chain(fields::TESTED)
+        .chain(choice::TESTED)
+        .chain(blocks::TESTED)
+        .chain(flows::TESTED)
+        .copied()
+        .collect()
+}
+
 // ---- maud only: the fixtures of this worker's own folder ------------------------------------
 
 #[test]
@@ -64,7 +88,7 @@ fn maud_toast_flash_error() {
 
 #[test]
 fn every_maud_fixture_is_tested() {
-    assert_every_fixture_tested("maud", TESTED);
+    assert_every_fixture_tested("maud", &all_tested());
 }
 
 // ---- feedback -------------------------------------------------------------------------------
@@ -387,13 +411,14 @@ fn every_fixture_the_contract_promises_the_maud_twins_is_compared() {
         .filter(|token| token.contains('/') && !token.contains(' '))
         .collect();
     assert!(promised.len() >= 25, "{promised:?}");
+    let tested = all_tested();
     for name in promised {
         assert!(
-            TESTED.contains(&name),
+            tested.contains(&name),
             "the contract promises {name}, no test compares it"
         );
     }
-    for name in TESTED {
+    for name in tested {
         assert!(!fixture(name).trim().is_empty(), "{name} is empty");
     }
 }

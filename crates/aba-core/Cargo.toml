@@ -1,15 +1,23 @@
 [package]
 name = "aba-core"
-description = "The plain data the maud side (aba-kit) and the Leptos side (aba-ui) of the Aba apps share: the language and the built-in texts, the icon drawings, the theme's palettes and tokens"
-version = "0.4.1"
+description = "The plain data the maud side (aba-kit) and the Leptos side (aba-ui) of the Aba apps share: the language and the built-in texts, the icon drawings, the theme's palettes and tokens, the Markdown renderer"
+version = "0.5.0"
 repository = "https://github.com/Abakus2k/AbaKit"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false
 
-# No dependencies, on purpose: it builds for wasm32-unknown-unknown (aba-ui) and for the host
-# (aba-kit), and a maud-only app gets nothing it does not already compile.
+# Without features no dependencies, on purpose: it builds for wasm32-unknown-unknown (aba-ui) and
+# for the host (aba-kit), and a maud-only app gets nothing it does not already compile.
+[features]
+# The one Markdown renderer of both twins (aba-ui's `Markdown` and aba-kit's `ui::markdown`), so
+# they cannot drift: pulldown-cmark, pure Rust. aba-ui and aba-kit both turn it on (0.5.0).
+markdown = ["dep:pulldown-cmark"]
+
 [dependencies]
+# CommonMark to HTML; raw HTML in the source is shown as text. The version and features the
+# Leptos apps already lock (moved here from aba-ui in 0.5.0).
+pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"], optional = true }
 
 [lints.rust]
 # On Windows, link.exe prints "creating library" lines in some locales; they are not problems.

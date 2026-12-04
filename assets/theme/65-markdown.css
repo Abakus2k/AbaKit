@@ -1,0 +1,106 @@
+/* Owner: blocks (the 0.5.0 wave; W3 in 0.4.0, where these rules ended 60-flows.css). The
+   Markdown block (`div.md`) of aba-ui's Markdown flow and aba-kit's maud twin. */
+
+/* Markdown: the content of a person's text. */
+
+.md {
+  line-height: 1.6;
+}
+
+.md > :first-child {
+  margin-top: 0;
+}
+
+.md > :last-child {
+  margin-bottom: 0;
+}
+
+.md h1,
+.md h2,
+.md h3,
+.md h4 {
+  margin: 1.25em 0 0.5em;
+}
+
+.md ul,
+.md ol {
+  margin: 0 0 0.75rem;
+  padding-inline-start: 1.4rem;
+}
+
+.md li + li {
+  margin-top: 0.25rem;
+}
+
+.md code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  font-size: 0.9em;
+}
+
+.md pre {
+  margin: 0 0 0.75rem;
+  padding: 12px;
+  overflow-x: auto;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.md pre code {
+  padding: 0;
+  background: none;
+}
+
+.md blockquote {
+  margin: 0 0 0.75rem;
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--border);
+  color: var(--muted);
+}
+
+.md table {
+  display: block;
+  max-width: 100%;
+  margin: 0 0 0.75rem;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+/* Words in a cell stay whole (the table scrolls in its frame instead of squeezing a column to a
+   letter per line), and a one-letter column (T, F, X) keeps a readable width. */
+.md th,
+.md td {
+  min-width: 2.5em;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  overflow-wrap: break-word;
+  text-align: start;
+}
+
+/* A column's alignment from the Markdown (a class: the CSP refuses a style attribute). */
+.md .md-left {
+  text-align: start;
+}
+
+.md .md-center {
+  text-align: center;
+}
+
+.md .md-right {
+  text-align: end;
+}
+
+.md img {
+  max-width: 100%;
+  height: auto;
+}
+
+.md hr {
+  margin: 1rem 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+/* Motion: none of the flows animates; the armed confirm and the bar appear at once. */

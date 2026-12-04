@@ -5,6 +5,43 @@ Each release is a tag (`vX.Y.Z`) that is never moved. An app moves to a new one 
 client), then its own tests. From 0.3.0 the repo holds two crates with one version and one tag:
 aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
+## 0.5.0 (unreleased)
+
+New props and variants the first app rewrites onto 0.4 asked for (the v0.5.0 tasks), and aba-kit
+without its C build. Additive: an app that moves from 0.4.1 changes the tag line and runs
+`cargo update -p aba-kit -p aba-ui -p aba-core`; a static app copies the two `/aba/` files again.
+
+### aba-kit features
+
+- aba-kit has its first Cargo feature, `sqlite`, on by default: the data layer (`aba_kit::sqlite`,
+  rusqlite with its bundled SQLite, the one C build of the crate) and the tokio runtime only it
+  uses. An app that names no feature builds as before. With `default-features = false` the crate
+  is pure Rust and builds for `x86_64-unknown-linux-musl` without a C toolchain (CI builds it on a
+  runner without musl-gcc): identity (the id rule, `AbaUser`), http (security headers, the CSRF
+  guard, the health routes, `VersionInfo`), theme (stylesheet, boot script, maud `Shell`,
+  `ThemeCookie`), the maud twins, telemetry, time and the language stay. tokio stays in the tree
+  through axum's default features, which a server needs for `axum::serve`.
+- The example `hello` and the test `db_panic` need the feature (`required-features`).
+
+### The crates
+
+- aba-core has a feature `markdown`: `aba_core::markdown::{to_html, safe_url}`, the one Markdown
+  renderer of aba-ui's `Markdown` flow and of aba-kit's maud twin, so both twins show the same
+  HTML. It moved from aba-ui unchanged (`aba_ui::flows::markdown::{to_html, safe_url}` stay);
+  pulldown-cmark is now aba-core's optional dependency instead of aba-ui's direct one (the same
+  version, nothing new in an app's lock).
+- A new icon, `Icon::Info` (an i in a circle, Feather's drawing). `Icon` is not
+  `#[non_exhaustive]`: an app's exhaustive `match` over it needs the new arm.
+
+### Inside the repo (no change for an app)
+
+- The maud badge moved to `src/ui/badge.rs` and the maud notice to `src/ui/notice.rs`; every name
+  under `aba_kit::ui` is where it was.
+- `50-widgets.css` was split into `50-widgets.css` and `55-blocks.css`, and the Markdown rules
+  out of `60-flows.css` into `65-markdown.css`; no rule changed, `aba-theme.css` has the same
+  rules (the order of some blocks of different widgets changed, which no selector depends on).
+- docs/conventions.md section 13: how the 0.5.0 wave's four workers share the repo.
+
 ## 0.4.1 (2026-12-04)
 
 Fixes the first app rewrites onto 0.4.0 found in the kit. **No public Rust API changed:** no prop,

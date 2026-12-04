@@ -28,7 +28,7 @@ redesigned.
 | `theme` | `aba-theme.css`, the theme boot script and the theme endpoint under `/aba/`, the person's theme (`ThemeCookie`) and the page shell for maud |
 | `ui` | the maud twins of the widgets: the same markup and classes as aba-ui, rendered on the server |
 | `telemetry` | the `tracing` setup |
-| `sqlite` | the data layer: open and migrate a database, the `Db` handle, backup and restore ([Data: one way](#data-one-way)) |
+| `sqlite` | the data layer: open and migrate a database, the `Db` handle, backup and restore ([Data: one way](#data-one-way)); feature `sqlite`, on by default ([Features](#features-a-server-without-a-database-from-050)) |
 | `time` | instants as UTC RFC 3339 text, calendar days as `YYYY-MM-DD` |
 | `Language` / `Lang` (crate root) | German (the default) or English for the texts aba-kit writes itself |
 
@@ -47,8 +47,8 @@ trunk 0.22.1.
 **Licence:** `MIT OR Apache-2.0`: either [LICENSE-MIT](LICENSE-MIT) or [LICENSE-APACHE](LICENSE-APACHE),
 at your option. Unless you explicitly state otherwise, any contribution intentionally submitted for
 inclusion in this crate, as defined in the Apache-2.0 license, is dual licensed as above, without
-any additional terms or conditions. The eight icon drawings that follow Feather Icons (heart,
-star, check, close, warning, external, refresh, image) are under Feather's MIT licence; its
+any additional terms or conditions. The icon drawings that follow Feather Icons (heart, star,
+check, close, warning, external, refresh, image, info) are under Feather's MIT licence; its
 copyright line and permission notice are in
 [crates/aba-core/src/icon.rs](crates/aba-core/src/icon.rs).
 
@@ -78,6 +78,23 @@ aba-kit = { path = "../AbaKit" }
 
 The app must use the same minor versions of `axum` (0.8), `maud` (0.27), `rusqlite` (0.43) and,
 when it uses `time`, `chrono` (0.4) as aba-kit, because their types cross the API.
+
+### Features: a server without a database (from 0.5.0)
+
+aba-kit has one Cargo feature, `sqlite`, on by default: the data layer (`aba_kit::sqlite`), which
+compiles SQLite from C (rusqlite's `bundled`), and the tokio runtime only it uses. An app that
+names no feature gets everything, as before. A server that keeps no database, above all one built
+for musl without a C toolchain (a gate, a static site's server), leaves it out:
+
+```toml
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.0", default-features = false }
+```
+
+What stays is pure Rust: identity (the id rule, `AbaUser`), http (security headers, the CSRF
+guard, `/healthz` and `/api/version` with `VersionInfo`), theme (stylesheet, boot script, maud
+`Shell`, `ThemeCookie`), the maud twins (`ui`), telemetry, time and the language. CI builds this for
+`x86_64-unknown-linux-musl` on a runner without a musl C compiler, and runs clippy and the tests
+both with and without the feature.
 
 ## The whole thing in one file
 

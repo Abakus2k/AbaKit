@@ -35,6 +35,12 @@ fn en(view: impl FnOnce() -> String) -> String {
     in_lang(Lang::English, view)
 }
 
+// The 0.5.0 wave (docs/conventions.md, section 13): this file belongs to the flows worker; the
+// blocks worker's Markdown tests are in tests/contract_flows/blocks.rs (it uses `check` and `en`
+// above through `use super::*;`). Keep this line and the module's `TESTED` in the coverage test.
+#[path = "contract_flows/blocks.rs"]
+mod blocks;
+
 #[test]
 fn confirm_inline_before_and_after_the_first_tap() {
     let html = en(|| {
@@ -358,29 +364,30 @@ fn every_flow_text_follows_the_language() {
 
 #[test]
 fn every_fixture_is_compared() {
-    aba_contract::assert_every_fixture_tested(
-        "flows",
-        &[
-            "flows/confirm-inline",
-            "flows/confirm-inline-armed",
-            "flows/discard-bar",
-            "flows/editor-dirty",
-            "flows/image-picker",
-            "flows/image-picker-chosen",
-            "flows/key-hint",
-            "flows/load-not-found",
-            "flows/markdown",
-            "flows/message-fault",
-            "flows/message-no-access",
-            "flows/message-not-found",
-            "flows/offline-note",
-            "flows/settings-about",
-            "flows/settings-data",
-            "flows/settings-delete",
-            "flows/settings-delete-armed",
-            "flows/settings-language",
-            "flows/settings-theme",
-            "flows/shortcuts",
-        ],
-    );
+    let tested: Vec<&str> = TESTED.iter().chain(blocks::TESTED).copied().collect();
+    aba_contract::assert_every_fixture_tested("flows", &tested);
 }
+
+/// The fixtures the tests of this file compare; the blocks worker's module lists its own.
+const TESTED: &[&str] = &[
+    "flows/confirm-inline",
+    "flows/confirm-inline-armed",
+    "flows/discard-bar",
+    "flows/editor-dirty",
+    "flows/image-picker",
+    "flows/image-picker-chosen",
+    "flows/key-hint",
+    "flows/load-not-found",
+    "flows/markdown",
+    "flows/message-fault",
+    "flows/message-no-access",
+    "flows/message-not-found",
+    "flows/offline-note",
+    "flows/settings-about",
+    "flows/settings-data",
+    "flows/settings-delete",
+    "flows/settings-delete-armed",
+    "flows/settings-language",
+    "flows/settings-theme",
+    "flows/shortcuts",
+];

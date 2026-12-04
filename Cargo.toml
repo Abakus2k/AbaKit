@@ -4,8 +4,8 @@
 #
 # | Crate | Builds for | What it is |
 # |---|---|---|
-# | aba-kit (here) | host | the server side: identity, http, theme and maud shell, maud twins (`ui`), sqlite, time |
-# | crates/aba-core | host and wasm32 | the data both sides share: language and texts, icons, palettes and tokens |
+# | aba-kit (here) | host | the server side: identity, http, theme and maud shell, maud twins (`ui`), time; sqlite (feature `sqlite`, on by default) |
+# | crates/aba-core | host and wasm32 | the data both sides share: language and texts, icons, palettes and tokens; the Markdown renderer (feature `markdown`) |
 # | crates/aba-ui | wasm32 (tests on the host) | the Leptos widgets and flows |
 # | crates/aba-gallery | wasm32 (trunk) | every widget and flow in every state; the browser tests open it |
 # | crates/aba-browser-tests | host | serves the gallery under the production CSP and drives headless Chrome |
@@ -28,18 +28,31 @@ members = [
 [package]
 name = "aba-kit"
 description = "Shared pieces of small Rust web apps behind a sign-on proxy: identity, security headers, CSRF guard, health, theme, maud widgets, tracing, SQLite"
-version = "0.4.1"
+version = "0.5.0"
 repository = "https://github.com/Abakus2k/AbaKit"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false
 
+# Features (0.5.0, T37). `default` is everything, as before, so an app that names no feature
+# builds as it did. `default-features = false` leaves out the one part that needs a C compiler:
+# the data layer (rusqlite with its bundled SQLite) and the tokio runtime only it uses. What stays
+# is pure Rust and builds for x86_64-unknown-linux-musl without a C toolchain (CI checks it):
+# identity (the id rule, AbaUser), http (security headers, CSRF guard, health routes,
+# VersionInfo), theme (stylesheet, boot script, maud Shell, ThemeCookie), the maud twins (`ui`),
+# telemetry, time and Language. tokio stays in the tree through axum's default features, which
+# every axum server needs for `axum::serve` anyway.
+[features]
+default = ["sqlite"]
+# The data layer: `aba_kit::sqlite` (open, migrate, Db, backup and restore).
+sqlite = ["dep:rusqlite", "dep:tokio"]
+
 # An app must use the same axum, maud and rusqlite minor versions, because their types cross
 # the API.
 [dependencies]
 # The language, the built-in texts, the icon drawings and the palettes the maud twins share
-# with aba-ui (no dependencies of its own).
-aba-core = { path = "crates/aba-core", version = "0.4.1" }
+# with aba-ui; `markdown` is the one Markdown renderer both twins use (pulldown-cmark, pure Rust).
+aba-core = { path = "crates/aba-core", version = "0.5.0", features = ["markdown"] }
 anyhow = "1"
 axum = "0.8.9"
 # `time`: instants and calendar days. The version and features the apps already use (AbaKitchen,
@@ -49,11 +62,11 @@ chrono = { version = "0.4.45", default-features = false, features = ["clock", "s
 maud = { version = "0.27.0", features = ["axum"] }
 # Already in axum's tree: decodes the X-Aba-Name header.
 percent-encoding = "2.3"
-# `backup`: SQLite's online backup API, for backup_to and restore_from.
-rusqlite = { version = "0.43.0", features = ["bundled", "backup"] }
+# `backup`: SQLite's online backup API, for backup_to and restore_from. Feature `sqlite`.
+rusqlite = { version = "0.43.0", features = ["bundled", "backup"], optional = true }
 serde = { version = "1", features = ["derive"] }
-# Already in axum's tree with `rt`: sqlite::Db runs its work on spawn_blocking.
-tokio = { version = "1.54.1", features = ["rt"] }
+# Already in axum's tree with `rt`: sqlite::Db runs its work on spawn_blocking. Feature `sqlite`.
+tokio = { version = "1.54.1", features = ["rt"], optional = true }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
 
@@ -67,6 +80,16 @@ tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "net"] }
 tower = { version = "0.5.3", features = ["util"] }
 # examples/hello.rs: request spans; tests/db_panic.rs: the README's answer to a panic in a closure.
 tower-http = { version = "0.7.1", features = ["trace", "catch-panic"] }
+
+# The two targets that open a database need the data layer; everything else also builds and
+# tests with `--no-default-features` (CI runs both).
+[[example]]
+name = "hello"
+required-features = ["sqlite"]
+
+[[test]]
+name = "db_panic"
+required-features = ["sqlite"]
 
 [lints.rust]
 # On Windows, link.exe prints "creating library" lines in some locales; they are not problems.

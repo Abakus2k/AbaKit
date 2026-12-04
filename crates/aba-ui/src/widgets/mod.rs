@@ -1,4 +1,7 @@
-//! Owner: W2. The new widgets of 0.4.0, one file per group. A new file is declared here.
+//! Owner: W2 in 0.4.0; frozen in the 0.5.0 wave (docs/conventions.md, section 13: `button`, `chips`,
+//! `badge`, `rating`, `radio` and `progress` belong to the choice worker; `card`, `disclosure`,
+//! `table`, `notice` and `avatar` to the blocks worker). The new widgets of 0.4.0, one file per
+//! group. A new file is declared here.
 //!
 //! | File | Widgets |
 //! |---|---|

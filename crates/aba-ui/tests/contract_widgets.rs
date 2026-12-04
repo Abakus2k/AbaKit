@@ -32,6 +32,14 @@ fn text(s: &str) -> String {
     s.to_string()
 }
 
+// The 0.5.0 wave (docs/conventions.md, section 13): this file is frozen; each worker's new tests
+// of this folder are in its own module (tests/contract_widgets/<key>.rs), which uses `check`,
+// `render` and `text` above through `use super::*;` and lists what it compares in its `TESTED`.
+#[path = "contract_widgets/blocks.rs"]
+mod blocks;
+#[path = "contract_widgets/choice.rs"]
+mod choice;
+
 // ---- buttons ---------------------------------------------------------------------------------
 
 #[test]
@@ -755,9 +763,9 @@ fn hex_colour(css: &str) -> Option<String> {
 #[test]
 fn the_partials_of_the_widgets_use_tokens_only() {
     let dir = aba_contract::repo_root().join("assets").join("theme");
-    for name in ["30-blocks.css", "50-widgets.css"] {
+    for name in ["30-blocks.css", "50-widgets.css", "55-blocks.css"] {
         let text = std::fs::read_to_string(dir.join(name)).expect("a partial");
-        assert!(text.starts_with("/* Owner: W2"), "{name} says whose it is");
+        assert!(text.starts_with("/* Owner: "), "{name} says whose it is");
         let css = without_comments(&text);
         let (outside, inside) = split_forced_colors(&css);
         // No literal colour, no resource from another place, no !important; a colour is a token.
@@ -850,46 +858,52 @@ fn the_helpers_that_read_the_stylesheet_work() {
 
 #[test]
 fn every_fixture_is_compared() {
-    aba_contract::assert_every_fixture_tested(
-        "widgets",
-        &[
-            "widgets/avatar-image",
-            "widgets/avatar-initials",
-            "widgets/badge",
-            "widgets/badge-ok-icon",
-            "widgets/button",
-            "widgets/button-busy",
-            "widgets/button-pressed",
-            "widgets/button-primary-icon",
-            "widgets/button-submit-danger",
-            "widgets/card-head",
-            "widgets/chips-check",
-            "widgets/chips-link",
-            "widgets/chips-radio",
-            "widgets/chips-removable",
-            "widgets/chips-static",
-            "widgets/disclosure",
-            "widgets/disclosure-open",
-            "widgets/empty-state",
-            "widgets/heart",
-            "widgets/icon-button",
-            "widgets/image",
-            "widgets/image-fallback",
-            "widgets/image-fallback-decorative",
-            "widgets/link-button",
-            "widgets/meter",
-            "widgets/notice-error-announced",
-            "widgets/notice-warn",
-            "widgets/progress",
-            "widgets/progress-indeterminate",
-            "widgets/radio-group",
-            "widgets/row-list",
-            "widgets/slider",
-            "widgets/star-rating",
-            "widgets/star-rating-readonly",
-            "widgets/table",
-            "widgets/table-sorted",
-            "widgets/tiles",
-        ],
-    );
+    let tested: Vec<&str> = TESTED_0_4
+        .iter()
+        .chain(choice::TESTED)
+        .chain(blocks::TESTED)
+        .copied()
+        .collect();
+    aba_contract::assert_every_fixture_tested("widgets", &tested);
 }
+
+/// The fixtures the tests of 0.4 above compare; the 0.5.0 workers' modules list theirs.
+const TESTED_0_4: &[&str] = &[
+    "widgets/avatar-image",
+    "widgets/avatar-initials",
+    "widgets/badge",
+    "widgets/badge-ok-icon",
+    "widgets/button",
+    "widgets/button-busy",
+    "widgets/button-pressed",
+    "widgets/button-primary-icon",
+    "widgets/button-submit-danger",
+    "widgets/card-head",
+    "widgets/chips-check",
+    "widgets/chips-link",
+    "widgets/chips-radio",
+    "widgets/chips-removable",
+    "widgets/chips-static",
+    "widgets/disclosure",
+    "widgets/disclosure-open",
+    "widgets/empty-state",
+    "widgets/heart",
+    "widgets/icon-button",
+    "widgets/image",
+    "widgets/image-fallback",
+    "widgets/image-fallback-decorative",
+    "widgets/link-button",
+    "widgets/meter",
+    "widgets/notice-error-announced",
+    "widgets/notice-warn",
+    "widgets/progress",
+    "widgets/progress-indeterminate",
+    "widgets/radio-group",
+    "widgets/row-list",
+    "widgets/slider",
+    "widgets/star-rating",
+    "widgets/star-rating-readonly",
+    "widgets/table",
+    "widgets/table-sorted",
+    "widgets/tiles",
+];

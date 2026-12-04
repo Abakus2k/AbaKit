@@ -1,4 +1,4 @@
-//! Owner: W4 (maud twins). The maud version of every widget a server-rendered page can use, with
+//! The maud version of every widget a server-rendered page can use, with
 //! the same markup and classes as its aba-ui twin (docs/markup-contract.md): a page of a maud app
 //! and a page of a Leptos app look and read the same, and one fix in aba-theme.css fixes both.
 //!
@@ -32,14 +32,33 @@
 //! (info), a check (ok) or a warning sign (warn, error); a message page is a magnifier (not
 //! found), a warning sign (fault) or a person (no access); the error box has a warning sign and
 //! its retry the refresh icon.
+//!
+//! ## Who owns which file (the 0.5.0 wave, docs/conventions.md section 13)
+//!
+//! This file is frozen: every worker module is re-exported with a glob below, so a worker adds a
+//! public name in its own file only (`pub` there means public API; a helper is `pub(crate)` or
+//! `pub(super)`), and a name two modules export is a compile error (`ambiguous_glob_reexports`
+//! under `-D warnings`). The table above is the 0.4 picture; the integrator brings it up to date.
+//!
+//! | Module | Owner (0.5.0) |
+//! |---|---|
+//! | `field`, `toast` | fields |
+//! | `button`, `choice`, `progress`, `badge` (moved out of `blocks` in 0.5.0) | choice |
+//! | `blocks`, `table`, `notice` (moved out of `feedback` in 0.5.0), `markdown` (new) | blocks |
+//! | `feedback`, `settings` (new) | flows |
+//! | `icon`, `theme_picker`, `util`, this file | nobody (frozen) |
 
+mod badge;
 mod blocks;
 mod button;
 mod choice;
 mod feedback;
 mod field;
 mod icon;
+mod markdown;
+mod notice;
 mod progress;
+mod settings;
 mod table;
 mod theme_picker;
 mod toast;
@@ -48,19 +67,22 @@ mod util;
 pub use aba_core::theme::{Palette, Scheme};
 // `texts(lang)` is how a page reads the built-in words ("Save", "Cancel") for a button of its own.
 pub use aba_core::{Icon, Texts, texts};
-pub use blocks::{
-    BadgeKind, Row, Tile, badge, card_head, card_head_level, chips, disclosure, rows, tiles,
-};
-pub use button::{Button, ButtonKind, IconButton, button_form};
-pub use choice::{ChoiceChip, LinkChip, RadioGroup, check_chips, link_chips, radio_chips, stars};
-pub use feedback::{
-    EmptyState, ErrorBox, MessageKind, MessagePage, Notice, NoticeKind, error_box, spinner,
-    spinner_text,
-};
-pub use field::{Field, describedby};
+pub use badge::*;
+pub use blocks::*;
+pub use button::*;
+pub use choice::*;
+pub use feedback::*;
+pub use field::*;
 pub use icon::icon;
-pub use progress::{Meter, ProgressBar};
-pub use table::Table;
+// `markdown` and `settings` are new and empty until their workers fill them (the integrator then
+// drops these two allows).
+#[allow(unused_imports)]
+pub use markdown::*;
+pub use notice::*;
+pub use progress::*;
+#[allow(unused_imports)]
+pub use settings::*;
+pub use table::*;
 pub use theme_picker::{THEME_PATH, theme_picker};
-pub use toast::{Toast, ToastKind, toasts};
+pub use toast::*;
 pub use util::uid;

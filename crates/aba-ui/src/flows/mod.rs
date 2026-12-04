@@ -1,5 +1,7 @@
-//! Owner: W3. The flows: workflows that repeat in the apps, built once (his "workflows as
-//! widgets"). Each file holds one flow and names its section of docs/markup-contract.md.
+//! Owner: W3 in 0.4.0; frozen in the 0.5.0 wave (docs/conventions.md, section 13: `markdown.rs`
+//! belongs to the blocks worker, every other file to the flows worker). The flows: workflows that
+//! repeat in the apps, built once (his "workflows as widgets"). Each file holds one flow and names
+//! its section of docs/markup-contract.md.
 //!
 //! | File | Flow |
 //! |---|---|

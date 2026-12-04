@@ -1,4 +1,4 @@
-/* Owner: W2 (new widgets). The generic building blocks a page uses with or without a widget: card,
+/* Owner: choice in the 0.5.0 wave (W2 in 0.4.0). The generic building blocks a page uses with or without a widget: card,
    page head, eyebrow, buttons (kinds, sizes, a toggle that is on, a busy one), icon button,
    badges (and their kinds), note, key-value list and the empty state (an icon, a title, a line
    and an action). The widgets that use them are aba-ui's Button, IconButton, LinkButton, Badge

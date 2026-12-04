@@ -58,6 +58,9 @@ crate::strings! {
         preview: "Preview", "Vorschau";
         picture_too_large: "The picture is larger than {size}.", "Das Bild ist größer als {size}.";
         not_a_picture: "This file is not a picture.", "Diese Datei ist kein Bild.";
+        /// Put in by the 0.5.0 foundation for the blocks worker (Markdown; this file belongs to
+        /// the flows worker): what a screen reader hears after a link that opens a new tab.
+        opens_in_new_tab: "(opens in a new tab)", "(öffnet in einem neuen Tab)";
     }
 }
 

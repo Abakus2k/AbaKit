@@ -500,7 +500,7 @@ a {
   stroke-linejoin: round;
 }
 
-/* Owner: W1 (existing widgets). The page shell: the skip link, the shell, main, page and the navigation
+/* Owner: flows in the 0.5.0 wave (W1 in 0.4.0). The page shell: the skip link, the shell, main, page and the navigation
    (bottom tab bar on a phone, side navigation from 900 px, with section headings and lines). */
 
 .skip-link {
@@ -741,7 +741,7 @@ a {
   }
 }
 
-/* Owner: W2 (new widgets). The generic building blocks a page uses with or without a widget: card,
+/* Owner: choice in the 0.5.0 wave (W2 in 0.4.0). The generic building blocks a page uses with or without a widget: card,
    page head, eyebrow, buttons (kinds, sizes, a toggle that is on, a busy one), icon button,
    badges (and their kinds), note, key-value list and the empty state (an icon, a title, a line
    and an action). The widgets that use them are aba-ui's Button, IconButton, LinkButton, Badge
@@ -1046,7 +1046,7 @@ a {
   }
 }
 
-/* Owner: W1 (existing widgets). The form building blocks and the error box: inputs and selects, field labels
+/* Owner: fields in the 0.5.0 wave (W1 in 0.4.0). The form building blocks and the error box: inputs and selects, field labels
    and groups, fieldsets, the help line (.hint), a field with its unit, disabled and read-only
    controls, and .error-box. */
 
@@ -1169,7 +1169,7 @@ legend {
   font-size: 0.9rem;
 }
 
-/* Owner: W1 (existing widgets). The classes of aba-ui's widgets of 0.3: spinner, toasts, sheet, segmented
+/* Owner: fields in the 0.5.0 wave (W1 in 0.4.0). The classes of aba-ui's widgets of 0.3: spinner, toasts, sheet, segmented
    control, tabs and their panel, stepper, search field, fields and the switch, and their rules
    for forced colours. */
 
@@ -1817,9 +1817,10 @@ textarea.input.grow {
   }
 }
 
-/* Owner: W2 (new widgets). The classes of the new widgets: progress and meter, chips, disclosure,
-   notice, card head, rows, tiles, avatar and image fallback, slider, radio group, star rating
-   and heart, the data table. The buttons, badges and the empty state are in 30-blocks.css.
+/* Owner: choice (the 0.5.0 wave; W2 in 0.4.0). The classes of these new widgets: progress and
+   meter, chips, slider, radio group, star rating and heart. The buttons, badges and the empty
+   state are in 30-blocks.css; disclosure, notice, card head, rows, tiles, avatar and image
+   fallback and the data table moved to 55-blocks.css in 0.5.0 (rules unchanged).
 
    Colours are tokens only. A control drawn by colour alone (a chip that is on, a progress fill,
    a meter, a star) has an @media (forced-colors: active) rule at the end of its block, and every
@@ -2117,6 +2118,192 @@ a.chip[aria-current="page"]::before {
     color: HighlightText;
   }
 }
+
+/* Slider: the native range input with the accent colour, 44 px high, and its value beside it. */
+
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.slider {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.slider:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.slider-value {
+  flex: 0 0 auto;
+  min-width: 4.5em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Radio group: large choices, a card each; the whole card is the tap target. */
+
+.radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.radio-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  padding: 12px 14px;
+  border: 1px solid var(--control-border);
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.radio-card:hover {
+  background: var(--surface-2);
+}
+
+.radio-card input {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--primary);
+}
+
+.radio-card:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.radio-card:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.radio-card:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.radio-card-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.radio-card-title {
+  font-weight: 600;
+}
+
+.radio-card-hint {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+@media (forced-colors: active) {
+  .radio-card:has(input:checked) {
+    border-width: 3px;
+  }
+}
+
+/* Stars: a rating of stars that are outlined or filled (filled = on); editable ones are radio
+   buttons 44 px wide, shown ones are small. The heart is an icon button that fills when on. */
+
+.stars {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.star {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.star .icon {
+  width: 28px;
+  height: 28px;
+  stroke-width: 1.6;
+}
+
+.star.on {
+  color: var(--warn-text);
+}
+
+.star.on .icon {
+  fill: currentColor;
+}
+
+.star:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.stars:disabled .star {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.stars.readonly {
+  display: inline-flex;
+  gap: 1px;
+  vertical-align: middle;
+}
+
+.stars.readonly .star {
+  width: auto;
+  height: auto;
+  cursor: default;
+}
+
+.stars.readonly .star .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.heart {
+  border: 1px solid var(--control-border);
+  background: var(--surface);
+}
+
+.heart[aria-pressed="true"] {
+  color: var(--danger);
+}
+
+.heart[aria-pressed="true"] .icon {
+  fill: currentColor;
+}
+
+/* Owner: blocks (the 0.5.0 wave; W2 in 0.4.0, where these rules stood in 50-widgets.css). The
+   classes of disclosure, notice, card head, rows, tiles, avatar and image fallback and the data
+   table.
+
+   Colours are tokens only. A control drawn by colour alone has an @media (forced-colors: active)
+   rule at the end of its block, and every animation stops under prefers-reduced-motion:
+   reduce. */
 
 /* Disclosure: a native details in a bordered box; the chevron turns when it is open. */
 
@@ -2465,184 +2652,6 @@ a.tile:hover {
   height: 32px;
 }
 
-/* Slider: the native range input with the accent colour, 44 px high, and its value beside it. */
-
-.slider-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.slider {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 44px;
-  margin: 0;
-  accent-color: var(--primary);
-  cursor: pointer;
-}
-
-.slider:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.slider-value {
-  flex: 0 0 auto;
-  min-width: 4.5em;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  white-space: nowrap;
-}
-
-/* Radio group: large choices, a card each; the whole card is the tap target. */
-
-.radio-group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0 0 12px;
-}
-
-.radio-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  min-height: 44px;
-  padding: 12px 14px;
-  border: 1px solid var(--control-border);
-  border-radius: 12px;
-  background: var(--surface);
-  cursor: pointer;
-}
-
-.radio-card:hover {
-  background: var(--surface-2);
-}
-
-.radio-card input {
-  flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-  margin: 2px 0 0;
-  accent-color: var(--primary);
-}
-
-.radio-card:has(input:checked) {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  box-shadow: inset 0 0 0 1px var(--primary);
-}
-
-.radio-card:has(input:focus-visible) {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.radio-card:has(input:disabled) {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.radio-card-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.radio-card-title {
-  font-weight: 600;
-}
-
-.radio-card-hint {
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
-@media (forced-colors: active) {
-  .radio-card:has(input:checked) {
-    border-width: 3px;
-  }
-}
-
-/* Stars: a rating of stars that are outlined or filled (filled = on); editable ones are radio
-   buttons 44 px wide, shown ones are small. The heart is an icon button that fills when on. */
-
-.stars {
-  display: flex;
-  gap: 2px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.star {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.star .icon {
-  width: 28px;
-  height: 28px;
-  stroke-width: 1.6;
-}
-
-.star.on {
-  color: var(--warn-text);
-}
-
-.star.on .icon {
-  fill: currentColor;
-}
-
-.star:has(input:focus-visible) {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.stars:disabled .star {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.stars.readonly {
-  display: inline-flex;
-  gap: 1px;
-  vertical-align: middle;
-}
-
-.stars.readonly .star {
-  width: auto;
-  height: auto;
-  cursor: default;
-}
-
-.stars.readonly .star .icon {
-  width: 16px;
-  height: 16px;
-}
-
-.heart {
-  border: 1px solid var(--control-border);
-  background: var(--surface);
-}
-
-.heart[aria-pressed="true"] {
-  color: var(--danger);
-}
-
-.heart[aria-pressed="true"] .icon {
-  fill: currentColor;
-}
-
 /* Data table: a frame that scrolls sideways and takes the focus, a caption, tabular figures,
    numeric columns on the right and sortable headers (a button with an arrow). */
 
@@ -2728,9 +2737,10 @@ a.tile:hover {
   color: var(--primary-strong);
 }
 
-/* Owner: W3 (flows). The classes of the flows: settings sections, the file button, confirm
-   inline, editor frame and discard bar, message page, offline note, keyboard shortcuts and the
-   key hint, image picker, Markdown block. The load view uses the classes of the spinner, the
+/* Owner: flows (the 0.5.0 wave; W3 in 0.4.0). The classes of the flows: settings sections, the
+   file button, confirm inline, editor frame and discard bar, message page, offline note,
+   keyboard shortcuts and the key hint, image picker. The Markdown block moved to
+   65-markdown.css in 0.5.0 (rules unchanged). The load view uses the classes of the spinner, the
    error box and the empty state; the app frame those of the shell and the toasts. */
 
 /* Settings: one section per subject, the one that deletes marked as such. */
@@ -3005,6 +3015,9 @@ a.tile:hover {
   margin: 0;
 }
 
+/* Owner: blocks (the 0.5.0 wave; W3 in 0.4.0, where these rules ended 60-flows.css). The
+   Markdown block (`div.md`) of aba-ui's Markdown flow and aba-kit's maud twin. */
+
 /* Markdown: the content of a person's text. */
 
 .md {
@@ -3109,7 +3122,7 @@ a.tile:hover {
 
 /* Motion: none of the flows animates; the armed confirm and the bar appear at once. */
 
-/* Owner: W5 (themes). The theme picker and its swatches, the theme preview, and the
+/* Owner: W5 (themes); frozen in the 0.5.0 wave. The theme picker and its swatches, the theme preview, and the
    forced-colors rules for the controls that show a state by colour only (switch track, focus
    ring, pressed and current, a chip's focus, spinner; a checked chip, progress and meter are in
    50-widgets.css). The token values are in 00-tokens.css. */
@@ -3274,7 +3287,7 @@ a.tile:hover {
   }
 }
 
-/* Owner: W4 (maud twins). Rules only a server-rendered page needs: the CSS-only toast (flash) and the
+/* Owner: W4 (maud twins); frozen in the 0.5.0 wave. Rules only a server-rendered page needs: the CSS-only toast (flash) and the
    one-button form. Everything else a maud twin renders is styled by the partial of the widget it
    twins (20 to 70), so one fix there fixes both sides. */
 

@@ -9,8 +9,10 @@
 //! | [`theme`] | the palettes, the schemes and the `aba_theme` cookie value | themes |
 //! | [`tokens`] | the token table and the token CSS generated from it | themes |
 //! | [`contrast`] | the contrast ratio of two colours | themes |
+//! | `markdown` | `to_html` and `safe_url`: the Markdown renderer of both twins (feature `markdown`) | blocks (0.5.0 wave) |
 //!
-//! No dependencies: it builds for `wasm32-unknown-unknown` and for the host.
+//! No dependencies without features: it builds for `wasm32-unknown-unknown` and for the host.
+//! The feature `markdown` adds pulldown-cmark (pure Rust); aba-ui and aba-kit turn it on.
 //!
 //! [aba-kit]: https://github.com/Abakus2k/AbaKit
 //! [aba-ui]: https://github.com/Abakus2k/AbaKit/tree/main/crates/aba-ui
@@ -18,6 +20,8 @@
 pub mod contrast;
 pub mod icon;
 pub mod lang;
+#[cfg(feature = "markdown")]
+pub mod markdown;
 pub mod texts;
 pub mod theme;
 pub mod tokens;

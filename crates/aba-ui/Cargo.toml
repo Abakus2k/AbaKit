@@ -1,7 +1,7 @@
 [package]
 name = "aba-ui"
 description = "Shared Leptos widgets and flows of the Aba apps: toasts, sheets, icons, form fields, buttons, chips, settings, message pages and the app frame, styled by aba-kit's aba-theme.css"
-version = "0.4.1"
+version = "0.5.0"
 repository = "https://github.com/Abakus2k/AbaKit"
 edition = "2024"
 license = "MIT OR Apache-2.0"
@@ -11,17 +11,17 @@ publish = false
 # aba-kit's server crates. The app picks Leptos' mode (`csr`) in its own Cargo.toml; the versions
 # are the ones the apps lock (Leptos 0.8.23, wasm-bindgen 0.2.130, web-sys 0.3.107).
 #
-# Every dependency a worker of the 0.4.0 wave needs is here already (docs/conventions.md): a
-# worker does not edit this file. No leptos-use: its hooks the widgets need (media queries,
-# online state, event listeners, storage) are a few lines of web-sys each, and its tree is large.
+# Every dependency a worker of the 0.5.0 wave needs is here already (docs/conventions.md,
+# section 13): a worker does not edit this file. No leptos-use: its hooks the widgets need (media
+# queries, online state, visibility, event listeners, storage) are a few lines of web-sys each,
+# and its tree is large.
 [dependencies]
-# The language, the built-in texts, the icon drawings and the palettes, shared with aba-kit.
-aba-core = { path = "../aba-core", version = "0.4.1" }
+# The language, the built-in texts, the icon drawings and the palettes, shared with aba-kit;
+# `markdown`: the Markdown renderer the `Markdown` flow and aba-kit's maud twin share
+# (pulldown-cmark, which aba-ui depended on directly until 0.4.1).
+aba-core = { path = "../aba-core", version = "0.5.0", features = ["markdown"] }
 js-sys = "0.3.107"
 leptos = "0.8.23"
-# The Markdown block (flows): CommonMark to HTML; raw HTML in the source is shown as text. The
-# version and features the Leptos apps already lock.
-pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
 wasm-bindgen = "0.2.130"
 wasm-bindgen-futures = "0.4.80"
 web-sys = { version = "0.3.107", features = [
@@ -44,6 +44,7 @@ web-sys = { version = "0.3.107", features = [
     "HtmlAnchorElement",
     "HtmlButtonElement",
     "HtmlCollection",
+    "HtmlDetailsElement",
     "HtmlDialogElement",
     "HtmlDocument",
     "HtmlElement",
@@ -69,6 +70,7 @@ web-sys = { version = "0.3.107", features = [
     "Storage",
     "StorageEvent",
     "Url",
+    "VisibilityState",
     "Window",
 ] }
 
