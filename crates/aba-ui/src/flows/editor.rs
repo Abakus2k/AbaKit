@@ -63,10 +63,101 @@ pub fn click_leaves(
 /// A click listener in the capture phase.
 type ClickListener = Closure<dyn FnMut(web_sys::MouseEvent)>;
 
+/// What watches a mounted discard bar's size: the observer, its callback and the bar.
+type BarWatch = (
+    web_sys::ResizeObserver,
+    Closure<dyn FnMut()>,
+    web_sys::Element,
+);
+
 thread_local! {
     /// The capture listeners of the mounted guards, by id (a `Closure` cannot be in a view's
     /// cleanup, which must be `Send`).
     static CAPTURES: RefCell<HashMap<String, ClickListener>> = RefCell::new(HashMap::new());
+    /// The size watchers of the mounted discard bars, by id (as `CAPTURES`).
+    static BAR_WATCHES: RefCell<HashMap<String, BarWatch>> = RefCell::new(HashMap::new());
+}
+
+/// The custom property on `<html>` that holds the discard bar's height (0.5.2). The theme adds it
+/// to the document's scroll padding while a bar is in the page (60-flows.css), so a control that
+/// gets the focus ends above the sticky bar instead of behind it; it never declares it.
+const BAR_HEIGHT: &str = "--discard-h";
+
+/// Writes the height of the tallest discard bar in the page to [`BAR_HEIGHT`] on `<html>`, not
+/// counting `leaving` (a bar that goes); removes it when no bar is left. Through CSSOM, which the
+/// apps' CSP allows (a style attribute in the markup it would refuse).
+fn write_bar_height(leaving: Option<&web_sys::Element>) {
+    let Some(document) = web_sys::window().and_then(|w| w.document()) else {
+        return;
+    };
+    let Some(root) = document
+        .document_element()
+        .and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok())
+    else {
+        return;
+    };
+    let mut tallest: Option<f64> = None;
+    if let Ok(bars) = document.query_selector_all(".discard-bar") {
+        for at in 0..bars.length() {
+            let Some(bar) = bars
+                .item(at)
+                .and_then(|n| n.dyn_into::<web_sys::Element>().ok())
+            else {
+                continue;
+            };
+            if leaving == Some(&bar) {
+                continue;
+            }
+            let height = bar.get_bounding_client_rect().height();
+            tallest = Some(tallest.map_or(height, |t| t.max(height)));
+        }
+    }
+    let style = root.style();
+    match tallest {
+        Some(height) => {
+            let _ = style.set_property(BAR_HEIGHT, &format!("{}px", height.ceil()));
+        }
+        None => {
+            let _ = style.remove_property(BAR_HEIGHT);
+            // No empty `style=""` left behind on <html>.
+            if style.length() == 0 {
+                let _ = root.remove_attribute("style");
+            }
+        }
+    }
+}
+
+/// Keeps [`BAR_HEIGHT`] up to date while the bar at `bar` is in the page: written when it
+/// appears and whenever its size changes (the question "Leave without saving?", a line that wraps
+/// on a narrow phone), and without it once it goes.
+fn watch_bar_height(bar: NodeRef<leptos::html::Div>) {
+    if !in_browser() {
+        return;
+    }
+    let id = crate::util::uid("discard-bar");
+    let watch_id = id.clone();
+    Effect::new(move |_| {
+        let Some(el) = bar.get() else {
+            return;
+        };
+        let el: web_sys::Element = el.into();
+        if BAR_WATCHES.with_borrow(|m| m.contains_key(&watch_id)) {
+            return;
+        }
+        let on_resize = Closure::<dyn FnMut()>::new(|| write_bar_height(None));
+        let Ok(observer) = web_sys::ResizeObserver::new(on_resize.as_ref().unchecked_ref()) else {
+            return;
+        };
+        // The first observation reports the bar's size at once.
+        observer.observe(&el);
+        BAR_WATCHES.with_borrow_mut(|m| m.insert(watch_id.clone(), (observer, on_resize, el)));
+    });
+    on_cleanup(move || {
+        if let Some((observer, _, el)) = BAR_WATCHES.with_borrow_mut(|m| m.remove(&id)) {
+            observer.disconnect();
+            write_bar_height(Some(&el));
+        }
+    });
 }
 
 /// The guard of a form with unsaved changes (the module doc lists the ways out it covers).
@@ -224,6 +315,7 @@ pub fn DiscardBar(
     let save = text_or(save_label, |t| t.flows.save);
     let question = text(|t| t.flows.leave_first);
     let bar = NodeRef::<leptos::html::Div>::new();
+    watch_bar_height(bar);
     Effect::new(move |_| {
         if asking.get()
             && let Some(el) = bar.get_untracked()

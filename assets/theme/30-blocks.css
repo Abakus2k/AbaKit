@@ -185,6 +185,15 @@
   overflow-x: clip;
 }
 
+/* A badge that may hold one word wider than its place (an address, an e-mail, a long user tag;
+   Badge::breaks, 0.5.2): the word breaks anywhere instead of being cut, so all of it can be
+   read. Opt-in: such a badge's narrowest width is one letter, so an app's own flex row can
+   squeeze it. */
+.badge.breaks {
+  overflow-wrap: anywhere;
+  overflow-x: visible;
+}
+
 .badge .icon {
   width: 14px;
   height: 14px;

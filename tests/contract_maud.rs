@@ -321,6 +321,11 @@ fn field_rows_match_their_fixtures() {
     check("existing/field-text", text.render());
     let number = Field::number("change", "Change").value("-2,5").unit("kg");
     check("existing/field-number-unit", number.render());
+    let limited = Field::number("weight", "Weight")
+        .value("72,5")
+        .unit("kg")
+        .maxlength(6);
+    check("existing/field-number-maxlength", limited.render());
     let select = Field::select("place", "Place", [("1", "Home"), ("2", "Work")])
         .value("1")
         .empty_choice("None");
@@ -387,6 +392,7 @@ const TESTED: &[&str] = &[
     "widgets/star-rating-readonly",
     "existing/field-text",
     "existing/field-number-unit",
+    "existing/field-number-maxlength",
     "existing/field-select",
     "existing/field-textarea",
     "existing/field-switch",

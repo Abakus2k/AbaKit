@@ -14,6 +14,7 @@ pub(super) const TESTED: &[&str] = &[
     "widgets/chips-check-options",
     "widgets/chips-radio-options",
     "widgets/badge-title",
+    "widgets/badge-breaks",
     "widgets/star-rating-clearable",
     "widgets/radio-group-row",
     "widgets/radio-group-quiet",
@@ -152,6 +153,14 @@ fn chips_without_the_new_props_render_as_in_0_4() {
 fn a_badge_may_have_a_tooltip() {
     check("widgets/badge-title", || {
         view! { <Badge kind=BadgeKind::Info title="Score from 0 to 100">"72"</Badge> }
+    });
+}
+
+#[test]
+fn a_badge_that_may_hold_a_long_word_breaks_it() {
+    // 0.5.2: an opt-in for an address, an e-mail or a long tag, which a plain badge cuts.
+    check("widgets/badge-breaks", || {
+        view! { <Badge breaks=true>"recipes.example.org/bread/long-name-of-a-page"</Badge> }
     });
 }
 

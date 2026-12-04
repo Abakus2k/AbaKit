@@ -1196,6 +1196,18 @@ fn contract_field_number_unit() {
 }
 
 #[test]
+fn contract_field_number_maxlength() {
+    // 0.5.2: a number keeps a length limit, as the maud field row writes it.
+    let html = raw_en(|| {
+        let weight = RwSignal::new("72,5".to_string());
+        view! {
+            <NumberField label="Weight" bind=weight decimal=true unit="kg" name="weight" maxlength=6 />
+        }
+    });
+    contract("existing/field-number-maxlength", &html);
+}
+
+#[test]
 fn contract_field_select() {
     let html = raw_en(|| {
         let place = RwSignal::new(Some(1_u8));
@@ -1522,6 +1534,7 @@ fn every_fixture_of_the_existing_widgets_is_compared() {
             "existing/field-checkbox-label-view",
             "existing/field-date-range",
             "existing/field-label-aside",
+            "existing/field-number-maxlength",
             "existing/field-number-unit",
             "existing/field-select",
             "existing/field-select-groups",

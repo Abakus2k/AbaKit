@@ -69,6 +69,7 @@ pub struct Badge {
     icon: Option<Icon>,
     title: Option<String>,
     class: Option<String>,
+    breaks: bool,
 }
 
 impl Badge {
@@ -80,6 +81,7 @@ impl Badge {
             icon: None,
             title: None,
             class: None,
+            breaks: false,
         }
     }
 
@@ -110,12 +112,24 @@ impl Badge {
         self.class = Some(class.into());
         self
     }
+
+    /// The text may hold one word wider than the badge's place (an address, an e-mail, a long
+    /// tag; 0.5.2): it breaks anywhere (`.badge.breaks`) instead of being cut at the badge's
+    /// edge. In an app's own flex row such a badge can be squeezed to a few letters per line,
+    /// so the default keeps its words whole.
+    pub fn breaks(mut self) -> Badge {
+        self.breaks = true;
+        self
+    }
 }
 
 impl Render for Badge {
     fn render(&self) -> Markup {
         html! {
-            span class=(class_list("badge", &[self.kind.class(), self.class.as_deref()]))
+            span class=(class_list(
+                "badge",
+                &[self.kind.class(), self.breaks.then_some("breaks"), self.class.as_deref()],
+            ))
                 title=[self.title.as_deref()] {
                 @if let Some(which) = self.icon { (icon(which)) " " }
                 (self.text)

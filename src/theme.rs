@@ -670,8 +670,9 @@ mod tests {
     }
 
     /// Tokens an app sets itself (on `:root`) that the stylesheet reads with a fallback and never
-    /// declares, so the app's value wins wherever the app sets it.
-    const SET_BY_THE_APP: [&str; 1] = ["--toasts-top"];
+    /// declares, so the app's value wins wherever the app sets it. `--discard-h` (0.5.2) is set
+    /// on `<html>` at run time by aba-ui's DiscardBar (its height, for the scroll padding).
+    const SET_BY_THE_APP: [&str; 2] = ["--toasts-top", "--discard-h"];
 
     #[test]
     fn every_token_the_stylesheet_uses_is_declared() {

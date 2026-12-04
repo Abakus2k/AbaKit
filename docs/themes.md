@@ -72,6 +72,10 @@ contrast is checked. Do not put an icon-only control or a bare field on a tint.
 set on `:root`: `--toasts-top`, the height of the app's own sticky header (`--toasts-top: 56px;`).
 The toasts at the top read it as `var(--toasts-top, 0px)`, so without it the offset is 0.
 aba-kit's token test lists it in `SET_BY_THE_APP`; a later token of this kind goes there too.
+`--discard-h` (0.5.2) is the second: aba-ui's `DiscardBar` writes its own height there on
+`<html>` while it is in the page (through CSSOM, which the CSP allows), and the document's
+scroll padding adds it, `var(--discard-h, 64px)`, so a focused field ends above the sticky bar.
+A page that draws a `.discard-bar` of its own may set it the same way.
 
 **A new token:** a field in `Tokens`, its value in all ten sets, its name in `Tokens::entries`,
 a check in `CHECKS` if a person reads it, then `cargo xtask css`. **A new palette:** a `Palette`

@@ -45,6 +45,7 @@ impl BadgeKind {
 /// <Badge>"New"</Badge>
 /// <Badge kind=BadgeKind::Ok icon=Icon::Check>"Done"</Badge>
 /// <Badge title="Health score from 0 to 100">"72"</Badge>
+/// <Badge breaks=true>{address}</Badge>
 /// ```
 #[component]
 pub fn Badge(
@@ -56,11 +57,20 @@ pub fn Badge(
     #[prop(optional, into)]
     title: MaybeProp<String>,
     #[prop(optional, into)] class: MaybeProp<String>,
+    /// The text may hold one word wider than the badge's place (an address, an e-mail, a long
+    /// tag; 0.5.2): it breaks anywhere (`.badge.breaks`) instead of being cut at the badge's
+    /// edge. In an app's own flex row such a badge can be squeezed to a few letters per line,
+    /// so the default keeps its words whole.
+    #[prop(optional)]
+    breaks: bool,
 ) -> impl IntoView {
-    let own = match kind.class() {
+    let mut own = match kind.class() {
         "" => "badge".to_string(),
         kind => format!("badge {kind}"),
     };
+    if breaks {
+        own.push_str(" breaks");
+    }
     view! { <span class=class_attr(own, class) title=move || title.get()>{icon.map(draw)} {children()}</span> }
 }
 

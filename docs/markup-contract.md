@@ -33,6 +33,7 @@ widget and its maud twin in the same commit; section 6 says which fixture each t
 | TextField (keyboard) | `existing/field-text-keyboard` | `maxlength`, `inputmode`, `enterkeyhint`, `autofocus` (the Leptos field also moves the focus there once mounted) (0.5.0) |
 | TextField (native required) | `existing/field-text-native-required` | `native_required`: the native `required` next to `aria-required` and the star (0.5.0) |
 | NumberField | `existing/field-number-unit` | a negative value is kept (`-`), a unit suffix sits in `div.input-unit` as `span.unit` named by `aria-describedby` |
+| NumberField with a limit (0.5.2) | `existing/field-number-maxlength` | `input[maxlength]`, as on a text field |
 | Select | `existing/field-select` | `option[selected]` for the value; the empty choice `option[value=""]` with the app's text |
 | Select (groups) | `existing/field-select-groups` | `optgroup[label]` after the plain options; the chosen option is marked in its group (0.5.0) |
 | Select (hidden label) | `existing/field-select-hidden-label` | `label.field.sr-only` (0.5.0) |
@@ -97,6 +98,7 @@ Added in 0.5.0:
 | Meter | `widgets/meter-hidden-label` | hidden label: `span.progress-label.sr-only` (the meter keeps its `aria-labelledby`); `decorative` and `announce` as on the progress bar |
 | CheckChips / RadioChips | `widgets/chips-check-options`, `chips-radio-options` | a shown legend has no class; an option's state: `input[disabled]`, `input[title]` (tooltip and description), the app's class on `label.chip` |
 | Badge | `widgets/badge-title` | `span.badge[title]` |
+| Badge that breaks a long word (0.5.2) | `widgets/badge-breaks` | `span.badge.breaks` |
 | StarRating | `widgets/star-rating-clearable` | clearable: `span.sr-only[id]` with the hint after the legend, every input `aria-describedby` it; a click or Space on the chosen star sets 0 (Leptos only) |
 | RadioGroup | `widgets/radio-group-row` | the row form `fieldset.radio-group.inline` (the legend shown); the same cards |
 | RowList with Row | `widgets/row-list-actions`, `row-list-current`, `row-list-quiet` | after `row-main` and the value: `div.row-actions` (the row's buttons or forms) and `div.row-below` (a fold the row wide); the current row `li.row[aria-current=step]`, a quiet one `li.row.quiet`; maud: `Row::titled` has no `span.row-value` |
@@ -158,13 +160,13 @@ Added in 0.5.2:
 | notice | `widgets/notice-warn`, `widgets/notice-error-announced`, `widgets/notice-flash`, `widgets/notice-info` |
 | empty state | `widgets/empty-state` |
 | disclosure | `widgets/disclosure`, `widgets/disclosure-open`, `widgets/disclosure-heading` |
-| badge | `widgets/badge`, `widgets/badge-ok-icon`, `widgets/badge-title` |
+| badge | `widgets/badge`, `widgets/badge-ok-icon`, `widgets/badge-title`, `widgets/badge-breaks` |
 | chips (static) | `widgets/chips-static` |
 | chips that act | `widgets/chips-check-options`, `widgets/chips-radio-options` |
 | radio group | `widgets/radio-group-row`, `widgets/radio-group-quiet` |
 | buttons | `widgets/button-named`, `widgets/link-button-named` |
 | button form | `maud/button-form`, `maud/button-form-icon` |
-| field rows | `existing/field-text`, `existing/field-number-unit`, `existing/field-select`, `existing/field-textarea`, `existing/field-switch`, `existing/field-date-range`, `existing/field-text-keyboard`, `existing/field-text-native-required`, `existing/field-select-groups`, `existing/field-select-hidden-label`, `existing/field-checkbox-label-view`, `existing/field-label-aside`, `maud/field-file` |
+| field rows | `existing/field-text`, `existing/field-number-unit`, `existing/field-number-maxlength`, `existing/field-select`, `existing/field-textarea`, `existing/field-switch`, `existing/field-date-range`, `existing/field-text-keyboard`, `existing/field-text-native-required`, `existing/field-select-groups`, `existing/field-select-hidden-label`, `existing/field-checkbox-label-view`, `existing/field-label-aside`, `maud/field-file` |
 | message page | `flows/message-not-found`, `flows/message-fault`, `flows/message-no-access`, `flows/message-secondary`, `flows/message-no-home-extra` |
 | table | `widgets/table`, `widgets/table-footer`, `widgets/table-row-class`, `widgets/table-stacked` |
 | rating (shown) | `widgets/star-rating-readonly` |

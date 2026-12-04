@@ -84,6 +84,7 @@ mod demo {
             message_n: "Message {n}", "Nachricht {n}";
             write: "Write a message", "Nachricht schreiben";
             send: "Send", "Senden";
+            field_n: "Field {n}", "Feld {n}";
         }
     }
 }
@@ -168,6 +169,13 @@ pub fn pages() -> Vec<PageDef> {
             about: "The unsaved-changes guard: links, the back gesture, closing the tab.",
             frame: Frame::Gallery,
             view: editor,
+        },
+        PageDef {
+            slug: "editor-long",
+            title: "A long editor in the app frame",
+            about: "0.5.2: twenty fields above the tab bar; once one changes, a control that gets the focus ends above the discard bar too.",
+            frame: Frame::Bare,
+            view: editor_long,
         },
         PageDef {
             slug: "load-view",
@@ -878,6 +886,69 @@ fn editor() -> AnyView {
                 </Sheet>
             },
         )}
+    }
+    .into_any()
+}
+
+/// The number of fields of the long editor.
+const LONG_EDITOR_FIELDS: usize = 20;
+
+/// A long editor inside the app frame (0.5.2): twenty fields, the tab bar under them on a phone,
+/// and once one changes the discard bar sticking above the tab bar. Every control that gets the
+/// focus must end above both (the theme's scroll padding with the bar's `--discard-h`).
+fn editor_long() -> AnyView {
+    let location = use_location();
+    let query = use_query_map();
+    // The tabs stay on this page (another page with a frame of its own would replace the frame).
+    let tab = Signal::derive(move || {
+        query
+            .read()
+            .get("tab")
+            .unwrap_or_else(|| "start".to_string())
+    });
+    let path = Signal::derive(move || format!("{}?tab={}", location.pathname.get(), tab.get()));
+    let nav = vec![
+        NavLink::new("/flows/editor-long?tab=start", say(|d| d.edit)),
+        NavLink::new("/flows/editor-long?tab=lists", say(|d| d.lists)),
+        NavLink::new("/flows/editor-long?tab=settings", say(|d| d.settings)),
+    ];
+    let drafts: Vec<RwSignal<String>> = (0..LONG_EDITOR_FIELDS)
+        .map(|_| RwSignal::new(String::new()))
+        .collect();
+    let saved = RwSignal::new(0_u32);
+    let all = StoredValue::new(drafts.clone());
+    let dirty =
+        Signal::derive(move || all.with_value(|drafts| drafts.iter().any(|d| !d.get().is_empty())));
+    let clear = move || all.with_value(|drafts| drafts.iter().for_each(|d| d.set(String::new())));
+    let on_save = Callback::new(move |()| {
+        clear();
+        saved.update(|n| *n += 1);
+    });
+    let on_discard = Callback::new(move |()| clear());
+    let fields = drafts
+        .into_iter()
+        .enumerate()
+        .map(|(at, draft)| {
+            view! { <NoteField draft label=say_n(|d| d.field_n, Signal::stored(at + 1)) /> }
+        })
+        .collect_view();
+    view! {
+        <AppFrame
+            app=say(|d| d.app)
+            nav=nav
+            path
+            lang=use_lang()
+            current=same_tab
+            palette=Palette::Ocean
+        >
+            <Page>
+                <h1>{say(|d| d.edit)}</h1>
+                <EditorFrame dirty on_save on_discard class="fields">
+                    {fields}
+                </EditorFrame>
+                <p data-saved=move || saved.get().to_string()>{say(|d| d.frame_text)}</p>
+            </Page>
+        </AppFrame>
     }
     .into_any()
 }

@@ -132,6 +132,114 @@ fn every_tab_stop_of_a_long_form_ends_above_the_tab_bar() {
     s.assert_clean();
 }
 
+// ---- the focus and the discard bar (the one review of 0.5.2) -----------------------------------
+
+/// The focused element against the discard bar and the tab bar: [in the discard bar, a field of
+/// the editor, its id, its bottom, its top, the discard bar holds the point at its centre, the
+/// discard bar's top (-1 without one), the top of the tab bar fixed over the bottom (the
+/// window's height from 900 px, where the navigation is a side bar)].
+const FOCUSED_IN_EDITOR_JS: &str = "(() => { const e = document.activeElement; const r = e.getBoundingClientRect(); \
+     const bar = document.querySelector('.discard-bar'); const nav = document.querySelector('.nav'); \
+     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); \
+     return [!!e.closest('.discard-bar'), e.matches('form.editor input'), e.id || e.tagName.toLowerCase(), \
+     r.bottom, r.top, !!(hit && hit.closest('.discard-bar')), bar ? bar.getBoundingClientRect().top : -1, \
+     nav && getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().top : innerHeight]; })()";
+
+/// Whether `--discard-h` on `<html>` is the discard bar's height (rounded up), as aba-ui's
+/// DiscardBar writes it for the theme's scroll padding.
+const BAR_HEIGHT_WRITTEN_JS: &str = "(() => { const bar = document.querySelector('.discard-bar'); \
+     return !!bar && document.documentElement.style.getPropertyValue('--discard-h') === \
+     Math.ceil(bar.getBoundingClientRect().height) + 'px'; })()";
+
+/// Starting at the editor's first field, tabs through its fields until the focus is in the
+/// discard bar; every field ends above the discard bar and the tab bar, starts inside the window,
+/// and the point at its centre is its own, not the bar's. The number of fields passed.
+fn tab_through_the_editor(s: &Session, at: &str) -> usize {
+    s.focus("form.editor input");
+    let mut stops = 1;
+    for _ in 0..60 {
+        s.press("Tab");
+        let (in_bar, field, id, bottom, top, covered, bar_top, tab_bar_top): (
+            bool,
+            bool,
+            String,
+            f64,
+            f64,
+            bool,
+            f64,
+            f64,
+        ) = s.eval(FOCUSED_IN_EDITOR_JS);
+        if in_bar {
+            return stops;
+        }
+        if !field {
+            continue;
+        }
+        stops += 1;
+        assert!(bar_top >= 0.0, "no discard bar at {at}");
+        assert!(
+            bottom <= bar_top + 0.5 && !covered,
+            "field {stops} ({id}) ends behind the discard bar at {at}: its bottom {bottom}, the \
+             bar's top {bar_top}, its centre covered: {covered}"
+        );
+        assert!(
+            bottom <= tab_bar_top + 0.5,
+            "field {stops} ({id}) ends under the tab bar at {at}: {bottom} against {tab_bar_top}"
+        );
+        assert!(
+            top >= -0.5,
+            "field {stops} ({id}) starts above the window at {at}: {top}"
+        );
+    }
+    panic!("the focus never reached the discard bar at {at} ({stops} fields)");
+}
+
+#[test]
+fn every_field_of_a_long_editor_ends_above_its_discard_bar() {
+    let mut s = Session::new();
+    for (view, high) in [
+        (View::phone().lang("en"), 800),
+        (View::new(390).height(640).lang("en"), 640),
+        (View::small_phone().dark(), 800),
+        (View::desktop().lang("en"), 800),
+    ] {
+        let at = format!("{}-{high}", view.slug());
+        s.open("/flows/editor-long", view);
+        assert!(!s.exists(".discard-bar"), "a clean form has no bar at {at}");
+        // A change shows the bar; its height goes to --discard-h.
+        s.focus("form.editor input");
+        s.type_text("x");
+        s.wait_for(".discard-bar", 3_000);
+        s.wait_until(BAR_HEIGHT_WRITTEN_JS, 3_000);
+        let fields = tab_through_the_editor(&s, &at);
+        assert_eq!(fields, 20, "fields passed at {at}");
+        s.screenshot(&format!("editor-long-{at}"));
+        // A link that leaves is held back: the bar asks and is taller, and the padding follows.
+        let one_line = rect(&s, ".discard-bar")[3];
+        s.click(".nav a[href='/flows/editor-long?tab=lists']");
+        s.wait_for(".discard-bar .discard-ask", 3_000);
+        s.wait_until(BAR_HEIGHT_WRITTEN_JS, 3_000);
+        let asking = rect(&s, ".discard-bar")[3];
+        assert!(
+            asking > one_line + 10.0,
+            "the asking bar is not taller at {at}: {asking} against {one_line}"
+        );
+        let _: bool = s.eval("(scrollTo(0, 0), true)");
+        assert_eq!(tab_through_the_editor(&s, &at), 20, "asking, at {at}");
+        s.screenshot(&format!("editor-long-asking-{at}"));
+        // Discard follows the link (a tab of the same page): the bar goes, and so does its
+        // height on <html>.
+        s.click(".discard-bar button[type='button']");
+        s.wait_until("location.search.includes('tab=lists')", 5_000);
+        s.wait_until(
+            "!document.querySelector('.discard-bar') && \
+             !document.documentElement.hasAttribute('style')",
+            3_000,
+        );
+        s.assert_clean();
+    }
+}
+
 // ---- a radio option with its own words, quiet when chosen (T59) --------------------------------
 
 /// The quiet option of the row `row` (its first card) is chosen and drawn quiet: the quieter

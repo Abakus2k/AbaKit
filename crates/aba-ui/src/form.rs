@@ -550,6 +550,10 @@ pub fn NumberField(
     #[prop(optional)] required: bool,
     #[prop(optional, into)] disabled: Signal<bool>,
     #[prop(optional, into)] readonly: Signal<bool>,
+    /// At most this many characters (0.5.2, as the maud `Field::number(..).maxlength(n)`): the
+    /// number is a text input, where the limit works.
+    #[prop(optional)]
+    maxlength: Option<u32>,
     #[prop(optional, into)] name: MaybeProp<String>,
     #[prop(optional, into)] id: MaybeProp<String>,
     #[prop(optional)] on_enter: Option<Callback<String>>,
@@ -614,6 +618,7 @@ pub fn NumberField(
             required=native_required
             disabled=move || disabled.get()
             readonly=move || readonly.get()
+            maxlength=maxlength
             aria-required=required.then_some("true")
             aria-invalid=move || error.get().map(|_| "true")
             aria-describedby=described

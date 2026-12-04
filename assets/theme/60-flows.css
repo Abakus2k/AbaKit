@@ -120,6 +120,23 @@
   }
 }
 
+/* While a discard bar is in the page, the document's scroll padding (20-shell.css) keeps its
+   height free as well (0.5.2): the bar sticks exactly where that padding ends, so without this a
+   control that gets the keyboard's focus ended behind the bar (WCAG 2.4.11; every 5th Tab stop of
+   a long editor at 390 x 640 px). aba-ui's DiscardBar writes its height to --discard-h on <html>
+   (a ResizeObserver: the asking bar and a wrapped one are taller; the theme never declares it);
+   64 px, one line of the bar, is the value without it. From 900 px the bar sticks 16 px above
+   the window's bottom edge. */
+html:has(.discard-bar) {
+  scroll-padding-bottom: calc(var(--nav-h) + var(--safe-b) + 8px + var(--discard-h, 64px) + 8px);
+}
+
+@media (min-width: 900px) {
+  html:has(.discard-bar) {
+    scroll-padding-bottom: calc(16px + var(--discard-h, 64px) + 8px);
+  }
+}
+
 /* MessagePage: one message in the middle of the page. */
 
 .message-page {

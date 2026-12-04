@@ -433,13 +433,19 @@ line; the tab bar has no such way out, so keep its labels short. A badge keeps i
 too (0.5.2): its narrowest width is its longest word (`overflow-wrap: break-word`, which counts no
 break inside a word for that width), so a group of badges in an app's flex row beside a long text
 is never squeezed to one letter; a single word wider than the badge's place is cut at its edge.
+A badge that may hold such a word (an address, an e-mail, a long user tag) takes `breaks`
+(aba-ui's `<Badge breaks=true>`, the maud `Badge::new(..).breaks()`): it breaks the word anywhere
+and shows all of it, and its narrowest width is one letter, so keep it out of a squeezed row.
+measure-layout.ps1 counts cut badges in its CutBadges column.
 
 **The focus above the tab bar (0.5.2).** Below 900 px the tab bar is fixed over the bottom of the
 window, and a control that gets the keyboard's focus would be scrolled only to the window's
 bottom edge, under the bar (WCAG 2.4.11). The document's `scroll-padding-bottom` is the bar's
 height, its safe area and 8 px, so every focused control ends above the bar; a text area is
 scrolled until the line with the caret is above it (the browser reveals the caret, not the whole
-box). Nothing for an app to do: it comes with the stylesheet.
+box). Nothing for an app to do: it comes with the stylesheet. While aba-ui's `DiscardBar` is in
+the page (an editor with unsaved changes), the padding also keeps the bar's height free, which
+the bar writes to `--discard-h` on `<html>`, so a focused field ends above the sticky bar too.
 
 **Your own flex rows need one of two remedies.** `overflow-wrap: anywhere` lowers the minimum width
 of every flex item in `.main` to one letter, not only of the items that hold a long word. In a row
@@ -541,7 +547,7 @@ html! {
 | `Button::new(label)` (`.primary()`, `.danger()`, `.ghost()`, `.danger_text()`, `.big()`, `.icon`, `.href` makes it a link, `.submit()`, `.named(name, value)`, `.disabled()`, `.aria_label(name)`, `.title(tip)`), `IconButton::new(icon, label)`, `button_form(action, hidden, button)` (one POST button in its own form; the button a `Button` or an `IconButton`, any `FormButton`) | `Button`, `LinkButton`, `IconButton` |
 | `ProgressBar`, `Meter` (native `<progress>` and `<meter>`; `.hide_label()`, `.decorative()`, `.announce()`; the bar also `.tone(ProgressTone)`, `.neutral()`, `.warn()`, `.thin()`) | `ProgressBar`, `Meter` |
 | `card_head(heading, aside)`, `card_head_level`, `rows([Row::new(title, value).meta(..)])` (`Row::titled(title)` without a value, `.actions(markup)`, `.below(markup)`, `.current()`, `.quiet()`), `tiles([Tile::link(name, href).about(..), Tile::planned(name)])`, `chips(items)`, `disclosure(summary, open, body)` and `Disclosure::new(summary, body)` (`.open(..)`, `.heading(level)`, `.id(..)`, `.class(..)`) | `CardHead`, `RowList`, `Tiles`, `Chips`, `Disclosure` |
-| `badge(kind, icon, text)` and `Badge::new(text)` (`.kind`, `.icon`, `.title`, `.class`) | `Badge` |
+| `badge(kind, icon, text)` and `Badge::new(text)` (`.kind`, `.icon`, `.title`, `.class`, `.breaks()` 0.5.2) | `Badge` |
 | `link_chips(label, [LinkChip::new(text, href).current(..)])`, `check_chips`, `radio_chips` (`ChoiceChip` with `.disabled(..)`, `.class(..)`, `.title(..)`; the legend a text, screen-reader only, or `ChipsLegend::shown(text)`), `RadioGroup::new(legend, name).option(..)` (`.row()`: up to six short choices on one line; `.choice(RadioOption::new(value, title))` with `.hint(..)`, `.spoken(words)`: read in place of the title, `.quiet()`: not filled like an answer when chosen, `.class(..)`, 0.5.2), `stars(lang, value, max)` | `LinkChips`, `CheckChips`, `RadioChips`, `RadioGroup`, `Stars` |
 | `Table::new(caption).column(..).numeric_column(..).row([..])` (`.row_with_class(class, [..])`, `.footer_row([..])`, `.stacked()`: labelled cells below 700 px) | `DataTable` (without sorting) |
 | `Field::text`, `::number` (`.unit`), `::textarea`, `::select` (`.group(label, options)`), `::checkbox`, `::switch`, `::file` (`.accept(types)`, `.multiple()`), `::custom` (`.id`, `.value`, `.checked`, `.help`, `.error`, `.required`, `.native_required()`, `.maxlength(n)` (a number's too since 0.5.2), `.autofocus()`, `.min`, `.max`, `.inputmode`, `.enterkeyhint`, `.hide_label()`, `.label_markup(markup)`, `.label_aside(markup)`) | `TextField`, `NumberField`, `TextArea`, `Select`, `Checkbox`, `Field` |
@@ -951,7 +957,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `SearchField` | `value: Bind<String>`, `label`, (`placeholder`, `clear_label` built-in, `icon`, `on_enter`, `name`); Enter never submits a form around it | `.search-field`, `.input.search`, `.search-clear` |
 | `Field` | `label`, `id`, children (the control), (`help`, `error`, `required`, `hide_label`, `label_aside`: a small control of the app's beside the label); fields one under the other are 12 px apart in a `.fields` stack (the app's form or a part of it), a `SettingsSection` and a `Sheet`, never in the app's own grid or flex row; in such a stack a help line keeps no bottom margin of its own, so the next field starts 12 px below the last line | `.field-group`, `label.field`, `.req`, `.hint`, `.field-error`, `.field-head`, `.field-aside`; `.fields` on the app's stack |
 | `TextField` | `label`, `bind`, (`help`, `error`, `placeholder`, `kind: TextKind` Prose, Plain, Email, Password, NewPassword, Url, Tel, Date, Time; `required`, `native_required` (the browser's own check too, for a form that posts), `disabled`, `readonly`, `maxlength`, `min`, `max` (a Date or Time field's limits), `inputmode`, `enterkeyhint`, `autofocus` (also moves the focus once mounted), `name`, `id`, `autocomplete`, `on_enter`, `on_change` (the commit: blur, Enter, a day picked), `label_aside`) | the field's, `.input` |
-| `NumberField` | as TextField without `kind`, `min`, `max`, `inputmode`, `enterkeyhint`, plus (`decimal`, `negative`, `unit`); without `decimal` a typed separator stays and the field is invalid with the built-in `existing.whole_number` error | `.input`, `.input-unit`, `.unit` |
+| `NumberField` | as TextField without `kind`, `min`, `max`, `inputmode`, `enterkeyhint` (`maxlength` since 0.5.2), plus (`decimal`, `negative`, `unit`); without `decimal` a typed separator stays and the field is invalid with the built-in `existing.whole_number` error | `.input`, `.input-unit`, `.unit` |
 | `TextArea` | as NumberField without its own three, plus (`rows` 4, `grow`) | `textarea.input` (`.grow`) |
 | `Select<T>` | `label`, `options: Signal<Vec<(T, String)>>`, `bind: Bind<Option<T>>`, (`groups: Signal<Vec<OptionGroup<T>>>` as `optgroup`s after the options, `none`, `help`, `error`, `required`, `native_required`, `hide_label`, `autofocus`, `disabled`, `name`, `id`, `label_aside`) | `select.input` |
 | `Checkbox` | `label` or children (markup in the label: a formula with a subscript), `bind: Bind<bool>`, (`switch`, `help`, `error`, `required`, `native_required`, `autofocus`, `disabled`, `name`, `id`) | `.check-line` (`.toggle`), `.toggle-track` |
@@ -977,7 +983,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `StarRating` | `bind: Bind<u8>`, (`max` 5, `label` built-in, `name`, `disabled`, `clearable` (the chosen star again sets 0), `clear_hint` built-in) | `fieldset.stars`, `.star` (`.on`) |
 | `Stars` | `value: Signal<u8>`, (`max` 5): one image "4 of 5 stars" | `.stars.readonly`, `.star` |
 | `Heart` | `bind: Bind<bool>`, (`label` built-in, `disabled`) | `.icon-btn.heart[aria-pressed]` |
-| `Badge`, `Badges` | `Badge` (`kind: BadgeKind` Default, Ok, Warn, Danger, Info; `icon`, `title`), children; `Badges` children | `.badge` (+ kind), `.badges` |
+| `Badge`, `Badges` | `Badge` (`kind: BadgeKind` Default, Ok, Warn, Danger, Info; `icon`, `title`, `breaks` 0.5.2: a word wider than the badge breaks instead of being cut), children; `Badges` children | `.badge` (+ kind, `.breaks`), `.badges` |
 | `DataTable<R>` | `caption`, `columns: Vec<Column<R>>` (`Column::text(title, cell)`, `Column::new(title, view)`, `.numeric()`, `.sortable(compare)`, `.sortable_by(key)`), `rows: Signal<Vec<R>>`, (`sort`, `hide_caption`, `empty` built-in, `footer: Signal<Vec<R>>` (a `tfoot`, never sorted), `row_class: Callback<R, String>`, `stacked` (below 700 px each row a block of labelled cells)) | `.table-wrap` (`.stacked`), `.table`, `.num`, `.th-sort` |
 | `ThemePicker` | (`back`, `scheme_label`, `palette_label` built-in, `schemes`, `palettes`, `state`, `on_change`): the scheme as a segmented control (one Tab stop, the arrow keys choose), the palettes as swatches; a tap stores the cookie and changes `<html>` in place | `.theme-picker`, `.swatches`, `.swatch` |
 | `ThemeSwitch` | `storage_key` (0.3's key, moved into the cookie once), (`fallback`, `choices`, `label`, `system_label`, `light_label`, `dark_label` built-in, `hide_label`): 0.3's scheme switch | the segmented control's |

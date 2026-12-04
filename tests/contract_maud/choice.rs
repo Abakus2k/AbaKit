@@ -17,6 +17,7 @@ pub(super) const TESTED: &[&str] = &[
     "widgets/chips-check-options",
     "widgets/chips-radio-options",
     "widgets/badge-title",
+    "widgets/badge-breaks",
     "widgets/radio-group-row",
     "widgets/radio-group-quiet",
     "widgets/progress-warn",
@@ -105,6 +106,16 @@ fn a_badge_with_a_title_matches_its_fixture() {
         Badge::new("72")
             .kind(BadgeKind::Info)
             .title("Score from 0 to 100")
+            .render(),
+    );
+}
+
+#[test]
+fn a_badge_that_may_hold_a_long_word_matches_its_fixture() {
+    check(
+        "widgets/badge-breaks",
+        Badge::new("recipes.example.org/bread/long-name-of-a-page")
+            .breaks()
             .render(),
     );
 }

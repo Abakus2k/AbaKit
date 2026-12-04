@@ -112,7 +112,9 @@ its partial, its fixtures, its gallery page and its browser tests.
   `main` (AppFrame). Below 900 px a focused control is never hidden under the fixed tab bar
   (WCAG 2.4.11): the document's `scroll-padding-bottom` keeps the bar's height free (0.5.2;
   a text area is scrolled until its caret's line is above the bar). Something else an app fixes
-  over the bottom of the window needs the same room.
+  over the bottom of the window needs the same room. The kit's own sticky discard bar gets it:
+  while a `.discard-bar` is in the page the padding adds its height (`--discard-h`, which aba-ui's
+  `DiscardBar` writes on `<html>`; 64 px without it), at every width.
 - Keyboard shortcuts on one character (a letter, a digit, `?`, Space: `KeyboardShortcuts`) can be
   pressed by accident with speech input (WCAG 2.1.4): an app with such keys offers a setting that
   switches them off and passes it to `KeyboardShortcuts` as `enabled` (or to

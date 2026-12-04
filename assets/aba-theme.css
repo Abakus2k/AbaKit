@@ -988,6 +988,15 @@ html {
   overflow-x: clip;
 }
 
+/* A badge that may hold one word wider than its place (an address, an e-mail, a long user tag;
+   Badge::breaks, 0.5.2): the word breaks anywhere instead of being cut, so all of it can be
+   read. Opt-in: such a badge's narrowest width is one letter, so an app's own flex row can
+   squeeze it. */
+.badge.breaks {
+  overflow-wrap: anywhere;
+  overflow-x: visible;
+}
+
 .badge .icon {
   width: 14px;
   height: 14px;
@@ -3463,6 +3472,23 @@ img.avatar.whole {
 @media (min-width: 900px) {
   .discard-bar {
     bottom: 16px;
+  }
+}
+
+/* While a discard bar is in the page, the document's scroll padding (20-shell.css) keeps its
+   height free as well (0.5.2): the bar sticks exactly where that padding ends, so without this a
+   control that gets the keyboard's focus ended behind the bar (WCAG 2.4.11; every 5th Tab stop of
+   a long editor at 390 x 640 px). aba-ui's DiscardBar writes its height to --discard-h on <html>
+   (a ResizeObserver: the asking bar and a wrapped one are taller; the theme never declares it);
+   64 px, one line of the bar, is the value without it. From 900 px the bar sticks 16 px above
+   the window's bottom edge. */
+html:has(.discard-bar) {
+  scroll-padding-bottom: calc(var(--nav-h) + var(--safe-b) + 8px + var(--discard-h, 64px) + 8px);
+}
+
+@media (min-width: 900px) {
+  html:has(.discard-bar) {
+    scroll-padding-bottom: calc(16px + var(--discard-h, 64px) + 8px);
   }
 }
 

@@ -11,7 +11,11 @@
     - no word of 16 characters or less is broken across two lines, in main and (at phone widths)
       in the bottom tab bar's labels. A break right after a hyphen ("line-up", "Wochen-Ende", a
       soft hyphen) is where a word may break in ordinary prose: it is counted in the AtHyphen
-      column, not as a fault (0.5.1).
+      column, not as a fault (0.5.1), and
+    - no badge that breaks its words (.badge.breaks) is cut. The CutBadges column (0.5.2) counts
+      every badge in main whose text is wider than the badge and names the start of each text: a
+      plain badge cuts a single word wider than its place at its edge (its rule since 0.5.2, not
+      a fault, but the end of an address there cannot be read: give such a badge Badge::breaks).
 
   The fixture puts a 60-character web address and a 60-character unbroken word into an h1, a
   paragraph, a list item, the .kv pairs (next to a label of 16 characters), the .eyebrow,
@@ -132,7 +136,9 @@ $probe = @'
     '<div><dt>pro Portion</dt><dd>2,41 \u20ac</dd></div></dl></div>' +
     '<div class="card">' +
     '<p class="eyebrow"><span>Woche 47</span><span>' + LONG + '</span></p>' +
-    '<div class="badges"><span class="badge">' + LONG + '</span><span class="badge">kurz</span></div>' +
+    // A plain badge cuts the long word at its edge (CutBadges); a .badge.breaks breaks it (0.5.2).
+    '<div class="badges"><span class="badge">' + LONG + '</span><span class="badge">kurz</span>' +
+    '<span class="badge breaks">' + LONG + '</span></div>' +
     '<div class="error-box"><div class="error-title"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle></svg>' +
     '<span>Fehler bei ' + URL60 + '</span></div><ul class="error-details"><li>' + LONG + '</li></ul></div>' +
     '<p class="note">Hinweis zu ' + URL60 + '</p>' +
@@ -266,6 +272,16 @@ $probe = @'
   var inNav = expected < 900 ? brokenWords(document.querySelector('.nav')) : { broken: [], atHyphen: 0 };
   var broken = inMain.broken.concat(inNav.broken);
 
+  // Badges whose text is wider than the badge (0.5.2): a plain badge cuts a single word wider
+  // than its place (reported: its rule); a .badge.breaks must never be cut.
+  var cut = [], cutBreaks = 0;
+  main.querySelectorAll('.badge').forEach(function (b) {
+    if (b.scrollWidth > b.clientWidth + 0.5) {
+      cut.push(b.textContent.trim().slice(0, 12));
+      if (b.classList.contains('breaks')) cutBreaks += 1;
+    }
+  });
+
   // The hazard rows must squeeze their label: that is what the remedy rows are measured against.
   var hazard = {};
   document.querySelectorAll('[data-hazard]').forEach(function (row) {
@@ -281,6 +297,8 @@ $probe = @'
     broken: broken,
     atHyphen: inMain.atHyphen + inNav.atHyphen,
     hazard: hazard,
+    cut: cut,
+    cutBreaks: cutBreaks,
     opened: opened
   };
 })
@@ -392,7 +410,7 @@ try {
         # The fixture's two hazard rows (no remedy, min-width: 0 only) must squeeze their label;
         # when they do not, the remedy rows prove nothing and the README's advice is stale.
         $blind = (-not $NoFixture) -and (($m.hazard.none -lt 1) -or ($m.hazard.minwidth -lt 1))
-        $ok = ($m.scrollWidth -le $width) -and ($m.tabsOutside -eq 0) -and (@($m.broken).Count -eq 0) -and (-not $blind)
+        $ok = ($m.scrollWidth -le $width) -and ($m.tabsOutside -eq 0) -and (@($m.broken).Count -eq 0) -and ($m.cutBreaks -eq 0) -and (-not $blind)
         if (-not $ok) { $failed = $true }
         [pscustomobject]@{
             Width       = $width
@@ -400,6 +418,7 @@ try {
             TabsOutside = "$($m.tabsOutside) of $($m.tabs)"
             Broken      = (@($m.broken) -join ' ')
             AtHyphen    = $m.atHyphen
+            CutBadges   = if (@($m.cut).Count -eq 0) { '0' } else { "$(@($m.cut).Count): $(@($m.cut) -join ', ')" + $(if ($m.cutBreaks -gt 0) { " ($($m.cutBreaks) with breaks: FAIL)" } else { '' }) }
             WiderThanViewport = (@($m.wide) -join ' ')
             HazardRows  = if ($NoFixture) { '-' } elseif ($blind) { 'NOT squeezed (blind)' } else { 'squeezed, as expected' }
             DetailsOpened = if ($OpenDetails) { $m.opened } else { '-' }

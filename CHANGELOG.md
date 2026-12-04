@@ -24,6 +24,18 @@ that fails without it (crates/aba-browser-tests/tests/v052.rs, the contract test
   navigation, the padding is 0. A text area is scrolled until the line with its caret is above the
   bar (Chrome reveals the caret, not the whole box). A test tabs through a long form at 390 and
   320 px and at a 640 px high window and checks every Tab stop (20-shell.css).
+- **The focus never ends behind the discard bar either** (the one review of 0.5.2: in a long
+  editor with unsaved changes the sticky discard bar sits exactly where the tab bar's padding
+  ends, so every 5th Tab stop at 390 x 640 px ended fully behind it; on a page without a tab bar
+  0.5.1 had left such a field visible below the bar). While a `.discard-bar` is in the page the
+  document's scroll padding also keeps the bar's height and 8 px free
+  (`html:has(.discard-bar)`; from 900 px 16 px plus the bar). aba-ui's `DiscardBar` writes its
+  height to `--discard-h` on `<html>` through CSSOM (a ResizeObserver: the asking bar and a line
+  that wraps on a narrow phone are taller) and removes it when it goes; without it the theme
+  takes 64 px, one line of the bar. A new gallery page `/flows/editor-long` (twenty fields in the
+  app frame) is tabbed through at 390 x 800, 390 x 640, 320 and 1280 px, once with the bar and
+  once with it asking: every field ends above the bar and the point at its centre is its own
+  (60-flows.css, aba-ui's editor.rs).
 - **A radio option can say its own words and be quiet** (T59; AbaDay's check-in, whose "–" for
   "no entry" was read as a bare sign and filled like an answer since its move onto 0.5.1).
   aba-ui's `RadioGroup` takes `option_spoken: Callback<T, String>` (the option's words for a
@@ -59,6 +71,11 @@ that fails without it (crates/aba-browser-tests/tests/v052.rs, the contract test
   letter; its words still wrap between them), `max-width: 100%` and `overflow-x: clip` (a single
   word wider than the badge's place, a long address, is cut at its edge rather than make the page
   wider than the phone) (30-blocks.css). An app's own `flex: none` around its badges can go.
+- **A badge that may hold an address can break it instead** (the one review of 0.5.2: the cut
+  end of an address, an e-mail or a long user tag cannot be read): `.badge.breaks`
+  (`overflow-wrap: anywhere`, `overflow-x: visible`), set by aba-ui's `Badge` prop `breaks` and
+  the maud `Badge::breaks()`. Opt-in: such a badge's narrowest width is one letter, so an app's
+  own flex row can squeeze it. Fixture `widgets/badge-breaks`, compared with both twins.
 - **The way back in the eyebrow line is a 44 px target** (AbaDay's `.back-link`):
   `.eyebrow > a` (not a button-like link) gets the tap target `.card-head > a` has had since 0.4.1;
   its negative margins keep the line's height and the text's place (30-blocks.css).
@@ -66,7 +83,9 @@ that fails without it (crates/aba-browser-tests/tests/v052.rs, the contract test
 ### maud twins
 
 - `Field::number(..).maxlength(n)` writes `maxlength` (AbaDay took a text field with the decimal
-  keypad for a number with a limit): the number is a text input, where the limit works.
+  keypad for a number with a limit): the number is a text input, where the limit works. aba-ui's
+  `NumberField` takes the same optional `maxlength` (the one review of 0.5.2: only the maud twin
+  had it); fixture `existing/field-number-maxlength`, compared with both twins.
 
 ### The browser-test harness (aba-browser-tests)
 
@@ -82,23 +101,32 @@ that fails without it (crates/aba-browser-tests/tests/v052.rs, the contract test
 - The browser test of the disclosure (`w2_widgets.rs`) waits for the first toggle event before it
   clicks again: the browser folds two toggle events that are still queued into one, and on the
   new scroll padding the two clicks came fast enough for that.
+- The feedback test of the maud pages (`w4_maud.rs`) waits for a new document after its retry, a
+  link to the same page (`wait_loaded` with a marker on the old page): under load its next click
+  went to the page that was being left, and that link never led on.
 
 ### Scripts
 
 - `scripts/measure-layout.ps1`'s fixture has a sixth row of an app's own: a group of badges
   beside the long sentence with no remedy, whose words must stay whole.
+- It reports cut badges (`CutBadges`: each badge in main whose text is wider than the badge, with
+  the start of its text) and fails a `.badge.breaks` that is cut; its fixture has one beside the
+  plain badge with the 60-letter word.
 
 ### Docs
 
 - docs/adopt-v0.4.md: the pins are v0.5.2; a static app links `/aba/...?v=0.5.2`, the version
   without the `v` (AbaGems: the doc said `?v=v0.5.1`, a value the kit-bump tool does not move);
   AbaDay's "no entry" option row names `RadioOption::spoken` and `quiet`.
-- docs/conventions.md: the focus above the tab bar (section 5); the harness's new helpers, and that
-  a service worker which stores its shell while it installs reads each answer's body as it comes
-  (AbaWorkout's web app: its worker held six unread answers over the test server's HTTP/1.1 and
-  its install never ended) (section 10).
-- docs/markup-contract.md: `widgets/radio-group-quiet` (sections 2 and 6). README: the new props,
-  the maud `RadioOption`, the focus above the tab bar, the badges, the harness helpers.
+- docs/conventions.md: the focus above the tab bar and the discard bar (section 5); the harness's
+  new helpers, and that a service worker which stores its shell while it installs reads each
+  answer's body as it comes (AbaWorkout's web app: its worker held six unread answers over the
+  test server's HTTP/1.1 and its install never ended) (section 10).
+- docs/markup-contract.md: `widgets/radio-group-quiet`, `widgets/badge-breaks` and
+  `existing/field-number-maxlength` (sections 1, 2 and 6). docs/themes.md: `--discard-h`, the
+  second token the theme reads and never declares. README: the new props, the maud
+  `RadioOption`, the focus above the tab bar and the discard bar, the badges and `breaks`, the
+  harness helpers.
 
 ## 0.5.1 (2026-12-04)
 
