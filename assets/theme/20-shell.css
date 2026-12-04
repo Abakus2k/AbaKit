@@ -121,7 +121,9 @@
 @media (min-width: 900px) {
   .shell {
     display: grid;
-    grid-template-columns: 232px 1fr;
+    /* minmax(0, 1fr), not 1fr: the page's column never grows to the min-content of what it
+       holds (a wide table in its scrolling frame would push the page wider than the window). */
+    grid-template-columns: 232px minmax(0, 1fr);
   }
 
   .nav {

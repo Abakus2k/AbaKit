@@ -89,7 +89,9 @@ below.
   `document.title` as `<title> · <app>`; after a navigation (a change of `path`) the focus goes to
   `main#main`, and the skip link focuses `main` itself. `NavLink::with_heading(text)` and
   `NavLink::with_separator()` add a section heading (`li.nav-section > span.nav-heading`) and a
-  separator (`li.nav-sep`) to the side navigation (from 900 px).
+  separator (`li.nav-sep`) to the side navigation (from 900 px). From 900 px the page's column
+  is `minmax(0, 1fr)`, so a wide table scrolls in its frame instead of widening the page (both
+  shells).
 - **Breaking:** the Leptos `NavLink` has two more public fields (`heading`, `separator`): a struct
   literal needs them (`NavLink::new` and the builders are unchanged).
 - **Stepper:** at the end of its range a button is `aria-disabled` and keeps the focus; the step

@@ -144,6 +144,22 @@ fn the_table_page_is_clean() {
     check_maud_page(&mut Session::new(), "table");
 }
 
+/// A table far wider than the window scrolls inside its frame: the shell's page column does not
+/// grow to the table's width (Linux fonts made the wide state 1292 px in a 1280 px window
+/// before the column became `minmax(0, 1fr)`).
+#[test]
+fn a_very_wide_table_scrolls_inside_its_frame_on_a_desktop() {
+    let mut s = Session::new();
+    s.open_page("/maud/table", View::desktop().light().lang("en"));
+    let _ = s.eval_json(
+        "(() => { const td = document.querySelector('table.table td'); \
+         td.textContent = 'x' + '\\u00a0'.repeat(400) + 'y'; td.style.whiteSpace = 'nowrap'; \
+         return 1; })()",
+    );
+    s.assert_no_overflow();
+    s.assert_clean();
+}
+
 #[test]
 fn the_theme_page_is_clean() {
     check_maud_page(&mut Session::new(), "theme");
