@@ -271,15 +271,19 @@ pub fn install() {
     });
 }
 
-/// Listens to `shortcuts` while the calling view lives (the lower-level form of
-/// [`KeyboardShortcuts`]).
-pub fn listen(shortcuts: Vec<Shortcut>) {
+/// Listens to `shortcuts` while the calling view lives and `enabled` is true (the lower-level
+/// form of [`KeyboardShortcuts`]).
+pub fn listen(shortcuts: Vec<Shortcut>, enabled: Signal<bool>) {
     if !in_browser() {
         return;
     }
     install();
     let keys: Vec<Keys> = shortcuts.iter().map(|s| s.keys).collect();
     let down = window_event_listener(leptos::ev::keydown, move |ev| {
+        // Switched off (the person's setting): every key is the browser's again.
+        if !enabled.try_get_untracked().unwrap_or(false) {
+            return;
+        }
         let modified = ev.ctrl_key() || ev.alt_key() || ev.meta_key();
         let Some((which, arg)) = decode(&keys, &ev.key(), modified, ev.repeat(), focus_of(&ev))
         else {
@@ -313,18 +317,25 @@ fn caps_view(keys: Keys, t: &'static Texts) -> impl IntoView + use<> {
         .collect_view()
 }
 
-/// A screen's keyboard shortcuts: they work while this is mounted (with the rules of the module
-/// doc). With `help` it also shows the list of keys (`dl.shortcuts`), for a help sheet or a
-/// settings page.
+/// A screen's keyboard shortcuts: they work while this is mounted and `enabled` (with the rules
+/// of the module doc). With `help` it also shows the list of keys (`dl.shortcuts`), for a help
+/// sheet or a settings page.
+///
+/// A letter, digit, `?` or Space shortcut fires on one key, which speech input can press by
+/// accident (WCAG 2.1.4): an app with such keys offers a setting that switches them off and
+/// passes it as `enabled` (docs/conventions.md, section 5).
 #[component]
 pub fn KeyboardShortcuts(
     shortcuts: Vec<Shortcut>,
     /// Shows the list of keys and what they do.
     #[prop(optional, into)]
     help: Signal<bool>,
+    /// The keys work only while this is true (the person's setting); on by default.
+    #[prop(into, default = Signal::stored(true))]
+    enabled: Signal<bool>,
 ) -> impl IntoView {
     let list: Vec<(Keys, Signal<String>)> = shortcuts.iter().map(Shortcut::hint).collect();
-    listen(shortcuts);
+    listen(shortcuts, enabled);
     let lang = use_lang();
     move || {
         help.get().then(|| {

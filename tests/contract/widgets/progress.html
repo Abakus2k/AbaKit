@@ -1,6 +1,8 @@
-<!-- widgets/progress: ProgressBar with a label and its value as text. Twin (W4). -->
+<!-- widgets/progress: ProgressBar with a label and its value as text, which the bar also says as
+     its aria-valuetext (the built-in percent text has a no-break space). Twin (W4). -->
 <div class="progress-row">
   <span id="{{p}}" class="progress-label">Upload</span>
-  <progress class="progress" max="100" value="30" aria-labelledby="{{p}}"></progress>
+  <progress class="progress" max="100" value="30" aria-labelledby="{{p}}"
+    aria-valuetext="30&nbsp;%"></progress>
   <span class="progress-value" aria-hidden="true">30 %</span>
 </div>

@@ -11,7 +11,7 @@ use leptos::prelude::*;
 use super::{focus_el, next_tick};
 use crate::lang::text_or;
 
-/// How long the question waits for an answer before it goes back by itself.
+/// How long a question the focus has left waits before it goes back by itself.
 pub const DISARM_MS: u64 = 6_000;
 
 /// The timer rule: a disarm timer started as `ticket` still counts when no newer arming started
@@ -22,8 +22,10 @@ pub fn timer_counts(ticket: u64, current: u64, armed: bool) -> bool {
 
 /// A button for an action that cannot be undone ("Delete"). The first tap asks in place:
 /// "Sure?", the action again (danger) and Cancel, as a group named by the action; the focus
-/// goes to Cancel. Cancel, Escape and 6 s without an answer go back and return the focus to the
-/// first button; the action button runs `on_confirm`.
+/// goes to Cancel. Cancel and Escape go back and return the focus to the first button; the action
+/// button runs `on_confirm`. A question left alone goes back by itself 6 s after the focus left
+/// it, never while the focus is in it, so its buttons never vanish under a keyboard or a screen
+/// reader; `timeout_ms` 0 keeps it until it is answered.
 #[component]
 pub fn ConfirmInline(
     /// The action ("Delete"): the first button, the confirm button and the group's name.
@@ -39,7 +41,8 @@ pub fn ConfirmInline(
     /// shows the armed state so); else the widget keeps its own.
     #[prop(optional)]
     armed: Option<RwSignal<bool>>,
-    /// The time before an unanswered question goes back, in ms ([`DISARM_MS`]).
+    /// The time before an unanswered question the focus has left goes back, in ms
+    /// ([`DISARM_MS`]); 0: never by itself.
     #[prop(default = DISARM_MS)]
     timeout_ms: u64,
     #[prop(optional, into)] disabled: Signal<bool>,
@@ -73,30 +76,43 @@ pub fn ConfirmInline(
             focus_first();
         }
     };
-    let arm = move || {
-        armed.set(true);
-        focus_cancel();
+    // Starts the time an unanswered question waits; a newer start replaces it. While the focus is
+    // in the question the time does not count: it starts anew when the focus leaves (focusout).
+    let start_timer = move || {
         let mine = ticket.try_update_value(|t| {
             *t += 1;
             *t
         });
         let Some(mine) = mine else { return };
-        if crate::util::in_browser() {
-            set_timeout(
-                move || {
-                    let (Some(current), Some(still)) =
-                        (ticket.try_get_value(), armed.try_get_untracked())
-                    else {
-                        return;
-                    };
-                    if timer_counts(mine, current, still) {
-                        let had_focus = focus_inside();
-                        disarm(had_focus);
-                    }
-                },
-                Duration::from_millis(timeout_ms),
-            );
+        if timeout_ms == 0 || !crate::util::in_browser() {
+            return;
         }
+        set_timeout(
+            move || {
+                let (Some(current), Some(still)) =
+                    (ticket.try_get_value(), armed.try_get_untracked())
+                else {
+                    return;
+                };
+                if timer_counts(mine, current, still) && !focus_inside() {
+                    disarm(false);
+                }
+            },
+            Duration::from_millis(timeout_ms),
+        );
+    };
+    let arm = move || {
+        armed.set(true);
+        focus_cancel();
+        start_timer();
+    };
+    // The focus left the question (to the page, or a click elsewhere): its time starts.
+    let on_focus_out = move |_| {
+        next_tick(move || {
+            if armed.try_get_untracked() == Some(true) && !focus_inside() {
+                start_timer();
+            }
+        })
     };
     let confirm = move || {
         ticket.update_value(|t| *t += 1);
@@ -120,6 +136,7 @@ pub fn ConfirmInline(
             role=move || armed.get().then_some("group")
             aria-label=move || armed.get().then(|| label.get())
             on:keydown=on_key
+            on:focusout=on_focus_out
         >
             {move || {
                 if armed.get() {

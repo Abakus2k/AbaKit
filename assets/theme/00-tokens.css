@@ -344,7 +344,7 @@
   --on-primary: #ffffff;
   --primary-soft: #d9e6ff;
   --focus: #b0006a;
-  --danger: #a30000;
+  --danger: #9e0000;
   --on-danger: #ffffff;
   --danger-soft: #ffe5e5;
   --warn-bg: #fff1c2;
@@ -368,7 +368,7 @@
     --on-primary: #000000;
     --primary-soft: #332b00;
     --focus: #00e0ff;
-    --danger: #ff7070;
+    --danger: #ff8080;
     --on-danger: #000000;
     --danger-soft: #3d0000;
     --warn-bg: #332600;
@@ -393,7 +393,7 @@
   --on-primary: #000000;
   --primary-soft: #332b00;
   --focus: #00e0ff;
-  --danger: #ff7070;
+  --danger: #ff8080;
   --on-danger: #000000;
   --danger-soft: #3d0000;
   --warn-bg: #332600;

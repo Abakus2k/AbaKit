@@ -317,6 +317,102 @@ fn a_failed_safety_copy_stops_the_wipe() {
 }
 
 #[test]
+fn cancelling_while_the_safety_copy_runs_keeps_the_data() {
+    let mut s = Session::new();
+    s.open("/flows/settings", View::phone().lang("en"));
+    let sec = st("delete-everything-slow-copy");
+    let entries = format!("{sec} [data-entries]");
+    let start = format!("{sec} .danger-zone > .btn-row .btn.danger");
+    let notice = format!("{sec} .notice[role='alert']");
+    let open_dialog = format!("{sec} dialog.sheet[open]");
+    let word = format!("{open_dialog} input.input");
+    let submit = format!("{open_dialog} button[type='submit']");
+    let log_items = js_string(&format!("{sec} [data-log='delete'] li"));
+    let log = |s: &Session| -> Vec<String> {
+        s.eval(&format!(
+            "[...document.querySelectorAll({log_items})].map(li => li.textContent.trim())"
+        ))
+    };
+    let log_len = |n: usize| format!("document.querySelectorAll({log_items}).length === {n}");
+    let closed = format!("!document.querySelector({})", js_string(&open_dialog));
+    // Both confirmations and the word; the safety copy (a second) starts, the `n`th time.
+    let confirm = |s: &Session, n: usize| {
+        s.click(&start);
+        s.wait_for(&notice, 3_000);
+        s.click(&format!("{notice} .btn.danger"));
+        s.wait_for(&word, 3_000);
+        s.focus(&word);
+        s.type_text("DELETE");
+        s.press("Enter");
+        s.wait_until(
+            &format!(
+                "[...document.querySelectorAll({log_items})]\
+                 .filter(li => li.textContent.trim() === 'copy started').length === {n}"
+            ),
+            3_000,
+        );
+        assert_eq!(s.attr(&submit, "aria-busy").as_deref(), Some("true"));
+    };
+
+    // 1. Escape while the copy runs: the sheet closes, the copy ends, nothing is deleted.
+    confirm(&s, 1);
+    s.press("Escape");
+    s.wait_until(&closed, 3_000);
+    s.wait_until(&log_len(2), 3_000);
+    s.sleep_ms(300);
+    assert_eq!(log(&s), ["copy started", "safety copy"]);
+    assert_eq!(attr(&s, &entries, "data-entries"), "3");
+    s.wait_until(
+        "document.activeElement.textContent.trim() === 'Delete everything'",
+        3_000,
+    );
+
+    // 2. The sheet's Cancel while the copy runs: the same.
+    confirm(&s, 2);
+    s.screenshot("delete-safety-copy-running");
+    s.click(&format!("{open_dialog} .btn-row button[type='button']"));
+    s.wait_until(&closed, 3_000);
+    s.wait_until(&log_len(4), 3_000);
+    s.sleep_ms(300);
+    assert!(!log(&s).iter().any(|l| l == "wiped"), "{:?}", log(&s));
+    assert_eq!(attr(&s, &entries, "data-entries"), "3");
+    s.wait_until(
+        "document.activeElement.textContent.trim() === 'Delete everything'",
+        3_000,
+    );
+
+    // 3. Cancelled and asked again at once: the first copy's end does not wipe, the second
+    // run's does, once.
+    confirm(&s, 3);
+    s.press("Escape");
+    s.wait_until(&closed, 3_000);
+    // The danger button is drawn anew and gets the focus (a few ms, well inside the copy's second).
+    s.wait_until(
+        "document.activeElement.textContent.trim() === 'Delete everything'",
+        3_000,
+    );
+    confirm(&s, 4);
+    s.wait_until(
+        &format!(
+            "document.querySelector({}).dataset.entries === '0'",
+            js_string(&entries)
+        ),
+        5_000,
+    );
+    s.wait_until(&log_len(9), 3_000);
+    s.sleep_ms(300);
+    let lines = log(&s);
+    assert_eq!(
+        lines.iter().filter(|l| *l == "wiped").count(),
+        1,
+        "{lines:?}"
+    );
+    assert_eq!(lines.last().map(String::as_str), Some("wiped"), "{lines:?}");
+    s.wait_until(&closed, 3_000);
+    s.assert_clean();
+}
+
+#[test]
 fn settings_data_language_and_about() {
     let mut s = Session::new();
     s.open("/flows/settings", View::phone().lang("en"));
@@ -432,17 +528,25 @@ fn confirm_inline_asks_in_place() {
         3_000,
     );
     assert_eq!(attr(&s, &count, "data-count"), "1");
-    // Unanswered, it goes back by itself after 6 s and the focus returns to the button.
+    // Unanswered, it never goes while the focus is in it (its buttons never vanish under a
+    // keyboard), and goes back by itself 6 s after the focus left it.
     s.click(&format!("{inline} button"));
     s.wait_for(&armed, 3_000);
-    s.sleep_ms(5_000);
-    assert!(s.exists(&armed), "still asking after 5 s");
     s.wait_until(
-        &format!("!document.querySelector({})", js_string(&armed)),
+        "document.activeElement.textContent.trim() === 'Cancel'",
         3_000,
     );
+    s.sleep_ms(4_000);
+    s.press("Shift+Tab");
+    assert_eq!(s.focused().class, "btn danger");
+    s.sleep_ms(3_000);
+    assert!(s.exists(&armed), "it went while the focus was in it");
+    assert_eq!(s.focused().class, "btn danger");
+    let _: bool = s.eval("(document.activeElement.blur(), true)");
+    s.sleep_ms(5_000);
+    assert!(s.exists(&armed), "still asking 5 s after the focus left");
     s.wait_until(
-        "document.activeElement.textContent.trim() === 'Delete'",
+        &format!("!document.querySelector({})", js_string(&armed)),
         3_000,
     );
     assert_eq!(attr(&s, &count, "data-count"), "1");
@@ -713,6 +817,19 @@ fn shortcuts_follow_the_rules() {
     s.focus("body");
     s.press("n");
     assert_eq!(read(&s, "count"), "3");
+    // Switched off (the app's setting, WCAG 2.1.4): every key is the browser's again.
+    s.click("[data-action='keys']");
+    assert_eq!(
+        s.attr("[data-action='keys']", "aria-pressed").as_deref(),
+        Some("false")
+    );
+    s.press("n");
+    s.press("3");
+    assert_eq!(read(&s, "count"), "3", "keys off");
+    assert_eq!(read(&s, "picked"), "1", "keys off");
+    s.click("[data-action='keys']");
+    s.press("n");
+    assert_eq!(read(&s, "count"), "4", "keys on again");
     // The list of keys and the hint name the keys.
     let help = format!("{} dl.shortcuts", st("help"));
     let rows: Vec<String> = s.eval(&format!(

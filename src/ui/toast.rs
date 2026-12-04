@@ -1,8 +1,14 @@
 //! The CSS-only toast (markup contract, section 5: `maud/toast-flash`, `maud/toast-flash-error`):
 //! what a server says after a form post, with no script. The page is rendered with the toast in
-//! it; the stylesheet (`.toast.flash`, assets/theme/80-maud.css) hides it again after a few
-//! seconds, and not while the pointer is over it or the focus is in it. An error toast is an
-//! alert, an info toast is announced politely by the area's `role="status"`.
+//! it; the stylesheet (`.toast.flash`, assets/theme/80-maud.css) fades it after a few seconds
+//! and clips it to nothing, and not while the pointer is over it or the focus is in it.
+//!
+//! A screen reader does not announce it: the area carries the same live-region roles as the
+//! Leptos twin (`role="status"`, an error toast `role="alert"`), but a live region speaks only of
+//! what changes after the page loaded, and this toast comes with the page. It is read in page
+//! order instead, and it stays in the accessibility tree after it faded, so a reader that gets to
+//! it later still finds it. Put the area first in the page's content (before the heading), where
+//! it is read first.
 //!
 //! The toast cannot be dismissed (there is nothing to run), so say in it only what the page does
 //! not say again; a message the person must act on belongs in a [`Notice`](super::Notice) or an
@@ -87,8 +93,9 @@ impl Render for Toast {
     }
 }
 
-/// The area that holds the toasts of a page (`div.toasts`, a polite live region, floating above
-/// the navigation). Nothing when `items` is empty, so a page can always call it.
+/// The area that holds the toasts of a page (`div.toasts`, floating above the navigation; a polite
+/// live region as on the Leptos side, though a toast sent with the page is read in page order,
+/// not announced: module doc). Nothing when `items` is empty, so a page can always call it.
 pub fn toasts(items: &[Toast]) -> Markup {
     html! {
         @if !items.is_empty() {

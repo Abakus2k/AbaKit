@@ -6,7 +6,8 @@
 //! Continue and Cancel), the second in a sheet that asks to type a word ("DELETE"). When the app
 //! supplies a [`SafetyCopy`] the section offers "Download a safety copy first" (ticked): the
 //! copy runs before the wipe, and a copy that fails stops it. Cancelling either confirmation
-//! (Cancel, Escape, the sheet's x, the back gesture) keeps the data.
+//! (Cancel, Escape, the sheet's x, the back gesture) keeps the data, also while the safety copy
+//! is still running: that copy may still finish and be offered, but the wipe does not follow it.
 //!
 //! Markup: docs/markup-contract.md, section 3 (Settings sections; fixtures
 //! `flows/settings-language`, `settings-about`, `settings-data`, `settings-delete`,
@@ -296,6 +297,9 @@ pub fn DeleteEverything(
     let typed = RwSignal::new(String::new());
     let failure = RwSignal::new(None::<String>);
     let sheet_open = RwSignal::new(step.get_untracked().sheet_open());
+    // The number of the current run: a cancel during the safety copy counts it up, so the
+    // copy's task (which still finishes) sees it is not the current run and never wipes.
+    let run = StoredValue::new(0_u64);
     let start_btn = NodeRef::<leptos::html::Button>::new();
     let stay_btn = NodeRef::<leptos::html::Button>::new();
     let word_input = NodeRef::<leptos::html::Input>::new();
@@ -316,13 +320,20 @@ pub fn DeleteEverything(
             sheet_open.set(open);
         }
     });
-    // The sheet closed itself (Escape, its x, the backdrop, the back gesture): cancelled.
+    // The sheet closed itself (Escape, its x, the backdrop, the back gesture) or its Cancel was
+    // pressed: cancelled, also while the safety copy runs.
     Effect::new(move |_| {
-        if !sheet_open.get() && step.get_untracked() == DeleteStep::Typing {
-            step.set(DeleteStep::Idle);
-            typed.set(String::new());
-            focus_start();
+        if sheet_open.get() {
+            return;
         }
+        match step.get_untracked() {
+            DeleteStep::Typing => {}
+            DeleteStep::Running => run.update_value(|n| *n += 1),
+            DeleteStep::Idle | DeleteStep::Asked => return,
+        }
+        step.set(DeleteStep::Idle);
+        typed.set(String::new());
+        focus_start();
     });
 
     let ask = move |_| {
@@ -353,6 +364,8 @@ pub fn DeleteEverything(
         if !matched() || step.get_untracked() == DeleteStep::Running {
             return;
         }
+        run.update_value(|n| *n += 1);
+        let this_run = run.get_value();
         step.set(DeleteStep::Running);
         failure.set(None);
         let copy = if ticked.get_untracked() {
@@ -361,9 +374,18 @@ pub fn DeleteEverything(
             None
         };
         spawn_local(async move {
-            if let Some(copy) = copy
-                && let Err(reason) = copy.run().await
+            let result = match copy {
+                Some(copy) => copy.run().await,
+                None => Ok(()),
+            };
+            // Cancelled while the copy ran, the app moved the step, or the section is gone:
+            // keep the data.
+            if run.try_get_value() != Some(this_run)
+                || step.try_get_untracked() != Some(DeleteStep::Running)
             {
+                return;
+            }
+            if let Err(reason) = result {
                 failure.try_set(Some(reason));
                 step.try_set(DeleteStep::Typing);
                 return;

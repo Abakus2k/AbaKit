@@ -244,13 +244,21 @@ fn the_flash_toast_waits_while_it_is_hovered_or_focused() {
     assert_eq!(state, "running");
     assert!(later > still, "{later} after {still}");
 
-    // The focus inside it does the same (the link is the toast's only control).
+    // The focus inside it (the link is the toast's only control) holds it in full: the hide is
+    // dropped, and starts anew with its whole delay when the focus leaves.
+    let hiding = format!(
+        "document.querySelector({info:?}).getAnimations()\
+         .some(a => a.animationName === 'aba-flash-out')"
+    );
     s.focus(".toast.flash a");
     s.sleep_ms(200);
-    assert_eq!(hide_animation(&s, info).0, "paused");
+    assert!(!s.eval::<bool>(&hiding), "the focused toast still hides");
+    assert_eq!(style(info, "opacity"), "1");
     let _: bool = s.eval("(document.activeElement.blur(), true)");
     s.sleep_ms(200);
-    assert_eq!(hide_animation(&s, info).0, "running");
+    let (state, again) = hide_animation(&s, info);
+    assert_eq!(state, "running");
+    assert!(again < later, "the hide starts anew: {again} after {later}");
     s.assert_clean();
 }
 
@@ -259,8 +267,14 @@ fn the_flash_toast_hides_itself_in_time() {
     let mut s = Session::new();
     s.open_page("/maud/toast", View::phone().lang("en"));
     let start = Instant::now();
+    // Gone from sight: faded and clipped to nothing (never visibility: hidden, which would take
+    // it out of the accessibility tree).
     let hidden = |sel: &str| {
-        format!("getComputedStyle(document.querySelector('{sel}')).visibility === 'hidden'")
+        format!(
+            "(() => {{ const c = getComputedStyle(document.querySelector('{sel}')); \
+             return c.opacity === '0' && c.clipPath === 'inset(50%)' \
+             && c.visibility === 'visible'; }})()"
+        )
     };
     s.wait_until(&hidden(".toast.flash:not(.error)"), 16_000);
     let first = start.elapsed();
@@ -279,9 +293,44 @@ fn the_flash_toast_hides_itself_in_time() {
         second > Duration::from_millis(11_500) && second < Duration::from_millis(22_000),
         "the error toast went after {second:?}"
     );
-    // Hidden means out of the accessibility tree too.
-    assert!(s.ax_of(".toast.flash:not(.error)").ignored);
-    assert!(s.ax_of(".toast.flash.error").ignored);
+    // Out of sight, not out of the accessibility tree: a screen reader that reaches it in page
+    // order still reads it (the info toast is a plain div, which Chrome leaves out as a node
+    // even when it shows: its words and its link are what count).
+    let error = s.ax_of(".toast.flash.error");
+    assert!(!error.ignored);
+    assert_eq!(error.role, "alert");
+    let tree = s.ax_tree();
+    for words in ["Moved to the end.", "Not saved.", "Name is empty."] {
+        assert!(
+            tree.iter().any(|n| !n.ignored && n.name.contains(words)),
+            "{words:?} left the accessibility tree"
+        );
+    }
+    assert!(
+        tree.iter()
+            .any(|n| !n.ignored && n.role == "link" && n.name == "Undo"),
+        "the toast's link left the accessibility tree"
+    );
+    // It takes no tap: a click at its place lands on what is under it.
+    let hit: bool = s.eval(
+        "(() => { const r = document.querySelector('.toast.flash.error').getBoundingClientRect(); \
+         const e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); \
+         return !!(e && e.closest('.toast')); })()",
+    );
+    assert!(!hit, "a toast that went still takes taps");
+    // The keyboard reaching its link shows it again.
+    s.focus(".toast.flash a");
+    s.wait_until(
+        "getComputedStyle(document.querySelector('.toast.flash:not(.error)')).opacity === '1'",
+        2_000,
+    );
+    assert_eq!(
+        s.eval::<String>(
+            "getComputedStyle(document.querySelector('.toast.flash:not(.error)')).clipPath"
+        ),
+        "none"
+    );
+    s.screenshot("toast-gone-link-focused");
     s.assert_clean();
 }
 
@@ -418,8 +467,28 @@ fn progress_and_meter_are_named_by_their_labels() {
     // No value: the bar runs, a screen reader says nothing about a number.
     let running = s.ax_of("[data-state='progress-indeterminate'] progress");
     assert_eq!(running.value, "", "{running:?}");
-    // The value text beside the bar is for the eye: it is hidden from the tree.
+    // The value text beside the bar is for the eye: it is hidden from the tree, and the element
+    // says the same words as its aria-valuetext (the unit, the app's wording).
+    // (Chrome's DevTools tree does not show aria-valuetext on a native range element, so the
+    // attribute is what is checked.)
     assert!(s.exists("[data-state='progress'] .progress-value[aria-hidden='true']"));
+    let valuetext = |sel: &str| s.attr(sel, "aria-valuetext");
+    assert_eq!(
+        valuetext("[data-state='progress'] progress").as_deref(),
+        Some("30 %")
+    );
+    assert_eq!(
+        valuetext("[data-state='progress'] div.progress-row:nth-of-type(2) progress").as_deref(),
+        Some("2 of 5")
+    );
+    assert_eq!(
+        valuetext("[data-state='meter'] meter").as_deref(),
+        Some("62 g")
+    );
+    assert_eq!(
+        valuetext("[data-state='progress-indeterminate'] progress"),
+        None
+    );
     // Several bars on one page never share a label id.
     let ids: Vec<String> =
         s.eval("[...document.querySelectorAll('.progress-label')].map(e => e.id)");

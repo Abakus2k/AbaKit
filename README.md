@@ -462,7 +462,7 @@ html! {
 | `Notice::new(kind, text)` (`.title`, `.actions`, `.announced()`), `NoticeKind` | `Notice` |
 | `EmptyState::new(title)` (`.text`, `.icon`, `.action`) | `EmptyState` |
 | `MessagePage::new(lang, kind)` (`.title`, `.text`, `.home(href, label)`), `MessageKind::{NotFound, Fault, NoAccess}` | `MessagePage` |
-| `Toast` and `toasts(..)`: the flash toast after a form post; it hides itself by CSS after 6 s (12 s for an error), not while hovered or focused | `ToastArea` |
+| `Toast` and `toasts(..)`: the flash toast after a form post; it fades by CSS after 6 s (12 s for an error), not while hovered or focused, and stays in the accessibility tree. It comes with the page, so a screen reader reads it in page order instead of announcing it: put the area first in the page's content | `ToastArea` |
 | `Button::new(label)` (`.primary()`, `.danger()`, `.ghost()`, `.danger_text()`, `.big()`, `.icon`, `.href` makes it a link, `.submit()`, `.named(name, value)`, `.disabled()`), `IconButton::new(icon, label)`, `button_form(action, hidden, button)` (one POST button in its own form) | `Button`, `LinkButton`, `IconButton` |
 | `ProgressBar`, `Meter` (native `<progress>` and `<meter>`) | `ProgressBar`, `Meter` |
 | `card_head(heading, aside)`, `card_head_level`, `rows([Row::new(title, value).meta(..)])`, `tiles([Tile::link(name, href).about(..), Tile::planned(name)])`, `badge(kind, icon, text)`, `chips(items)`, `disclosure(summary, open, body)` | `CardHead`, `RowList`, `Tiles`, `Badge`, `Chips`, `Disclosure` |
@@ -908,12 +908,12 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `DataSection` | `on_export`, `on_import: Callback<ImportedFile>` (`name`, `text`), (`accept` `application/json`, `title`, `text`, `export_label`, `import_label`) | export and import; `download_text(file_name, mime, text)` makes the download |
 | `DeleteEverything` | `on_delete`, (`safety_copy: SafetyCopy` (`SafetyCopy::now(..)` or the async `SafetyCopy::new(..)`), `title`, `text`, `word`, `step`) | two confirmations: in place (focus on Cancel), then a sheet that asks to type a word ("DELETE" / "LÖSCHEN"); the safety copy runs first and a failed copy stops the wipe |
 | `AboutSection` | `version`, (`build_id`, `title`, children) | version and build |
-| `ConfirmInline` | `label`, `on_confirm`, (`question`, `cancel_label`, `armed`, `timeout_ms` 6000, `disabled`) | a button that asks "Sure?" in place; Cancel or Escape go back, it disarms itself |
+| `ConfirmInline` | `label`, `on_confirm`, (`question`, `cancel_label`, `armed`, `timeout_ms` 6000, `disabled`) | a button that asks "Sure?" in place; Cancel or Escape go back; it disarms itself 6 s after the focus left it, never while the focus is in it (`timeout_ms` 0: never) |
 | `EditorFrame` | `dirty`, `on_save`, `on_discard`, children, (`saving`, `label`) | `form.editor`; while dirty the `DiscardBar`; links, the back gesture of its layer, Escape and closing the tab ask first (`LeaveGuard`, `Leaving`) |
 | `LoadView<T, E: Failure>` | `load: Signal<Load<T, E>>`, children (`let:value`), (`on_retry`, `loading_label`, `not_found_title`, `not_found_text`) | spinner, error box with retry, not found, the content |
 | `MessagePage` | (`kind: MessageKind` NotFound, Fault, NoAccess; `title`, `text`, `href`, `link_label`, children) | a page with an icon, a heading, a line and a way out |
 | `OfflineNote` | `on_retry`, (`offline`, `text`, `retry_label`) | a status line while offline; runs `on_retry` when the device is back |
-| `KeyboardShortcuts` | `shortcuts: Vec<Shortcut>` (`Shortcut::key(key, label, action)`, `::digits(from, to, label, action)`, `::go(label, action)`), (`help`) | page shortcuts, never in a field, with Ctrl, Alt or Meta, under a dialog or on a repeat |
+| `KeyboardShortcuts` | `shortcuts: Vec<Shortcut>` (`Shortcut::key(key, label, action)`, `::digits(from, to, label, action)`, `::go(label, action)`), (`help`, `enabled`) | page shortcuts, never in a field, with Ctrl, Alt or Meta, under a dialog or on a repeat; `enabled` is the app's setting that switches one-key shortcuts off (WCAG 2.1.4) |
 | `KeyHint` | `keys: Vec<(Keys, Signal<String>)>`, (`lead`) | the one-line hint, hidden on touch screens |
 | `ImagePicker` | `bind: Bind<Option<String>>` (a `data:` URL), (`max_bytes` 10 MB, `on_file`, `alt`, labels, `disabled`) | choose, preview, choose another, remove; refuses a file too large or not a picture |
 | `Markdown` | `text`, (`lang`) | pulldown-cmark; raw HTML as text, only safe links and pictures |

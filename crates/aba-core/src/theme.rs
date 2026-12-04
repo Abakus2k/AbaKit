@@ -470,7 +470,7 @@ mod tests {
             "notabaserver.net",
             "abaserver.net.evil.example",
             ".abaserver.net",
-            "pc2024.tail917729.ts.net",
+            "box.tail0000.ts.net",
             "",
         ] {
             assert_eq!(cookie_domain(own), None, "{own}");

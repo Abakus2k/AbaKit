@@ -142,15 +142,17 @@ below.
 - `DeleteEverything`: two separate confirmations (the first in place with the focus on Cancel,
   the second a sheet that asks to type a word, "DELETE" / "LÖSCHEN"); with a `SafetyCopy` it
   offers a safety copy first, and a failed copy stops the wipe. Cancel, Escape, the sheet's x and
-  the back gesture keep the data.
-- `ConfirmInline`: a button that asks "Sure?" in place, disarms itself after 6 s.
+  the back gesture keep the data, also while the safety copy is still running.
+- `ConfirmInline`: a button that asks "Sure?" in place; it disarms itself 6 s after the focus left
+  it, never while the focus is in it (`timeout_ms` 0: never).
 - `EditorFrame`, `DiscardBar` and `LeaveGuard`: the unsaved-changes guard (links, the back gesture
   of the layer it sits in, Escape, a sheet's close and closing the tab).
 - `LoadView` with the `Failure` trait (loading, error with retry, not found, the content),
   `MessagePage` (`MessageKind::{NotFound, Fault, NoAccess}`), `OfflineNote` (a retry when the
   device is back online).
 - `KeyboardShortcuts`, `KeyHint`, `Shortcut`, `Keys` (never in a field, never with Ctrl, Alt or
-  Meta, never under a modal dialog, never on key repeats).
+  Meta, never under a modal dialog, never on key repeats; `enabled` switches them off, for the
+  setting an app with one-key shortcuts offers, WCAG 2.1.4).
 - `ImagePicker` (a `data:` URL preview, `max_bytes`, refusals with an error line), `Markdown`
   (pulldown-cmark; raw HTML shown as text; only safe links and pictures; table alignment as
   classes, because the CSP refuses style attributes), `debounced(signal, ms)` and `Debounce`.
@@ -202,7 +204,8 @@ below.
 - The maud twin of every widget a server-rendered page can use, with the same markup and classes
   as its aba-ui twin (both are compared with the same fixture): `spinner`, `ErrorBox` (the retry
   is a link), `Notice`, `EmptyState`, `MessagePage`, `Toast` and `toasts` (a CSS-only flash toast
-  after a form post), `Button`, `IconButton`, `button_form` (one POST button in its own form),
+  after a form post; it fades and stays in the accessibility tree, and a screen reader reads it in
+  page order), `Button`, `IconButton`, `button_form` (one POST button in its own form),
   `ProgressBar`, `Meter`, `card_head`, `rows`, `tiles`, `badge`, `chips`, `disclosure`, `Table`,
   `stars`, `link_chips`, `check_chips`, `radio_chips`, `RadioGroup`, `Field` (text, number with a
   unit, textarea, select, checkbox, switch, custom) and `theme_picker` (the form that posts to

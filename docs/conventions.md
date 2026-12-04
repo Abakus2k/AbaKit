@@ -110,13 +110,19 @@ its partial, its fixtures, its gallery page and its browser tests.
   confirm-in-place closes the focus returns to its trigger; a control that goes away while it
   has the focus hands it to its neighbour; after a navigation the focus goes to the new page's
   `main` (AppFrame).
+- Keyboard shortcuts on one character (a letter, a digit, `?`, Space: `KeyboardShortcuts`) can be
+  pressed by accident with speech input (WCAG 2.1.4): an app with such keys offers a setting that
+  switches them off and passes it to `KeyboardShortcuts` as `enabled` (or to
+  `flows::keys::listen`).
 - Size: a control is at least 44 by 44 px to tap.
 - Motion: every animation and transition stops under `prefers-reduced-motion: reduce`.
 - Colour: never colour alone (an icon, a word or a shape too). Widgets use tokens only (no
   literal colour), so the contrast test of the token table covers them; the edge of a control
   (field, select, button, segmented control, switch track, chip, radio card) is
-  `--control-border` (at least 3:1), a divider or a card's edge `--border`. A control drawn by
-  background colour only (a switch track, a chip's checked state, a progress fill, a swatch) gets
+  `--control-border` (at least 3:1 on `--bg` and `--surface`; on a tinted notice only a text
+  button, which its label identifies, docs/themes.md), a divider or a card's edge `--border`. A
+  control drawn by background colour only (a switch track, a chip's checked state, a progress
+  fill, a swatch) gets
   an `@media (forced-colors: active)` rule in its partial (`70-themes.css` holds the ones that
   cut across areas); aba-kit's theme test lists them.
 

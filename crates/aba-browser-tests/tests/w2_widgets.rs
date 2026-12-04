@@ -218,11 +218,29 @@ fn progress() {
         (meter.role.as_str(), meter.name.as_str()),
         ("meter", "Protein")
     );
-    // The value as text is for the eye: a screen reader reads the element's own value.
+    // The value text beside the bar is for the eye; the element says the same words (the unit,
+    // the app's wording) as its aria-valuetext.
     assert_eq!(
         s.attr(&at("progress", ".progress-value"), "aria-hidden")
             .as_deref(),
         Some("true")
+    );
+    // (Chrome's DevTools tree does not show aria-valuetext on a native range element, the
+    // slider's neither, so the attribute is what is checked.)
+    let valuetext = |sel: &str| s.attr(sel, "aria-valuetext");
+    assert_eq!(
+        valuetext(&at("progress", "progress")).as_deref(),
+        Some("30\u{a0}%")
+    );
+    assert_eq!(valuetext(&at("meter", "meter")).as_deref(), Some("62 g"));
+    assert_eq!(
+        valuetext(&at("progress-own-text", "progress")).as_deref(),
+        Some("120 of 500")
+    );
+    assert_eq!(
+        valuetext(&at("progress-indeterminate", "progress")),
+        None,
+        "no value, no value text"
     );
     assert_eq!(s.text(&at("progress", ".progress-value")), "30 %");
     assert_eq!(

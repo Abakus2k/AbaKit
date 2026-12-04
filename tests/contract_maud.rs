@@ -119,7 +119,10 @@ fn message_pages_match_their_fixtures() {
 
 #[test]
 fn progress_matches_its_fixtures() {
-    let known = ProgressBar::new("Upload").value(30.0, 100.0).text("30 %");
+    // The Leptos bar's built-in percent text has a no-break space.
+    let known = ProgressBar::new("Upload")
+        .value(30.0, 100.0)
+        .text("30\u{a0}%");
     check("widgets/progress", known.render());
     check(
         "widgets/progress-indeterminate",

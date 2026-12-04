@@ -84,7 +84,7 @@ Behaviour without a fixture of its own (tested in the browser):
 | Flow | Fixtures | Notes |
 |---|---|---|
 | AppFrame | (the shell's markup and the toast area's) | `provide_lang`, `provide_theme` (the person's choice over the app's default `palette` and `scheme`, on `<html>`), the toasts (`Toasts` + `ToastArea`), the `Shell` (which sets `document.title` and `<html lang>` and moves the focus to `main` after a navigation), the page-wide keyboard listeners |
-| ConfirmInline | `flows/confirm-inline`, `confirm-inline-armed` | `span.confirm-inline`; armed: `.armed[role=group][aria-label=<action>]` with `span.confirm-inline-q` (`flows.sure`), the confirm button (danger) and cancel; the focus goes to cancel; Escape or cancel go back and return the focus to the first button; it disarms itself after 6 s without an answer |
+| ConfirmInline | `flows/confirm-inline`, `confirm-inline-armed` | `span.confirm-inline`; armed: `.armed[role=group][aria-label=<action>]` with `span.confirm-inline-q` (`flows.sure`), the confirm button (danger) and cancel; the focus goes to cancel; Escape or cancel go back and return the focus to the first button; it disarms itself 6 s after the focus left it without an answer, never while the focus is in it |
 | MessagePage | `flows/message-not-found`, `message-fault`, `message-no-access` | `div.message-page.<kind> > ICON + h1 + p + div.btn-row > a.btn.primary[href]`; built-in texts per kind |
 | LoadView | `flows/load-not-found` (+ `existing/spinner`, `existing/error-box-details-retry`) | loading = Spinner, failed = ErrorBox with retry, not found = the empty block, ready = the children |
 | OfflineNote | `flows/offline-note` | `div.offline-note[role=status] > ICON(CloudOff) + span + button.btn`; filled while `navigator.onLine` is false (or the app's `offline` says so); while online the region stays in the page, empty and without a box, so a screen reader hears it when it fills; on `online` it runs the app's retry once |
@@ -106,7 +106,7 @@ Behaviour without a fixture of its own (tested in the browser):
 | Piece | Fixture | Notes |
 |---|---|---|
 | One-button form | `maud/button-form` | `form.btn-form[method=post][action] > button.btn[type=submit]` (+ kind); inline in a row |
-| Flash toast | `maud/toast-flash`, `toast-flash-error` | a toast after a form post with no script: `.toast.flash` hides itself by CSS after a while (and not while hovered or focused); the error one is an alert |
+| Flash toast | `maud/toast-flash`, `toast-flash-error` | a toast after a form post with no script: `.toast.flash` fades by CSS after a while and is then clipped to nothing (not while hovered or focused; the focus on its link shows it again). The area keeps the Leptos side's roles (`role=status`, the error one `role=alert`), but a toast sent with the page is read in page order, not announced (a live region speaks only of later changes): it stays in the accessibility tree after it faded, and the area goes first in the page's content |
 | ErrorBox with a link | `maud/error-box-link` | the retry as `a.btn[href]` |
 
 ## 6. Which fixture each maud twin matches

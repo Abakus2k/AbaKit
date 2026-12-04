@@ -3,8 +3,9 @@
 //! Markup: docs/markup-contract.md, section 2 (ProgressBar, Meter): a row `div.progress-row`
 //! with the label (`span.progress-label`, which names the element through `aria-labelledby`),
 //! the native element and the value as text (`span.progress-value`, hidden from a screen reader:
-//! the element says its value itself). The native elements give the role, the keyboard-free
-//! semantics and the maud twin needs no script.
+//! the element says the same text itself as its `aria-valuetext`, so the unit and the app's
+//! words, "62 g" or "12 of 40", reach a screen reader too). The native elements give the role,
+//! the keyboard-free semantics and the maud twin needs no script.
 //!
 //! - [`ProgressBar`]: how far a task is. Without a value it is indeterminate (it runs, the end is
 //!   unknown) and shows no value text.
@@ -69,6 +70,7 @@ pub fn ProgressBar(
             <progress
                 class="progress"
                 aria-labelledby=id
+                aria-valuetext=shown
                 max=move || value.get().map(|_| max.to_string())
                 value=move || value.get().map(|v| v.to_string())
             ></progress>
@@ -117,6 +119,7 @@ pub fn Meter(
                 high=high.map(|v| v.to_string())
                 optimum=optimum.map(|v| v.to_string())
                 value=move || value.get().to_string()
+                aria-valuetext=move || value_text.get()
             ></meter>
             {(!hide_value)
                 .then(|| {

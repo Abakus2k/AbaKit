@@ -112,18 +112,33 @@ image build's `--locked` need the new `Cargo.lock` in the same commit.
 
 Add this test to the crate that depends on aba-kit (the server crate; a static app reads its
 vendored `aba-theme.css` instead of `aba_kit::theme::CSS`). It needs no new dependency. Adapt
-the two globs to the app's layout; `ALLOWED` holds the classes the app names itself for a kit hook
-(`option_class`), each with a comment.
+the two globs to the app's layout and set `MAUD_APP`; `ALLOWED` holds the classes the app names
+itself for a kit hook (`option_class`), `OWN_FNS` the app's own functions that only share a
+twin's name, each with a comment. Comments in a stylesheet do not count (a comment that names
+`main.css` is no rule for a class `.css`).
 
 ```rust
 //! The kit owns every widget (AbaKit docs/adopt-v0.4.md, section 4): the app's stylesheets hold
 //! no rule for a class of aba-theme.css and define none of its tokens, and its code defines no
-//! component with the name of a kit widget.
+//! component with the name of a kit widget (a maud app: no own builder of a maud twin).
 
 use std::{collections::BTreeSet, fs, path::Path};
 
+/// A maud app (its pages are built with aba_kit::ui); false for a Leptos client.
+const MAUD_APP: bool = true;
+
 /// Classes the app names itself for a kit hook (none by default).
 const ALLOWED: &[&str] = &[];
+
+/// The app's own functions that only share a maud twin's name (none by default).
+const OWN_FNS: &[&str] = &[];
+
+/// The maud twins that are functions (aba_kit::ui 0.4.0).
+const KIT_TWINS: &[&str] = &[
+    "badge", "button_form", "card_head", "card_head_level", "check_chips", "chips", "disclosure",
+    "error_box", "icon", "link_chips", "radio_chips", "rows", "spinner", "spinner_text", "stars",
+    "theme_picker", "tiles", "toasts",
+];
 
 /// The kit's widgets and flows (aba-ui 0.4.0).
 const KIT_COMPONENTS: &[&str] = &[
@@ -150,8 +165,21 @@ fn files(dir: &Path, ext: &str, out: &mut Vec<std::path::PathBuf>) {
     }
 }
 
-/// `.name` class names in a stylesheet.
+/// A stylesheet without its `/* ... */` comments.
+fn without_comments(css: &str) -> String {
+    let mut out = String::new();
+    let mut rest = css;
+    while let Some(start) = rest.find("/*") {
+        out.push_str(&rest[..start]);
+        rest = rest[start + 2..].find("*/").map_or("", |end| &rest[start + 2 + end + 2..]);
+    }
+    out.push_str(rest);
+    out
+}
+
+/// `.name` class names in a stylesheet (outside its comments).
 fn classes(css: &str) -> BTreeSet<String> {
+    let css = without_comments(css);
     let mut out = BTreeSet::new();
     for (i, _) in css.match_indices('.') {
         let name: String = css[i + 1..]
@@ -165,8 +193,9 @@ fn classes(css: &str) -> BTreeSet<String> {
     out
 }
 
-/// `--token:` definitions in a stylesheet.
+/// `--token:` definitions in a stylesheet (outside its comments).
 fn tokens(css: &str) -> BTreeSet<String> {
+    let css = without_comments(css);
     css.match_indices("--")
         .filter_map(|(i, _)| {
             let name: String = css[i..]
@@ -203,6 +232,11 @@ fn the_kit_owns_every_widget() {
         for name in KIT_COMPONENTS {
             if code.contains(&format!("fn {name}(")) || code.contains(&format!("fn {name}<")) {
                 problems.push(format!("{}: defines {name}, a kit widget", source.display()));
+            }
+        }
+        for name in KIT_TWINS.iter().filter(|n| MAUD_APP && !OWN_FNS.contains(*n)) {
+            if code.contains(&format!("fn {name}(")) || code.contains(&format!("fn {name}<")) {
+                problems.push(format!("{}: defines {name}, a maud twin", source.display()));
             }
         }
     }
@@ -250,7 +284,7 @@ data or screens; it keeps using kit widgets inside.
 |---|---|
 | `Shell` + `ThemeSwitch` + `init_theme` | `AppFrame` with its palette; `ThemeSection`; `aba-boot.js` with `data-legacy-key` (re-vendor `aba-theme.css` 0.4.0 and add `aba-boot.js` with its theme tool) |
 | `Md` / `md_html` | `Markdown` |
-| `keys.rs` and `KeyHint` | `KeyboardShortcuts`, `Shortcut`, `KeyHint` (the kit also resets the keyboard flag on a pointer press) |
+| `keys.rs` and `KeyHint` | `KeyboardShortcuts`, `Shortcut`, `KeyHint` (the kit also resets the keyboard flag on a pointer press); its keys are single letters and digits, so its settings page gets a switch that turns them off, passed as `enabled` (docs/conventions.md section 5, WCAG 2.1.4) |
 | `Share` (a `<meter>` with percent) | `Meter` |
 | `no_pack` (loading line, error box with reload, not found), its own `Load` enum | `LoadView` over `aba_ui::Load` with `impl Failure` |
 | `Notices` (in-page storage notices with actions) | `Notice` with `actions` |
@@ -259,14 +293,8 @@ data or screens; it keeps using kit widgets inside.
 | its `strings!` macro | `aba_ui::strings!` |
 | choice cards, written cards, step rows, the exam bar, the question grid, formulas | stays |
 
-**The second app** (a private Leptos client, not on aba-ui; its server on aba-kit v0.1.0). Its
-own shared module was the source of much of aba-ui; [aba-ui-migration.md](aba-ui-migration.md),
-"The second app", maps those pieces name by name. In 0.4.0 also: its discard bar becomes
-`EditorFrame` / `DiscardBar`, its theme switch `ThemeSection` (it is dark by default:
-`scheme=Scheme::Dark` on `AppFrame`, `data-scheme="dark"` on the boot script), its language
-switch `LanguageSection`, its avatar `Avatar`, its image upload and preview `ImagePicker`, its
-placeholder of an unbuilt screen `EmptyState`. Its copied token block and theme rules go. Its own
-screens stay.
+**The second app** (a private Leptos client): its rewrite agent works from
+[aba-ui-migration.md](aba-ui-migration.md) "The second app" and the private repo's own notes.
 
 **AbaDay** (maud, aba-kit v0.2.0)
 

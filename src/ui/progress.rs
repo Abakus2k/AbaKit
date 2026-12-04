@@ -2,9 +2,10 @@
 //! `<progress>` and `<meter>` carry their value as attributes, so a server-rendered page needs no
 //! script and no inline style for them; the stylesheet draws both (`.progress`, `.meter`).
 //!
-//! `div.progress-row > span.progress-label[id] + progress|meter[aria-labelledby] +
-//! span.progress-value[aria-hidden]`: the label is the accessible name, the value text beside the
-//! bar is for the eye only (a screen reader reads the element's own value).
+//! `div.progress-row > span.progress-label[id] + progress|meter[aria-labelledby][aria-valuetext] +
+//! span.progress-value[aria-hidden]`: the label is the accessible name; the value text beside the
+//! bar is for the eye, and the element says the same text as its `aria-valuetext`, so the unit
+//! and the app's words ("62 g", "2 of 5") reach a screen reader too.
 
 use maud::{Markup, Render, html};
 
@@ -64,7 +65,7 @@ impl ProgressBar {
         self
     }
 
-    /// The value as text beside the bar (`30 %`), for the eye.
+    /// The value as text beside the bar (`30 %`), and the bar's `aria-valuetext`.
     pub fn text(mut self, text: impl Into<String>) -> ProgressBar {
         self.text = Some(text.into());
         self
@@ -93,7 +94,8 @@ impl Render for ProgressBar {
         html! {
             div class=(class_list("progress-row", &[self.class.as_deref()])) {
                 span id=(id) class="progress-label" { (self.label) }
-                progress class="progress" max=[max] value=[value] aria-labelledby=(id) {}
+                progress class="progress" max=[max] value=[value] aria-labelledby=(id)
+                    aria-valuetext=[self.value.and(self.text.as_deref())] {}
                 @if let (Some(text), Some(_)) = (&self.text, self.value) {
                     span class="progress-value" aria-hidden="true" { (text) }
                 }
@@ -162,7 +164,7 @@ impl Meter {
         self
     }
 
-    /// The value as text beside the meter (`62 g`), for the eye.
+    /// The value as text beside the meter (`62 g`), and the meter's `aria-valuetext`.
     pub fn text(mut self, text: impl Into<String>) -> Meter {
         self.text = Some(text.into());
         self
@@ -196,7 +198,7 @@ impl Render for Meter {
                 meter class="meter" min=(number(min)) max=(number(max))
                     low=[self.low.map(held)] high=[self.high.map(held)]
                     optimum=[self.optimum.map(held)] value=(held(self.value))
-                    aria-labelledby=(id) {}
+                    aria-labelledby=(id) aria-valuetext=[self.text.as_deref()] {}
                 @if let Some(text) = &self.text {
                     span class="progress-value" aria-hidden="true" { (text) }
                 }

@@ -353,7 +353,7 @@
   --on-primary: #ffffff;
   --primary-soft: #d9e6ff;
   --focus: #b0006a;
-  --danger: #a30000;
+  --danger: #9e0000;
   --on-danger: #ffffff;
   --danger-soft: #ffe5e5;
   --warn-bg: #fff1c2;
@@ -377,7 +377,7 @@
     --on-primary: #000000;
     --primary-soft: #332b00;
     --focus: #00e0ff;
-    --danger: #ff7070;
+    --danger: #ff8080;
     --on-danger: #000000;
     --danger-soft: #3d0000;
     --warn-bg: #332600;
@@ -402,7 +402,7 @@
   --on-primary: #000000;
   --primary-soft: #332b00;
   --focus: #00e0ff;
-  --danger: #ff7070;
+  --danger: #ff8080;
   --on-danger: #000000;
   --danger-soft: #3d0000;
   --warn-bg: #332600;
@@ -3156,10 +3156,14 @@ a.tile:hover {
 
 /* The flash toast (aba_kit::ui::Toast): the page is sent with the toast in it and nothing can
    remove it, so the stylesheet hides it: after 6 s (12 s for an error, which is read slower and
-   matters more) it fades and goes (visibility: hidden also takes it out of the accessibility
-   tree and of the tab order). The timers stop while the pointer is over the toast or the focus is
-   in it (a link inside it), and run on from there. Under reduced motion it does not fade or slide:
-   it is simply gone at the same time. The 150 ms slide in matches the toast of the Leptos side. */
+   matters more) it fades and is then clipped to nothing (clip-path, the .sr-only way), so it takes
+   no tap. It stays in the accessibility tree: a toast that comes with the page is not announced (a
+   live region speaks only of changes), a screen reader reads it in page order, and it must still
+   be there when the reader gets to it. The timer stops while the pointer is over the toast and
+   runs on from there. The focus in it (a link inside it) shows it in full, also after it went,
+   and holds it; when the focus leaves, its time starts again. Under reduced motion it does not
+   fade or slide: it is simply gone at the same time. The 150 ms slide in matches the toast of the
+   Leptos side. */
 
 @keyframes aba-flash-in {
   from {
@@ -3168,10 +3172,16 @@ a.tile:hover {
   }
 }
 
+/* The clip comes only at the very end, after the fade (a clip-path from none flips at once). */
 @keyframes aba-flash-out {
+  99% {
+    opacity: 0;
+    clip-path: none;
+  }
+
   to {
     opacity: 0;
-    visibility: hidden;
+    clip-path: inset(50%);
   }
 }
 
@@ -3185,9 +3195,14 @@ a.tile:hover {
   animation-delay: 0s, 12s;
 }
 
-.toasts .toast.flash:hover,
-.toasts .toast.flash:focus-within {
+.toasts .toast.flash:hover {
   animation-play-state: paused;
+}
+
+/* The focus drops the hide animation (the slide in, done, stays as it is): the toast shows in
+   full, and the hide starts anew with its whole delay when the focus leaves. */
+.toasts .toast.flash:focus-within {
+  animation-name: aba-flash-in, none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3197,6 +3212,10 @@ a.tile:hover {
 
   .toasts .toast.error.flash {
     animation-delay: 12s;
+  }
+
+  .toasts .toast.flash:focus-within {
+    animation-name: none;
   }
 }
 

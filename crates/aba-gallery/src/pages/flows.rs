@@ -46,6 +46,7 @@ mod demo {
             go_on: "go on", "weiter";
             a_field: "A field (keys are typing here)", "Ein Feld (hier sind Tasten Tippen)";
             a_button: "A button", "Ein Knopf";
+            keys_on: "Keys on", "Tasten an";
             search: "Search", "Suche";
             ask: "Ask", "Fragen";
             gone_title: "This list is gone", "Diese Liste gibt es nicht mehr";
@@ -260,6 +261,21 @@ fn settings() -> AnyView {
     let failing_entries = RwSignal::new(3_usize);
     let disk_full = say(|d| d.disk_full);
     let failing_copy = SafetyCopy::now(move || Err(disk_full.get_untracked()));
+    // A safety copy that waits a second, as an export fetched from the server does.
+    let slow_entries = RwSignal::new(3_usize);
+    let slow_log = RwSignal::new(Vec::<String>::new());
+    let slow_copy = SafetyCopy::new(move || {
+        slow_log.update(|l| l.push("copy started".to_string()));
+        async move {
+            wait_ms(1_000).await;
+            slow_log.try_update(|l| l.push("safety copy".to_string()));
+            Ok(())
+        }
+    });
+    let slow_wipe = Callback::new(move |()| {
+        slow_log.update(|l| l.push("wiped".to_string()));
+        slow_entries.set(0);
+    });
     let export = Callback::new(move |()| {
         push("export");
         download_text(
@@ -346,8 +362,50 @@ fn settings() -> AnyView {
                 />
             },
         )}
+        {state(
+            "delete-everything-slow-copy",
+            view! {
+                <p data-entries=move || slow_entries.get().to_string()>
+                    {say_n(|d| d.entries, slow_entries.into())}
+                </p>
+                <DeleteEverything on_delete=slow_wipe safety_copy=slow_copy />
+                <ol data-log="delete">
+                    {move || {
+                        slow_log.get().into_iter().map(|l| view! { <li>{l}</li> }).collect_view()
+                    }}
+                </ol>
+            },
+        )}
     }
     .into_any()
+}
+
+/// A future that finishes after `ms` milliseconds (a timer of the page).
+fn wait_ms(ms: u64) -> impl std::future::Future<Output = ()> {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    use std::task::{Poll, Waker};
+    let state = Rc::new(RefCell::new((false, None::<Waker>)));
+    let timer = Rc::clone(&state);
+    set_timeout(
+        move || {
+            let mut s = timer.borrow_mut();
+            s.0 = true;
+            if let Some(waker) = s.1.take() {
+                waker.wake();
+            }
+        },
+        Duration::from_millis(ms),
+    );
+    std::future::poll_fn(move |cx| {
+        let mut s = state.borrow_mut();
+        if s.0 {
+            Poll::Ready(())
+        } else {
+            s.1 = Some(cx.waker().clone());
+            Poll::Pending
+        }
+    })
 }
 
 fn confirm_inline() -> AnyView {
@@ -648,6 +706,8 @@ fn shortcuts() -> AnyView {
     let presses = RwSignal::new(0_usize);
     let help = RwSignal::new(false);
     let typed = RwSignal::new(String::new());
+    // The app's setting that switches the one-key shortcuts off.
+    let keys_on = RwSignal::new(true);
     let (new_entry, pick, flag, show_keys, go_on) = (
         say(|d| d.new_entry),
         say(|d| d.pick),
@@ -692,7 +752,7 @@ fn shortcuts() -> AnyView {
                     data-went=move || went.get().to_string()
                     data-presses=move || presses.get().to_string()
                 >
-                    <KeyboardShortcuts shortcuts=live help />
+                    <KeyboardShortcuts shortcuts=live help enabled=keys_on />
                     <div class="field-group">
                         <label class="field" for="shortcut-field">
                             {say(|d| d.a_field)}
@@ -713,6 +773,15 @@ fn shortcuts() -> AnyView {
                             on:click=move |_| presses.update(|n| *n += 1)
                         >
                             {say(|d| d.a_button)}
+                        </button>
+                        <button
+                            class="btn"
+                            type="button"
+                            data-action="keys"
+                            aria-pressed=move || keys_on.get().to_string()
+                            on:click=move |_| keys_on.update(|k| *k = !*k)
+                        >
+                            {say(|d| d.keys_on)}
                         </button>
                     </div>
                 </div>

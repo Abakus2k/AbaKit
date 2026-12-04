@@ -42,13 +42,13 @@ writes. Never edit `00-tokens.css` by hand.
 | `--text` | body text (a toast: `--text` behind `--bg`) | 4.5:1 on `--bg`, `--surface`, `--surface-2`, `--primary-soft`, `--danger-soft` |
 | `--muted` | hints, meta lines, navigation labels | 4.5:1 on `--bg`, `--surface`, `--surface-2` |
 | `--border` | dividers and card edges (decoration) | none |
-| `--control-border` | the edge of a control: field, select, switch track, segmented control, swatch | 3:1 on `--bg` and `--surface` |
+| `--control-border` | the edge of a control: field, select, switch track, segmented control, swatch | 3:1 on `--bg` and `--surface` (not on the tinted notice backgrounds: see below) |
 | `--primary` | links, primary buttons, the checked switch | 4.5:1 on `--bg` and `--surface` |
 | `--primary-strong` | accent text on `--primary-soft` (pressed, current), hover | 4.5:1 on `--surface` and `--primary-soft` |
 | `--on-primary` | text on `--primary` | 4.5:1 on `--primary` and `--primary-strong` |
 | `--primary-soft` | pressed and current backgrounds | |
 | `--focus` | the focus ring | 3:1 on `--bg` and `--surface` |
-| `--danger`, `--on-danger`, `--danger-soft` | errors, destructive buttons, the error box | `--danger` 4.5:1 on `--bg` and `--surface`; `--on-danger` 4.5:1 on `--danger`; the error icon 3:1 on `--danger-soft` |
+| `--danger`, `--on-danger`, `--danger-soft` | errors, destructive buttons, the error box, a danger badge | `--danger` 4.5:1 on `--bg`, `--surface`, `--surface-2` (a danger-text button, hovered) and `--danger-soft` (a danger badge's text, the error icon); `--on-danger` 4.5:1 on `--danger` |
 | `--warn-bg`, `--warn-text` | a warning (`.note`) | 4.5:1 |
 | `--shadow` | cards, toasts, sheets | |
 | `--radius`, `--nav-h`, `--safe-b` | the same in every palette | |
@@ -60,6 +60,13 @@ and the edges of controls). The `contrast` palette must reach 7:1 where the tabl
 
 A widget uses tokens only, never a literal colour, so the test covers it; the edge of a control
 is `--control-border` (dividers stay `--border`).
+
+A control on a tinted background (a button in a notice, the error box or a warning: `--warn-bg`,
+`--danger-soft`, `--primary-soft`) is not covered by the edge checks: there its `--control-border`
+is between 2.45:1 and 3.3:1 in the palettes other than `contrast`, and its `--surface` fill hardly
+differs from the tint (measured 2026-12-04 over the table). Such a control is a text button: its
+label identifies it (WCAG 1.4.11 asks no edge of a control its text identifies), and the label's
+contrast is checked. Do not put an icon-only control or a bare field on a tint.
 
 **A new token:** a field in `Tokens`, its value in all ten sets, its name in `Tokens::entries`,
 a check in `CHECKS` if a person reads it, then `cargo xtask css`. **A new palette:** a `Palette`
