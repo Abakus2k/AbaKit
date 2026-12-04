@@ -4,6 +4,315 @@
 //! tests/contract/widgets/, as the tests of 0.4 in `contract_widgets.rs` do. Start with
 //! `use super::*;` to get `check`, `render`, `text`, `aba_ui::*` and `leptos::prelude::*`.
 
+use super::*;
+
 /// Every fixture of tests/contract/widgets/ this file compares (`widgets/<name>`); the coverage
 /// test in `contract_widgets.rs` joins it with the others.
-pub(super) const TESTED: &[&str] = &[];
+pub(super) const TESTED: &[&str] = &[
+    "widgets/button-named",
+    "widgets/link-button-named",
+    "widgets/chips-check-options",
+    "widgets/chips-radio-options",
+    "widgets/badge-title",
+    "widgets/star-rating-clearable",
+    "widgets/radio-group-row",
+    "widgets/progress-warn",
+    "widgets/progress-thin",
+    "widgets/progress-decorative",
+    "widgets/progress-announced",
+    "widgets/meter-hidden-label",
+];
+
+/// The class an app puts on a chip of its own (`option_class`): the theme has no rule for it.
+const APP_CLASS: &str = "struck";
+
+/// `build` in English against the fixture `name`, allowing the app's own chip class.
+fn check_with_app_class<V: IntoView + 'static>(name: &str, build: impl FnOnce() -> V) -> String {
+    let html = in_lang(Lang::English, || build().to_html());
+    aba_contract::assert_csp_clean(&html);
+    aba_contract::assert_styled(&html, aba_kit::theme::CSS, &[APP_CLASS]);
+    aba_contract::assert_fixture(name, &html);
+    html
+}
+
+// ---- buttons (T46) ---------------------------------------------------------------------------
+
+#[test]
+fn a_button_may_have_a_longer_name_than_its_text_and_a_tooltip() {
+    check("widgets/button-named", || {
+        view! {
+            <Button label="Replace" aria_label="Replace Tomato soup" title="Put another dish here" />
+        }
+    });
+    // A name that says the same as the text is no second name; no tooltip without a title.
+    let same = render(Lang::English, || {
+        view! { <Button label="Replace" aria_label="Replace" /> }
+    });
+    assert!(
+        !same.contains("aria-label") && !same.contains("title"),
+        "{same}"
+    );
+}
+
+#[test]
+fn a_link_button_takes_a_name_a_tooltip_and_a_click_that_leaves_no_mark() {
+    check("widgets/link-button-named", || {
+        view! {
+            <LinkButton
+                href="/goals/3"
+                label="Open"
+                kind=ButtonKind::Ghost
+                aria_label="Open Run a 10k"
+                title="The goal's page"
+                on_click=Callback::new(|()| {})
+            />
+        }
+    });
+}
+
+// ---- chips (T48) -----------------------------------------------------------------------------
+
+#[test]
+fn check_chips_show_their_legend_and_lock_mark_and_describe_options() {
+    check_with_app_class("widgets/chips-check-options", || {
+        let on = RwSignal::new(vec![text("whey"), text("pea")]);
+        let options = vec![
+            (text("whey"), text("Whey")),
+            (text("pea"), text("Pea")),
+            (text("oat"), text("Oat")),
+        ];
+        view! {
+            <CheckChips
+                label="Powders"
+                name="powder"
+                options=options
+                bind=on
+                show_label=true
+                option_disabled=Callback::new(|v: String| v == "pea")
+                option_class=Callback::new(|v: String| {
+                    if v == "oat" { APP_CLASS.to_string() } else { String::new() }
+                })
+                option_title=Callback::new(|v: String| match v.as_str() {
+                    "whey" => text("Milk protein"),
+                    "pea" => text("Set by the variant"),
+                    _ => String::new(),
+                })
+            />
+        }
+    });
+}
+
+#[test]
+fn radio_chips_show_their_legend_and_disable_an_option() {
+    check("widgets/chips-radio-options", || {
+        let kind = RwSignal::new(text("note"));
+        view! {
+            <RadioChips
+                label="Kind"
+                name="kind"
+                options=vec![
+                    (text("note"), text("Note")),
+                    (text("tip"), text("Tip")),
+                    (text("photo"), text("Photo")),
+                ]
+                bind=kind
+                show_label=true
+                option_disabled=Callback::new(|v: String| v == "tip")
+                option_title=Callback::new(|v: String| {
+                    if v == "tip" { text("Only for your own recipes") } else { String::new() }
+                })
+            />
+        }
+    });
+}
+
+#[test]
+fn chips_without_the_new_props_render_as_in_0_4() {
+    // The legend stays for a screen reader only, no chip is disabled or titled.
+    let html = render(Lang::English, || {
+        let on = RwSignal::new(vec![text("veg")]);
+        view! {
+            <CheckChips label="Diet" options=vec![(text("veg"), text("Vegetarian"))] bind=on />
+        }
+    });
+    assert!(
+        html.contains(r#"<legend class="sr-only">Diet</legend>"#),
+        "{html}"
+    );
+    assert!(
+        !html.contains("title=") && !html.contains("disabled"),
+        "{html}"
+    );
+}
+
+// ---- badge (T48) -----------------------------------------------------------------------------
+
+#[test]
+fn a_badge_may_have_a_tooltip() {
+    check("widgets/badge-title", || {
+        view! { <Badge kind=BadgeKind::Info title="Score from 0 to 100">"72"</Badge> }
+    });
+}
+
+// ---- star rating (T48) -----------------------------------------------------------------------
+
+#[test]
+fn a_clearable_rating_describes_its_stars_with_how_to_clear_it() {
+    check("widgets/star-rating-clearable", || {
+        let rating = RwSignal::new(2_u8);
+        view! { <StarRating bind=rating name="dish" max=3 clearable=true /> }
+    });
+    let de = render(Lang::German, || {
+        let rating = RwSignal::new(0_u8);
+        view! { <StarRating bind=rating clearable=true /> }
+    });
+    assert!(
+        de.contains("Denselben Stern noch einmal wählen, um die Bewertung zu entfernen."),
+        "{de}"
+    );
+    let own = render(Lang::English, || {
+        let rating = RwSignal::new(0_u8);
+        view! { <StarRating bind=rating clearable=true clear_hint="Tap again to take it back." /> }
+    });
+    assert!(own.contains("Tap again to take it back."), "{own}");
+    let plain = render(Lang::English, || {
+        let rating = RwSignal::new(2_u8);
+        view! { <StarRating bind=rating /> }
+    });
+    assert!(!plain.contains("aria-describedby"), "{plain}");
+}
+
+// ---- radio group (T48) -----------------------------------------------------------------------
+
+#[test]
+fn a_radio_group_in_the_row_form_is_a_labelled_row_of_short_choices() {
+    check("widgets/radio-group-row", || {
+        let mood = RwSignal::new(3_u8);
+        view! {
+            <RadioGroup
+                label="Mood"
+                name="mood"
+                bind=mood
+                row=true
+                options=vec![
+                    RadioOption::new(1_u8, "1").hint("low"),
+                    RadioOption::new(2_u8, "2"),
+                    RadioOption::new(3_u8, "3"),
+                    RadioOption::new(4_u8, "4"),
+                    RadioOption::new(5_u8, "5").hint("high"),
+                ]
+            />
+        }
+    });
+}
+
+// ---- progress and meter (T49) ----------------------------------------------------------------
+
+#[test]
+fn a_progress_bar_in_the_warn_tone() {
+    check("widgets/progress-warn", || {
+        view! {
+            <ProgressBar
+                label="Time"
+                value=30.0
+                max=30.0
+                value_text="Target passed"
+                tone=ProgressTone::Warn
+            />
+        }
+    });
+}
+
+#[test]
+fn a_thin_neutral_progress_bar() {
+    check("widgets/progress-thin", || {
+        view! {
+            <ProgressBar
+                label="Time"
+                value=12.0
+                max=30.0
+                value_text="Day 12 of 30"
+                tone=ProgressTone::Neutral
+                thin=true
+            />
+        }
+    });
+}
+
+#[test]
+fn a_decorative_progress_bar_is_hidden_from_a_screen_reader() {
+    check("widgets/progress-decorative", || {
+        view! {
+            <ProgressBar label="Milestones" value=2.0 max=5.0 value_text="2 of 5" decorative=true />
+        }
+    });
+    let meter = render(Lang::English, || {
+        view! { <Meter label="Milestones" value=2.0 max=5.0 decorative=true /> }
+    });
+    let row = meter.split('>').next().unwrap_or_default();
+    assert!(
+        row.starts_with("<div") && row.contains(r#"aria-hidden="true""#),
+        "{meter}"
+    );
+}
+
+#[test]
+fn an_announced_progress_bar_reads_out_its_label() {
+    check("widgets/progress-announced", || {
+        view! {
+            <ProgressBar
+                label="3 of 11 done"
+                value=3.0
+                max=11.0
+                value_text="3 of 11"
+                announce=true
+            />
+        }
+    });
+    let meter = render(Lang::English, || {
+        view! { <Meter label="Water" value=1.0 max=3.0 announce=true /> }
+    });
+    assert!(meter.contains(r#"aria-live="polite""#), "{meter}");
+}
+
+#[test]
+fn a_meter_may_name_itself_for_a_screen_reader_only() {
+    check("widgets/meter-hidden-label", || {
+        view! { <Meter label="Protein" value=62.0 max=120.0 value_text="62 g" hide_label=true /> }
+    });
+    let bar = render(Lang::English, || {
+        view! { <ProgressBar label="Upload" value=30.0 hide_label=true /> }
+    });
+    assert!(bar.contains(r#"class="progress-label sr-only""#), "{bar}");
+}
+
+#[test]
+fn the_new_bar_classes_have_their_rules_and_forced_colours() {
+    let css = aba_kit::theme::CSS;
+    for selector in [
+        ".progress.neutral::-webkit-progress-value",
+        ".progress.warn::-webkit-progress-value",
+        ".progress.thin {",
+        ".radio-group.inline {",
+        ".radio-group.inline .radio-card input {",
+    ] {
+        assert!(css.contains(selector), "no rule {selector}");
+    }
+    // Each tone keeps a fill in forced colours: the general Highlight rule is weaker than a tone's.
+    let forced: String = css
+        .split("@media (forced-colors: active)")
+        .skip(1)
+        .collect();
+    for selector in [
+        ".progress.neutral::-webkit-progress-value",
+        ".progress.warn::-webkit-progress-value",
+        ".progress.warn::-moz-progress-bar",
+        ".progress.thin",
+        ".radio-group.inline .radio-card:has(input:checked)",
+    ] {
+        assert!(
+            forced.contains(selector),
+            "no forced-colors rule for {selector}"
+        );
+    }
+}

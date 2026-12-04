@@ -1,4 +1,4 @@
-# The markup contract (0.4.0)
+# The markup contract (0.5.0)
 
 What each widget, flow and maud twin renders: elements, classes, ARIA and data attributes for its
 main states. The fixtures in `tests/contract/<area>/<name>.html` are the exact form (each starts
@@ -28,11 +28,19 @@ widget and its maud twin in the same commit; section 6 says which fixture each t
 | Spinner | `existing/spinner` | `role="status"`; the text is the built-in `existing.loading` unless the app passes one |
 | ErrorBox | `existing/error-box`, `existing/error-box-details-retry` | `role="alert"`; the retry is a `button.btn` with the Refresh icon and `existing.retry`; the maud twin's retry is a link (`maud/error-box-link`) |
 | ToastArea and toasts | `existing/toast-area` | the area `div.toasts[role=status][aria-live=polite]` (`.top` for the top place); an error toast carries `role="alert"`; the x is `button.icon-btn[aria-label][title]` with `existing.dismiss`; the action `button.toast-action`. Behaviour: the timer pauses while the pointer is over a toast or the focus is in it, and runs on after; a swipe sideways dismisses |
-| TextField | `existing/field-text` | label `for` the control, the required star `span.req[aria-hidden]`, `aria-required` (never the native `required`), `aria-invalid` with an error, `aria-describedby` = help id and error id of the lines that show, the error line `p.field-error[role=alert]`, `name` and `value` attributes |
+| TextField | `existing/field-text` | label `for` the control, the required star `span.req[aria-hidden]`, `aria-required` (the native `required` only with `native_required`), `aria-invalid` with an error, `aria-describedby` = help id and error id of the lines that show, the error line `p.field-error[role=alert]`, `name` and `value` attributes |
+| TextField (day limits) | `existing/field-date-range` | `min` and `max` on a `type=date` (or `time`) input (0.5.0) |
+| TextField (keyboard) | `existing/field-text-keyboard` | `maxlength`, `inputmode`, `enterkeyhint`, `autofocus` (the Leptos field also moves the focus there once mounted) (0.5.0) |
+| TextField (native required) | `existing/field-text-native-required` | `native_required`: the native `required` next to `aria-required` and the star (0.5.0) |
 | NumberField | `existing/field-number-unit` | a negative value is kept (`-`), a unit suffix sits in `div.input-unit` as `span.unit` named by `aria-describedby` |
 | Select | `existing/field-select` | `option[selected]` for the value; the empty choice `option[value=""]` with the app's text |
+| Select (groups) | `existing/field-select-groups` | `optgroup[label]` after the plain options; the chosen option is marked in its group (0.5.0) |
+| Select (hidden label) | `existing/field-select-hidden-label` | `label.field.sr-only` (0.5.0) |
 | TextArea | `existing/field-textarea` | the value as its text |
 | Checkbox / switch | `existing/field-switch` | the input stays (keyboard, screen reader), `role="switch"` for the switch look, `span.toggle-track[aria-hidden]` |
+| Checkbox (label markup) | `existing/field-checkbox-label-view` | the children in the label's `span` in place of the text; `required` with the native check, an error (0.5.0) |
+| Field (label aside) | `existing/field-label-aside` | `div.field-head > label.field + div.field-aside > (the app's control)` before the control (0.5.0) |
+| Page | `existing/page-class` | `div.page` plus the app's class (Leptos only: the maud shell writes its page frame) (0.5.0) |
 
 Behaviour without a fixture of its own (tested in the browser):
 - Tabs: the ARIA tabs pattern: `div.tabs[role=tablist][aria-label]`, each `button.tab[role=tab]`
@@ -77,22 +85,41 @@ Behaviour without a fixture of its own (tested in the browser):
 | StarRating, Stars | `widgets/star-rating`, `star-rating-readonly` | editable (`StarRating`): `fieldset.stars > legend.sr-only + 5 × label.star(.on) > input.sr-only[type=radio] + span.sr-only("n stars") + ICON`; read-only (`Stars`): `span.stars.readonly[role=img][aria-label="4 of 5 stars"] > 5 × span.star(.on) > ICON` |
 | Heart | `widgets/heart` | `button.icon-btn.heart[aria-pressed][aria-label][title]` with the Heart icon |
 | Badge, Badges | `widgets/badge`, `badge-ok-icon` | `span.badge` (+ kind `ok`, `warn`, `danger`, `info`), an optional icon before the text; several in `div.badges` (`Badges`) |
-| DataTable | `widgets/table`, `table-sorted` | `div.table-wrap[role=region][aria-labelledby=caption id][tabindex=0] > table.table > caption[id] + thead (th[scope=col]) + tbody`; numeric cells `.num`; a sortable header `th[aria-sort] > button.th-sort` (text + ICON); the theme gets table rules in `50-widgets.css` |
+| DataTable | `widgets/table`, `table-sorted` | `div.table-wrap[role=region][aria-labelledby=caption id][tabindex=0] > table.table > caption[id] + thead (th[scope=col]) + tbody`; numeric cells `.num`; a sortable header `th[aria-sort] > button.th-sort` (text + ICON); the theme's table rules are in `55-blocks.css` |
+
+Added in 0.5.0:
+
+| Widget | Fixtures | Notes |
+|---|---|---|
+| Button | `widgets/button-named` | `aria-label` only when it differs from the label's text; `title` for a tooltip |
+| LinkButton | `widgets/link-button-named` | the same two attributes; `on_click` leaves no mark in the markup |
+| ProgressBar | `widgets/progress-warn`, `progress-thin`, `progress-decorative`, `progress-announced` | a tone (`neutral`, `warn`) and `thin` are second classes of `progress.progress`; decorative: `div.progress-row[aria-hidden=true]` and no `aria-labelledby` on the bar (Chrome puts a referenced hidden label into the name of a link around it); announced: `span.progress-label[aria-live=polite]` |
+| Meter | `widgets/meter-hidden-label` | hidden label: `span.progress-label.sr-only` (the meter keeps its `aria-labelledby`); `decorative` and `announce` as on the progress bar |
+| CheckChips / RadioChips | `widgets/chips-check-options`, `chips-radio-options` | a shown legend has no class; an option's state: `input[disabled]`, `input[title]` (tooltip and description), the app's class on `label.chip` |
+| Badge | `widgets/badge-title` | `span.badge[title]` |
+| StarRating | `widgets/star-rating-clearable` | clearable: `span.sr-only[id]` with the hint after the legend, every input `aria-describedby` it; a click or Space on the chosen star sets 0 (Leptos only) |
+| RadioGroup | `widgets/radio-group-row` | the row form `fieldset.radio-group.inline` (the legend shown); the same cards |
+| RowList with Row | `widgets/row-list-actions`, `row-list-current`, `row-list-quiet` | after `row-main` and the value: `div.row-actions` (the row's buttons or forms) and `div.row-below` (a fold the row wide); the current row `li.row[aria-current=step]`, a quiet one `li.row.quiet`; maud: `Row::titled` has no `span.row-value` |
+| Disclosure | `widgets/disclosure-heading` | `details.disclosure[id]` with `summary > h2..h6` (the title as a heading; no class) |
+| DataTable | `widgets/table-footer`, `table-row-class`, `table-stacked` | `tfoot` rows drawn by the same columns; a body `tr` may carry the app's class; stacked: `div.table-wrap.stacked`, `role` on `table`, `thead`/`tbody`/`tfoot` (`rowgroup`), `tr` (`row`), `th` (`columnheader`), `td` (`cell`), every data cell `td[data-label=<column title>]` |
+| Notice | `widgets/notice-flash`, `notice-info` | `div.notice.<kind>.flash`; Info draws the Info icon (the fixture writes its paths out) |
+| Avatar | `widgets/avatar-fill`, `avatar-whole`, `avatar-crop` | sizes `.xlarge` (96 px) and `.fill`; `img.avatar.whole`; a crop is `span.avatar.crop[role=img][aria-label] > img.avatar-picture[alt=""][width][height]` (position and zoom through CSSOM, no markup); a colour is CSSOM only (no markup) |
+| ImageWithFallback | `widgets/image-fill`, `image-fallback-fill` | `img.img.fill`, `span.img-fallback.fill` |
 
 ## 3. Flows
 
 | Flow | Fixtures | Notes |
 |---|---|---|
-| AppFrame | (the shell's markup and the toast area's) | `provide_lang`, `provide_theme` (the person's choice over the app's default `palette` and `scheme`, on `<html>`), the toasts (`Toasts` + `ToastArea`), the `Shell` (which sets `document.title` and `<html lang>` and moves the focus to `main` after a navigation), the page-wide keyboard listeners |
+| AppFrame | `flows/app-frame-full-screen` (+ the shell's markup and the toast area's) | `provide_lang`, `provide_theme` (the person's choice over the app's default `palette` and `scheme`, on `<html>`), the toasts (`Toasts` + `ToastArea`: the frame shows the `Toasts` of its prop, else the ones provided above it, else new ones), the `Shell` (which sets `document.title` and `<html lang>` and moves the focus to `main` after a navigation), the page-wide keyboard listeners; with `full_screen` the shell is `div.shell.full-screen` (the app's own classes before it) |
 | ConfirmInline | `flows/confirm-inline`, `confirm-inline-armed` | `span.confirm-inline`; armed: `.armed[role=group][aria-label=<action>]` with `span.confirm-inline-q` (`flows.sure`), the confirm button (danger) and cancel; the focus goes to cancel; Escape or cancel go back and return the focus to the first button; it disarms itself 6 s after the focus left it without an answer, never while the focus is in it |
-| MessagePage | `flows/message-not-found`, `message-fault`, `message-no-access` | `div.message-page.<kind> > ICON + h1 + p + div.btn-row > a.btn.primary[href]`; built-in texts per kind |
-| LoadView | `flows/load-not-found` (+ `existing/spinner`, `existing/error-box-details-retry`) | loading = Spinner, failed = ErrorBox with retry, not found = the empty block, ready = the children |
-| OfflineNote | `flows/offline-note` | `div.offline-note[role=status] > ICON(CloudOff) + span + button.btn`; filled while `navigator.onLine` is false (or the app's `offline` says so); while online the region stays in the page, empty and without a box, so a screen reader hears it when it fills; on `online` it runs the app's retry once |
+| MessagePage | `flows/message-not-found`, `message-fault`, `message-no-access`, `message-secondary`, `message-no-home-extra` | `div.message-page.<kind> > ICON + h1 + p + (extra) + div.btn-row > a.btn.primary[href] + a.btn[href]?`; built-in texts per kind; `icon` draws another icon; with `no_home` the primary link goes, and the row goes too when nothing else is in it |
+| LoadView | `flows/load-not-found`, `load-failed-actions`, `load-not-found-actions` (+ `existing/spinner`, `existing/error-box-details-retry`) | loading = Spinner, failed = ErrorBox with retry (its text `retry_label`), not found = the empty block, ready = the children; `actions` go after the retry and under the not-found line; `described` turns an error without `Failure` into one |
+| OfflineNote | `flows/offline-note` | `div.offline-note[role=status] > ICON(CloudOff) + span + button.btn`; filled while `navigator.onLine` is false (or the app's `offline` says so); while online the region stays in the page, empty and without a box, so a screen reader hears it when it fills; on `online` it runs the app's retry once; `retry_on_visible` retries on `visibilitychange` to visible, `retry_every_ms` while the note shows and the device counts as online |
 | KeyboardShortcuts / KeyHint | `flows/shortcuts`, `key-hint` | `dl.shortcuts > div > dt > kbd + dd`; `p.key-hint` with `kbd`, hidden under `(hover: none) and (pointer: coarse)`; keys never fire while the focus is in a field, with Ctrl, Alt or Meta held, under a modal dialog or on a key repeat |
-| Settings sections | `flows/settings-theme`, `settings-language`, `settings-about`, `settings-data`, `settings-delete`, `settings-delete-armed` | `section.settings-section[aria-labelledby=h2 id]`; the theme section holds the `ThemePicker` (`{{*}}` in its fixture); Delete everything is `.danger-zone`: the first confirmation in place (`div.notice.error[role=alert]` with Continue and Cancel), the second a `Sheet` (closed: `dialog.sheet`, `{{*}}` in the fixtures) with a form that asks to type a word (`flows.delete_all_word`, any case) before its delete button works; before deleting, the safety-copy hook runs when its box is ticked; import is `label.btn.file-btn > ICON + span + input.sr-only[type=file]` |
-| EditorFrame / DiscardBar | `flows/editor-dirty`, `discard-bar` | `form.editor[novalidate]`; while dirty `div.discard-bar[role=region][aria-label]` with Discard and Save (submit); leaving with unsaved changes (link, back gesture, closing the tab) asks first: the bar then holds `p.discard-ask[role=alert]` |
-| ImagePicker | `flows/image-picker`, `image-picker-chosen` | the preview is `img.image-picker-preview` with a `data:` URL (never `blob:`, the CSP), empty: `div.image-picker-preview.empty` |
-| Markdown | `flows/markdown` | `div.md` with pulldown-cmark's HTML; raw HTML in the source is shown as text; a table column's alignment is a class (`md-left`, `md-center`, `md-right`), never a `style` attribute (the CSP) |
+| Settings sections | `flows/settings-theme`, `settings-language`, `settings-about`, `settings-data`, `settings-delete`, `settings-delete-armed` | `section.settings-section[aria-labelledby=h2 id]`; the theme section holds the `ThemePicker` (`{{*}}` in its fixture); Delete everything is `.danger-zone`: the first confirmation in place (`div.notice.error[role=alert]` with Continue and Cancel), the second a `Sheet` (closed: `dialog.sheet`, `{{*}}` in the fixtures) with a form that asks to type a word (`flows.delete_all_word`, any case) before its delete button works; before deleting, the safety-copy hook runs when its box is ticked; import is `label.btn.file-btn > ICON + span + input.sr-only[type=file]`. 0.5.0: `flows/settings-section`, `settings-section-hidden`, `settings-data-options`: a section's `class` follows its own (`settings-section danger-zone <app>`), `hidden` is the attribute; the data section's children sit between its line and its buttons |
+| EditorFrame / DiscardBar | `flows/editor-dirty`, `discard-bar`, `editor-asking-quiet` | `form.editor[novalidate]`; while dirty `div.discard-bar[role=region][aria-label]` with Discard and Save (submit); leaving with unsaved changes (link, back gesture, closing the tab) asks first: the bar then holds `p.discard-ask[role=alert]`; with `bar_when=BarWhen::Asking` the bar shows only while a way out is held back |
+| ImagePicker | `flows/image-picker`, `image-picker-chosen`, `image-picker-capture`, `image-picker-busy` | the preview is `img.image-picker-preview` with a `data:` URL (never `blob:`, the CSP), empty: `div.image-picker-preview.empty`; `capture` adds a second `label.btn.file-btn` (the Camera icon) whose input has `capture` (`user`, `environment`); `busy`: the inputs `disabled aria-busy="true"`, Remove disabled, `span.spinner.small` in place of the first label's icon; `preview=false` changes no markup |
+| Markdown | `flows/markdown`, `markdown-heading-ids`, `markdown-external-links`, `markdown-task-lists`, `markdown-text-hook` | `div.md` with pulldown-cmark's HTML (`aba_core::markdown`, one renderer for both twins); raw HTML in the source is shown as text; a table column's alignment is a class (`md-left`, `md-center`, `md-right`), never a `style` attribute (the CSP). Options (0.5.0, all off by default): `h2[id]` (GitHub's id, `-1`, `-2`); an outside link `a[href][target=_blank][rel="noopener noreferrer"]` ending in `span.sr-only` (`flows.opens_in_new_tab`); a task item `li > input.md-task[type=checkbox][disabled]` (`[checked]`); the text hook's HTML in place of a run of text |
 | debounced / Debounce | (no markup) | the crate-root helper is `debounced` (`leptos::prelude` has a `debounce` of its own) |
 
 ## 4. Themes
@@ -108,24 +135,33 @@ Behaviour without a fixture of its own (tested in the browser):
 | One-button form | `maud/button-form` | `form.btn-form[method=post][action] > button.btn[type=submit]` (+ kind); inline in a row |
 | Flash toast | `maud/toast-flash`, `toast-flash-error` | a toast after a form post with no script: `.toast.flash` fades by CSS after a while and is then clipped to nothing (not while hovered or focused; the focus on its link shows it again). The area keeps the Leptos side's roles (`role=status`, the error one `role=alert`), but a toast sent with the page is read in page order, not announced (a live region speaks only of later changes): it stays in the accessibility tree after it faded, and the area goes first in the page's content |
 | ErrorBox with a link | `maud/error-box-link` | the retry as `a.btn[href]` |
+| One-button form with an icon button | `maud/button-form-icon` | `form.btn-form > button.icon-btn[type=submit][aria-label][title]` (0.5.0) |
+| File field | `maud/field-file` | `Field::file`: `input.input[type=file][accept]` in the field frame (label `for`, help, error, `required` with `native_required`) (0.5.0) |
+| Flash toast at the top | `maud/toast-flash-top` | `toasts_top`: `div.toasts.top`, the same toasts; below an app's own header with `--toasts-top` (0.5.0) |
+| Theme section, whole | `maud/settings-theme-german` | `theme_section` in German: the section and the picker's form in full (`flows/settings-theme` leaves the picker open) (0.5.0) |
 
 ## 6. Which fixture each maud twin matches
 
 | Twin | Fixtures |
 |---|---|
-| toast (CSS-only) | `maud/toast-flash`, `maud/toast-flash-error` |
+| toast (CSS-only) | `maud/toast-flash`, `maud/toast-flash-error`, `maud/toast-flash-top` |
 | error box | `existing/error-box`, `maud/error-box-link` |
 | spinner | `existing/spinner` |
-| progress, meter | `widgets/progress`, `widgets/progress-indeterminate`, `widgets/meter` |
-| card head, row list, tiles | `widgets/card-head`, `widgets/row-list`, `widgets/tiles` |
-| notice | `widgets/notice-warn`, `widgets/notice-error-announced` |
+| progress, meter | `widgets/progress`, `widgets/progress-indeterminate`, `widgets/meter`, `widgets/progress-warn`, `widgets/progress-thin`, `widgets/progress-decorative`, `widgets/progress-announced`, `widgets/meter-hidden-label` |
+| card head, row list, tiles | `widgets/card-head`, `widgets/row-list`, `widgets/row-list-actions`, `widgets/row-list-current`, `widgets/row-list-quiet`, `widgets/tiles` |
+| notice | `widgets/notice-warn`, `widgets/notice-error-announced`, `widgets/notice-flash`, `widgets/notice-info` |
 | empty state | `widgets/empty-state` |
-| disclosure | `widgets/disclosure`, `widgets/disclosure-open` |
-| badge | `widgets/badge`, `widgets/badge-ok-icon` |
+| disclosure | `widgets/disclosure`, `widgets/disclosure-open`, `widgets/disclosure-heading` |
+| badge | `widgets/badge`, `widgets/badge-ok-icon`, `widgets/badge-title` |
 | chips (static) | `widgets/chips-static` |
-| button form | `maud/button-form` |
-| field rows | `existing/field-text`, `existing/field-number-unit`, `existing/field-select`, `existing/field-textarea`, `existing/field-switch` |
-| message page | `flows/message-not-found`, `flows/message-fault`, `flows/message-no-access` |
-| table | `widgets/table` |
+| chips that act | `widgets/chips-check-options`, `widgets/chips-radio-options` |
+| radio group | `widgets/radio-group-row` |
+| buttons | `widgets/button-named`, `widgets/link-button-named` |
+| button form | `maud/button-form`, `maud/button-form-icon` |
+| field rows | `existing/field-text`, `existing/field-number-unit`, `existing/field-select`, `existing/field-textarea`, `existing/field-switch`, `existing/field-date-range`, `existing/field-text-keyboard`, `existing/field-text-native-required`, `existing/field-select-groups`, `existing/field-select-hidden-label`, `existing/field-checkbox-label-view`, `existing/field-label-aside`, `maud/field-file` |
+| message page | `flows/message-not-found`, `flows/message-fault`, `flows/message-no-access`, `flows/message-secondary`, `flows/message-no-home-extra` |
+| table | `widgets/table`, `widgets/table-footer`, `widgets/table-row-class`, `widgets/table-stacked` |
 | rating (shown) | `widgets/star-rating-readonly` |
+| Markdown | `flows/markdown`, `flows/markdown-heading-ids`, `flows/markdown-external-links`, `flows/markdown-task-lists`, `flows/markdown-text-hook` |
+| settings section, theme section | `flows/settings-section`, `flows/settings-theme`, `maud/settings-theme-german` |
 | ThemePicker form | `themes/theme-picker` |

@@ -1,11 +1,14 @@
-//! Owner: W3. An image picker with a preview: choose a picture (the gallery, the camera, the
-//! files on a PC), see it at once, choose another or remove it.
+//! Owner: flows (W3 in 0.4.0). An image picker with a preview: choose a picture (the gallery,
+//! the camera, the files on a PC), see it at once, choose another or remove it. Since 0.5.0 it
+//! can offer a "Take a photo" button that opens the camera at once (`capture`), shows that the
+//! app is busy with the picture (`busy`, an upload), and leaves the preview to the app
+//! (`preview=false`: no `FileReader`; the app uploads the file and shows the server's copy).
 //!
 //! The preview is a `data:` URL read with a `FileReader`, never a `blob:` URL: the apps' CSP
 //! allows images only from the own origin and `data:`.
 //!
 //! Markup: docs/markup-contract.md, section 3 (ImagePicker; fixtures `flows/image-picker`,
-//! `flows/image-picker-chosen`).
+//! `flows/image-picker-chosen`, `flows/image-picker-capture`, `flows/image-picker-busy`).
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -103,11 +106,53 @@ pub fn check_picture(size: f64, mime: &str, max_bytes: u64) -> Option<Refusal> {
     }
 }
 
+/// Which camera a "Take a photo" button opens (the input's `capture`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CameraSide {
+    /// The front camera, facing the person (`capture="user"`): a face for an avatar.
+    User,
+    /// The back camera (`capture="environment"`): a thing, a page, a meal.
+    Environment,
+}
+
+impl CameraSide {
+    /// The value of the input's `capture` attribute.
+    pub const fn attribute(self) -> &'static str {
+        match self {
+            CameraSide::User => "user",
+            CameraSide::Environment => "environment",
+        }
+    }
+}
+
+/// What a picked file that passed the checks goes to: the `FileReader` for the preview, or
+/// straight to the app (no preview of the picker's own).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Picked {
+    ReadPreview,
+    HandOver,
+}
+
+fn picked(preview: bool) -> Picked {
+    if preview {
+        Picked::ReadPreview
+    } else {
+        Picked::HandOver
+    }
+}
+
 /// A picture with its preview: "Choose a picture" (a file input in a label that looks like a
-/// button); once there is one, its preview, "Choose another" and "Remove". The value is the
-/// picture as a `data:` URL (or the same-origin address of a stored one); `on_file` gets the
-/// file itself for an app that uploads it. A file over `max_bytes` or one that is not a picture
-/// is refused with an error line.
+/// button) and, with `capture`, "Take a photo" (the same with the camera); once there is one,
+/// its preview, "Choose another" and "Remove". The value is the picture as a `data:` URL (or the
+/// same-origin address of a stored one); `on_file` gets the file itself for an app that uploads
+/// it. A file over `max_bytes` or one that is not a picture is refused with an error line.
+///
+/// ```ignore
+/// // An avatar that the app uploads: no preview of the picker's own, busy while it uploads,
+/// // the server's copy as the value afterwards.
+/// <ImagePicker bind=avatar_url on_file=upload preview=false busy=uploading
+///     capture=CameraSide::User />
+/// ```
 #[component]
 pub fn ImagePicker(
     /// The picture: a `data:` URL after a pick, or the address of a stored picture; `None`
@@ -117,7 +162,7 @@ pub fn ImagePicker(
     /// The largest file in bytes (10 MB by default).
     #[prop(default = 10 * 1024 * 1024)]
     max_bytes: u64,
-    /// Runs with the picked file once its preview is read.
+    /// Runs with the picked file once its preview is read (at once with `preview=false`).
     #[prop(optional)]
     on_file: Option<Callback<web_sys::File>>,
     /// The preview's alternative text: "Preview" by default.
@@ -127,16 +172,35 @@ pub fn ImagePicker(
     #[prop(optional, into)] choose_another_label: MaybeProp<String>,
     #[prop(optional, into)] remove_label: MaybeProp<String>,
     #[prop(optional, into)] disabled: Signal<bool>,
+    /// A second button, "Take a photo", that opens this camera at once (on a phone; a PC offers
+    /// its files).
+    #[prop(optional)]
+    capture: Option<CameraSide>,
+    /// The "Take a photo" button's text: "Take a photo" by default.
+    #[prop(optional, into)]
+    capture_label: MaybeProp<String>,
+    /// The app works on the picture (an upload): the buttons are disabled and say so
+    /// (`aria-busy`), a small spinner in place of the first one's icon.
+    #[prop(optional, into)]
+    busy: Signal<bool>,
+    /// Reads a picked file into a `data:` URL for the preview (true, the default). False: the
+    /// picker leaves `bind` to the app and hands the file to `on_file` at once (an app that
+    /// uploads it and shows the server's copy, without reading a large photo twice).
+    #[prop(default = true)]
+    preview: bool,
 ) -> impl IntoView {
     let alt = text_or(alt, |t| t.flows.preview);
     let choose = text_or(choose_label, |t| t.flows.choose_picture);
     let another = text_or(choose_another_label, |t| t.flows.choose_another);
     let remove = text_or(remove_label, |t| t.flows.remove);
+    let take = text_or(capture_label, |t| t.flows.take_photo);
     let lang = use_lang();
     let error = RwSignal::new(None::<Refusal>);
     let error_id = uid("img-error");
     let input = NodeRef::<leptos::html::Input>::new();
     let has = move || bind.value.with(Option::is_some);
+    let off = move || disabled.get() || busy.get();
+    let busy_attr = move || busy.get().then_some("true");
     let pick = move |ev: leptos::ev::Event| {
         let el = event_target::<web_sys::HtmlInputElement>(&ev);
         let file = el.files().and_then(|list| list.get(0));
@@ -148,6 +212,12 @@ pub fn ImagePicker(
             return;
         }
         error.set(None);
+        if picked(preview) == Picked::HandOver {
+            if let Some(f) = on_file {
+                f.run(file);
+            }
+            return;
+        }
         let keep = file.clone();
         read_file(&file, ReadAs::DataUrl, move |result| match result {
             Ok(url) => {
@@ -187,6 +257,33 @@ pub fn ImagePicker(
         let id = error_id.clone();
         move || error.get().map(|_| id.clone())
     };
+    let camera = capture.map(|side| {
+        let described = described.clone();
+        view! {
+            <label class="btn file-btn">
+                {icon(Icon::Camera)}
+                <span>{move || take.get()}</span>
+                <input
+                    class="sr-only"
+                    type="file"
+                    accept="image/*"
+                    capture=side.attribute()
+                    disabled=off
+                    aria-busy=busy_attr
+                    aria-describedby=described
+                    on:change=pick
+                />
+            </label>
+        }
+    });
+    // While busy a small spinner stands in for the first button's icon (as a busy Button).
+    let first_icon = move || {
+        if busy.get() {
+            view! { <span class="spinner small" aria-hidden="true"></span> }.into_any()
+        } else {
+            icon(Icon::Image).into_any()
+        }
+    };
     view! {
         <div class="image-picker">
             {move || match bind.value.get() {
@@ -198,18 +295,20 @@ pub fn ImagePicker(
             }}
             <div class="btn-row">
                 <label class="btn file-btn">
-                    {icon(Icon::Image)}
+                    {first_icon}
                     <span>{move || if has() { another.get() } else { choose.get() }}</span>
                     <input
                         node_ref=input
                         class="sr-only"
                         type="file"
                         accept="image/*"
-                        disabled=move || disabled.get()
+                        disabled=off
+                        aria-busy=busy_attr
                         aria-describedby=described
                         on:change=pick
                     />
                 </label>
+                {camera}
                 {move || {
                     has()
                         .then(|| {
@@ -217,7 +316,7 @@ pub fn ImagePicker(
                                 <button
                                     class="btn ghost"
                                     type="button"
-                                    disabled=move || disabled.get()
+                                    disabled=off
                                     on:click=remove_now
                                 >
                                     {icon(Icon::Trash)}
@@ -251,6 +350,18 @@ mod tests {
         assert_eq!(size_text(512 * 1024), "512 KB");
         assert_eq!(size_text(1500), "2 KB");
         assert_eq!(size_text(900), "900 B");
+    }
+
+    #[test]
+    fn the_camera_side_is_the_capture_value() {
+        assert_eq!(CameraSide::User.attribute(), "user");
+        assert_eq!(CameraSide::Environment.attribute(), "environment");
+    }
+
+    #[test]
+    fn without_a_preview_the_file_goes_straight_to_the_app() {
+        assert_eq!(picked(true), Picked::ReadPreview);
+        assert_eq!(picked(false), Picked::HandOver);
     }
 
     #[test]

@@ -4,6 +4,12 @@
 //! div.notice-body (p.notice-title?, p, more) + div.notice-actions?`. A notice is static by
 //! default (it is in the page when the page is read); one that appears while the person is on the
 //! page is announced: `role="status"`, or `role="alert"` for an error.
+//!
+//! 0.5.0: a flash (`div.notice.<kind>.flash`, fixture `widgets/notice-flash`) is the sign of what
+//! just happened, in its place: after a few seconds it fades and folds its height away, CSS only
+//! (so the maud twin does the same without a script); it waits while hovered or focused, and
+//! under reduced motion it stays. A notice of the kind Info draws the Info icon (an i in a
+//! circle), no longer the speech bubble.
 
 use leptos::prelude::*;
 
@@ -35,10 +41,11 @@ impl NoticeKind {
         }
     }
 
-    /// The icon that goes with the kind, so the kind is never told by colour alone.
+    /// The icon that goes with the kind, so the kind is never told by colour alone: an i in a
+    /// circle (info, since 0.5.0), a check (ok), a warning sign (warn, error).
     pub const fn icon(self) -> Icon {
         match self {
-            NoticeKind::Info => Icon::MessageCircle,
+            NoticeKind::Info => Icon::Info,
             NoticeKind::Ok => Icon::Check,
             NoticeKind::Warn | NoticeKind::Error => Icon::Warning,
         }
@@ -59,6 +66,7 @@ impl NoticeKind {
 /// <Notice kind=NoticeKind::Warn title="Offline copy" text="Changes are kept on this device."
 ///     actions=|| view! { <Button label="Reload" /> } />
 /// <Notice kind=NoticeKind::Error text="Not saved." announce=true />
+/// <Notice kind=NoticeKind::Ok text="Saved." announce=true flash=true />
 /// ```
 #[component]
 pub fn Notice(
@@ -71,6 +79,13 @@ pub fn Notice(
     /// Leave it off for a notice that is in the page from the start.
     #[prop(optional)]
     announce: bool,
+    /// A flash: the sign of what just happened ("Saved."), in its place. After about three
+    /// seconds it fades and folds its height away (CSS only, class `flash`), so what follows moves
+    /// up into its place; it waits while the pointer is over it or the focus in it, and under
+    /// reduced motion it stays. It stays in the accessibility tree (read in page order). Give it
+    /// no actions: they would go with it.
+    #[prop(optional)]
+    flash: bool,
     /// Another icon than the kind's.
     #[prop(optional)]
     icon: Option<Icon>,
@@ -82,7 +97,7 @@ pub fn Notice(
     actions: Option<ViewFn>,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
-    let own = format!("notice {}", kind.class());
+    let own = notice_class(kind, flash);
     view! {
         <div class=class_attr(own, class) role=announce.then(|| kind.role())>
             {draw(icon.unwrap_or(kind.icon()))}
@@ -96,9 +111,29 @@ pub fn Notice(
     }
 }
 
+/// The classes of a notice's root: `notice <kind>`, and `flash` for a flash.
+fn notice_class(kind: NoticeKind, flash: bool) -> String {
+    if flash {
+        format!("notice {} flash", kind.class())
+    } else {
+        format!("notice {}", kind.class())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_flash_is_a_class_of_the_notice() {
+        assert_eq!(notice_class(NoticeKind::Ok, true), "notice ok flash");
+        assert_eq!(notice_class(NoticeKind::Warn, false), "notice warn");
+    }
+
+    #[test]
+    fn info_draws_the_info_icon() {
+        assert_eq!(NoticeKind::Info.icon(), Icon::Info);
+    }
 
     #[test]
     fn an_error_is_an_alert_and_the_rest_are_status() {

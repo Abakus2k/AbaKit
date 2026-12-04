@@ -1056,8 +1056,20 @@ fn every_widget() -> String {
             <NumberField label="L" bind=text unit="kg" />
             <Select label="L" options=vec![(1_u8, "A".to_string())] bind=chosen none="-" />
             <Checkbox label="L" bind=flag switch=true />
+            <TextField label="L" bind=text label_aside=|| "a" />
+            <Select
+                label="L"
+                options={
+                    let none: Vec<(u8, String)> = Vec::new();
+                    none
+                }
+                groups=vec![("G".to_string(), vec![(1_u8, "A".to_string())])]
+                bind=chosen
+                hide_label=true
+            />
         }
     });
+    all += &html(|| view! { <Page class="screen">"x"</Page> });
     all
 }
 
@@ -1080,14 +1092,19 @@ fn every_class_the_widgets_use_is_styled_by_the_theme() {
         "nav-section",
         "nav-heading",
         "nav-sep",
+        "field-head",
+        "field-aside",
     ] {
         assert!(used.contains(class), "{class} not rendered: {used:?}");
     }
     let unstyled: Vec<&str> = used
         .iter()
         .map(String::as_str)
-        // As in the maud shell: the label needs no rule of its own.
-        .filter(|class| *class != "nav-label" && !aba_contract::styled(css, class))
+        // As in the maud shell: the label needs no rule of its own; `screen` is the app's class
+        // on a page.
+        .filter(|class| {
+            !["nav-label", "screen"].contains(class) && !aba_contract::styled(css, class)
+        })
         .collect();
     assert!(unstyled.is_empty(), "no rule for {unstyled:?}");
 }
@@ -1213,6 +1230,288 @@ fn contract_field_switch() {
     contract("existing/field-switch", &html);
 }
 
+// ---- 0.5.0 (the fields worker): the fields' new props, the page class, the toasts' offset ------
+
+#[test]
+fn contract_field_date_range() {
+    let html = raw_en(|| {
+        let pause = RwSignal::new("2026-03-14".to_string());
+        view! {
+            <TextField
+                label="Pause until"
+                bind=pause
+                kind=TextKind::Date
+                min="2026-03-01"
+                max="2026-12-31"
+                help="At most until the end of the year."
+                name="pause"
+            />
+        }
+    });
+    contract("existing/field-date-range", &html);
+}
+
+#[test]
+fn contract_field_text_keyboard() {
+    let html = raw_en(|| {
+        let code = RwSignal::new("12".to_string());
+        view! {
+            <TextField
+                label="Code"
+                bind=code
+                maxlength=6
+                inputmode="numeric"
+                enterkeyhint="go"
+                autofocus=true
+                name="code"
+            />
+        }
+    });
+    contract("existing/field-text-keyboard", &html);
+}
+
+#[test]
+fn contract_field_text_native_required() {
+    let html = raw_en(|| {
+        let name = RwSignal::new("Ada".to_string());
+        view! { <TextField label="Name" bind=name native_required=true name="name" /> }
+    });
+    contract("existing/field-text-native-required", &html);
+}
+
+#[test]
+fn contract_field_select_groups() {
+    let html = raw_en(|| {
+        let voice = RwSignal::new(Some("tenor".to_string()));
+        let groups = vec![
+            (
+                "Stock".to_string(),
+                vec![
+                    ("alto".to_string(), "Alto".to_string()),
+                    ("tenor".to_string(), "Tenor".to_string()),
+                ],
+            ),
+            (
+                "Own".to_string(),
+                vec![("mine".to_string(), "Mine".to_string())],
+            ),
+        ];
+        view! {
+            <Select
+                label="Voice"
+                options=vec![("auto".to_string(), "Automatic".to_string())]
+                groups=groups
+                bind=voice
+                name="voice"
+            />
+        }
+    });
+    contract("existing/field-select-groups", &html);
+}
+
+#[test]
+fn contract_field_select_hidden_label() {
+    let html = raw_en(|| {
+        let result = RwSignal::new(Some("ok".to_string()));
+        view! {
+            <Select
+                label="Result"
+                options=vec![
+                    ("ok".to_string(), "Worked".to_string()),
+                    ("no".to_string(), "Failed".to_string()),
+                ]
+                bind=result
+                hide_label=true
+                name="result"
+            />
+        }
+    });
+    contract("existing/field-select-hidden-label", &html);
+}
+
+#[test]
+fn contract_field_checkbox_label_view() {
+    let html = raw_en(|| {
+        let point = RwSignal::new(false);
+        view! {
+            <Checkbox bind=point native_required=true error="Tick the point first." name="point">
+                "H"
+                <sub>"2"</sub>
+                "O boils at 100 °C"
+            </Checkbox>
+        }
+    });
+    contract("existing/field-checkbox-label-view", &html);
+}
+
+#[test]
+fn contract_field_label_aside() {
+    let html = raw_en(|| {
+        let step = RwSignal::new("Fry the onions".to_string());
+        view! {
+            <TextField
+                label="Step 2"
+                bind=step
+                name="step"
+                label_aside=|| {
+                    view! {
+                        <button class="btn danger-text" type="button">
+                            <span>"Remove"</span>
+                        </button>
+                    }
+                }
+            />
+        }
+    });
+    contract("existing/field-label-aside", &html);
+}
+
+#[test]
+fn contract_page_class() {
+    let html = raw_en(|| {
+        view! {
+            <Page class="recipes">
+                <h1>"Recipes"</h1>
+            </Page>
+        }
+    });
+    aba_contract::assert_fixture("existing/page-class", &html);
+    aba_contract::assert_csp_clean(&html);
+    // The app's own class is the app's to style.
+    aba_contract::assert_styled(&html, maud_theme::CSS, &["recipes"]);
+    // Without a class (or a blank one) the page is what it was.
+    let plain = html_en(|| view! { <Page class="  ">"x"</Page> });
+    assert_eq!(plain, norm(r#"<div class="page">x</div>"#));
+}
+
+#[test]
+fn every_field_takes_the_new_props_and_keeps_its_old_markup_without_them() {
+    // The commit hook, the native check, the focus and an aside on every text-like field and the
+    // select; without them each renders what it rendered in 0.4.
+    let with = html(|| {
+        let text = RwSignal::new("x".to_string());
+        let chosen = RwSignal::new(Some(1_u8));
+        let flag = RwSignal::new(false);
+        let commit = Callback::new(|_: String| {});
+        view! {
+            <TextField label="T" bind=text on_change=commit id="t" />
+            <NumberField
+                label="N"
+                bind=text
+                on_change=commit
+                autofocus=true
+                native_required=true
+                label_aside=|| "a"
+                id="n"
+            />
+            <TextArea
+                label="A"
+                bind=text
+                on_change=commit
+                autofocus=true
+                native_required=true
+                label_aside=|| "a"
+                id="a"
+            />
+            <Select
+                label="S"
+                options=vec![(1_u8, "One".to_string())]
+                bind=chosen
+                autofocus=true
+                native_required=true
+                label_aside=|| "a"
+                id="s"
+            />
+            <Checkbox label="C" bind=flag autofocus=true id="c" />
+        }
+    });
+    for id in ["n", "a", "s"] {
+        // The start tag of the control with this id.
+        let at = with.find(&format!(r#" id="{id}""#)).expect("the control");
+        let start = with[..at].rfind('<').expect("its tag");
+        let tag = &with[start..at + with[at..].find('>').expect("its end")];
+        assert!(
+            tag.contains(r#"aria-required="true""#)
+                && tag.contains(" autofocus")
+                && tag.contains(" required"),
+            "{id}: {tag}"
+        );
+    }
+    assert_eq!(
+        with.matches(r#"<div class="field-aside">a</div>"#).count(),
+        3
+    );
+    assert!(
+        with.contains(r#"<input autofocus id="c" type="checkbox">"#),
+        "{with}"
+    );
+    // The commit hook adds no attribute: the text field is the 0.4 one.
+    let plain = html(|| {
+        let text = RwSignal::new("x".to_string());
+        view! { <TextField label="T" bind=text id="t" /> }
+    });
+    assert!(with.starts_with(&plain), "{with}\n{plain}");
+}
+
+#[test]
+fn a_select_lists_a_value_of_a_group_only_in_its_group() {
+    // The value is in a group: it is not added in front again.
+    let select = html(|| {
+        let value = RwSignal::new(Some(7_i64));
+        view! {
+            <Select
+                label="List"
+                options=vec![(1_i64, "Home".to_string())]
+                groups=vec![("Own".to_string(), vec![(7_i64, "Mine".to_string())])]
+                bind=value
+            />
+        }
+    });
+    assert_eq!(select.matches(r#"value="7""#).count(), 1, "{select}");
+    assert!(
+        select.contains(
+            r#"<optgroup label="Own"><option selected value="7">Mine</option></optgroup>"#
+        ),
+        "{select}"
+    );
+    // A value neither lists: in front, as before.
+    let unknown = html(|| {
+        let value = RwSignal::new(Some(9_i64));
+        view! {
+            <Select
+                label="List"
+                options=vec![(1_i64, "Home".to_string())]
+                groups=vec![("Own".to_string(), vec![(7_i64, "Mine".to_string())])]
+                bind=value
+            />
+        }
+    });
+    assert!(
+        unknown.contains(r#"<option selected value="9">9</option><option value="1">Home</option>"#),
+        "{unknown}"
+    );
+}
+
+#[test]
+fn the_toasts_at_the_top_start_below_an_apps_own_header() {
+    // The app sets --toasts-top on :root; the theme uses it, with 0 when it is not set, and never
+    // declares it (the app's value wins wherever it sets it).
+    let css = maud_theme::CSS;
+    let tops: Vec<&str> = css
+        .match_indices("\n.toasts.top {")
+        .chain(css.match_indices("\n  .toasts.top {"))
+        .map(|(at, _)| {
+            let rule = &css[at..];
+            &rule[..rule.find('}').unwrap()]
+        })
+        .collect();
+    assert_eq!(tops.len(), 2, "the phone rule and the wide one");
+    for rule in tops {
+        assert!(rule.contains("var(--toasts-top, 0px)"), "{rule}");
+    }
+    assert!(!css.contains("  --toasts-top:"), "declared");
+}
+
 #[test]
 fn every_fixture_of_the_existing_widgets_is_compared() {
     aba_contract::assert_every_fixture_tested(
@@ -1220,11 +1519,19 @@ fn every_fixture_of_the_existing_widgets_is_compared() {
         &[
             "existing/error-box",
             "existing/error-box-details-retry",
+            "existing/field-checkbox-label-view",
+            "existing/field-date-range",
+            "existing/field-label-aside",
             "existing/field-number-unit",
             "existing/field-select",
+            "existing/field-select-groups",
+            "existing/field-select-hidden-label",
             "existing/field-switch",
             "existing/field-text",
+            "existing/field-text-keyboard",
+            "existing/field-text-native-required",
             "existing/field-textarea",
+            "existing/page-class",
             "existing/spinner",
             "existing/toast-area",
         ],

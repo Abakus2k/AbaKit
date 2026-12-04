@@ -1,9 +1,13 @@
-//! Owner: W3. A message page: not found, fault, no access. The whole page says one thing and
-//! offers one way on (to the start page by default).
+//! Owner: flows (W3 in 0.4.0). A message page: not found, fault, no access. The whole page says
+//! one thing and offers one way on (to the start page by default), a second way (0.5.0:
+//! `secondary_href` and `secondary_label`), or none (`no_home`, for a page that is itself the
+//! start page); more than one sentence goes into `extra`, and `icon` draws another icon than the
+//! kind's (an information page that is no fault).
 //!
 //! Markup: docs/markup-contract.md, section 3 (MessagePage; fixtures `flows/message-not-found`,
-//! `flows/message-fault`, `flows/message-no-access`). aba-kit's maud twin (W4) renders the same
-//! markup with the same texts and icons.
+//! `flows/message-fault`, `flows/message-no-access`, `flows/message-secondary`,
+//! `flows/message-no-home-extra`). aba-kit's maud twin renders the same markup with the same
+//! texts and icons.
 
 use leptos::prelude::*;
 
@@ -58,8 +62,21 @@ impl MessageKind {
     }
 }
 
+/// Whether a message page has a row of ways out: the start page's link, a second link or the
+/// app's own actions. Without any (`no_home` and nothing else) the row is left out.
+fn message_has_row(home: bool, secondary: bool, actions: bool) -> bool {
+    home || secondary || actions
+}
+
 /// A page that only says something: a heading, a line and a link on (the start page). For the
 /// app's own 404 route, a page that failed, a page the person may not open.
+///
+/// ```ignore
+/// <MessagePage kind=MessageKind::NotFound icon=Icon::Info title="Personal data is off"
+///     text="This server keeps no personal data." no_home=true
+///     extra=|| view! { <p class="hint">"The app on the phone keeps every entry."</p> } />
+/// <MessagePage kind=MessageKind::NoAccess secondary_href="/today" secondary_label="Back to today" />
+/// ```
 #[component]
 pub fn MessagePage(
     #[prop(optional)] kind: MessageKind,
@@ -75,7 +92,24 @@ pub fn MessagePage(
     /// The link's text: "To the start page" by default.
     #[prop(optional, into)]
     link_label: MaybeProp<String>,
-    /// More actions after the link (a retry button), in the same row.
+    /// No link to the start page: for a page that is itself the start page (it would lead to
+    /// itself). Without a second link and without actions the row of ways out is left out.
+    #[prop(optional)]
+    no_home: bool,
+    /// A second way out after the start page's (`a.btn`, not primary), with `secondary_label`;
+    /// shown while both are set.
+    #[prop(optional, into)]
+    secondary_href: MaybeProp<String>,
+    /// The second link's text.
+    #[prop(optional, into)]
+    secondary_label: MaybeProp<String>,
+    /// Another icon than the kind's (an information page that is no fault: `Icon::Info`).
+    #[prop(optional)]
+    icon: Option<Icon>,
+    /// More content under the line (a second sentence, a list), as it is.
+    #[prop(optional, into)]
+    extra: Option<ViewFn>,
+    /// More actions after the links (a retry button), in the same row.
     #[prop(optional)]
     children: Option<Children>,
 ) -> impl IntoView {
@@ -91,19 +125,43 @@ pub fn MessagePage(
     };
     let link = text_or(link_label, |t| t.flows.to_start);
     let href = move || href.get().unwrap_or_else(|| "/".to_string());
-    view! {
-        <div class=format!("message-page {}", kind.class())>
-            {icon(kind.icon())}
-            <h1>{move || title.get()}</h1>
-            <p>{move || line.get()}</p>
-            <div class="btn-row">
+    let secondary = move || {
+        let (Some(to), Some(label)) = (secondary_href.get(), secondary_label.get()) else {
+            return None;
+        };
+        Some(view! {
+            <a class="btn" href=to>
+                <span>{label}</span>
+            </a>
+        })
+    };
+    let has_secondary =
+        secondary_href.get_untracked().is_some() && secondary_label.get_untracked().is_some();
+    let actions = children.map(|c| c());
+    let row = message_has_row(!no_home, has_secondary, actions.is_some()).then(|| {
+        let home = (!no_home).then(|| {
+            view! {
                 <a class="btn primary" href=href>
                     <span>{move || link.get()}</span>
                 </a>
-                {children.map(|c| c())}
-            </div>
+            }
+        });
+        view! { <div class="btn-row">{home}{secondary}{actions}</div> }
+    });
+    view! {
+        <div class=format!("message-page {}", kind.class())>
+            {icon_of(icon.unwrap_or(kind.icon()))}
+            <h1>{move || title.get()}</h1>
+            <p>{move || line.get()}</p>
+            {extra.map(|extra| extra.run())}
+            {row}
         </div>
     }
+}
+
+/// The icon drawing (a name of its own: the component's `icon` prop shadows [`icon`]).
+fn icon_of(which: Icon) -> AnyView {
+    icon(which).into_any()
 }
 
 #[cfg(test)]
@@ -122,5 +180,16 @@ mod tests {
             assert_ne!(en_text, de_text);
         }
         assert_eq!(MessageKind::Fault.icon(), Icon::Warning);
+    }
+
+    #[test]
+    fn the_row_of_ways_out_is_left_out_only_when_it_would_be_empty() {
+        assert!(message_has_row(true, false, false));
+        assert!(message_has_row(false, true, false));
+        assert!(message_has_row(false, false, true));
+        assert!(
+            !message_has_row(false, false, false),
+            "no_home and nothing else"
+        );
     }
 }

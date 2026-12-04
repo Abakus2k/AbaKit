@@ -8,9 +8,16 @@
 //! the keyboard-free semantics and the maud twin needs no script.
 //!
 //! - [`ProgressBar`]: how far a task is. Without a value it is indeterminate (it runs, the end is
-//!   unknown) and shows no value text.
+//!   unknown) and shows no value text. A `tone` (0.5.0: `neutral`, `warn`) and `thin` are second
+//!   classes on the `progress` element.
 //! - [`Meter`]: a measure in a known range (a goal, a share), with `low`, `high` and `optimum`
 //!   which colour the bar.
+//!
+//! Both take (0.5.0) `hide_label` (the label in `.sr-only`: a table cell whose column header
+//! names it), `decorative` (`aria-hidden` on the whole row and no `aria-labelledby` on the bar:
+//! inside a link whose text already says the numbers; Chrome would still put a referenced hidden
+//! label into the link's name) and `announce` (`aria-live="polite"` on the label: a label that
+//! changes, "3 of 11 done", is read out).
 
 use aba_core::fill;
 use leptos::prelude::*;
@@ -18,6 +25,48 @@ use leptos::prelude::*;
 use super::common::class_attr;
 use crate::lang::text;
 use crate::util::uid;
+
+/// The colour of a progress bar's fill (0.5.0): a second class of `progress.progress`. The word
+/// beside the bar says what the colour shows; the colour never says it alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ProgressTone {
+    /// The accent colour (the bar of 0.4).
+    #[default]
+    Primary,
+    /// A quiet grey: a measure beside the one that matters (time passed next to work done).
+    Neutral,
+    /// The warning colour: late, over, behind.
+    Warn,
+}
+
+impl ProgressTone {
+    /// The class that goes with `.progress`; empty for the accent colour.
+    pub const fn class(self) -> &'static str {
+        match self {
+            ProgressTone::Primary => "",
+            ProgressTone::Neutral => "neutral",
+            ProgressTone::Warn => "warn",
+        }
+    }
+}
+
+/// `progress` and the tone and `thin` classes, in the order the markup contract writes them.
+pub(crate) fn progress_classes(tone: ProgressTone, thin: bool) -> String {
+    ["progress", tone.class(), if thin { "thin" } else { "" }]
+        .into_iter()
+        .filter(|class| !class.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The label's classes: shown, or for a screen reader only.
+fn label_class(hide_label: bool) -> &'static str {
+    if hide_label {
+        "progress-label sr-only"
+    } else {
+        "progress-label"
+    }
+}
 
 /// `value` as a whole percent of `max`, kept between 0 and 100; 0 when `max` is not positive.
 pub fn percent_of(value: f64, max: f64) -> u32 {
@@ -33,6 +82,7 @@ pub fn percent_of(value: f64, max: f64) -> u32 {
 /// <ProgressBar label="Upload" value=progress />            // 30 -> "30 %"
 /// <ProgressBar label="Words" value=done max=500.0 value_text="120 of 500" />
 /// <ProgressBar label="Upload" />                           // indeterminate
+/// <ProgressBar label="Time" value=elapsed tone=ProgressTone::Warn thin=true />
 /// ```
 #[component]
 pub fn ProgressBar(
@@ -49,6 +99,22 @@ pub fn ProgressBar(
     /// Shows no value text, only the bar.
     #[prop(optional)]
     hide_value: bool,
+    /// The label is for a screen reader only (0.5.0): the bar still has its name.
+    #[prop(optional)]
+    hide_label: bool,
+    /// The whole row is hidden from a screen reader (0.5.0): for a bar inside a link (or another
+    /// name) whose text already says the numbers.
+    #[prop(optional)]
+    decorative: bool,
+    /// A change of the label is read out (0.5.0): `aria-live="polite"` on the label.
+    #[prop(optional)]
+    announce: bool,
+    /// The fill's colour (0.5.0).
+    #[prop(optional)]
+    tone: ProgressTone,
+    /// A thin line instead of the 10 px bar (0.5.0).
+    #[prop(optional)]
+    thin: bool,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     let id = uid("p");
@@ -63,13 +129,17 @@ pub fn ProgressBar(
         }))
     };
     view! {
-        <div class=class_attr("progress-row", class)>
-            <span id=id.clone() class="progress-label">
+        <div class=class_attr("progress-row", class) aria-hidden=decorative.then_some("true")>
+            <span
+                id=id.clone()
+                class=label_class(hide_label)
+                aria-live=announce.then_some("polite")
+            >
                 {move || label.get()}
             </span>
             <progress
-                class="progress"
-                aria-labelledby=id
+                class=progress_classes(tone, thin)
+                aria-labelledby=(!decorative).then_some(id)
                 aria-valuetext=shown
                 max=move || value.get().map(|_| max.to_string())
                 value=move || value.get().map(|v| v.to_string())
@@ -102,17 +172,31 @@ pub fn Meter(
     #[prop(optional, into)]
     value_text: MaybeProp<String>,
     #[prop(optional)] hide_value: bool,
+    /// The label is for a screen reader only (0.5.0): a meter in a table cell whose column
+    /// header names it.
+    #[prop(optional)]
+    hide_label: bool,
+    /// The whole row is hidden from a screen reader (0.5.0), as on [`ProgressBar`].
+    #[prop(optional)]
+    decorative: bool,
+    /// A change of the label is read out (0.5.0).
+    #[prop(optional)]
+    announce: bool,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     let id = uid("p");
     view! {
-        <div class=class_attr("progress-row", class)>
-            <span id=id.clone() class="progress-label">
+        <div class=class_attr("progress-row", class) aria-hidden=decorative.then_some("true")>
+            <span
+                id=id.clone()
+                class=label_class(hide_label)
+                aria-live=announce.then_some("polite")
+            >
                 {move || label.get()}
             </span>
             <meter
                 class="meter"
-                aria-labelledby=id
+                aria-labelledby=(!decorative).then_some(id)
                 min=min.to_string()
                 max=max.to_string()
                 low=low.map(|v| v.to_string())
@@ -146,5 +230,25 @@ mod tests {
         assert_eq!(percent_of(-5.0, 100.0), 0);
         assert_eq!(percent_of(5.0, 0.0), 0);
         assert_eq!(percent_of(f64::NAN, 100.0), 0);
+    }
+
+    #[test]
+    fn a_tone_and_thin_are_second_classes_of_the_bar() {
+        assert_eq!(progress_classes(ProgressTone::Primary, false), "progress");
+        assert_eq!(progress_classes(ProgressTone::Warn, false), "progress warn");
+        assert_eq!(
+            progress_classes(ProgressTone::Neutral, true),
+            "progress neutral thin"
+        );
+        assert_eq!(
+            progress_classes(ProgressTone::default(), true),
+            "progress thin"
+        );
+    }
+
+    #[test]
+    fn a_hidden_label_is_for_a_screen_reader() {
+        assert_eq!(label_class(false), "progress-label");
+        assert_eq!(label_class(true), "progress-label sr-only");
     }
 }

@@ -1,4 +1,4 @@
-# AbaKit conventions (0.4.0; section 13 for the 0.5.0 wave)
+# AbaKit conventions (0.4.0 and 0.5.0; section 13: the 0.5.0 wave)
 
 The rule book for every widget, flow and maud twin in AbaKit. Goal (AbaRoot decision 22): every
 widget and repeating workflow the apps need lives here, modular and tested; apps own no widget
@@ -337,7 +337,7 @@ Generated, so regenerated in a clone but never copied back: `assets/aba-theme.cs
 | `crates/aba-gallery/src/pages/widgets.rs` | `pages/{choice,blocks}.rs`: `pages(area)` | `Area::pages()` appends them to every area |
 | `crates/aba-browser-tests/src/maud_pages.rs` | `src/maud_pages/<key>.rs`: `PAGES` | `all_pages()`: index and routes |
 | the browser tests of 0.4 | `tests/v05_<key>.rs` | a test binary each (CI runs them all) |
-| `CHANGELOG.md`, `README.md`, `docs/*.md` | `docs/changes-0.5.0/<key>.md` | the integrator folds them in and deletes the folder |
+| `CHANGELOG.md`, `README.md`, `docs/*.md` | `docs/changes-0.5.0/<key>.md` | the integrator folds them in and deletes the folder (0.5.0: the four notes as handed in, with every decision and kit issue, are the commit just before the integration commit) |
 
 ### Building in a clone
 
@@ -352,3 +352,18 @@ where only its own changes are: `rustfmt` on its own files, `cargo xtask css` (t
 clippy on the host and for wasm32, the host tests, its browser test file and the 0.4 browser test
 files of its area. Its clone holds no other worker's change, so everything must compile and pass
 there; the integrator then runs the whole suite on the joined tree.
+
+**Learned in the 0.5.0 wave: one target folder for several clones mixes their workspace crates.**
+Cargo names a workspace crate's artifacts and fingerprint by its path relative to the workspace
+root, so every clone shares one `aba-core`, `aba-ui`, `aba-kit`, `aba-contract`, `xtask` and so
+on, and judges freshness by file times, whichever clone built last. A build in one clone after
+another clone's last edit made that clone reuse the first one's crates, with its sources and its
+baked-in `env!("CARGO_MANIFEST_DIR")` (`aba_contract::repo_root()` read another clone's fixtures,
+`cargo xtask css` ran another clone's xtask, doc tests linked another clone's rlib). Trunk also
+writes its wasm-bindgen output to one shared place, so two gallery builds at once can leave a
+`dist` whose JS and wasm do not belong together. The workers worked around it (touching or
+post-dating their files before every command, or giving their workspace crates other unit hashes
+with a temporary `codegen-units` block); the integrator touched the joined tree once, after every
+worker had stopped, and ran everything there. **For the next wave: one target folder per clone**
+(registry crates still come from the shared `CARGO_HOME`), or one clone building at a time; mind
+the disk (AbaRoot's standing constraint on disk 0).

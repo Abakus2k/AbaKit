@@ -228,15 +228,30 @@ impl MessageKind {
 /// A page that is a heading, a sentence and a way out (`div.message-page.<kind>`): not found,
 /// a fault, no access. The texts are built in (the language of the page); an app may say its own
 /// words ([`MessagePage::title`], [`MessagePage::text`]) and lead somewhere else than `/`.
+/// Since 0.5.0 it may offer a second way out ([`MessagePage::secondary`]) or none to the start
+/// page ([`MessagePage::no_home`], for a page that is itself the start page), say more than one
+/// sentence ([`MessagePage::extra`]) and draw another icon than the kind's
+/// ([`MessagePage::icon`], an information page that is no fault).
 ///
 /// Answer it with the status that fits: 404, 500 or 403; the page does not set one.
 ///
 /// ```
-/// use aba_kit::{Lang, ui::{MessageKind, MessagePage}};
-/// use maud::Render;
+/// use aba_kit::{Lang, ui::{Icon, MessageKind, MessagePage}};
+/// use maud::{Render, html};
 ///
 /// let html = MessagePage::new(Lang::English, MessageKind::NotFound).render().into_string();
 /// assert!(html.contains("<h1>Not found</h1>") && html.contains("To the start page"));
+///
+/// // The start page itself, while it has nothing to show: no link to itself.
+/// let off = MessagePage::new(Lang::English, MessageKind::NotFound)
+///     .icon(Icon::Info)
+///     .title("Personal data is off")
+///     .text("This server keeps no personal data.")
+///     .extra(html! { p class="hint" { "The app on the phone keeps every entry." } })
+///     .no_home()
+///     .render()
+///     .into_string();
+/// assert!(!off.contains("btn") && off.contains(r#"<p class="hint">"#));
 /// ```
 #[derive(Debug, Clone)]
 pub struct MessagePage {
@@ -246,6 +261,10 @@ pub struct MessagePage {
     text: Option<String>,
     home: String,
     home_label: Option<String>,
+    no_home: bool,
+    secondary: Option<(String, String)>,
+    extra: Option<Markup>,
+    icon: Option<Icon>,
 }
 
 impl MessagePage {
@@ -257,7 +276,37 @@ impl MessagePage {
             text: None,
             home: "/".to_string(),
             home_label: None,
+            no_home: false,
+            secondary: None,
+            extra: None,
+            icon: None,
         }
+    }
+
+    /// No way out to the start page: for a page that is itself the start page (the link would
+    /// lead to itself). Without a [`MessagePage::secondary`] the row of ways out is left out.
+    pub fn no_home(mut self) -> MessagePage {
+        self.no_home = true;
+        self
+    }
+
+    /// A second way out after the start page's (`a.btn`, not primary): "Back to today" next to
+    /// "Open on the server".
+    pub fn secondary(mut self, href: impl Into<String>, label: impl Into<String>) -> MessagePage {
+        self.secondary = Some((href.into(), label.into()));
+        self
+    }
+
+    /// More content under the sentence (a second line, a list), as it is.
+    pub fn extra(mut self, content: Markup) -> MessagePage {
+        self.extra = Some(content);
+        self
+    }
+
+    /// Another icon than the kind's (an information page that is no fault: [`Icon::Info`]).
+    pub fn icon(mut self, which: Icon) -> MessagePage {
+        self.icon = Some(which);
+        self
     }
 
     /// The heading, instead of the built-in one.
@@ -291,12 +340,23 @@ impl Render for MessagePage {
         let title = self.title.as_deref().unwrap_or(title);
         let text = self.text.as_deref().unwrap_or(text);
         let label = self.home_label.as_deref().unwrap_or(t.flows.to_start);
+        let row = !self.no_home || self.secondary.is_some();
         html! {
             div class=(class_list("message-page", &[Some(self.kind.class())])) {
-                (icon(self.kind.icon()))
+                (icon(self.icon.unwrap_or(self.kind.icon())))
                 h1 { (title) }
                 p { (text) }
-                div class="btn-row" { (Button::new(label).primary().href(self.home.as_str())) }
+                @if let Some(extra) = &self.extra { (extra) }
+                @if row {
+                    div class="btn-row" {
+                        @if !self.no_home {
+                            (Button::new(label).primary().href(self.home.as_str()))
+                        }
+                        @if let Some((href, label)) = &self.secondary {
+                            (Button::new(label.as_str()).href(href.as_str()))
+                        }
+                    }
+                }
             }
         }
     }

@@ -48,15 +48,16 @@ trunk 0.22.1.
 at your option. Unless you explicitly state otherwise, any contribution intentionally submitted for
 inclusion in this crate, as defined in the Apache-2.0 license, is dual licensed as above, without
 any additional terms or conditions. The icon drawings that follow Feather Icons (heart, star,
-check, close, warning, external, refresh, image, info) are under Feather's MIT licence; its
-copyright line and permission notice are in
+check, close, warning, external, refresh, image, info, camera, microphone, speaker, branch, pen,
+chevrons right, the two dot icons, and the outlines of the sound file and the refresh with a
+check) are under Feather's MIT licence; its copyright line and permission notice are in
 [crates/aba-core/src/icon.rs](crates/aba-core/src/icon.rs).
 
 ## Add it to an app
 
 ```toml
 [dependencies]
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.4.1" }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.0" }
 ```
 
 A Leptos client takes `aba-ui` from the same tag in its own crate (see
@@ -203,6 +204,8 @@ let version = VersionInfo::new(
 Router::new()
     .merge(http::health_router(version))
     .merge(logged) // the app's own routes
+    // the person's look on every page, also on those built in IntoResponse (see "theme")
+    .layer(middleware::from_fn_with_state(LOOK, theme::with_look))
     .layer(middleware::from_fn(http::reject_cross_site_writes))
     .layer(middleware::from_fn(http::security_headers))
 ```
@@ -361,8 +364,39 @@ async fn tasks(theme: ThemeCookie) -> Markup {
 }
 ```
 
+**Every page in the person's look (0.5.0).** A page built where no request is at hand (an error
+or a refusal in `IntoResponse`, an extractor's rejection, the router's fallback) has no
+`ThemeCookie` to ask. The layer `theme::with_look` knows the person's look for the whole request
+(the cookie over the app's default), and `Shell::page_current` writes it, as `page_themed` does:
+
+```rust
+use aba_kit::theme::{self, Look, Palette};
+use axum::middleware;
+
+const LOOK: Look = Look::palette(Palette::Aba);
+
+let app = Router::new()
+    .route("/", get(start))
+    .layer(middleware::from_fn_with_state(LOOK, theme::with_look));
+
+// in a handler or in IntoResponse:
+SHELL.page_current(LANG, "Title", "/path", html! { ... })
+```
+
+`theme::current_look()` reads the look (`None` outside the layer, and then `page_current` is
+`page_in`, whose boot script applies the cookie in the browser). It answers while the request's
+own future runs: not in a task the handler spawns, nor in a `Db` closure (a blocking thread). The
+layer needs no tokio of aba-kit's own, so it builds with `default-features = false`. The example
+`hello` uses it for its 404 and its database-error page.
+
 The picker of a maud page is the twin `aba_kit::ui::theme_picker(lang, back, scheme, palette)`, a
-form that posts to `/aba/theme` (see [ui](#ui-the-maud-twins)).
+form that posts to `/aba/theme`, or the whole theme section `aba_kit::ui::theme_section(lang,
+back, look)` (see [ui](#ui-the-maud-twins)).
+
+**Tokens an app sets.** One token is the app's to set, never the theme's: `--toasts-top`, the
+height of an app's own sticky header, on `:root` (`--toasts-top: 56px;` in its stylesheet). The
+toasts at the top (`ToastPlace::Top`, the maud `toasts_top`) start below it; without it the offset
+is 0.
 
 **A Leptos app** loads the boot script and the stylesheet in its `index.html`, in front of its own
 stylesheet (`data-palette` names the app's default palette; see
@@ -480,24 +514,29 @@ html! {
 |---|---|
 | `spinner(lang)`, `spinner_text(text)` | `Spinner` |
 | `ErrorBox::new(message)` (`.details`, `.retry(lang, href)` as a link, `.retry_as`, `.extra`), `error_box` | `ErrorBox` |
-| `Notice::new(kind, text)` (`.title`, `.actions`, `.announced()`), `NoticeKind` | `Notice` |
+| `Notice::new(kind, text)` (`.title`, `.actions`, `.announced()`, `.flash()`: fades and folds away after 3 s, CSS only), `NoticeKind` (Info draws the i in a circle) | `Notice` |
 | `EmptyState::new(title)` (`.text`, `.icon`, `.action`) | `EmptyState` |
-| `MessagePage::new(lang, kind)` (`.title`, `.text`, `.home(href, label)`), `MessageKind::{NotFound, Fault, NoAccess}` | `MessagePage` |
-| `Toast` and `toasts(..)`: the flash toast after a form post; it fades by CSS after 6 s (12 s for an error), not while hovered or focused, and stays in the accessibility tree. It comes with the page, so a screen reader reads it in page order instead of announcing it: put the area first in the page's content | `ToastArea` |
-| `Button::new(label)` (`.primary()`, `.danger()`, `.ghost()`, `.danger_text()`, `.big()`, `.icon`, `.href` makes it a link, `.submit()`, `.named(name, value)`, `.disabled()`), `IconButton::new(icon, label)`, `button_form(action, hidden, button)` (one POST button in its own form) | `Button`, `LinkButton`, `IconButton` |
-| `ProgressBar`, `Meter` (native `<progress>` and `<meter>`) | `ProgressBar`, `Meter` |
-| `card_head(heading, aside)`, `card_head_level`, `rows([Row::new(title, value).meta(..)])`, `tiles([Tile::link(name, href).about(..), Tile::planned(name)])`, `badge(kind, icon, text)`, `chips(items)`, `disclosure(summary, open, body)` | `CardHead`, `RowList`, `Tiles`, `Badge`, `Chips`, `Disclosure` |
-| `link_chips(label, [LinkChip::new(text, href).current(..)])`, `check_chips`, `radio_chips` (`ChoiceChip`), `RadioGroup::new(legend, name).option(..)`, `stars(lang, value, max)` | `LinkChips`, `CheckChips`, `RadioChips`, `RadioGroup`, `Stars` |
-| `Table::new(caption).column(..).numeric_column(..).row([..])` | `DataTable` (without sorting) |
-| `Field::text`, `::number` (`.unit`), `::textarea`, `::select`, `::checkbox`, `::switch`, `::custom` (`.id`, `.value`, `.checked`, `.help`, `.error`, `.required`) | `TextField`, `NumberField`, `TextArea`, `Select`, `Checkbox`, `Field` |
+| `MessagePage::new(lang, kind)` (`.title`, `.text`, `.home(href, label)`, `.secondary(href, label)`, `.no_home()`, `.extra(markup)`, `.icon(icon)`), `MessageKind::{NotFound, Fault, NoAccess}` | `MessagePage` |
+| `Toast` and `toasts(..)`, `toasts_top(..)` (the top place, below `--toasts-top`): the flash toast after a form post; it fades by CSS after 6 s (12 s for an error), not while hovered or focused, and stays in the accessibility tree. It comes with the page, so a screen reader reads it in page order instead of announcing it: put the area first in the page's content | `ToastArea` |
+| `Button::new(label)` (`.primary()`, `.danger()`, `.ghost()`, `.danger_text()`, `.big()`, `.icon`, `.href` makes it a link, `.submit()`, `.named(name, value)`, `.disabled()`, `.aria_label(name)`, `.title(tip)`), `IconButton::new(icon, label)`, `button_form(action, hidden, button)` (one POST button in its own form; the button a `Button` or an `IconButton`, any `FormButton`) | `Button`, `LinkButton`, `IconButton` |
+| `ProgressBar`, `Meter` (native `<progress>` and `<meter>`; `.hide_label()`, `.decorative()`, `.announce()`; the bar also `.tone(ProgressTone)`, `.neutral()`, `.warn()`, `.thin()`) | `ProgressBar`, `Meter` |
+| `card_head(heading, aside)`, `card_head_level`, `rows([Row::new(title, value).meta(..)])` (`Row::titled(title)` without a value, `.actions(markup)`, `.below(markup)`, `.current()`, `.quiet()`), `tiles([Tile::link(name, href).about(..), Tile::planned(name)])`, `chips(items)`, `disclosure(summary, open, body)` and `Disclosure::new(summary, body)` (`.open(..)`, `.heading(level)`, `.id(..)`, `.class(..)`) | `CardHead`, `RowList`, `Tiles`, `Chips`, `Disclosure` |
+| `badge(kind, icon, text)` and `Badge::new(text)` (`.kind`, `.icon`, `.title`, `.class`) | `Badge` |
+| `link_chips(label, [LinkChip::new(text, href).current(..)])`, `check_chips`, `radio_chips` (`ChoiceChip` with `.disabled(..)`, `.class(..)`, `.title(..)`; the legend a text, screen-reader only, or `ChipsLegend::shown(text)`), `RadioGroup::new(legend, name).option(..)` (`.row()`: up to six short choices on one line), `stars(lang, value, max)` | `LinkChips`, `CheckChips`, `RadioChips`, `RadioGroup`, `Stars` |
+| `Table::new(caption).column(..).numeric_column(..).row([..])` (`.row_with_class(class, [..])`, `.footer_row([..])`, `.stacked()`: labelled cells below 700 px) | `DataTable` (without sorting) |
+| `Field::text`, `::number` (`.unit`), `::textarea`, `::select` (`.group(label, options)`), `::checkbox`, `::switch`, `::file` (`.accept(types)`, `.multiple()`), `::custom` (`.id`, `.value`, `.checked`, `.help`, `.error`, `.required`, `.native_required()`, `.maxlength(n)`, `.autofocus()`, `.min`, `.max`, `.inputmode`, `.enterkeyhint`, `.hide_label()`, `.label_markup(markup)`, `.label_aside(markup)`) | `TextField`, `NumberField`, `TextArea`, `Select`, `Checkbox`, `Field` |
+| `markdown(source)` (the rules of 0.4) and `Markdown::new(lang, source)` (`.heading_ids()`, `.external_links()`, `.task_lists()`, `.text_hook(&fn)`, `.content_lang(..)`, `.class(..)`): the same renderer as aba-ui (`aba_core::markdown`) | `Markdown` |
+| `settings_section(heading, body)`, `theme_section(lang, back, look)` (the theme picker under "Theme") | `SettingsSection`, `ThemeSection` |
 | `theme_picker(lang, back, scheme, palette)`: posts to `/aba/theme` (`THEME_PATH`) | `ThemePicker` |
 
 Also there: `icon(Icon)`, `Icon`, `Palette`, `Scheme`, `texts(lang)` and `Texts` (the built-in
 words, for a button of the page's own), `uid(prefix)` and `describedby`.
 
 What needs a script has no twin: sheets, tabs, the stepper, sortable table headers, removable
-chips, the slider's live value, the heart, the image fallback, confirm in place and the settings
-flows. A server page does the same with a page of its own, a native `<details>` or a form.
+chips, the slider's live value, the heart, the clearable rating, the image fallback, the avatar's
+colour and crop, confirm in place and the settings flows other than the plain section and the theme
+section (data, delete everything, language, about). A server page does the same with a page of its
+own, a native `<details>` or a form.
 
 ## telemetry: logs
 
@@ -785,7 +824,7 @@ tag and serves `/aba/` (`theme::router()`, under "theme" above):
 
 ```toml
 [dependencies]
-aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.4.1" }
+aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.0" }
 leptos = { version = "0.8.23", features = ["csr"] }
 ```
 
@@ -839,7 +878,12 @@ choice over the app's default `palette` and `scheme`), the toasts (`Toasts` in c
 without a `title` it leaves `document.title` to the page)
 and installs the page-wide keyboard listeners. Its props: `app`, `nav`, `path`, `lang`, `title`,
 `palette`, `scheme`, `toasts` (own times), `toast_place`, `brand_icon`, `current` (the app's own
-rule for the current entry), `class`.
+rule for the current entry), `class`, `full_screen` (a `Signal<bool>` for a view with its own
+composer: no tab bar on a phone, the shell one screen high, `main` scrolls by itself; the view
+fills it with `height: 100%`).
+
+Services the app sets up before the frame that show toasts: `provide_context(Toasts::new())`
+first; the frame shows those toasts in its area (its `toasts` prop still wins).
 
 `<Shell ..><Page>{content}</Page></Shell>` renders the maud shell's `<body>`, element for element
 (a test compares the two for the same input in English and German).
@@ -885,60 +929,60 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `Tabs<T>` | `label`, `options`, `value: Bind<T>`, children (the panel), (`marked: Callback<T, bool>`, `marked_label` built-in, `on_change`); the ARIA tabs pattern | `.tabs`, `.tab[aria-selected]`, `.tab-dot`, `.tab-panel` |
 | `Stepper` | `value: Signal<f64>`, `min`, `max`, `step`, `on_change`, `label`, (`unit`, `decimals`, `format`, `less_label`, `more_label` built-in); a step rounds to the decimals of the value and the step (an `f32` value has no binary noise) | `.stepper`, `.stepper-label`, `.stepper-controls` |
 | `SearchField` | `value: Bind<String>`, `label`, (`placeholder`, `clear_label` built-in, `icon`, `on_enter`, `name`); Enter never submits a form around it | `.search-field`, `.input.search`, `.search-clear` |
-| `Field` | `label`, `id`, children (the control), (`help`, `error`, `required`); fields one under the other are 12 px apart in a `.fields` stack (the app's form or a part of it), a `SettingsSection` and a `Sheet`, never in the app's own grid or flex row | `.field-group`, `label.field`, `.req`, `.hint`, `.field-error`; `.fields` on the app's stack |
-| `TextField` | `label`, `bind`, (`help`, `error`, `placeholder`, `kind: TextKind` Prose, Plain, Email, Password, NewPassword, Url, Tel, Date, Time; `required`, `disabled`, `readonly`, `maxlength`, `name`, `id`, `autocomplete`, `on_enter`) | the field's, `.input` |
-| `NumberField` | as TextField without `kind`, plus (`decimal`, `negative`, `unit`); without `decimal` a typed separator stays and the field is invalid with the built-in `existing.whole_number` error | `.input`, `.input-unit`, `.unit` |
-| `TextArea` | as TextField, plus (`rows` 4, `grow`) | `textarea.input` (`.grow`) |
-| `Select<T>` | `label`, `options: Signal<Vec<(T, String)>>`, `bind: Bind<Option<T>>`, (`none`, `help`, `error`, `required`, `disabled`, `name`, `id`) | `select.input` |
-| `Checkbox` | `label`, `bind: Bind<bool>`, (`switch`, `help`, `error`, `required`, `disabled`, `name`, `id`) | `.check-line` (`.toggle`), `.toggle-track` |
-| `Button` | `label`, (`kind: ButtonKind` Default, Primary, Danger, Ghost, DangerText; `size` Normal or Big; `icon`, `submit`, `disabled`, `busy`, `pressed`, `on_click`, `id`) | `.btn` (+ kind) |
+| `Field` | `label`, `id`, children (the control), (`help`, `error`, `required`, `hide_label`, `label_aside`: a small control of the app's beside the label); fields one under the other are 12 px apart in a `.fields` stack (the app's form or a part of it), a `SettingsSection` and a `Sheet`, never in the app's own grid or flex row; in such a stack a help line keeps no bottom margin of its own, so the next field starts 12 px below the last line | `.field-group`, `label.field`, `.req`, `.hint`, `.field-error`, `.field-head`, `.field-aside`; `.fields` on the app's stack |
+| `TextField` | `label`, `bind`, (`help`, `error`, `placeholder`, `kind: TextKind` Prose, Plain, Email, Password, NewPassword, Url, Tel, Date, Time; `required`, `native_required` (the browser's own check too, for a form that posts), `disabled`, `readonly`, `maxlength`, `min`, `max` (a Date or Time field's limits), `inputmode`, `enterkeyhint`, `autofocus` (also moves the focus once mounted), `name`, `id`, `autocomplete`, `on_enter`, `on_change` (the commit: blur, Enter, a day picked), `label_aside`) | the field's, `.input` |
+| `NumberField` | as TextField without `kind`, `min`, `max`, `inputmode`, `enterkeyhint`, plus (`decimal`, `negative`, `unit`); without `decimal` a typed separator stays and the field is invalid with the built-in `existing.whole_number` error | `.input`, `.input-unit`, `.unit` |
+| `TextArea` | as NumberField without its own three, plus (`rows` 4, `grow`) | `textarea.input` (`.grow`) |
+| `Select<T>` | `label`, `options: Signal<Vec<(T, String)>>`, `bind: Bind<Option<T>>`, (`groups: Signal<Vec<OptionGroup<T>>>` as `optgroup`s after the options, `none`, `help`, `error`, `required`, `native_required`, `hide_label`, `autofocus`, `disabled`, `name`, `id`, `label_aside`) | `select.input` |
+| `Checkbox` | `label` or children (markup in the label: a formula with a subscript), `bind: Bind<bool>`, (`switch`, `help`, `error`, `required`, `native_required`, `autofocus`, `disabled`, `name`, `id`) | `.check-line` (`.toggle`), `.toggle-track` |
+| `Button` | `label`, (`kind: ButtonKind` Default, Primary, Danger, Ghost, DangerText; `size` Normal or Big; `icon`, `submit`, `disabled`, `busy`, `pressed`, `on_click`, `id`, `aria_label` (a longer name that starts with the label: "Replace Tomato soup"), `title`) | `.btn` (+ kind) |
 | `IconButton` | `icon`, `label` (its name and tooltip), (`submit`, `disabled`, `pressed`, `on_click`, `id`) | `.icon-btn` |
-| `LinkButton` | `href`, `label`, (`kind`, `size`, `icon`, `external`, `id`) | `a.btn` |
-| `ProgressBar` | `label`, (`value` none: indeterminate; `max` 100, `value_text`, `hide_value`) | `.progress-row`, `.progress`, `.progress-label`, `.progress-value` |
-| `Meter` | `label`, `value`, (`min`, `max` 100, `low`, `high`, `optimum`, `value_text`, `hide_value`) | `.meter` in the same row |
+| `LinkButton` | `href`, `label`, (`kind`, `size`, `icon`, `external`, `id`, `aria_label`, `title`, `on_click`: runs before the navigation and does not stop it) | `a.btn` |
+| `ProgressBar` | `label`, (`value` none: indeterminate; `max` 100, `value_text`, `hide_value`, `hide_label`, `decorative` (inside a link that says the numbers), `announce` (the label is read when it changes), `tone: ProgressTone` Primary, Neutral, Warn; `thin`) | `.progress-row`, `.progress` (`.neutral`, `.warn`, `.thin`), `.progress-label`, `.progress-value` |
+| `Meter` | `label`, `value`, (`min`, `max` 100, `low`, `high`, `optimum`, `value_text`, `hide_value`, `hide_label`, `decorative`, `announce`) | `.meter` in the same row |
 | `Chips` | `items: Signal<Vec<String>>`, (`label`) | `ul.chips`, `.chip` |
-| `CheckChips<T>`, `RadioChips<T>` | `label`, `options`, `bind` (a `Vec<T>` or a `T`), (`name`, `disabled`) | `fieldset.chips`, `label.chip`, `.chip-input` |
+| `CheckChips<T>`, `RadioChips<T>` | `label`, `options`, `bind` (a `Vec<T>` or a `T`), (`name`, `disabled`, `show_label` (the legend shown), `option_disabled`, `option_class`, `option_title`: each a `Callback<T, ..>` asked per value) | `fieldset.chips`, `label.chip`, `.chip-input` |
 | `LinkChips` | `label`, `items: Signal<Vec<(href, text)>>`, (`current`) | `nav.chips`, `a.chip[aria-current]` |
 | `RemovableChips<T>` | `items`, `on_remove`, (`remove_label` built-in, `label`, `empty_focus`) | `.chip.removable`, `.chip-remove` |
-| `Disclosure` | `title`, children, (`open`, `count`, `on_toggle`) | `details.disclosure`, `.disclosure-body` |
+| `Disclosure` | `title`, children, (`open`, `count`, `on_toggle`, `heading` (2 to 6: the title as a heading in the summary), `id`, `bind: Bind<bool>` (the open state the app holds; the person's toggle writes back)) | `details.disclosure`, `.disclosure-body` |
 | `EmptyState` | `title`, (`text`, `icon`, children: the action) | `.empty`, `.empty-title`, `.empty-text` |
-| `Notice` | (`kind: NoticeKind` Info, Ok, Warn, Error; `title`, `text`, `announce`, `icon`, children, `actions`) | `.notice` (+ kind), `.notice-body`, `.notice-title`, `.notice-actions` |
+| `Notice` | (`kind: NoticeKind` Info, Ok, Warn, Error; `title`, `text`, `announce`, `icon`, children, `actions`, `flash`: fades and folds away after 3 s, CSS only, stays under reduced motion) | `.notice` (+ kind, `.flash`), `.notice-body`, `.notice-title`, `.notice-actions` |
 | `CardHead` | `title`, (`level` 2 or 3, `id`, children: the aside) | `.card-head` |
-| `RowList`, `Row` | `RowList` (`label`), children; `Row` `title`, (`meta`, `value`, `href`, children: an action) | `.rows`, `.row`, `.row-main`, `.row-title`, `.row-meta`, `.row-value` |
+| `RowList`, `Row` | `RowList` (`label`), children; `Row` `title`, (`meta`, `value`, `href`, children: an action, `actions` (buttons or forms after the value), `below` (a fold the row wide), `current` (`aria-current="step"`, an edge and a bold title), `quiet` (muted)) | `.rows`, `.row` (`.quiet`), `.row-main`, `.row-title`, `.row-meta`, `.row-value`, `.row-actions`, `.row-below` |
 | `Tiles`, `Tile` | `Tiles` (`label`), children; `Tile` `name`, (`about`, `href`, `planned`) | `.tiles`, `.tile`, `.tile-name`, `.tile-about` |
-| `Avatar` | `name`, (`src`, `size: AvatarSize`, `decorative`) | `.avatar` |
-| `ImageWithFallback` | `src`, `alt`, (`srcset`, `sizes`, `width`, `height`, `eager`, `failed`); with an empty `alt` the fallback frame is hidden from screen readers | `.img`, `.img-fallback` |
+| `Avatar` | `name`, (`src`, `size: AvatarSize` Small, Medium, Large, XLarge (96 px), Fill (as wide as its box); `decorative`, `colour` (the app's colour, CSSOM; the initials black or white by contrast), `whole` (the whole picture, rounded corners), `crop: Signal<AvatarCrop>` (position and zoom in the frame), `on_load` (the picture's natural size)) | `.avatar` (`.xlarge`, `.fill`, `.whole`, `.crop`), `.avatar-picture` |
+| `ImageWithFallback` | `src`, `alt`, (`srcset`, `sizes`, `width`, `height`, `eager`, `failed`, `fill`: covers a framed parent); with an empty `alt` the fallback frame is hidden from screen readers | `.img`, `.img-fallback` (`.fill`) |
 | `Slider` | `label`, `bind: Bind<f64>`, (`min`, `max` 100, `step` 1, `unit`, `format`, `name`, `help`, `disabled`) | `.slider-row`, `.slider`, `.slider-value` |
-| `RadioGroup<T>` | `label`, `options: Signal<Vec<RadioOption<T>>>` (`RadioOption::new(value, title).hint(..)`), `bind`, (`name`, `hide_label`, `disabled`) | `.radio-group`, `.radio-card`, `.radio-card-title`, `.radio-card-hint` |
-| `StarRating` | `bind: Bind<u8>`, (`max` 5, `label` built-in, `name`, `disabled`) | `fieldset.stars`, `.star` (`.on`) |
+| `RadioGroup<T>` | `label`, `options: Signal<Vec<RadioOption<T>>>` (`RadioOption::new(value, title).hint(..)`), `bind`, (`name`, `hide_label`, `disabled`, `row`: up to six short choices side by side, a 1-5 scale) | `.radio-group` (`.inline` for the row), `.radio-card`, `.radio-card-title`, `.radio-card-hint` |
+| `StarRating` | `bind: Bind<u8>`, (`max` 5, `label` built-in, `name`, `disabled`, `clearable` (the chosen star again sets 0), `clear_hint` built-in) | `fieldset.stars`, `.star` (`.on`) |
 | `Stars` | `value: Signal<u8>`, (`max` 5): one image "4 of 5 stars" | `.stars.readonly`, `.star` |
 | `Heart` | `bind: Bind<bool>`, (`label` built-in, `disabled`) | `.icon-btn.heart[aria-pressed]` |
-| `Badge`, `Badges` | `Badge` (`kind: BadgeKind` Default, Ok, Warn, Danger, Info; `icon`), children; `Badges` children | `.badge` (+ kind), `.badges` |
-| `DataTable<R>` | `caption`, `columns: Vec<Column<R>>` (`Column::text(title, cell)`, `Column::new(title, view)`, `.numeric()`, `.sortable(compare)`, `.sortable_by(key)`), `rows: Signal<Vec<R>>`, (`sort`, `hide_caption`, `empty` built-in) | `.table-wrap`, `.table`, `.num`, `.th-sort` |
+| `Badge`, `Badges` | `Badge` (`kind: BadgeKind` Default, Ok, Warn, Danger, Info; `icon`, `title`), children; `Badges` children | `.badge` (+ kind), `.badges` |
+| `DataTable<R>` | `caption`, `columns: Vec<Column<R>>` (`Column::text(title, cell)`, `Column::new(title, view)`, `.numeric()`, `.sortable(compare)`, `.sortable_by(key)`), `rows: Signal<Vec<R>>`, (`sort`, `hide_caption`, `empty` built-in, `footer: Signal<Vec<R>>` (a `tfoot`, never sorted), `row_class: Callback<R, String>`, `stacked` (below 700 px each row a block of labelled cells)) | `.table-wrap` (`.stacked`), `.table`, `.num`, `.th-sort` |
 | `ThemePicker` | (`back`, `scheme_label`, `palette_label` built-in, `schemes`, `palettes`, `state`, `on_change`): the scheme as a segmented control (one Tab stop, the arrow keys choose), the palettes as swatches; a tap stores the cookie and changes `<html>` in place | `.theme-picker`, `.swatches`, `.swatch` |
 | `ThemeSwitch` | `storage_key` (0.3's key, moved into the cookie once), (`fallback`, `choices`, `label`, `system_label`, `light_label`, `dark_label` built-in, `hide_label`): 0.3's scheme switch | the segmented control's |
-| `Shell`, `Page` | see above; `NavLink::new(href, label)` with `.with_icon(icon)`, `.with_heading(text)` (a section heading before it), `.with_separator()` | `.skip-link`, `.shell`, `.nav`, `.brand`, `.nav-list`, `.nav-link`, `.nav-label`, `.nav-section`, `.nav-heading`, `.nav-sep`, `.main`, `.page` |
+| `Shell`, `Page` | see above; `NavLink::new(href, label)` with `.with_icon(icon)`, `.with_heading(text)` (a section heading before it), `.with_separator()`; `Page` takes `class` (one screen's own styles) | `.skip-link`, `.shell`, `.nav`, `.brand`, `.nav-list`, `.nav-link`, `.nav-label`, `.nav-section`, `.nav-heading`, `.nav-sep`, `.main`, `.page` |
 
 ### The flows
 
 | Flow | Props | What it does |
 |---|---|---|
 | `AppFrame` | see "Add it to a client" | the app's root |
-| `SettingsSection` | `title`, children, (`danger`) | a region named by its heading; `danger` marks the one that deletes |
-| `ThemeSection` | (`title` built-in) | `<ThemePicker/>` under "Theme" |
+| `SettingsSection` | `title`, children, (`danger`, `class`, `hidden: Signal<bool>`) | a region named by its heading; `danger` marks the one that deletes; maud twin `settings_section` |
+| `ThemeSection` | (`title` built-in) | `<ThemePicker/>` under "Theme"; maud twin `theme_section` |
 | `LanguageSection` | `bind: Bind<Lang>`, (`title`) | the language as a segmented control, each language named in itself |
-| `DataSection` | `on_export`, `on_import: Callback<ImportedFile>` (`name`, `text`), (`accept` `application/json`, `title`, `text`, `export_label`, `import_label`) | export and import; `download_text(file_name, mime, text)` makes the download |
+| `DataSection` | `on_export`, `on_import: Callback<ImportedFile>` (`name`, `text`), (`accept` `application/json`, `title`, `text`, `export_label`, `import_label`, children: the import's options, merge or replace) | export and import; `download_text(file_name, mime, text)` makes the download, `try_download_text(..)` the same and tells whether the browser got the file |
 | `DeleteEverything` | `on_delete`, (`safety_copy: SafetyCopy` (`SafetyCopy::now(..)` or the async `SafetyCopy::new(..)`), `title`, `text`, `word`, `step`) | two confirmations: in place (focus on Cancel), then a sheet that asks to type a word ("DELETE" / "LÖSCHEN"); the safety copy runs first and a failed copy stops the wipe |
 | `AboutSection` | `version`, (`build_id`, `title`, children) | version and build |
 | `ConfirmInline` | `label`, `on_confirm`, (`question`, `cancel_label`, `armed`, `timeout_ms` 6000, `disabled`) | a button that asks "Sure?" in place; Cancel or Escape go back; it disarms itself 6 s after the focus left it, never while the focus is in it (`timeout_ms` 0: never) |
-| `EditorFrame` | `dirty`, `on_save`, `on_discard`, children, (`saving`, `label`) | `form.editor`; while dirty the `DiscardBar`; links, the back gesture of its layer, Escape and closing the tab ask first (`LeaveGuard`, `Leaving`) |
-| `LoadView<T, E: Failure>` | `load: Signal<Load<T, E>>`, children (`let:value`), (`on_retry`, `loading_label`, `not_found_title`, `not_found_text`) | spinner, error box with retry, not found, the content |
-| `MessagePage` | (`kind: MessageKind` NotFound, Fault, NoAccess; `title`, `text`, `href`, `link_label`, children) | a page with an icon, a heading, a line and a way out |
-| `OfflineNote` | `on_retry`, (`offline`, `text`, `retry_label`) | a status line while offline; runs `on_retry` when the device is back |
+| `EditorFrame` | `dirty`, `on_save`, `on_discard`, children, (`saving`, `label`, `bar_when: BarWhen` Dirty (default) or Asking: only once a way out was held back, for a form with its own Save and Cancel) | `form.editor`; while dirty the `DiscardBar`; links, the back gesture of its layer, Escape and closing the tab ask first (`LeaveGuard`, `Leaving`) |
+| `LoadView<T, E: Failure>` | `load: Signal<Load<T, E>>`, children (`let:value`), (`on_retry`, `retry_label`, `actions` (after the retry and under the not-found line), `loading_label`, `not_found_title`, `not_found_text`) | spinner, error box with retry, not found, the content. An error type of another of the app's crates (no `impl Failure` possible: the orphan rule) goes in through `described(load, \|e\| Described::new(text(e)).with_not_found(e.status == 404))` |
+| `MessagePage` | (`kind: MessageKind` NotFound, Fault, NoAccess; `title`, `text`, `href`, `link_label`, children, `secondary_href` and `secondary_label` (a second way out), `no_home` (for a page that is itself the start page), `extra` (more content under the line), `icon` (another icon than the kind's)) | a page with an icon, a heading, a line and a way out |
+| `OfflineNote` | `on_retry`, (`offline`, `text`, `retry_label`, `retry_on_visible` (also when the page comes back to the front), `retry_every_ms` (while the note shows and the device counts as online)) | a status line while offline; runs `on_retry` when the device is back |
 | `KeyboardShortcuts` | `shortcuts: Vec<Shortcut>` (`Shortcut::key(key, label, action)`, `::digits(from, to, label, action)`, `::go(label, action)`), (`help`, `enabled`) | page shortcuts, never in a field, with Ctrl, Alt or Meta, under a dialog or on a repeat; `enabled` is the app's setting that switches one-key shortcuts off (WCAG 2.1.4) |
 | `KeyHint` | `keys: Vec<(Keys, Signal<String>)>`, (`lead`) | the one-line hint, hidden on touch screens |
-| `ImagePicker` | `bind: Bind<Option<String>>` (a `data:` URL), (`max_bytes` 10 MB, `on_file`, `alt`, labels, `disabled`) | choose, preview, choose another, remove; refuses a file too large or not a picture |
-| `Markdown` | `text`, (`lang`) | pulldown-cmark; raw HTML as text, only safe links and pictures |
+| `ImagePicker` | `bind: Bind<Option<String>>` (a `data:` URL), (`max_bytes` 10 MB, `on_file`, `alt`, labels, `disabled`, `capture: Option<CameraSide>` (a second button, "Take a photo", that opens the camera), `capture_label` built-in, `busy`, `preview` true: false hands the file to `on_file` without reading it, for an app that uploads and shows the server's copy) | choose, preview, choose another, remove; refuses a file too large or not a picture |
+| `Markdown` | `text`, (`lang`, `heading_ids` (GitHub's ids, made unique), `external_links` (a new tab, `rel="noopener noreferrer"`, and a screen-reader hint), `task_lists`, `text_hook: Callback<String, Option<String>>`) | pulldown-cmark through `aba_core::markdown`, the one renderer of both twins; raw HTML as text, only safe links and pictures. The hook gets each run of text outside code, alt text and raw HTML, unescaped, and returns HTML it escaped itself (or `None` to keep the text); everything new is off by default, so the HTML of 0.4 stays byte for byte |
 | `debounced(signal, ms)`, `Debounce` | | a signal that follows after a quiet time; tickets for the newest answer |
 
 ### The theme in a Leptos app
@@ -971,12 +1015,16 @@ goes first, so an undo stays as long as it can. A sideways swipe dismisses a toa
 ### Icons and helpers
 
 **The icons** (`Icon::ALL`, 24 px grid, stroked in `currentColor`, inline SVG; the drawings are in
-`aba_core::icon`, so the maud twins draw the same): ArrowDown, ArrowUp, Back, Book, Bottle,
-Calendar, Canister, Cart, Check, ChevronDown, ChevronLeft, ChevronRight, Clear (a small x for a
-field), Clock, Close, CloudOff, Database, Edit, External, Heart, Image, Leaf, MapPin, Menu (three
-lines), MessageCircle, MessageSquare, Minus, Pause, People, Person, Pin (a pushpin), Play, Plus,
-Pot, Refresh, Search, Send, Shaker, Sliders, Star, Stop, Swap, Trash, Warning. Each name says what
-is drawn, not what an app uses it for. Eight follow Feather Icons (MIT).
+`aba_core::icon`, so the maud twins draw the same): ArrowDown, ArrowDownToLines (an arrow down
+onto two lines), ArrowRightToBar, ArrowUp, Back, Book, Bottle, Branch, Broom, Bulb, Calendar,
+Camera, Canister, Cart, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsRight, Clear (a
+small x for a field), Clock, Close, CloudOff, Database, DotsHorizontal, DotsVertical, Edit (the
+pencil), External, Heart, Image, Info (an i in a circle), Leaf, MapPin, Menu (three lines),
+MessageCircle, MessageSquare, Microphone, Minus, Pause, Pen (a pen on a line), People, Person, Pin
+(a pushpin), Play, Plus, Pot, Refresh, RefreshCheck (the refresh turn around a check), Search,
+Send, Shaker, Sliders, SoundFile, Spark, Speaker, Star, Stop, Swap, Trash, Warning (60). Each name
+says what is drawn, not what an app uses it for. Seventeen follow Feather Icons (MIT), two more
+take a Feather outline (SoundFile, RefreshCheck).
 
 **Helpers.** `uid(prefix)` (an id for `for` and `aria-*`), `Load<T, E>` with `spawn_load` (`type
 Load<T> = aba_ui::Load<T, ApiError>;`), `bind` and `Bind`, `nav_active`, `stepper::step` and
@@ -1002,7 +1050,8 @@ and dark (no console error, no CSP violation, no horizontal overflow, a screensh
 behaviour: keyboard paths, the focus after each step, names and roles in Chrome's accessibility
 tree, timers, the history layer, forced colours and reduced motion. The files: `smoke.rs`,
 `w1_existing.rs` (the widgets of 0.3), `w2_widgets.rs`, `w3_flows.rs`, `w4_maud.rs`,
-`w5_themes.rs`. The helpers are in docs/conventions.md, section 10.
+`w5_themes.rs`, and the additions of 0.5.0 in `v05_fields.rs`, `v05_choice.rs`, `v05_blocks.rs`,
+`v05_flows.rs`. The helpers are in docs/conventions.md, section 10.
 
 In the repository's folder (PowerShell; a shared `CARGO_TARGET_DIR` is fine, cargo takes turns):
 
@@ -1053,4 +1102,8 @@ holds five flex rows of an app's own, a short label or button next to an ordinar
 with a remedy (`flex-wrap: wrap`, `flex-shrink: 0` on a label, `flex-shrink: 0` on a button),
 which must pass, and two without (none, and `min-width: 0` on the text side), which must squeeze
 the label; when they do not, the check is blind or the advice under "Long words" is stale, and the
-run fails. With `-NoFixture` it measures the page as it is (an app's own page).
+run fails. With `-NoFixture` it measures the page as it is (an app's own page). With
+`-OpenDetails` it opens every `details` element before it measures (what is in a closed one is not
+laid out, so a squeezed row in it would not be seen); the fixture has a row with `.row-actions` and
+a closed disclosure in `.row-below`, and the table shows `DetailsOpened`. The script ends Chrome
+with `taskkill.exe`, so it runs on Windows only.

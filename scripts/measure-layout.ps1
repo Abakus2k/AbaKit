@@ -31,9 +31,18 @@
   With -NoFixture the page is measured as it is (an app's own page, for example). With
   -ScreenshotDir one PNG per width is written: look at them, they show what a number cannot.
 
+  With -OpenDetails every details element of the page (a disclosure, the fixture's included) is
+  opened before it is measured: what sits inside a closed one is not laid out, so without the
+  switch a squeezed row or a too-wide picture in it is not seen. The fixture has a row with its
+  own buttons (.row-actions) and a closed disclosure under it (.row-below) for this.
+
 .EXAMPLE
   Start the example (cargo run --example hello), then, in the repository's folder:
   pwsh -File scripts/measure-layout.ps1 -Url http://127.0.0.1:8080/
+
+.EXAMPLE
+  An app's page as it is, with every disclosure open:
+  pwsh -File scripts/measure-layout.ps1 -Url http://127.0.0.1:8080/plan -NoFixture -OpenDetails
 #>
 [CmdletBinding()]
 param(
@@ -47,6 +56,8 @@ param(
     [int]$DebugPort = 0,
     # Measure the page as it is, without replacing its .page content by the fixture.
     [switch]$NoFixture,
+    # Open every details element (a disclosure) before measuring, so what is inside is measured.
+    [switch]$OpenDetails,
     # When set, one PNG per width is written there (look at them, they are the proof).
     [string]$ScreenshotDir = ''
 )
@@ -55,7 +66,7 @@ $ErrorActionPreference = 'Stop'
 
 # Runs in the page. `expected` is the emulated viewport width.
 $probe = @'
-(function (expected, useFixture) {
+(function (expected, useFixture, openDetails) {
   var LONG = 'abcdefghij'.repeat(6);
   var URL60 = 'https://example.invalid/projects/alpha/beta/gamma/delta/12345678';
   // Ordinary words, none longer than 16 characters, and wider than any row at any width.
@@ -91,7 +102,16 @@ $probe = @'
     '<span class="row-meta">3 Sätze</span></div>' +
     '<span class="row-value">Langsam runter, kurz halten und dann kraftvoll wieder hoch</span></li>' +
     '<li class="row"><div class="row-main"><span class="row-title">Plank</span></div>' +
-    '<span class="row-value">2:00</span></li></ul></div>' +
+    '<span class="row-value">2:00</span></li>' +
+    // A row with its own buttons and a closed disclosure under it (0.5.0): with -OpenDetails
+    // the disclosure is opened and what is in it is measured too.
+    '<li class="row"><div class="row-main"><span class="row-title">Ausdauerlauf ' + LONG + '</span>' +
+    '<span class="row-meta">Heute</span></div>' +
+    '<div class="row-actions"><a class="btn" href="#">Erledigt</a><a class="btn" href="#">Bearbeiten</a></div>' +
+    '<div class="row-below"><details class="disclosure"><summary>Umbenennen</summary>' +
+    '<div class="disclosure-body"><p>Name ' + URL60 + '</p><ul class="rows"><li class="row">' +
+    '<div class="row-main"><span class="row-title">Satz ' + LONG + '</span></div>' +
+    '<span class="row-value">12 x 40 kg</span></li></ul></div></details></div></li></ul></div>' +
     // Rows of an app's own: a short label or button next to an ordinary sentence. The theme's
     // `.main { overflow-wrap: anywhere }` lowers every flex item's minimum width to one letter,
     // so a row that does not wrap squeezes the short side apart unless it has a remedy. The
@@ -116,6 +136,13 @@ $probe = @'
       '.t-keep > :first-child { flex-shrink: 0; }' +
       '.t-minw > :last-child { min-width: 0; }');
     document.adoptedStyleSheets = document.adoptedStyleSheets.concat([rows]);
+  }
+  // What sits in a closed details element is not laid out: open them all, so it is measured.
+  var opened = 0;
+  if (openDetails) {
+    document.querySelectorAll('details').forEach(function (d) {
+      if (!d.open) { d.open = true; opened += 1; }
+    });
   }
   var main = document.querySelector('main');
   var root = document.documentElement;
@@ -176,7 +203,8 @@ $probe = @'
     tabsOutside: tabsOutside,
     wide: wide.slice(0, 6),
     broken: broken,
-    hazard: hazard
+    hazard: hazard,
+    opened: opened
   };
 })
 '@
@@ -277,7 +305,7 @@ try {
             Start-Sleep -Milliseconds 100
         }
         if (-not $ready) { throw "the page $Url did not finish loading" }
-        $m = Get-PageValue "($probe)($width, $(if ($NoFixture) { 'false' } else { 'true' }))"
+        $m = Get-PageValue "($probe)($width, $(if ($NoFixture) { 'false' } else { 'true' }), $(if ($OpenDetails) { 'true' } else { 'false' }))"
         if ($ScreenshotDir) {
             $shot = Send-Cdp 'Page.captureScreenshot' @{ format = 'png'; captureBeyondViewport = $true }
             [IO.File]::WriteAllBytes((Join-Path $ScreenshotDir "layout-$width.png"), [Convert]::FromBase64String($shot.data))
@@ -294,6 +322,7 @@ try {
             Broken      = (@($m.broken) -join ' ')
             WiderThanViewport = (@($m.wide) -join ' ')
             HazardRows  = if ($NoFixture) { '-' } elseif ($blind) { 'NOT squeezed (blind)' } else { 'squeezed, as expected' }
+            DetailsOpened = if ($OpenDetails) { $m.opened } else { '-' }
             Result      = if ($ok) { 'ok' } else { 'FAIL' }
         }
     }

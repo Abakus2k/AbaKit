@@ -6,7 +6,11 @@
 //! |---|---|
 //! | `/aba/...` | `aba_kit::theme::router()`: the stylesheet, the boot script, and what W5 adds (`/aba/theme`) |
 //! | `/maud...` | `maud_pages::router()` (W4): the maud twins' gallery |
+//! | `/look/refused` | a refusal built in `IntoResponse` with `Shell::page_current`: the person's look from the `theme::with_look` layer (0.5.0, fields) |
 //! | `/__harness/csp-violation` | a page that breaks the CSP on purpose: the harness's own check |
+//!
+//! Every answer passes `aba_kit::theme::with_look` (the kit's default look under the person's
+//! `aba_theme` cookie), as an app with maud pages has it.
 //! | `/favicon.ico` | 204 (no icon, and no 404 in the console) |
 //! | a file of `dist` | the file |
 //! | any other path without a dot | `dist/index.html` (the gallery's client routes) |
@@ -15,6 +19,9 @@
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
+use aba_kit::Lang;
+use aba_kit::theme::{Look, NavLink, Shell};
+use aba_kit::ui::{MessageKind, MessagePage};
 use axum::{
     Router,
     extract::{Request, State},
@@ -23,9 +30,34 @@ use axum::{
     response::{Html, IntoResponse, Response},
     routing::get,
 };
+use maud::{PreEscaped, Render};
 use tower_http::services::ServeFile;
 
 use crate::maud_pages;
+
+/// The shell of the refusal page.
+const LOOK_SHELL: Shell = Shell {
+    app: "AbaKit maud gallery",
+    nav: &[NavLink {
+        href: "/maud",
+        label: "Pages",
+    }],
+    head: PreEscaped(""),
+};
+
+/// A refusal as an app answers one from `IntoResponse`: no request at hand, and still in the
+/// person's look (`Shell::page_current` reads the look the `with_look` layer found).
+struct Refused;
+
+impl IntoResponse for Refused {
+    fn into_response(self) -> Response {
+        let message = MessagePage::new(Lang::English, MessageKind::NoAccess)
+            .home("/maud", "To the gallery")
+            .render();
+        let page = LOOK_SHELL.page_current(Lang::English, "No access", "/look/refused", message);
+        (StatusCode::FORBIDDEN, page).into_response()
+    }
+}
 
 /// A page with an inline style and an inline script: under the CSP both are refused, and the
 /// harness must see that (tests/smoke.rs).
@@ -44,8 +76,13 @@ pub fn router(dist: PathBuf) -> Router {
             get(|| async { Html(CSP_VIOLATION_PAGE) }),
         )
         .route("/favicon.ico", get(|| async { StatusCode::NO_CONTENT }))
+        .route("/look/refused", get(|| async { Refused }))
         .fallback(static_file)
         .with_state(dist)
+        .layer(middleware::from_fn_with_state(
+            Look::default(),
+            aba_kit::theme::with_look,
+        ))
         .layer(middleware::from_fn(aba_kit::http::reject_cross_site_writes))
         .layer(middleware::from_fn(aba_kit::http::security_headers))
 }

@@ -6,10 +6,73 @@
 //! span.progress-value[aria-hidden]`: the label is the accessible name; the value text beside the
 //! bar is for the eye, and the element says the same text as its `aria-valuetext`, so the unit
 //! and the app's words ("62 g", "2 of 5") reach a screen reader too.
+//!
+//! From 0.5.0, as on aba-ui's twins: `hide_label` (the label in `.sr-only`), `decorative`
+//! (`aria-hidden` on the row and no `aria-labelledby` on the bar, for a bar inside a link that
+//! says the numbers itself), `announce`
+//! (`aria-live="polite"` on the label), and on the progress bar a [`ProgressTone`] (`neutral`,
+//! `warn`) and `thin`, second classes of `progress.progress`.
 
 use maud::{Markup, Render, html};
 
 use super::util::{class_list, number, rendered, uid};
+
+/// The colour of a progress bar's fill (0.5.0), as aba-ui's `ProgressTone`. The text beside the
+/// bar says what the colour shows; the colour never says it alone.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ProgressTone {
+    /// The accent colour (the bar of 0.4).
+    #[default]
+    Primary,
+    /// A quiet grey: a measure beside the one that matters.
+    Neutral,
+    /// The warning colour: late, over, behind.
+    Warn,
+}
+
+impl ProgressTone {
+    /// The class that follows `progress` (none for the accent colour).
+    pub const fn class(self) -> Option<&'static str> {
+        match self {
+            ProgressTone::Primary => None,
+            ProgressTone::Neutral => Some("neutral"),
+            ProgressTone::Warn => Some("warn"),
+        }
+    }
+}
+
+/// How the row of a bar or a meter reads (0.5.0): its label hidden, the whole row hidden, the
+/// label a live region.
+#[derive(Debug, Clone, Copy, Default)]
+struct Reading {
+    hide_label: bool,
+    decorative: bool,
+    announce: bool,
+}
+
+impl Reading {
+    fn label_class(self) -> &'static str {
+        if self.hide_label {
+            "progress-label sr-only"
+        } else {
+            "progress-label"
+        }
+    }
+
+    fn row_hidden(self) -> Option<&'static str> {
+        self.decorative.then_some("true")
+    }
+
+    /// The bar's `aria-labelledby`: none on a decorative row, whose label would otherwise still
+    /// reach the name of a link around it (Chrome counts a hidden label that is referenced).
+    fn labelled_by(self, id: &str) -> Option<&str> {
+        (!self.decorative).then_some(id)
+    }
+
+    fn live(self) -> Option<&'static str> {
+        self.announce.then_some("polite")
+    }
+}
 
 /// A progress bar: `value` of `max`, or running without an end ([`ProgressBar::indeterminate`])
 /// while it is not known.
@@ -29,6 +92,9 @@ pub struct ProgressBar {
     text: Option<String>,
     id: Option<String>,
     class: Option<String>,
+    reading: Reading,
+    tone: ProgressTone,
+    thin: bool,
 }
 
 impl ProgressBar {
@@ -40,7 +106,61 @@ impl ProgressBar {
             text: None,
             id: None,
             class: None,
+            reading: Reading::default(),
+            tone: ProgressTone::Primary,
+            thin: false,
         }
+    }
+
+    /// The label is for a screen reader only (0.5.0): a bar in a table cell whose column header
+    /// names it. The bar keeps its name.
+    pub fn hide_label(mut self) -> ProgressBar {
+        self.reading.hide_label = true;
+        self
+    }
+
+    /// The whole row is hidden from a screen reader (0.5.0): for a bar inside a link (or
+    /// another name) whose text already says the numbers. The bar names no label then.
+    pub fn decorative(mut self) -> ProgressBar {
+        self.reading.decorative = true;
+        self
+    }
+
+    /// A change of the label is read out (0.5.0, `aria-live="polite"`); on a server-rendered
+    /// page that matters only where a script of the app changes the label.
+    pub fn announce(mut self) -> ProgressBar {
+        self.reading.announce = true;
+        self
+    }
+
+    /// The fill's colour (0.5.0).
+    ///
+    /// ```
+    /// use aba_kit::ui::{ProgressBar, ProgressTone};
+    /// use maud::Render;
+    ///
+    /// let late = ProgressBar::new("Time").value(100.0, 100.0).tone(ProgressTone::Warn).thin();
+    /// assert!(late.render().into_string().contains(r#"<progress class="progress warn thin""#));
+    /// ```
+    pub fn tone(mut self, tone: ProgressTone) -> ProgressBar {
+        self.tone = tone;
+        self
+    }
+
+    /// The quiet grey fill (`tone(ProgressTone::Neutral)`).
+    pub fn neutral(self) -> ProgressBar {
+        self.tone(ProgressTone::Neutral)
+    }
+
+    /// The warning colour (`tone(ProgressTone::Warn)`).
+    pub fn warn(self) -> ProgressBar {
+        self.tone(ProgressTone::Warn)
+    }
+
+    /// A thin line instead of the 10 px bar (0.5.0).
+    pub fn thin(mut self) -> ProgressBar {
+        self.thin = true;
+        self
     }
 
     /// `value` of `max` (`max` above zero; `value` is held between 0 and `max`).
@@ -91,10 +211,16 @@ impl Render for ProgressBar {
             Some((value, max)) => (Some(number(max)), Some(number(value))),
             None => (None, None),
         };
+        let reading = self.reading;
+        let bar = class_list(
+            "progress",
+            &[self.tone.class(), self.thin.then_some("thin")],
+        );
         html! {
-            div class=(class_list("progress-row", &[self.class.as_deref()])) {
-                span id=(id) class="progress-label" { (self.label) }
-                progress class="progress" max=[max] value=[value] aria-labelledby=(id)
+            div class=(class_list("progress-row", &[self.class.as_deref()]))
+                aria-hidden=[reading.row_hidden()] {
+                span id=(id) class=(reading.label_class()) aria-live=[reading.live()] { (self.label) }
+                progress class=(bar) max=[max] value=[value] aria-labelledby=[reading.labelled_by(&id)]
                     aria-valuetext=[self.value.and(self.text.as_deref())] {}
                 @if let (Some(text), Some(_)) = (&self.text, self.value) {
                     span class="progress-value" aria-hidden="true" { (text) }
@@ -127,6 +253,7 @@ pub struct Meter {
     text: Option<String>,
     id: Option<String>,
     class: Option<String>,
+    reading: Reading,
 }
 
 impl Meter {
@@ -143,7 +270,35 @@ impl Meter {
             text: None,
             id: None,
             class: None,
+            reading: Reading::default(),
         }
+    }
+
+    /// The label is for a screen reader only (0.5.0): a meter in a table cell whose column
+    /// header names it.
+    ///
+    /// ```
+    /// use aba_kit::ui::Meter;
+    /// use maud::Render;
+    ///
+    /// let cell = Meter::new("Protein", 62.0, 0.0, 120.0).hide_label().render().into_string();
+    /// assert!(cell.contains(r#"class="progress-label sr-only""#));
+    /// ```
+    pub fn hide_label(mut self) -> Meter {
+        self.reading.hide_label = true;
+        self
+    }
+
+    /// The whole row is hidden from a screen reader (0.5.0), as [`ProgressBar::decorative`].
+    pub fn decorative(mut self) -> Meter {
+        self.reading.decorative = true;
+        self
+    }
+
+    /// A change of the label is read out (0.5.0), as [`ProgressBar::announce`].
+    pub fn announce(mut self) -> Meter {
+        self.reading.announce = true;
+        self
     }
 
     /// Up to here is "low".
@@ -192,13 +347,15 @@ impl Render for Meter {
             min + 1.0
         };
         let held = |x: f64| number(x.clamp(min, max));
+        let reading = self.reading;
         html! {
-            div class=(class_list("progress-row", &[self.class.as_deref()])) {
-                span id=(id) class="progress-label" { (self.label) }
+            div class=(class_list("progress-row", &[self.class.as_deref()]))
+                aria-hidden=[reading.row_hidden()] {
+                span id=(id) class=(reading.label_class()) aria-live=[reading.live()] { (self.label) }
                 meter class="meter" min=(number(min)) max=(number(max))
                     low=[self.low.map(held)] high=[self.high.map(held)]
                     optimum=[self.optimum.map(held)] value=(held(self.value))
-                    aria-labelledby=(id) aria-valuetext=[self.text.as_deref()] {}
+                    aria-labelledby=[reading.labelled_by(&id)] aria-valuetext=[self.text.as_deref()] {}
                 @if let Some(text) = &self.text {
                     span class="progress-value" aria-hidden="true" { (text) }
                 }
@@ -270,6 +427,52 @@ mod tests {
                 .to_string()
         };
         assert_ne!(id(&a), id(&b));
+    }
+
+    #[test]
+    fn a_tone_and_thin_are_classes_of_the_bar_only() {
+        let html = ProgressBar::new("x")
+            .value(1.0, 2.0)
+            .neutral()
+            .thin()
+            .render()
+            .into_string();
+        assert!(
+            html.contains(r#"<progress class="progress neutral thin""#),
+            "{html}"
+        );
+        assert!(html.contains(r#"<div class="progress-row">"#), "{html}");
+        let warn = ProgressBar::new("x").warn().render().into_string();
+        assert!(
+            warn.contains(r#"<progress class="progress warn""#),
+            "{warn}"
+        );
+        let plain = ProgressBar::new("x").render().into_string();
+        assert!(plain.contains(r#"<progress class="progress""#), "{plain}");
+    }
+
+    #[test]
+    fn a_row_reads_as_asked() {
+        let hidden = ProgressBar::new("x").decorative().render().into_string();
+        assert!(
+            hidden.starts_with(r#"<div class="progress-row" aria-hidden="true">"#),
+            "{hidden}"
+        );
+        let live = Meter::new("x", 1.0, 0.0, 2.0)
+            .announce()
+            .render()
+            .into_string();
+        assert!(
+            live.contains(r#"class="progress-label" aria-live="polite""#),
+            "{live}"
+        );
+        let plain = Meter::new("x", 1.0, 0.0, 2.0).render().into_string();
+        assert!(
+            !plain.contains("aria-live")
+                && !plain.contains("aria-hidden=\"true\">")
+                && !plain.contains("sr-only"),
+            "{plain}"
+        );
     }
 
     #[test]

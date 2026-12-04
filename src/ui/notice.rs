@@ -1,6 +1,8 @@
 //! Owner: blocks (the 0.5.0 wave; docs/conventions.md, section 13). The notice (markup contract,
 //! section 2): an inline note with a kind, an icon, an optional title, the text and actions.
-//! Moved here from `feedback.rs` in 0.5.0, unchanged.
+//! Moved here from `feedback.rs` in 0.5.0. New in 0.5.0: [`Notice::flash`] (the sign of what
+//! just happened, which fades and folds away in its place, CSS only: AbaDay's done strip, issue
+//! 53) and the Info icon for [`NoticeKind::Info`] (it was the speech bubble).
 
 use aba_core::Icon;
 use maud::{Markup, Render, html};
@@ -31,11 +33,11 @@ impl NoticeKind {
         }
     }
 
-    /// Its icon: a speech bubble, a check, a warning sign (twice: a warning and an error differ
+    /// Its icon: an i in a circle (since 0.5.0), a check, a warning sign (twice: a warning and an error differ
     /// by colour and by their words).
     pub const fn icon(self) -> Icon {
         match self {
-            NoticeKind::Info => Icon::MessageCircle,
+            NoticeKind::Info => Icon::Info,
             NoticeKind::Ok => Icon::Check,
             NoticeKind::Warn | NoticeKind::Error => Icon::Warning,
         }
@@ -60,6 +62,7 @@ pub struct Notice {
     text: Markup,
     actions: Option<Markup>,
     announced: bool,
+    flash: bool,
     class: Option<String>,
 }
 
@@ -72,6 +75,7 @@ impl Notice {
             text: rendered(text),
             actions: None,
             announced: false,
+            flash: false,
             class: None,
         }
     }
@@ -93,6 +97,24 @@ impl Notice {
         self
     }
 
+    /// A flash (`.flash`): the sign of what just happened after a form post ("Saved."), in its
+    /// place. The page comes with it and nothing removes it, so the stylesheet does: after about
+    /// three seconds it fades and folds its height away, and what follows moves up into its
+    /// place. It waits while the pointer is over it or the focus in it; under reduced motion it
+    /// stays. It stays in the accessibility tree, read in page order. Give it no actions.
+    ///
+    /// ```
+    /// use aba_kit::ui::{Notice, NoticeKind};
+    /// use maud::Render;
+    ///
+    /// let html = Notice::new(NoticeKind::Ok, "Saved.").flash().render().into_string();
+    /// assert!(html.starts_with(r#"<div class="notice ok flash">"#));
+    /// ```
+    pub fn flash(mut self) -> Notice {
+        self.flash = true;
+        self
+    }
+
     /// Extra classes of the app, for layout only.
     pub fn class(mut self, class: impl Into<String>) -> Notice {
         self.class = Some(class.into());
@@ -106,7 +128,14 @@ impl Render for Notice {
             NoticeKind::Error => "alert",
             _ => "status",
         });
-        let class = class_list("notice", &[Some(self.kind.class()), self.class.as_deref()]);
+        let class = class_list(
+            "notice",
+            &[
+                Some(self.kind.class()),
+                self.flash.then_some("flash"),
+                self.class.as_deref(),
+            ],
+        );
         html! {
             div class=(class) role=[role] {
                 (icon(self.kind.icon()))
@@ -125,6 +154,22 @@ impl Render for Notice {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn info_draws_the_info_icon_and_a_flash_has_its_class() {
+        assert_eq!(NoticeKind::Info.icon(), Icon::Info);
+        let html = Notice::new(NoticeKind::Info, "x")
+            .flash()
+            .class("wide")
+            .render()
+            .into_string();
+        assert!(
+            html.starts_with(r#"<div class="notice info flash wide">"#),
+            "{html}"
+        );
+        let info = Icon::Info.paths()[0];
+        assert!(html.contains(info), "{html}");
+    }
 
     #[test]
     fn a_notice_is_static_unless_announced() {

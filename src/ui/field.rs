@@ -3,10 +3,19 @@
 //!
 //! The twins render what aba-ui's fields render: `div.field-group > label.field[for] + control +
 //! p.hint + p.field-error[role=alert]`. A required field shows a star and has `aria-required`
-//! (never the native `required`: the server checks the value and answers with the problem in
-//! `error`, so the browser shows no validation bubble of its own). `aria-describedby` names the
-//! lines that are there (the unit, the help, the error). Every control has a `name` for the form
-//! post and an `id` (made, or the app's).
+//! (not the native `required`: the server checks the value and answers with the problem in
+//! `error`, so the browser shows no validation bubble of its own). A form that posts and is
+//! answered with a redirect (`?error=<code>`), which cannot hand the typed values back, opts into
+//! the browser's own check with [`Field::native_required`]. `aria-describedby` names the lines
+//! that are there (the unit, the help, the error). Every control has a `name` for the form post
+//! and an `id` (made, or the app's).
+//!
+//! More, as on aba-ui's fields: [`Field::maxlength`], [`Field::autofocus`], a date's or time's
+//! [`Field::min`] and [`Field::max`], a phone keyboard ([`Field::inputmode`],
+//! [`Field::enterkeyhint`]), option groups ([`Field::group`]), a label only a screen reader reads
+//! ([`Field::hide_label`]), a label that holds markup ([`Field::label_markup`]), a control of the
+//! app's beside the label ([`Field::label_aside`]), and a native file input ([`Field::file`],
+//! maud only: `maud/field-file`).
 //!
 //! ```
 //! use aba_kit::ui::Field;
@@ -37,9 +46,15 @@ enum Control {
     Select {
         options: Vec<(String, String)>,
         empty: Option<String>,
+        /// `(name, options)`: an `<optgroup>` each, after `options`.
+        groups: Vec<(String, Vec<(String, String)>)>,
     },
     Checkbox,
     Switch,
+    File {
+        accept: Option<String>,
+        multiple: bool,
+    },
     Custom(Markup),
 }
 
@@ -58,6 +73,16 @@ pub struct Field {
     disabled: bool,
     placeholder: Option<String>,
     autocomplete: Option<String>,
+    native_required: bool,
+    autofocus: bool,
+    maxlength: Option<u32>,
+    min: Option<String>,
+    max: Option<String>,
+    inputmode: Option<String>,
+    enterkeyhint: Option<String>,
+    hide_label: bool,
+    label_markup: Option<Markup>,
+    label_aside: Option<Markup>,
 }
 
 impl Field {
@@ -75,6 +100,16 @@ impl Field {
             disabled: false,
             placeholder: None,
             autocomplete: None,
+            native_required: false,
+            autofocus: false,
+            maxlength: None,
+            min: None,
+            max: None,
+            inputmode: None,
+            enterkeyhint: None,
+            hide_label: false,
+            label_markup: None,
+            label_aside: None,
         }
     }
 
@@ -117,6 +152,31 @@ impl Field {
             Control::Select {
                 options,
                 empty: None,
+                groups: Vec::new(),
+            },
+            name,
+            label,
+        )
+    }
+
+    /// A file to upload: a native `input.input[type=file]` in the field frame (label, help and
+    /// error lines). [`Field::accept`] says which files the picker offers first; the form needs
+    /// `enctype="multipart/form-data"`.
+    ///
+    /// ```
+    /// use aba_kit::ui::Field;
+    /// use maud::Render;
+    ///
+    /// let field = Field::file("savefile", "Save file").accept(".json,application/json")
+    ///     .native_required().id("f").render().into_string();
+    /// assert!(field.contains(r#"type="file" accept=".json,application/json""#));
+    /// assert!(field.contains(" required"));
+    /// ```
+    pub fn file(name: impl Into<String>, label: impl Into<String>) -> Field {
+        Field::base(
+            Control::File {
+                accept: None,
+                multiple: false,
             },
             name,
             label,
@@ -228,6 +288,109 @@ impl Field {
         }
         self
     }
+
+    /// A select's group of options under `label` (`<optgroup>`), after the plain options and the
+    /// groups before it; [`Field::value`] may choose an option of any group.
+    pub fn group<V: Into<String>, T: Into<String>>(
+        mut self,
+        label: impl Into<String>,
+        options: impl IntoIterator<Item = (V, T)>,
+    ) -> Field {
+        if let Control::Select { groups, .. } = &mut self.control {
+            let options = options
+                .into_iter()
+                .map(|(v, t)| (v.into(), t.into()))
+                .collect();
+            groups.push((label.into(), options));
+        }
+        self
+    }
+
+    /// The browser's own check of a required value as well (the native `required`, and the star
+    /// and `aria-required` of [`Field::required`]): for a form that posts and is answered with a
+    /// redirect, which cannot hand the typed values back.
+    pub fn native_required(mut self) -> Field {
+        self.required = true;
+        self.native_required = true;
+        self
+    }
+
+    /// The focus on this control when the page loads (`autofocus`; one per page).
+    pub fn autofocus(mut self) -> Field {
+        self.autofocus = true;
+        self
+    }
+
+    /// At most `n` characters (a text field or a text area: `maxlength`). The server still checks.
+    pub fn maxlength(mut self, n: u32) -> Field {
+        self.maxlength = Some(n);
+        self
+    }
+
+    /// The earliest value of a date or time field (`min`: `YYYY-MM-DD`, `HH:MM`); the browser's
+    /// picker offers nothing before it. The server still checks.
+    pub fn min(mut self, value: impl Into<String>) -> Field {
+        self.min = Some(value.into());
+        self
+    }
+
+    /// The latest value of a date or time field (`max`).
+    pub fn max(mut self, value: impl Into<String>) -> Field {
+        self.max = Some(value.into());
+        self
+    }
+
+    /// The keyboard a phone shows for a text field (`inputmode`: `numeric`, `decimal`, `tel`,
+    /// `email`, `url`, `search`, `none`).
+    pub fn inputmode(mut self, mode: impl Into<String>) -> Field {
+        self.inputmode = Some(mode.into());
+        self
+    }
+
+    /// The label of a phone keyboard's Enter key in a text field (`enterkeyhint`: `done`, `go`,
+    /// `next`, `search`, `send`).
+    pub fn enterkeyhint(mut self, hint: impl Into<String>) -> Field {
+        self.enterkeyhint = Some(hint.into());
+        self
+    }
+
+    /// The label for a screen reader only (`label.field.sr-only`): a row of fields under a
+    /// heading that already names them. A checkbox or a switch keeps its label line.
+    pub fn hide_label(mut self) -> Field {
+        self.hide_label = true;
+        self
+    }
+
+    /// The label as markup in place of its text (a formula with a subscript); escape what is the
+    /// person's own.
+    pub fn label_markup(mut self, label: impl Render) -> Field {
+        self.label_markup = Some(label.render());
+        self
+    }
+
+    /// A small control of the app's beside the label, at the end of its row (a row editor's
+    /// remove button): the label and the aside go into `div.field-head`. Not for a checkbox or a
+    /// switch (their label is the whole line).
+    pub fn label_aside(mut self, aside: impl Render) -> Field {
+        self.label_aside = Some(aside.render());
+        self
+    }
+
+    /// The files a file field's picker offers first (`accept`: `image/*`, `.json`, a list).
+    pub fn accept(mut self, types: impl Into<String>) -> Field {
+        if let Control::File { accept, .. } = &mut self.control {
+            *accept = Some(types.into());
+        }
+        self
+    }
+
+    /// A file field that takes several files (`multiple`).
+    pub fn multiple(mut self) -> Field {
+        if let Control::File { multiple, .. } = &mut self.control {
+            *multiple = true;
+        }
+        self
+    }
 }
 
 /// The ids a control's `aria-describedby` names, in reading order: the unit, the help, the error.
@@ -263,6 +426,11 @@ impl Render for Field {
         let placeholder = self.placeholder.as_deref();
         let autocomplete = self.autocomplete.as_deref();
         let toggle_like = matches!(self.control, Control::Checkbox | Control::Switch);
+        let (native, focus) = (self.native_required, self.autofocus);
+        let label_text = match &self.label_markup {
+            Some(markup) => markup.clone(),
+            None => html! { (self.label) },
+        };
 
         let lines = html! {
             @if let Some(help) = &self.help { p id=(help_id(&id)) class="hint" { (help) } }
@@ -270,29 +438,39 @@ impl Render for Field {
                 p id=(error_id(&id)) class="field-error" role="alert" { (error) }
             }
         };
+        let label = html! {
+            label class=(if self.hide_label { "field sr-only" } else { "field" }) for=(id) {
+                (label_text)
+                @if self.required { span class="req" aria-hidden="true" { " *" } }
+            }
+        };
+        let head = match &self.label_aside {
+            Some(aside) => html! {
+                div class="field-head" { (label) div class="field-aside" { (aside) } }
+            },
+            None => label,
+        };
 
         html! {
             div class="field-group" {
-                @if !toggle_like {
-                    label class="field" for=(id) {
-                        (self.label)
-                        @if self.required { span class="req" aria-hidden="true" { " *" } }
-                    }
-                }
+                @if !toggle_like { (head) }
                 @match &self.control {
                     Control::Text { input_type } => {
                         input id=(id) name=(name) class="input" type=(input_type) value=[value]
                             placeholder=[placeholder] autocomplete=[autocomplete]
-                            aria-required=[required] aria-invalid=[invalid]
+                            maxlength=[self.maxlength] min=[self.min.as_deref()]
+                            max=[self.max.as_deref()] inputmode=[self.inputmode.as_deref()]
+                            enterkeyhint=[self.enterkeyhint.as_deref()] autofocus[focus]
+                            required[native] aria-required=[required] aria-invalid=[invalid]
                             aria-describedby=[described] disabled[self.disabled];
                     }
                     Control::Number { unit } => {
                         div class="input-unit" {
                             input id=(id) name=(name) class="input" type="text" inputmode="decimal"
                                 autocomplete=(autocomplete.unwrap_or("off")) value=[value]
-                                placeholder=[placeholder] aria-required=[required]
-                                aria-invalid=[invalid] aria-describedby=[described]
-                                disabled[self.disabled];
+                                placeholder=[placeholder] autofocus[focus] required[native]
+                                aria-required=[required] aria-invalid=[invalid]
+                                aria-describedby=[described] disabled[self.disabled];
                             @if let Some(unit) = unit {
                                 span id={ (id) "-unit" } class="unit" { (unit) }
                             }
@@ -302,18 +480,28 @@ impl Render for Field {
                         // The parser drops one newline right after the tag: write one, so a value
                         // that starts with a newline keeps it.
                         textarea id=(id) name=(name) class="input" rows=(rows)
-                            placeholder=[placeholder] aria-required=[required]
+                            placeholder=[placeholder] maxlength=[self.maxlength]
+                            autofocus[focus] required[native] aria-required=[required]
                             aria-invalid=[invalid] aria-describedby=[described]
                             disabled[self.disabled] { "\n" (value.unwrap_or("")) }
                     }
-                    Control::Select { options, empty } => {
-                        select id=(id) name=(name) class="input" aria-required=[required]
+                    Control::Select { options, empty, groups } => {
+                        select id=(id) name=(name) class="input" autofocus[focus]
+                            required[native] aria-required=[required]
                             aria-invalid=[invalid] aria-describedby=[described]
                             disabled[self.disabled] {
                             @if let Some(empty) = empty { option value="" { (empty) } }
                             @for (option_value, text) in options {
                                 option value=(option_value)
                                     selected[value == Some(option_value.as_str())] { (text) }
+                            }
+                            @for (group, options) in groups {
+                                optgroup label=(group) {
+                                    @for (option_value, text) in options {
+                                        option value=(option_value)
+                                            selected[value == Some(option_value.as_str())] { (text) }
+                                    }
+                                }
                             }
                         }
                     }
@@ -322,10 +510,18 @@ impl Render for Field {
                         label class=(if switch { "check-line toggle" } else { "check-line" }) {
                             input id=(id) name=(name) type="checkbox"
                                 role=[switch.then_some("switch")] checked[self.checked]
-                                aria-describedby=[described] disabled[self.disabled];
+                                autofocus[focus] required[native] aria-required=[required]
+                                aria-invalid=[invalid] aria-describedby=[described]
+                                disabled[self.disabled];
                             @if switch { span class="toggle-track" aria-hidden="true" {} }
-                            span { (self.label) }
+                            span { (label_text) }
                         }
+                    }
+                    Control::File { accept, multiple } => {
+                        input id=(id) name=(name) class="input" type="file" accept=[accept]
+                            multiple[*multiple] autofocus[focus] required[native]
+                            aria-required=[required] aria-invalid=[invalid]
+                            aria-describedby=[described] disabled[self.disabled];
                     }
                     Control::Custom(control) => { (control) }
                 }
@@ -494,6 +690,151 @@ mod tests {
         );
         assert!(
             html.contains(r#"<p id="d-help" class="hint">When.</p>"#),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn a_text_field_takes_limits_a_keyboard_and_the_focus() {
+        let html = Field::text("due", "Due")
+            .id("d")
+            .input_type("date")
+            .min("2026-03-01")
+            .max("2026-12-31")
+            .render()
+            .into_string();
+        assert!(
+            html.contains(r#"type="date" min="2026-03-01" max="2026-12-31">"#),
+            "{html}"
+        );
+        let html = Field::text("code", "Code")
+            .id("c")
+            .maxlength(6)
+            .inputmode("numeric")
+            .enterkeyhint("go")
+            .autofocus()
+            .render()
+            .into_string();
+        assert!(
+            html.contains(r#"maxlength="6" inputmode="numeric" enterkeyhint="go" autofocus>"#),
+            "{html}"
+        );
+        let area = Field::textarea("n", "Notes")
+            .maxlength(500)
+            .autofocus()
+            .render()
+            .into_string();
+        assert!(area.contains(r#"maxlength="500" autofocus"#), "{area}");
+    }
+
+    #[test]
+    fn only_native_required_lets_the_browser_check() {
+        for field in [
+            Field::text("t", "T"),
+            Field::number("n", "N"),
+            Field::textarea("a", "A"),
+            Field::select("s", "S", [("1", "One")]),
+            Field::checkbox("c", "C"),
+            Field::file("f", "F"),
+        ] {
+            let plain = field.clone().required().render().into_string();
+            assert!(
+                plain.contains(r#"aria-required="true""#) && !plain.contains(" required"),
+                "{plain}"
+            );
+            let native = field.native_required().render().into_string();
+            assert!(
+                native.contains(r#" required aria-required="true""#),
+                "{native}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_select_lists_its_groups_after_the_plain_options() {
+        let html = Field::select("voice", "Voice", [("auto", "Automatic")])
+            .group("Stock", [("alto", "Alto"), ("tenor", "Tenor")])
+            .group("Own", [("mine", "Mine")])
+            .value("tenor")
+            .render()
+            .into_string();
+        assert!(
+            html.contains(concat!(
+                r#"<option value="auto">Automatic</option><optgroup label="Stock">"#,
+                r#"<option value="alto">Alto</option><option value="tenor" selected>Tenor</option>"#,
+                r#"</optgroup><optgroup label="Own"><option value="mine">Mine</option></optgroup>"#
+            )),
+            "{html}"
+        );
+        // A group belongs to a select only.
+        let text = Field::text("t", "T").group("G", [("1", "One")]).render();
+        assert!(!text.into_string().contains("optgroup"));
+    }
+
+    #[test]
+    fn a_label_can_hide_hold_markup_and_have_an_aside() {
+        let hidden = Field::select("r", "Result", [("ok", "Worked")])
+            .id("r")
+            .hide_label()
+            .render()
+            .into_string();
+        assert!(
+            hidden.contains(r#"<label class="field sr-only" for="r">Result</label>"#),
+            "{hidden}"
+        );
+        let formula = Field::checkbox("k", "ignored")
+            .label_markup(html! { "H" sub { "2" } "O" })
+            .render()
+            .into_string();
+        assert!(
+            formula.contains("<span>H<sub>2</sub>O</span>") && !formula.contains("ignored"),
+            "{formula}"
+        );
+        let aside = Field::text("line", "Line 2")
+            .id("l")
+            .label_aside(html! { button class="btn" type="button" { "Remove" } })
+            .render()
+            .into_string();
+        assert!(
+            aside.contains(concat!(
+                r#"<div class="field-head"><label class="field" for="l">Line 2</label>"#,
+                r#"<div class="field-aside"><button class="btn" type="button">Remove</button></div></div>"#
+            )),
+            "{aside}"
+        );
+    }
+
+    #[test]
+    fn a_file_field_is_a_native_input_in_the_frame() {
+        let html = Field::file("photos", "Photos")
+            .id("p")
+            .accept("image/*")
+            .multiple()
+            .help("Up to ten.")
+            .render()
+            .into_string();
+        assert_eq!(
+            html,
+            concat!(
+                r#"<div class="field-group"><label class="field" for="p">Photos</label>"#,
+                r#"<input id="p" name="photos" class="input" type="file" accept="image/*" multiple aria-describedby="p-help">"#,
+                r#"<p id="p-help" class="hint">Up to ten.</p></div>"#
+            )
+        );
+    }
+
+    #[test]
+    fn a_required_checkbox_says_so_like_its_twin() {
+        let html = Field::checkbox("agree", "Agree")
+            .id("a")
+            .required()
+            .error("Tick the box.")
+            .render()
+            .into_string();
+        assert!(
+            html.contains(
+                r#"aria-required="true" aria-invalid="true" aria-describedby="a-error">"#
+            ),
             "{html}"
         );
     }

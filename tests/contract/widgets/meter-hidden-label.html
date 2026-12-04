@@ -1,0 +1,9 @@
+<!-- widgets/meter-hidden-label: Meter whose label is for a screen reader only (hide_label, 0.5.0): a
+     meter in a table cell whose column header names it; the meter keeps its name. Twin (maud
+     Meter::hide_label). -->
+<div class="progress-row">
+  <span id="{{m}}" class="progress-label sr-only">Protein</span>
+  <meter class="meter" min="0" max="120" value="62" aria-labelledby="{{m}}"
+    aria-valuetext="62 g"></meter>
+  <span class="progress-value" aria-hidden="true">62 g</span>
+</div>

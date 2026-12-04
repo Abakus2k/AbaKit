@@ -5,6 +5,11 @@
 //! span.radio-card-title + span.radio-card-hint?`. The native radio inputs give the keyboard
 //! (arrow keys move the choice, Tab leaves the group) and the screen reader its "1 of 3"; each
 //! choice is a card the whole of which is the tap target.
+//!
+//! The row form (`row`, 0.5.0; `fieldset.radio-group.inline`) puts up to six short choices side by
+//! side with equal widths, a scale of 1 to 5 with "low" and "high" as hints: the row never wraps
+//! (six fit at 320 px), each choice is at least 44 px high, its hint sits under its title and the
+//! legend shows. The radio circle is not drawn there; the chosen card is filled and ringed.
 
 use leptos::prelude::*;
 
@@ -37,8 +42,25 @@ impl<T> RadioOption<T> {
     }
 }
 
+/// The fieldset's own classes: the stacked cards, or the row form.
+fn group_class(row: bool) -> &'static str {
+    if row {
+        "radio-group inline"
+    } else {
+        "radio-group"
+    }
+}
+
 /// A few large choices, one tap each: a plan, a mode, a size. For a short word each, use
-/// `Segmented` or `RadioChips`; this is for choices that need a line of explanation.
+/// `Segmented` or `RadioChips`, or `row` for a labelled scale; the stacked cards are for choices
+/// that need a line of explanation.
+///
+/// ```ignore
+/// <RadioGroup label="Mood" bind=mood row=true options=vec![
+///     RadioOption::new(1, "1").hint("low"), RadioOption::new(2, "2"), RadioOption::new(3, "3"),
+///     RadioOption::new(4, "4"), RadioOption::new(5, "5").hint("high"),
+/// ] />
+/// ```
 ///
 /// ```ignore
 /// <RadioGroup label="Plan" bind=plan name="plan" options=vec![
@@ -59,6 +81,10 @@ pub fn RadioGroup<T>(
     /// The legend is for screen readers only (the choices explain themselves).
     #[prop(optional)]
     hide_label: bool,
+    /// The row form (0.5.0): up to six short choices side by side, equal widths, no wrap (a
+    /// scale of 1 to 5 with its ends as hints).
+    #[prop(optional)]
+    row: bool,
     #[prop(optional, into)] disabled: Signal<bool>,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView
@@ -72,7 +98,7 @@ where
         view! { <legend>{move || label.get()}</legend> }.into_any()
     };
     view! {
-        <fieldset class=class_attr("radio-group", class) disabled=move || disabled.get()>
+        <fieldset class=class_attr(group_class(row), class) disabled=move || disabled.get()>
             {legend}
             <For
                 each=move || options.get()
@@ -120,5 +146,11 @@ mod tests {
         assert_eq!(option.title, "Light");
         assert_eq!(option.hint.as_deref(), Some("Three days a week"));
         assert_eq!(RadioOption::new(2, "Full").hint, None);
+    }
+
+    #[test]
+    fn the_row_form_is_a_second_class() {
+        assert_eq!(group_class(false), "radio-group");
+        assert_eq!(group_class(true), "radio-group inline");
     }
 }

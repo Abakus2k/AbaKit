@@ -1,5 +1,6 @@
 //! Owner: choice (the 0.5.0 wave; docs/conventions.md, section 13). The badge (markup contract,
-//! section 2): a short word in a pill. Moved here from `blocks.rs` in 0.5.0, unchanged.
+//! section 2): a short word in a pill. Moved here from `blocks.rs` in 0.5.0; [`badge`] is
+//! unchanged, and the builder [`Badge`] (0.5.0) adds a tooltip (`title`) and a layout class.
 
 use aba_core::Icon;
 use maud::{Markup, Render, html};
@@ -44,10 +45,81 @@ impl BadgeKind {
 /// assert!(done.starts_with(r#"<span class="badge ok"><svg"#) && done.ends_with("Done</span>"));
 /// ```
 pub fn badge(kind: BadgeKind, icon_before: Option<Icon>, text: impl Render) -> Markup {
-    html! {
-        span class=(class_list("badge", &[kind.class()])) {
-            @if let Some(which) = icon_before { (icon(which)) " " }
-            (text)
+    Badge::new(text).kind(kind).icon_opt(icon_before).render()
+}
+
+/// A badge with more than [`badge`] takes (0.5.0): a tooltip ([`Badge::title`]: what the word
+/// or number means) and the app's layout class, beside the kind and the icon. The same markup as
+/// [`badge`] and aba-ui's `Badge`.
+///
+/// ```
+/// use aba_kit::ui::{Badge, BadgeKind};
+/// use maud::Render;
+///
+/// let score = Badge::new("72").kind(BadgeKind::Info).title("Health score from 0 to 100");
+/// assert_eq!(
+///     score.render().into_string(),
+///     r#"<span class="badge info" title="Health score from 0 to 100">72</span>"#
+/// );
+/// ```
+#[derive(Debug, Clone)]
+pub struct Badge {
+    text: Markup,
+    kind: BadgeKind,
+    icon: Option<Icon>,
+    title: Option<String>,
+    class: Option<String>,
+}
+
+impl Badge {
+    /// A neutral badge saying `text`.
+    pub fn new(text: impl Render) -> Badge {
+        Badge {
+            text: text.render(),
+            kind: BadgeKind::Neutral,
+            icon: None,
+            title: None,
+            class: None,
+        }
+    }
+
+    pub fn kind(mut self, kind: BadgeKind) -> Badge {
+        self.kind = kind;
+        self
+    }
+
+    /// An icon before the text.
+    pub fn icon(self, icon: Icon) -> Badge {
+        self.icon_opt(Some(icon))
+    }
+
+    fn icon_opt(mut self, icon: Option<Icon>) -> Badge {
+        self.icon = icon;
+        self
+    }
+
+    /// A tooltip (`title`): what the word or number means. Only a pointer shows it; what a
+    /// person must know belongs in the text.
+    pub fn title(mut self, title: impl Into<String>) -> Badge {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// Extra classes of the app, for layout only (a margin), never to restyle.
+    pub fn class(mut self, class: impl Into<String>) -> Badge {
+        self.class = Some(class.into());
+        self
+    }
+}
+
+impl Render for Badge {
+    fn render(&self) -> Markup {
+        html! {
+            span class=(class_list("badge", &[self.kind.class(), self.class.as_deref()]))
+                title=[self.title.as_deref()] {
+                @if let Some(which) = self.icon { (icon(which)) " " }
+                (self.text)
+            }
         }
     }
 }
@@ -66,5 +138,32 @@ mod tests {
         ] {
             assert!(badge(kind, None, "x").into_string().contains(class));
         }
+    }
+
+    #[test]
+    fn the_builder_draws_what_the_function_draws_and_a_title() {
+        for (kind, icon_before) in [
+            (BadgeKind::Neutral, None),
+            (BadgeKind::Ok, Some(Icon::Check)),
+            (BadgeKind::Danger, Some(Icon::Warning)),
+        ] {
+            let mut built = Badge::new("Done").kind(kind);
+            if let Some(which) = icon_before {
+                built = built.icon(which);
+            }
+            assert_eq!(
+                built.render().into_string(),
+                badge(kind, icon_before, "Done").into_string()
+            );
+        }
+        let titled = Badge::new("72")
+            .title("Score from 0 to 100")
+            .class("wide")
+            .render()
+            .into_string();
+        assert_eq!(
+            titled,
+            r#"<span class="badge wide" title="Score from 0 to 100">72</span>"#
+        );
     }
 }

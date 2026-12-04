@@ -5,6 +5,13 @@
 //! (`data-*` attributes and a log list), which the browser tests read.
 //!
 //! The demo's own words are a text table of its own (`demo`), as an app has one.
+//!
+//! 0.5.0 (the flows worker): the app frame in full screen and with toasts made before it (two
+//! bare pages), and new states on the pages of the message page (a second way out, a start page
+//! without one), the load view (its own retry text and actions, an error described without
+//! `Failure`), the offline note (retry on visible, a retry timer), the settings (a hidden
+//! section, the import's options, a download that tells a refusal), the editor (its own Save and
+//! Cancel) and the image picker (the camera button, busy, no preview of its own).
 
 use std::time::Duration;
 
@@ -53,6 +60,30 @@ mod demo {
             gone_text: "It was closed by its owner.", "Ihr Besitzer hat sie geschlossen.";
             all_lists: "All lists", "Alle Listen";
             disk_full: "the disk is full", "der Speicher ist voll";
+            back_to_today: "Back to today", "Zurück zu heute";
+            off_title: "Personal data is off", "Persönliche Daten sind aus";
+            off_text: "This server keeps no personal data.", "Dieser Server speichert keine persönlichen Daten.";
+            off_more: "The app on the phone keeps every entry.", "Die App auf dem Handy behält jeden Eintrag.";
+            reload_page: "Reload the page", "Seite neu laden";
+            server_unreachable: "Server unreachable", "Server nicht erreichbar";
+            hide_section: "Hide the section", "Abschnitt verbergen";
+            sync: "Sync", "Abgleich";
+            sync_text: "Every device keeps its own copy.", "Jedes Gerät behält seine eigene Kopie.";
+            sync_now: "Sync now", "Jetzt abgleichen";
+            synced: "Synced.", "Abgeglichen.";
+            import_as: "Import as", "Importieren als";
+            merge: "Add to what is here", "Zum Vorhandenen hinzufügen";
+            replace: "Replace everything", "Alles ersetzen";
+            download: "Download", "Herunterladen";
+            refused: "The browser refused the download.", "Der Browser hat den Download abgelehnt.";
+            cancel: "Cancel", "Abbrechen";
+            save: "Save", "Speichern";
+            busy: "Busy", "Beschäftigt";
+            full_screen: "Full screen", "Vollbild";
+            chat: "Chat", "Chat";
+            message_n: "Message {n}", "Nachricht {n}";
+            write: "Write a message", "Nachricht schreiben";
+            send: "Send", "Senden";
         }
     }
 }
@@ -102,6 +133,20 @@ pub fn pages() -> Vec<PageDef> {
             about: "The page names the document itself; the frame leaves its title alone.",
             frame: Frame::Bare,
             view: app_frame_own_title,
+        },
+        PageDef {
+            slug: "app-frame-full-screen",
+            title: "App frame in full screen",
+            about: "A view with its own composer: no tab bar on a phone, no document scroll.",
+            frame: Frame::Bare,
+            view: app_frame_full_screen,
+        },
+        PageDef {
+            slug: "app-frame-toasts",
+            title: "App frame with toasts made before it",
+            about: "A service set up before the frame shows its toasts in the frame's area.",
+            frame: Frame::Bare,
+            view: app_frame_toasts,
         },
         PageDef {
             slug: "settings",
@@ -282,6 +327,139 @@ fn app_frame_own_title() -> AnyView {
     .into_any()
 }
 
+/// The app frame in full-screen mode: a chat with its own composer at the end. The switch turns
+/// the mode off and on (the class on the shell follows).
+fn app_frame_full_screen() -> AnyView {
+    let location = use_location();
+    let full = RwSignal::new(true);
+    let nav = vec![
+        NavLink::new("/flows/app-frame-full-screen", say(|d| d.chat)),
+        NavLink::new("/flows/app-frame", say(|d| d.start)),
+    ];
+    let messages = (1..=40_usize)
+        .map(|n| view! { <li>{say_n(|d| d.message_n, Signal::stored(n))}</li> })
+        .collect_view();
+    view! {
+        <AppFrame
+            app=say(|d| d.app)
+            nav=nav
+            path=Signal::derive(move || location.pathname.get())
+            lang=use_lang()
+            title=say(|d| d.chat)
+            palette=Palette::Ocean
+            full_screen=full
+        >
+            <Page>
+                <h1>{say(|d| d.chat)}</h1>
+                <div class="btn-row">
+                    <button
+                        class="btn"
+                        type="button"
+                        data-action="full-screen"
+                        aria-pressed=move || full.get().to_string()
+                        on:click=move |_| full.update(|f| *f = !*f)
+                    >
+                        {say(|d| d.full_screen)}
+                    </button>
+                </div>
+                <ul data-messages="40">{messages}</ul>
+                <form on:submit=|ev| ev.prevent_default()>
+                    <div class="field-group">
+                        <label class="field" for="composer">
+                            {say(|d| d.write)}
+                        </label>
+                        <input id="composer" class="input" type="text" />
+                    </div>
+                    <div class="btn-row">
+                        <button class="btn primary" type="submit">
+                            {say(|d| d.send)}
+                        </button>
+                    </div>
+                </form>
+            </Page>
+        </AppFrame>
+    }
+    .into_any()
+}
+
+/// A service of the demo app that is set up before the frame and shows toasts.
+#[derive(Clone, Copy)]
+struct SyncService {
+    toasts: Toasts,
+    runs: RwSignal<u32>,
+}
+
+impl SyncService {
+    fn sync(self, done: String) {
+        self.runs.update(|n| *n += 1);
+        self.toasts.info(done);
+    }
+}
+
+/// The page inside the frame of `app_frame_toasts`: it reaches the service, not the toasts.
+#[component]
+fn ToastsContent() -> impl IntoView {
+    let service = expect_context::<SyncService>();
+    let synced = say(|d| d.synced);
+    view! {
+        <Page>
+            <h1>{say(|d| d.sync)}</h1>
+            <div class="btn-row">
+                <button
+                    class="btn"
+                    type="button"
+                    data-action="sync"
+                    data-runs=move || service.runs.get().to_string()
+                    on:click=move |_| service.sync(synced.get_untracked())
+                >
+                    {say(|d| d.sync_now)}
+                </button>
+            </div>
+        </Page>
+    }
+}
+
+/// The app's toasts made before the frame: a service set up next to them uses them, and the
+/// frame shows them in its area.
+fn app_frame_toasts() -> AnyView {
+    provide_context(Toasts::new());
+    provide_context(SyncService {
+        toasts: use_toasts(),
+        runs: RwSignal::new(0),
+    });
+    let location = use_location();
+    let nav = vec![NavLink::new("/flows/app-frame-toasts", say(|d| d.sync))];
+    view! {
+        <AppFrame
+            app=say(|d| d.app)
+            nav=nav
+            path=Signal::derive(move || location.pathname.get())
+            lang=use_lang()
+            title=say(|d| d.sync)
+            palette=Palette::Ocean
+        >
+            <ToastsContent />
+        </AppFrame>
+    }
+    .into_any()
+}
+
+/// How the demo's import goes in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ImportMode {
+    Merge,
+    Replace,
+}
+
+impl ImportMode {
+    fn code(self) -> &'static str {
+        match self {
+            ImportMode::Merge => "merge",
+            ImportMode::Replace => "replace",
+        }
+    }
+}
+
 fn settings() -> AnyView {
     let lang = RwSignal::new(use_lang().get_untracked());
     let log = RwSignal::new(Vec::<String>::new());
@@ -327,6 +505,20 @@ fn settings() -> AnyView {
     });
     let entries_text = say_n(|d| d.entries, entries.into());
     let failing_text = say_n(|d| d.entries, failing_entries.into());
+    // 0.5.0: a section the app hides, the import's options, a download that tells a refusal.
+    let section_hidden = RwSignal::new(false);
+    let mode = RwSignal::new(ImportMode::Merge);
+    let imports = RwSignal::new(Vec::<String>::new());
+    let import_with_mode = Callback::new(move |file: ImportedFile| {
+        let line = format!("{} {}", mode.get_untracked().code(), file.name);
+        imports.update(|l| l.push(line));
+    });
+    let mode_options = vec![
+        (ImportMode::Merge, say(|d| d.merge)),
+        (ImportMode::Replace, say(|d| d.replace)),
+    ];
+    let downloaded = RwSignal::new(String::new());
+    let refused = say(|d| d.refused);
     view! {
         {state("theme", view! { <ThemeSection /> })}
         {state(
@@ -412,6 +604,61 @@ fn settings() -> AnyView {
                         slow_log.get().into_iter().map(|l| view! { <li>{l}</li> }).collect_view()
                     }}
                 </ol>
+            },
+        )}
+        {state(
+            "section-hidden",
+            view! {
+                <div class="btn-row">
+                    <button
+                        class="btn"
+                        type="button"
+                        data-action="hide-section"
+                        aria-pressed=move || section_hidden.get().to_string()
+                        on:click=move |_| section_hidden.update(|h| *h = !*h)
+                    >
+                        {say(|d| d.hide_section)}
+                    </button>
+                </div>
+                <SettingsSection title=say(|d| d.sync) class="gallery-section" hidden=section_hidden>
+                    <p>{say(|d| d.sync_text)}</p>
+                </SettingsSection>
+            },
+        )}
+        {state(
+            "data-options",
+            view! {
+                <DataSection on_export=Callback::new(|()| ()) on_import=import_with_mode>
+                    <Segmented label=say(|d| d.import_as) options=mode_options value=mode />
+                </DataSection>
+                <ul data-log="import">
+                    {move || imports.get().into_iter().map(|l| view! { <li>{l}</li> }).collect_view()}
+                </ul>
+            },
+        )}
+        {state(
+            "download",
+            view! {
+                <div class="btn-row">
+                    <button
+                        class="btn"
+                        type="button"
+                        data-action="download"
+                        on:click=move |_| {
+                            let offered = try_download_text(
+                                "gallery-note.txt",
+                                "text/plain",
+                                "A note.",
+                            );
+                            downloaded.set(if offered { "offered" } else { "refused" }.to_string());
+                        }
+                    >
+                        {say(|d| d.download)}
+                    </button>
+                </div>
+                <p data-download=move || downloaded.get()>
+                    {move || (downloaded.get() == "refused").then(|| refused.get())}
+                </p>
             },
         )}
     }
@@ -534,7 +781,52 @@ fn editor() -> AnyView {
     let sheet_draft = RwSignal::new(sheet_saved.get_untracked());
     let sheet_dirty = Signal::derive(move || sheet_draft.get() != sheet_saved.get());
     let note = say(|d| d.note);
+    // A form with its own Save and Cancel: the bar shows only once a way out was held back.
+    let own_saved = RwSignal::new("Own buttons".to_string());
+    let own_draft = RwSignal::new(own_saved.get_untracked());
+    let own_dirty = Signal::derive(move || own_draft.get() != own_saved.get());
+    let own_log = RwSignal::new(Vec::<String>::new());
     view! {
+        {state(
+            "own-save",
+            view! {
+                <EditorFrame
+                    dirty=own_dirty
+                    bar_when=BarWhen::Asking
+                    on_save=Callback::new(move |()| {
+                        own_saved.set(own_draft.get_untracked());
+                        own_log.update(|l| l.push("saved".into()));
+                    })
+                    on_discard=Callback::new(move |()| {
+                        own_draft.set(own_saved.get_untracked());
+                        own_log.update(|l| l.push("discarded".into()));
+                    })
+                >
+                    <NoteField draft=own_draft label=note />
+                    <div class="btn-row">
+                        <button
+                            class="btn"
+                            type="button"
+                            data-action="own-cancel"
+                            on:click=move |_| own_draft.set(own_saved.get_untracked())
+                        >
+                            {say(|d| d.cancel)}
+                        </button>
+                        <button class="btn primary" type="submit" data-action="own-save">
+                            {say(|d| d.save)}
+                        </button>
+                    </div>
+                </EditorFrame>
+                <p data-own-saved=move || own_saved.get()>
+                    <a href="/flows/debounce" data-leave="own">
+                        "Debounce"
+                    </a>
+                </p>
+                <ul data-log="own">
+                    {move || own_log.get().into_iter().map(|l| view! { <li>{l}</li> }).collect_view()}
+                </ul>
+            },
+        )}
         {state(
             "editor",
             view! {
@@ -609,9 +901,34 @@ impl Failure for DemoError {
     }
 }
 
+/// An error of "another crate" of the demo: no `Failure` impl, only a status.
+#[derive(Clone)]
+struct ForeignError {
+    status: u16,
+}
+
 fn load_view() -> AnyView {
     let failed_text = say(|d| d.list_failed);
     let ready_text = say(|d| d.three_entries);
+    let all_lists = say(|d| d.all_lists);
+    let to_lists = move || {
+        view! {
+            <a class="btn ghost" href="/flows/message-page">
+                <span>{all_lists}</span>
+            </a>
+        }
+    };
+    let foreign = Signal::stored(Load::<String, ForeignError>::Failed(ForeignError {
+        status: 503,
+    }));
+    let foreign_gone = Signal::stored(Load::<String, ForeignError>::Failed(ForeignError {
+        status: 404,
+    }));
+    let describe = move |e: &ForeignError| {
+        Described::new(failed_text.get())
+            .with_details([format!("HTTP {}", e.status)])
+            .with_not_found(e.status == 404)
+    };
     let failed = Signal::derive(move || Load::<String, String>::Failed(failed_text.get()));
     let gone = Signal::stored(Load::<String, DemoError>::Failed(DemoError {
         status: 404,
@@ -694,12 +1011,74 @@ fn load_view() -> AnyView {
                 </div>
             },
         )}
+        {state(
+            "failed-actions",
+            view! {
+                <LoadView
+                    load=failed
+                    on_retry=Callback::new(|()| ())
+                    retry_label=say(|d| d.reload_page)
+                    actions=to_lists
+                    let:t
+                >
+                    <p>{t}</p>
+                </LoadView>
+            },
+        )}
+        {state(
+            "not-found-actions",
+            view! {
+                <LoadView load=gone actions=to_lists let:t>
+                    <p>{t}</p>
+                </LoadView>
+            },
+        )}
+        {state(
+            "described",
+            view! {
+                <LoadView load=described(foreign, describe) on_retry=Callback::new(|()| ()) let:t>
+                    <p>{t}</p>
+                </LoadView>
+            },
+        )}
+        {state(
+            "described-not-found",
+            view! {
+                <LoadView load=described(foreign_gone, describe) let:t>
+                    <p>{t}</p>
+                </LoadView>
+            },
+        )}
     }
     .into_any()
 }
 
 fn message_page() -> AnyView {
+    let more = say(|d| d.off_more);
     view! {
+        {state(
+            "secondary",
+            view! {
+                <MessagePage
+                    kind=MessageKind::NoAccess
+                    secondary_href="/flows"
+                    secondary_label=say(|d| d.back_to_today)
+                />
+            },
+        )}
+        {state(
+            "no-home-extra",
+            view! {
+                <MessagePage
+                    kind=MessageKind::NotFound
+                    icon=Icon::Info
+                    title=say(|d| d.off_title)
+                    text=say(|d| d.off_text)
+                    no_home=true
+                    extra=move || view! { <p class="hint">{more}</p> }
+                />
+            },
+        )}
         {state("not-found", view! { <MessagePage kind=MessageKind::NotFound /> })}
         {state("fault", view! { <MessagePage kind=MessageKind::Fault /> })}
         {state("no-access", view! { <MessagePage kind=MessageKind::NoAccess /> })}
@@ -720,7 +1099,44 @@ fn message_page() -> AnyView {
 
 fn offline_note() -> AnyView {
     let retries = RwSignal::new(0_u32);
+    let visible_retries = RwSignal::new(0_u32);
+    let timer_retries = RwSignal::new(0_u32);
+    let unreachable = RwSignal::new(false);
     view! {
+        {state(
+            "retry-on-visible",
+            view! {
+                <div data-retries=move || visible_retries.get().to_string()>
+                    <OfflineNote
+                        on_retry=Callback::new(move |()| visible_retries.update(|n| *n += 1))
+                        retry_on_visible=true
+                    />
+                </div>
+            },
+        )}
+        {state(
+            "retry-timer",
+            view! {
+                <div class="btn-row">
+                    <button
+                        class="btn"
+                        type="button"
+                        data-action="unreachable"
+                        aria-pressed=move || unreachable.get().to_string()
+                        on:click=move |_| unreachable.update(|u| *u = !*u)
+                    >
+                        {say(|d| d.server_unreachable)}
+                    </button>
+                </div>
+                <div data-retries=move || timer_retries.get().to_string()>
+                    <OfflineNote
+                        on_retry=Callback::new(move |()| timer_retries.update(|n| *n += 1))
+                        offline=unreachable
+                        retry_every_ms=300
+                    />
+                </div>
+            },
+        )}
         {state(
             "offline",
             view! { <OfflineNote on_retry=Callback::new(|()| ()) offline=true /> },
@@ -833,6 +1249,12 @@ fn image_picker() -> AnyView {
     let live = RwSignal::new(None::<String>);
     let file_name = RwSignal::new(String::new());
     let small = RwSignal::new(None::<String>);
+    let captured = RwSignal::new(None::<String>);
+    let busy = RwSignal::new(true);
+    let uploaded = RwSignal::new(None::<String>);
+    let uploaded_name = RwSignal::new(String::new());
+    let uploads = RwSignal::new(0_u32);
+    let uploading = RwSignal::new(false);
     view! {
         {state("empty", view! { <ImagePicker bind=RwSignal::new(None::<String>) /> })}
         {state("chosen", view! { <ImagePicker bind=RwSignal::new(Some(DOT.to_string())) /> })}
@@ -851,6 +1273,59 @@ fn image_picker() -> AnyView {
             },
         )}
         {state("small-limit", view! { <ImagePicker bind=small max_bytes=64 /> })}
+        {state(
+            "capture",
+            view! {
+                <div data-picked=move || {
+                    captured.get().map(|u| u.len().to_string()).unwrap_or_default()
+                }>
+                    <ImagePicker bind=captured capture=CameraSide::Environment />
+                </div>
+            },
+        )}
+        {state(
+            "busy",
+            view! {
+                <div class="btn-row">
+                    <button
+                        class="btn"
+                        type="button"
+                        data-action="busy"
+                        aria-pressed=move || busy.get().to_string()
+                        on:click=move |_| busy.update(|b| *b = !*b)
+                    >
+                        {say(|d| d.busy)}
+                    </button>
+                </div>
+                <ImagePicker bind=RwSignal::new(Some(DOT.to_string())) busy />
+            },
+        )}
+        {state(
+            "no-preview",
+            view! {
+                <div data-file=move || uploaded_name.get() data-uploads=move || uploads.get().to_string()>
+                    <ImagePicker
+                        bind=uploaded
+                        preview=false
+                        busy=uploading
+                        capture=CameraSide::User
+                        on_file=Callback::new(move |f: web_sys::File| {
+                            uploaded_name.set(f.name());
+                            uploads.update(|n| *n += 1);
+                            uploading.set(true);
+                            // The "server" answers with its copy after a moment.
+                            set_timeout(
+                                move || {
+                                    uploaded.try_set(Some(DOT.to_string()));
+                                    uploading.try_set(false);
+                                },
+                                Duration::from_millis(600),
+                            );
+                        })
+                    />
+                </div>
+            },
+        )}
     }
     .into_any()
 }

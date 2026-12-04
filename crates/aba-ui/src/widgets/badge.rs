@@ -2,7 +2,8 @@
 //!
 //! Markup: docs/markup-contract.md, section 2 (Badge): `span.badge` plus a kind class (`ok`,
 //! `warn`, `danger`, `info`), an optional icon before the text; several in `div.badges`. The kind
-//! is never told by colour alone: the word says it, and an icon can too.
+//! is never told by colour alone: the word says it, and an icon can too. A `title` (0.5.0) is the
+//! badge's tooltip.
 
 use leptos::prelude::*;
 
@@ -43,19 +44,24 @@ impl BadgeKind {
 /// ```ignore
 /// <Badge>"New"</Badge>
 /// <Badge kind=BadgeKind::Ok icon=Icon::Check>"Done"</Badge>
+/// <Badge title="Health score from 0 to 100">"72"</Badge>
 /// ```
 #[component]
 pub fn Badge(
     #[prop(optional)] kind: BadgeKind,
     #[prop(optional)] icon: Option<Icon>,
     children: Children,
+    /// A tooltip (`title`, 0.5.0): what the word or number means ("Health score from 0 to
+    /// 100"). Only a pointer shows it; what a person must know belongs in the text.
+    #[prop(optional, into)]
+    title: MaybeProp<String>,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     let own = match kind.class() {
         "" => "badge".to_string(),
         kind => format!("badge {kind}"),
     };
-    view! { <span class=class_attr(own, class)>{icon.map(draw)} {children()}</span> }
+    view! { <span class=class_attr(own, class) title=move || title.get()>{icon.map(draw)} {children()}</span> }
 }
 
 /// Several badges in a row that wraps.

@@ -1,0 +1,7 @@
+<!-- maud/field-file: Field::file: a native file input in the field frame (label for, accept, the browser's own required check, a help line), for a form that posts multipart/form-data. -->
+<div class="field-group">
+  <label class="field" for="{{f}}">Save file<span class="req" aria-hidden="true"> *</span></label>
+  <input id="{{f}}" name="savefile" class="input" type="file" accept=".json,application/json" required
+    aria-required="true" aria-describedby="{{f}}-help">
+  <p id="{{f}}-help" class="hint">The file the app exported.</p>
+</div>

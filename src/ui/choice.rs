@@ -8,6 +8,7 @@ use aba_core::{Icon, Lang, fill, texts};
 use maud::{Markup, Render, html};
 
 use super::icon::icon;
+use super::util::class_list;
 
 // ---- chips that act ---------------------------------------------------------------------------
 
@@ -55,12 +56,17 @@ pub fn link_chips(label: &str, items: impl IntoIterator<Item = LinkChip>) -> Mar
 }
 
 /// One chip of [`check_chips`] and [`radio_chips`]: the value the form sends, the text, and
-/// whether it is chosen.
+/// whether it is chosen; from 0.5.0 also whether it is disabled, a class of the app on its
+/// `label.chip` and a tooltip (the input's `title`, which a screen reader reads as the chip's
+/// description), as aba-ui's `option_disabled`, `option_class` and `option_title`.
 #[derive(Debug, Clone)]
 pub struct ChoiceChip {
     value: String,
     text: String,
     checked: bool,
+    disabled: bool,
+    class: Option<String>,
+    title: Option<String>,
 }
 
 impl ChoiceChip {
@@ -69,6 +75,9 @@ impl ChoiceChip {
             value: value.into(),
             text: text.into(),
             checked: false,
+            disabled: false,
+            class: None,
+            title: None,
         }
     }
 
@@ -76,15 +85,89 @@ impl ChoiceChip {
         self.checked = checked;
         self
     }
+
+    /// The chip cannot be switched (0.5.0): it keeps its state, and a disabled input sends
+    /// nothing with the form.
+    pub fn disabled(mut self, disabled: bool) -> ChoiceChip {
+        self.disabled = disabled;
+        self
+    }
+
+    /// A class of the app on the chip's `label.chip` (0.5.0), to mark it ("off here").
+    pub fn class(mut self, class: impl Into<String>) -> ChoiceChip {
+        self.class = Some(class.into());
+        self
+    }
+
+    /// The chip's tooltip and description (0.5.0); a blank text gives none.
+    pub fn title(mut self, title: impl Into<String>) -> ChoiceChip {
+        self.title = Some(title.into());
+        self
+    }
 }
 
-fn input_chips(kind: &str, legend: &str, name: &str, items: Vec<ChoiceChip>) -> Markup {
+/// The legend of [`check_chips`] and [`radio_chips`]: a text names the group for a screen reader
+/// only (as in 0.4); [`ChipsLegend::shown`] (0.5.0) shows it above the chips, as a field's label.
+///
+/// ```
+/// use aba_kit::ui::{ChipsLegend, ChoiceChip, check_chips};
+///
+/// let hidden = check_chips("Diet", "diet", [ChoiceChip::new("veg", "Vegetarian")]).into_string();
+/// assert!(hidden.contains(r#"<legend class="sr-only">Diet</legend>"#));
+/// let shown = check_chips(ChipsLegend::shown("Diet"), "diet", [ChoiceChip::new("veg", "Vegetarian")]);
+/// assert!(shown.into_string().contains("<legend>Diet</legend>"));
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChipsLegend {
+    text: String,
+    shown: bool,
+}
+
+impl ChipsLegend {
+    /// A legend for a screen reader only (what a bare text gives).
+    pub fn hidden(text: impl Into<String>) -> ChipsLegend {
+        ChipsLegend {
+            text: text.into(),
+            shown: false,
+        }
+    }
+
+    /// A legend that shows above the chips.
+    pub fn shown(text: impl Into<String>) -> ChipsLegend {
+        ChipsLegend {
+            text: text.into(),
+            shown: true,
+        }
+    }
+}
+
+impl From<&str> for ChipsLegend {
+    fn from(text: &str) -> ChipsLegend {
+        ChipsLegend::hidden(text)
+    }
+}
+
+impl From<&String> for ChipsLegend {
+    fn from(text: &String) -> ChipsLegend {
+        ChipsLegend::hidden(text.as_str())
+    }
+}
+
+impl From<String> for ChipsLegend {
+    fn from(text: String) -> ChipsLegend {
+        ChipsLegend::hidden(text)
+    }
+}
+
+fn input_chips(kind: &str, legend: ChipsLegend, name: &str, items: Vec<ChoiceChip>) -> Markup {
     html! {
         fieldset class="chips" {
-            legend class="sr-only" { (legend) }
+            legend class=[(!legend.shown).then_some("sr-only")] { (legend.text) }
             @for chip in items {
-                label class="chip" {
-                    input class="chip-input" type=(kind) name=(name) value=(chip.value) checked[chip.checked];
+                label class=(class_list("chip", &[chip.class.as_deref()])) {
+                    input class="chip-input" type=(kind) name=(name) value=(chip.value)
+                        title=[chip.title.as_deref().filter(|t| !t.trim().is_empty())]
+                        disabled[chip.disabled] checked[chip.checked];
                     span { (chip.text) }
                 }
             }
@@ -93,7 +176,8 @@ fn input_chips(kind: &str, legend: &str, name: &str, items: Vec<ChoiceChip>) -> 
 }
 
 /// Several of a few, as checkboxes (a filter): `fieldset.chips` named `legend`, every chip sends
-/// `name=value` when it is checked.
+/// `name=value` when it is checked. The legend is a text (for a screen reader only) or a
+/// [`ChipsLegend`] (0.5.0: [`ChipsLegend::shown`]).
 ///
 /// ```
 /// use aba_kit::ui::{ChoiceChip, check_chips};
@@ -102,26 +186,28 @@ fn input_chips(kind: &str, legend: &str, name: &str, items: Vec<ChoiceChip>) -> 
 /// assert!(html.into_string().contains(r#"type="checkbox" name="diet" value="veg" checked"#));
 /// ```
 pub fn check_chips(
-    legend: &str,
+    legend: impl Into<ChipsLegend>,
     name: &str,
     items: impl IntoIterator<Item = ChoiceChip>,
 ) -> Markup {
-    input_chips("checkbox", legend, name, items.into_iter().collect())
+    input_chips("checkbox", legend.into(), name, items.into_iter().collect())
 }
 
-/// One of a few, as radio buttons (the arrow keys move inside the group).
+/// One of a few, as radio buttons (the arrow keys move inside the group, past a disabled chip).
 pub fn radio_chips(
-    legend: &str,
+    legend: impl Into<ChipsLegend>,
     name: &str,
     items: impl IntoIterator<Item = ChoiceChip>,
 ) -> Markup {
-    input_chips("radio", legend, name, items.into_iter().collect())
+    input_chips("radio", legend.into(), name, items.into_iter().collect())
 }
 
 // ---- radio group ------------------------------------------------------------------------------
 
 /// A group of large radio choices (`fieldset.radio-group`), each a title and an optional hint:
-/// the choice of a plan, a mood, a size. One tap per choice.
+/// the choice of a plan, a mood, a size. One tap per choice. [`RadioGroup::row`] (0.5.0) puts up
+/// to six short choices side by side (`fieldset.radio-group.inline`): a scale of 1 to 5 with "low"
+/// and "high" as hints, one row that never wraps.
 ///
 /// ```
 /// use aba_kit::ui::RadioGroup;
@@ -142,6 +228,7 @@ pub struct RadioGroup {
     name: String,
     options: Vec<(String, String, Option<String>)>,
     value: Option<String>,
+    row: bool,
 }
 
 impl RadioGroup {
@@ -152,7 +239,25 @@ impl RadioGroup {
             name: name.into(),
             options: Vec::new(),
             value: None,
+            row: false,
         }
+    }
+
+    /// The row form (0.5.0): up to six short choices side by side with equal widths, a hint
+    /// under its title, the legend above; the row never wraps.
+    ///
+    /// ```
+    /// use aba_kit::ui::RadioGroup;
+    /// use maud::Render;
+    ///
+    /// let scale = RadioGroup::new("Mood", "mood").row()
+    ///     .option("1", "1", Some("low")).option("2", "2", None).option("3", "3", Some("high"))
+    ///     .render().into_string();
+    /// assert!(scale.starts_with(r#"<fieldset class="radio-group inline"><legend>Mood</legend>"#));
+    /// ```
+    pub fn row(mut self) -> RadioGroup {
+        self.row = true;
+        self
     }
 
     /// A choice: the value the form sends, its title and an optional hint.
@@ -177,7 +282,7 @@ impl RadioGroup {
 impl Render for RadioGroup {
     fn render(&self) -> Markup {
         html! {
-            fieldset class="radio-group" {
+            fieldset class=(if self.row { "radio-group inline" } else { "radio-group" }) {
                 legend { (self.legend) }
                 @for (value, title, hint) in &self.options {
                     label class="radio-card" {
@@ -234,6 +339,64 @@ mod tests {
             .render()
             .into_string();
         assert!(!html.contains("checked"), "{html}");
+    }
+
+    #[test]
+    fn a_chip_may_be_disabled_marked_and_described() {
+        let html = radio_chips(
+            ChipsLegend::shown("Kind"),
+            "kind",
+            [
+                ChoiceChip::new("a", "A")
+                    .disabled(true)
+                    .class("off")
+                    .title("Not here"),
+                ChoiceChip::new("b", "B").title("  "),
+            ],
+        )
+        .into_string();
+        assert!(html.contains("<legend>Kind</legend>"), "{html}");
+        assert!(
+            html.contains(r#"<label class="chip off"><input class="chip-input" type="radio" name="kind" value="a" title="Not here" disabled>"#),
+            "{html}"
+        );
+        assert_eq!(
+            html.matches("title=").count(),
+            1,
+            "a blank title is none: {html}"
+        );
+        assert_eq!(html.matches("disabled").count(), 1, "{html}");
+    }
+
+    #[test]
+    fn a_legend_is_hidden_from_a_text_and_shown_when_asked() {
+        let owned = String::from("Diet");
+        for legend in [
+            ChipsLegend::from("Diet"),
+            ChipsLegend::from(&owned),
+            ChipsLegend::from(owned.clone()),
+        ] {
+            assert_eq!(legend, ChipsLegend::hidden("Diet"));
+        }
+        assert_ne!(ChipsLegend::shown("Diet"), ChipsLegend::hidden("Diet"));
+    }
+
+    #[test]
+    fn the_row_form_is_a_second_class() {
+        let html = RadioGroup::new("Mood", "mood")
+            .row()
+            .option("1", "1", Some("low"))
+            .render()
+            .into_string();
+        assert!(
+            html.starts_with(r#"<fieldset class="radio-group inline">"#),
+            "{html}"
+        );
+        let stacked = RadioGroup::new("Mood", "mood").render().into_string();
+        assert!(
+            stacked.starts_with(r#"<fieldset class="radio-group">"#),
+            "{stacked}"
+        );
     }
 
     #[test]

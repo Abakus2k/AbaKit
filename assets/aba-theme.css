@@ -501,7 +501,8 @@ a {
 }
 
 /* Owner: flows in the 0.5.0 wave (W1 in 0.4.0). The page shell: the skip link, the shell, main, page and the navigation
-   (bottom tab bar on a phone, side navigation from 900 px, with section headings and lines). */
+   (bottom tab bar on a phone, side navigation from 900 px, with section headings and lines), and
+   the full-screen shell of a view with its own composer. */
 
 .skip-link {
   position: absolute;
@@ -720,6 +721,37 @@ a {
 
   .main {
     padding: 32px 40px 48px;
+  }
+}
+
+/* A view with its own composer (AppFrame's full_screen, 0.5.0): no tab bar on a phone, the shell
+   exactly one screen high and no document scroll (a swipe on something fixed over the view would
+   otherwise move the whole page and show an empty band below it). main is that high and scrolls
+   by itself, so the view fills it (height: 100%) and keeps its composer at the bottom; the room
+   for the tab bar goes. From 900 px the side navigation stays. */
+
+.shell.full-screen {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.shell.full-screen > .nav {
+  display: none;
+}
+
+.shell.full-screen > .main {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: calc(16px + var(--safe-b));
+}
+
+@media (min-width: 900px) {
+  .shell.full-screen > .nav {
+    display: flex;
+    height: 100%;
   }
 }
 
@@ -1108,6 +1140,57 @@ label.field {
   margin-bottom: 4px;
 }
 
+/* A label only a screen reader reads (hide_label): the label's own margin would undo .sr-only's. */
+label.field.sr-only {
+  margin: -1px;
+}
+
+/* A label with a control of the app's beside it (label_aside, a row's remove button): the label
+   takes the room left and wraps its text in it, the aside keeps its width at the end of the row
+   (and goes under the label only when it is wider than the row itself). The row keeps the
+   label's distance from the control. */
+.field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin-bottom: 4px;
+}
+
+.field-head > label.field {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.field-aside {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A file field (the maud Field::file): the browser's own button in the look of a quiet button;
+   the whole field (44 px high) opens the picker. */
+.input[type="file"] {
+  padding: 6px 12px 6px 6px;
+  cursor: pointer;
+}
+
+.input[type="file"]::file-selector-button {
+  min-height: 30px;
+  margin-inline-end: 12px;
+  padding: 4px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .field-group {
   display: flex;
   flex-direction: column;
@@ -1141,6 +1224,14 @@ legend {
   font-size: 0.875rem;
   color: var(--muted);
   margin: 0.25rem 0 0.75rem;
+}
+
+/* In a stack the field's lines end the field: the next label is 12 px (the stack's margin) below
+   the last line of the field above, whether that is the control, the help line or the error
+   line, and an error line follows the help line at the group's own 4 px. Without this the help
+   line's bottom margin put the next field 24 px down. */
+:where(.fields, .settings-section, .sheet-body) > .field-group > .hint {
+  margin-bottom: 0;
 }
 
 .error-box {
@@ -1212,7 +1303,11 @@ legend {
 /* Toasts: the app-wide stack above the tab bar (bottom right from 900 px; .top for an app whose
    bottom holds its controls), or in the flow under an open sheet's body (.in-sheet). The area
    takes no taps, its toasts do. Inverted colours stand out on any page in both themes; the
-   transparent border shows in forced colours, where the background goes. */
+   transparent border shows in forced colours, where the background goes.
+
+   The top offset: an app with a sticky header of its own sets the header's height as the token
+   --toasts-top on :root (for example 56px), and .top starts below it. The theme never declares
+   the token, so the app's value wins wherever the app sets it; without it the offset is 0. */
 
 .toasts {
   position: fixed;
@@ -1227,7 +1322,7 @@ legend {
 }
 
 .toasts.top {
-  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  top: calc(env(safe-area-inset-top, 0px) + 8px + var(--toasts-top, 0px));
   bottom: auto;
 }
 
@@ -1239,7 +1334,7 @@ legend {
   }
 
   .toasts.top {
-    top: 24px;
+    top: calc(24px + var(--toasts-top, 0px));
     bottom: auto;
   }
 }
@@ -1892,6 +1987,38 @@ textarea.input.grow {
   background: var(--primary);
 }
 
+/* 0.5.0: the tones and the thin bar, second classes of the progress element. A tone colours the
+   fill of a bar with a value (an indeterminate bar runs in the accent colour); the text beside
+   the bar says what the colour shows. Neutral is the muted text colour (4.5:1 on the track),
+   warn the warning text colour. Thin is a 4 px line. */
+.progress.neutral {
+  color: var(--muted);
+}
+
+.progress.neutral::-webkit-progress-value {
+  background: var(--muted);
+}
+
+.progress.neutral::-moz-progress-bar {
+  background: var(--muted);
+}
+
+.progress.warn {
+  color: var(--warn-text);
+}
+
+.progress.warn::-webkit-progress-value {
+  background: var(--warn-text);
+}
+
+.progress.warn::-moz-progress-bar {
+  background: var(--warn-text);
+}
+
+.progress.thin {
+  height: 4px;
+}
+
 /* Without a value the bar runs: a band of the accent colour slides over the track. */
 .progress:indeterminate {
   background: linear-gradient(90deg, var(--surface-2) 0%, var(--primary) 50%, var(--surface-2) 100%)
@@ -1986,6 +2113,29 @@ textarea.input.grow {
   .progress:indeterminate {
     background: repeating-linear-gradient(90deg, Canvas 0 8px, Highlight 8px 16px);
     animation: none;
+  }
+
+  /* The tones (0.5.0) keep a fill of their own in the system colours, and the warn tone a shape
+     too (stripes), since the colour is the user's: neutral in the text colour, warn striped. A
+     thin bar keeps a fill inside its 1 px border. */
+  .progress.neutral::-webkit-progress-value {
+    background: CanvasText;
+  }
+
+  .progress.neutral::-moz-progress-bar {
+    background: CanvasText;
+  }
+
+  .progress.warn::-webkit-progress-value {
+    background: repeating-linear-gradient(-45deg, Highlight 0 4px, Canvas 4px 6px);
+  }
+
+  .progress.warn::-moz-progress-bar {
+    background: repeating-linear-gradient(-45deg, Highlight 0 4px, Canvas 4px 6px);
+  }
+
+  .progress.thin {
+    height: 6px;
   }
 }
 
@@ -2214,9 +2364,70 @@ a.chip[aria-current="page"]::before {
   font-size: 0.875rem;
 }
 
+/* 0.5.0: the row form (.radio-group.inline; the class is not "row", which is the row list's
+   block). Up to six short choices side by side, all as wide as each other, on a line that never
+   wraps: six fit at 320 px (about 38 px each), each at least 44 px high, its hint in small type
+   under its title. The radio circle is not drawn: the input covers the whole card (as on a chip),
+   and the chosen card is filled and ringed as in the stacked form. The legend shows above. */
+.radio-group.inline {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.radio-group.inline .radio-card {
+  position: relative;
+  flex: 1 1 0;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 4px 2px;
+  border-radius: 10px;
+  text-align: center;
+}
+
+.radio-group.inline .radio-card input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.radio-group.inline .radio-card-text {
+  align-items: center;
+  line-height: 1.15;
+}
+
+.radio-group.inline .radio-card-hint {
+  font-size: 0.7rem;
+}
+
+@media (max-width: 359px) {
+  .radio-group.inline {
+    gap: 4px;
+  }
+}
+
 @media (forced-colors: active) {
   .radio-card:has(input:checked) {
     border-width: 3px;
+  }
+
+  /* Without the radio circle, the chosen card of the row form takes the selection colours, as a
+     chosen chip does. */
+  .radio-group.inline .radio-card:has(input:checked) {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .radio-group.inline .radio-card:has(input:checked) .radio-card-hint {
+    color: HighlightText;
   }
 }
 
@@ -2353,6 +2564,15 @@ a.chip[aria-current="page"]::before {
   transform: rotate(-135deg);
 }
 
+/* The title as a heading inside the summary (0.5.0): it looks like the summary's text, the
+   outline and a screen reader's list of headings hold it. */
+.disclosure > summary > :is(h2, h3, h4, h5, h6) {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+}
+
 .disclosure-body {
   padding: 12px 14px;
 }
@@ -2444,6 +2664,52 @@ a.chip[aria-current="page"]::before {
 
 .notice.error > .icon {
   color: var(--danger);
+}
+
+/* A flash (0.5.0): the sign of what just happened, in its place ("Saved."). After 3 s it fades,
+   then folds its height (and margins, padding and edge) away, so what follows moves up into its
+   place; CSS only, so a page without a script does it too. It stays in the accessibility tree
+   (height 0, never hidden), read in page order. It waits while the pointer is over it, and the
+   focus in it shows it in full again (the fold starts anew when the focus leaves). Under reduced
+   motion nothing fades or moves: it stays. */
+
+@keyframes aba-notice-fold {
+  0% {
+    max-height: 20rem;
+    opacity: 1;
+  }
+
+  40% {
+    max-height: 20rem;
+    opacity: 0;
+  }
+
+  100% {
+    max-height: 0;
+    margin-block: 0;
+    padding-block: 0;
+    border-width: 0;
+    opacity: 0;
+  }
+}
+
+.notice.flash {
+  overflow: hidden;
+  animation: aba-notice-fold 0.6s ease-in 3s forwards;
+}
+
+.notice.flash:hover {
+  animation-play-state: paused;
+}
+
+.notice.flash:focus-within {
+  animation-name: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice.flash {
+    animation: none;
+  }
 }
 
 /* Card head: the heading wraps, the aside keeps its width. */
@@ -2546,6 +2812,50 @@ a.chip[aria-current="page"]::before {
   text-align: right;
 }
 
+/* A row's own buttons and forms (0.5.0): one group at the end, which wraps as a whole under the
+   text when it does not fit beside it; a fold under the row takes the whole width. */
+.row-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+.row-below {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
+.row-below > .disclosure {
+  margin-bottom: 0;
+}
+
+/* The current row (0.5.0): an edge on its start side as well as the attribute a screen reader
+   reads, and a bolder title; a quiet row (a done day) has a quieter title. */
+.row[aria-current] {
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--primary);
+}
+
+.row[aria-current] .row-title {
+  font-weight: 700;
+}
+
+.row.quiet .row-title,
+.row.quiet .row-value {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+@media (forced-colors: active) {
+  .row[aria-current] {
+    border-inline-start-color: Highlight;
+  }
+}
+
 /* Tiles: a grid of links; a tile that is not there yet has a dashed border and is not a link. */
 
 .tiles {
@@ -2628,6 +2938,42 @@ a.tile:hover {
   font-size: 1.3rem;
 }
 
+/* 0.5.0: 96 px, and a square as wide as its box (a tile's cover). */
+.avatar.xlarge {
+  width: 96px;
+  height: 96px;
+  font-size: 2rem;
+}
+
+.avatar.fill {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--radius);
+  font-size: clamp(1.5rem, 12vw, 3rem);
+}
+
+/* The whole picture in its own shape (0.5.0): a portrait stays a portrait, its corners round. */
+img.avatar.whole {
+  height: auto;
+  aspect-ratio: auto;
+  border-radius: 12px;
+  object-fit: contain;
+}
+
+/* A crop (0.5.0): the picture in the avatar's frame, its position and zoom set by the widget
+   through CSSOM; the frame cuts it. */
+.avatar.crop {
+  position: relative;
+}
+
+.avatar-picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .img {
   display: block;
   max-width: 100%;
@@ -2650,6 +2996,23 @@ a.tile:hover {
 .img-fallback .icon {
   width: 32px;
   height: 32px;
+}
+
+/* Inside a framed parent (0.5.0, `fill`): the picture covers the frame and the fallback takes
+   its whole place, with no shape, edge or minimum height of its own (the frame has them). */
+.img.fill {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.img-fallback.fill {
+  height: 100%;
+  min-height: 0;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: inherit;
 }
 
 /* Data table: a frame that scrolls sideways and takes the focus, a caption, tabular figures,
@@ -2735,6 +3098,108 @@ a.tile:hover {
 
 .table th[aria-sort] {
   color: var(--primary-strong);
+}
+
+/* Footer rows (0.5.0): a total, set apart by a stronger line and bold figures. */
+.table tfoot td {
+  border-top: 2px solid var(--border);
+  font-weight: 700;
+}
+
+/* The stacked phone layout (0.5.0, `.table-wrap.stacked`): below 700 px each row is a block of
+   its cells, each with its column's title above it (`data-label`), instead of a table that
+   scrolls sideways. The header row is read, not shown; a header with sort buttons stays as a
+   bar of them, so the buttons are never focused while hidden. The parts keep their roles in the
+   markup, so the table is still a table to a screen reader. */
+@media (max-width: 699.98px) {
+  .table-wrap.stacked {
+    overflow-x: visible;
+  }
+
+  .table-wrap.stacked .table,
+  .table-wrap.stacked .table caption,
+  .table-wrap.stacked .table tbody,
+  .table-wrap.stacked .table tfoot {
+    display: block;
+  }
+
+  .table-wrap.stacked .table thead:not(:has(.th-sort)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .table-wrap.stacked .table thead:has(.th-sort) {
+    display: block;
+  }
+
+  .table-wrap.stacked .table thead:has(.th-sort) tr {
+    display: flex;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+
+  .table-wrap.stacked .table thead:has(.th-sort) th {
+    display: block;
+    border-top: 0;
+  }
+
+  /* In the bar, only the columns that sort; the others are read, as every cell names them. */
+  .table-wrap.stacked .table thead:has(.th-sort) th:not(:has(.th-sort)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  /* An empty cell (a total row's last column) shows no label of its own. */
+  .table-wrap.stacked .table td:empty {
+    display: none;
+  }
+
+  .table-wrap.stacked .table tbody tr,
+  .table-wrap.stacked .table tfoot tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+    gap: 6px 12px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  .table-wrap.stacked .table tfoot tr {
+    border-top-width: 2px;
+  }
+
+  .table-wrap.stacked .table td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .table-wrap.stacked .table td.num {
+    text-align: start;
+  }
+
+  .table-wrap.stacked .table td.table-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+  }
+
+  .table-wrap.stacked .table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
 }
 
 /* Owner: flows (the 0.5.0 wave; W3 in 0.4.0). The classes of the flows: settings sections, the
@@ -3118,6 +3583,25 @@ a.tile:hover {
   margin: 1rem 0;
   border: 0;
   border-top: 1px solid var(--border);
+}
+
+/* Task lists (0.5.0, `task_lists`): the item's disabled checkbox stands where the bullet was. */
+.md li:has(> .md-task, > p:first-child > .md-task:first-child) {
+  list-style: none;
+}
+
+.md .md-task {
+  width: 1rem;
+  height: 1rem;
+  margin-block: 0;
+  margin-inline: -1.4rem 0.4rem;
+  vertical-align: -0.15em;
+  accent-color: var(--primary);
+}
+
+/* A heading with an id (0.5.0, `heading_ids`) that a link leads to stays clear of the top edge. */
+.md :is(h1, h2, h3, h4, h5, h6)[id] {
+  scroll-margin-top: 1rem;
 }
 
 /* Motion: none of the flows animates; the armed confirm and the bar appear at once. */

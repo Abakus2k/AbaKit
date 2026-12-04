@@ -82,6 +82,20 @@ pub fn pages() -> Vec<PageDef> {
             frame: Frame::Gallery,
             view: layers,
         },
+        PageDef {
+            slug: "fields-more",
+            title: "More form fields",
+            about: "Day limits, keyboards, the focus, the browser's own required check, option groups, a hidden label, a label with markup or a control beside it, the commit hook, the spacing in a stack, the page class.",
+            frame: Frame::Gallery,
+            view: fields_more,
+        },
+        PageDef {
+            slug: "toasts-top",
+            title: "Toasts at the top",
+            about: "The top place below an app's own sticky header (the --toasts-top token).",
+            frame: Frame::Gallery,
+            view: toasts_top,
+        },
     ]
 }
 
@@ -784,6 +798,382 @@ fn fields() -> AnyView {
                         aria-describedby=described_by("colour-field", true, false)
                     />
                 </Field>
+            },
+        )}
+    }
+    .into_any()
+}
+
+/// One row of the steps editor: its key and its text.
+type Step = (u32, String);
+
+/// A [`Bind`] onto the text of the step `key` in `steps`.
+fn step_text(steps: RwSignal<Vec<Step>>, key: u32) -> Bind<String> {
+    Bind::new(
+        Signal::derive(move || {
+            steps.with(|list| {
+                list.iter()
+                    .find(|(k, _)| *k == key)
+                    .map(|(_, text)| text.clone())
+                    .unwrap_or_default()
+            })
+        }),
+        move |text: String| {
+            steps.update(|list| {
+                if let Some(step) = list.iter_mut().find(|(k, _)| *k == key) {
+                    step.1 = text;
+                }
+            })
+        },
+    )
+}
+
+/// The steps editor of the label-aside state: each row a text field with a remove button beside
+/// its label.
+#[component]
+fn StepsEditor(steps: RwSignal<Vec<Step>>) -> impl IntoView {
+    let position = move |key: u32| {
+        steps.with(|list| list.iter().position(|(k, _)| *k == key).unwrap_or(0) + 1)
+    };
+    let keys = move || {
+        let keys: Vec<u32> = steps.with(|list| list.iter().map(|(key, _)| *key).collect());
+        keys
+    };
+    view! {
+        <div class="fields" id="steps">
+            <For
+                each=keys
+                key=|key| *key
+                children=move |key| {
+                    let label = Signal::derive(move || format!("Step {}", position(key)));
+                    view! {
+                        <TextField
+                            label=label
+                            bind=step_text(steps, key)
+                            id=format!("step-{key}")
+                            label_aside=move || {
+                                view! {
+                                    <button
+                                        class="btn danger-text"
+                                        type="button"
+                                        aria-label=move || format!("Remove step {}", position(key))
+                                        on:click=move |_| {
+                                            steps.update(|list| list.retain(|(k, _)| *k != key))
+                                        }
+                                    >
+                                        <span>"Remove"</span>
+                                    </button>
+                                }
+                            }
+                        />
+                    }
+                }
+            />
+        </div>
+    }
+}
+
+fn fields_more() -> AnyView {
+    let pause = RwSignal::new("2026-03-14".to_string());
+    let alarm = RwSignal::new("07:30".to_string());
+    let code = RwSignal::new("12".to_string());
+    let search = RwSignal::new(String::new());
+    let shown = RwSignal::new(false);
+    let answer = RwSignal::new(String::new());
+    let name = RwSignal::new(String::new());
+    let size = RwSignal::new(None::<String>);
+    let agree = RwSignal::new(false);
+    let sent = RwSignal::new(false);
+    let voice = RwSignal::new(Some("tenor".to_string()));
+    let first = RwSignal::new(Some("ok".to_string()));
+    let second = RwSignal::new(Some("no".to_string()));
+    let point = RwSignal::new(false);
+    let steps = RwSignal::new(vec![
+        (1_u32, "Chop the onions".to_string()),
+        (2, "Fry the onions".to_string()),
+        (3, "Add the rice".to_string()),
+    ]);
+    let shop = RwSignal::new(String::new());
+    let amount = RwSignal::new(String::new());
+    let note = RwSignal::new(String::new());
+    let day = RwSignal::new(String::new());
+    let commits = RwSignal::new(Vec::<String>::new());
+    let commit = move |what: &'static str| {
+        Callback::new(move |text: String| commits.update(|c| c.push(format!("{what}: {text}"))))
+    };
+    let title = RwSignal::new("Soup".to_string());
+    let place = RwSignal::new(String::new());
+    let remind = RwSignal::new(true);
+    let after = RwSignal::new(String::new());
+    let sizes = || {
+        vec![
+            ("s".to_string(), "Small".to_string()),
+            ("m".to_string(), "Medium".to_string()),
+        ]
+    };
+    let results = || {
+        vec![
+            ("ok".to_string(), "Worked".to_string()),
+            ("no".to_string(), "Failed".to_string()),
+        ]
+    };
+    let voices = vec![
+        (
+            "Stock".to_string(),
+            vec![
+                ("alto".to_string(), "Alto".to_string()),
+                ("tenor".to_string(), "Tenor".to_string()),
+            ],
+        ),
+        (
+            "Own".to_string(),
+            vec![(
+                "mine".to_string(),
+                "Mine, a voice with a long name that wraps".to_string(),
+            )],
+        ),
+    ];
+    view! {
+        {state(
+            "date-range",
+            view! {
+                <div class="fields">
+                    <TextField
+                        label="Pause until"
+                        bind=pause
+                        kind=TextKind::Date
+                        min="2026-03-01"
+                        max="2026-12-31"
+                        help="At most until the end of the year."
+                        id="pause-field"
+                    />
+                    <TextField
+                        label="Alarm"
+                        bind=alarm
+                        kind=TextKind::Time
+                        min="06:00"
+                        max="10:00"
+                        id="alarm-field"
+                    />
+                </div>
+            },
+        )}
+        {state(
+            "keyboard",
+            view! {
+                <div class="fields">
+                    <TextField
+                        label="Code"
+                        bind=code
+                        maxlength=6
+                        inputmode="numeric"
+                        enterkeyhint="go"
+                        id="code-field"
+                    />
+                    <TextField
+                        label="Search the shop"
+                        bind=search
+                        kind=TextKind::Plain
+                        inputmode="search"
+                        enterkeyhint="search"
+                    />
+                </div>
+            },
+        )}
+        {state(
+            "autofocus",
+            view! {
+                <div class="btn-row">
+                    <button
+                        class="btn"
+                        type="button"
+                        id="show-answer"
+                        on:click=move |_| shown.set(true)
+                    >
+                        "Answer"
+                    </button>
+                </div>
+                <Show when=move || shown.get()>
+                    <TextArea label="Your answer" bind=answer autofocus=true id="answer-field" />
+                </Show>
+            },
+        )}
+        {state(
+            "native-required",
+            view! {
+                <form
+                    id="native-form"
+                    on:submit=move |ev| {
+                        ev.prevent_default();
+                        sent.set(true);
+                    }
+                >
+                    <div class="fields">
+                        <TextField
+                            label="Name"
+                            bind=name
+                            native_required=true
+                            name="name"
+                            id="native-name"
+                        />
+                        <Select
+                            label="Size"
+                            options=sizes()
+                            bind=size
+                            none="Choose"
+                            native_required=true
+                            id="native-size"
+                        />
+                        <Checkbox
+                            label="I read the rules"
+                            bind=agree
+                            native_required=true
+                            id="native-agree"
+                        />
+                    </div>
+                    <div class="btn-row">
+                        <button class="btn primary" type="submit" id="native-send">
+                            "Send"
+                        </button>
+                    </div>
+                    <p class="muted" id="native-sent">
+                        {move || if sent.get() { "Sent." } else { "Not sent yet." }}
+                    </p>
+                </form>
+            },
+        )}
+        {state(
+            "select-groups",
+            view! {
+                <Select
+                    label="Voice"
+                    options=vec![("auto".to_string(), "Automatic".to_string())]
+                    groups=voices
+                    bind=voice
+                    id="voice-field"
+                />
+                <p class="muted" id="voice-value">{move || voice.get().unwrap_or_default()}</p>
+            },
+        )}
+        {state(
+            "select-hidden-label",
+            view! {
+                <p class="muted">"Results of the two tries (one heading names both selects):"</p>
+                <div class="gallery-pair">
+                    <Select
+                        label="First try"
+                        options=results()
+                        bind=first
+                        hide_label=true
+                        id="first-try"
+                    />
+                    <Select
+                        label="Second try"
+                        options=results()
+                        bind=second
+                        hide_label=true
+                        id="second-try"
+                    />
+                </div>
+            },
+        )}
+        {state(
+            "checkbox-label-view",
+            view! {
+                <Checkbox bind=point id="point-field">
+                    "H"
+                    <sub>"2"</sub>
+                    "O boils at 100 °C"
+                </Checkbox>
+            },
+        )}
+        {state("label-aside", view! { <StepsEditor steps=steps /> })}
+        {state(
+            "on-change",
+            view! {
+                <div class="fields">
+                    <TextField
+                        label="Shop"
+                        bind=shop
+                        on_change=Callback::new(move |text: String| {
+                            shop.set(text.trim().to_string());
+                            commits.update(|c| c.push(format!("text: {}", text.trim())));
+                        })
+                        help="Trimmed when you leave the field."
+                        id="commit-text"
+                    />
+                    <NumberField
+                        label="Amount"
+                        bind=amount
+                        decimal=true
+                        on_change=commit("number")
+                        id="commit-number"
+                    />
+                    <TextArea label="Note" bind=note on_change=commit("area") id="commit-area" />
+                    <TextField
+                        label="Day"
+                        bind=day
+                        kind=TextKind::Date
+                        on_change=commit("day")
+                        id="commit-day"
+                    />
+                </div>
+                <p class="muted" id="commits">{move || commits.get().join(" | ")}</p>
+            },
+        )}
+        {state(
+            "stack-spacing",
+            view! {
+                <div class="fields" id="stack">
+                    <TextField
+                        label="Title"
+                        bind=title
+                        help="As it shows in the list."
+                        id="stack-title"
+                    />
+                    <TextField label="Place" bind=place id="stack-place" />
+                    <Checkbox label="Remind me" bind=remind help="On this device." id="stack-remind" />
+                    <TextField label="After that" bind=after id="stack-after" />
+                </div>
+            },
+        )}
+        {state(
+            "page-class",
+            view! {
+                <Page class="gallery-own-screen">
+                    <p>"This page frame carries the app's own class: div.page.gallery-own-screen."</p>
+                </Page>
+            },
+        )}
+    }
+    .into_any()
+}
+
+fn toasts_top() -> AnyView {
+    let toasts = Toasts::new();
+    provide_context(toasts);
+    view! {
+        {state(
+            "top-offset",
+            view! {
+                <p class="muted">
+                    "An app with a sticky header of its own sets the header's height as --toasts-top on :root; here a wrapper sets 56 px, so the toasts at the top start 56 px lower than they would."
+                </p>
+                <div class="btn-row">
+                    <button
+                        class="btn"
+                        type="button"
+                        data-show="top"
+                        on:click=move |_| {
+                            toasts.show("Saved, below the header.", Vec::new(), false, None, 0);
+                        }
+                    >
+                        "Show a toast at the top"
+                    </button>
+                </div>
+                <div style=("--toasts-top", "56px")>
+                    <ToastArea place=ToastPlace::Top />
+                </div>
             },
         )}
     }

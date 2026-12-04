@@ -1,0 +1,9 @@
+<!-- widgets/progress-decorative: ProgressBar that is decorative (0.5.0): the whole row is hidden from a
+     screen reader and the bar names no label (Chrome would still put a referenced hidden label
+     into the name of a link around it), for a bar inside a link whose text already says the
+     numbers. Twin (maud ProgressBar::decorative). -->
+<div class="progress-row" aria-hidden="true">
+  <span id="{{p}}" class="progress-label">Milestones</span>
+  <progress class="progress" max="5" value="2" aria-valuetext="2 of 5"></progress>
+  <span class="progress-value" aria-hidden="true">2 of 5</span>
+</div>

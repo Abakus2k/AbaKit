@@ -1,5 +1,6 @@
 /* Owner: flows in the 0.5.0 wave (W1 in 0.4.0). The page shell: the skip link, the shell, main, page and the navigation
-   (bottom tab bar on a phone, side navigation from 900 px, with section headings and lines). */
+   (bottom tab bar on a phone, side navigation from 900 px, with section headings and lines), and
+   the full-screen shell of a view with its own composer. */
 
 .skip-link {
   position: absolute;
@@ -218,6 +219,37 @@
 
   .main {
     padding: 32px 40px 48px;
+  }
+}
+
+/* A view with its own composer (AppFrame's full_screen, 0.5.0): no tab bar on a phone, the shell
+   exactly one screen high and no document scroll (a swipe on something fixed over the view would
+   otherwise move the whole page and show an empty band below it). main is that high and scrolls
+   by itself, so the view fills it (height: 100%) and keeps its composer at the bottom; the room
+   for the tab bar goes. From 900 px the side navigation stays. */
+
+.shell.full-screen {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.shell.full-screen > .nav {
+  display: none;
+}
+
+.shell.full-screen > .main {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: calc(16px + var(--safe-b));
+}
+
+@media (min-width: 900px) {
+  .shell.full-screen > .nav {
+    display: flex;
+    height: 100%;
   }
 }
 

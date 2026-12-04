@@ -1,0 +1,10 @@
+<!-- flows/settings-data-options: DataSection with the import's options of the app (its children) between the line and the buttons, English. Leptos only (0.5.0). -->
+<section class="settings-section" aria-labelledby="{{s}}">
+  <h2 id="{{s}}">Data</h2>
+  <p>A file with everything, to keep or to move to another device.</p>
+  <p class="hint">An import adds to what is here.</p>
+  <div class="btn-row">
+    <button class="btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span>Export</span></button>
+    <label class="btn file-btn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span>Import</span><input class="sr-only" type="file" accept="application/json"></label>
+  </div>
+</section>

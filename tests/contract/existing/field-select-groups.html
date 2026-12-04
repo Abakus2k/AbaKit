@@ -1,0 +1,14 @@
+<!-- existing/field-select-groups: Select with a plain option followed by two option groups (optgroup), the chosen value inside a group. Twin: a field row (`Field::select(..).group(..)`). -->
+<div class="field-group">
+  <label class="field" for="{{f}}">Voice</label>
+  <select id="{{f}}" name="voice" class="input">
+    <option value="auto">Automatic</option>
+    <optgroup label="Stock">
+      <option value="alto">Alto</option>
+      <option value="tenor" selected>Tenor</option>
+    </optgroup>
+    <optgroup label="Own">
+      <option value="mine">Mine</option>
+    </optgroup>
+  </select>
+</div>

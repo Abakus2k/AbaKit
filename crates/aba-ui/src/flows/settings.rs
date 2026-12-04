@@ -9,9 +9,15 @@
 //! (Cancel, Escape, the sheet's x, the back gesture) keeps the data, also while the safety copy
 //! is still running: that copy may still finish and be offered, but the wipe does not follow it.
 //!
+//! Since 0.5.0 a section takes layout classes and `hidden`, the data section takes the import's
+//! options as children, and [`try_download_text`] tells a refused download. aba-kit's maud twins
+//! `settings_section` and `theme_section` render a section and the theme section without a
+//! script.
+//!
 //! Markup: docs/markup-contract.md, section 3 (Settings sections; fixtures
-//! `flows/settings-language`, `settings-about`, `settings-data`, `settings-delete`,
-//! `settings-delete-armed`, `settings-theme`).
+//! `flows/settings-language`, `settings-about`, `settings-data`, `settings-data-options`,
+//! `settings-delete`, `settings-delete-armed`, `settings-theme`, `settings-section`,
+//! `settings-section-hidden`).
 
 use std::future::Future;
 use std::pin::Pin;
@@ -31,22 +37,40 @@ use crate::sheet::Sheet;
 use crate::theme::ThemePicker;
 use crate::util::uid;
 
+/// The classes of a settings section: its own, `danger-zone` for the one that deletes, then the
+/// app's (layout only).
+fn section_class(danger: bool, more: Option<&str>) -> String {
+    let mut class = String::from("settings-section");
+    if danger {
+        class.push_str(" danger-zone");
+    }
+    if let Some(more) = more.map(str::trim).filter(|m| !m.is_empty()) {
+        class.push(' ');
+        class.push_str(more);
+    }
+    class
+}
+
 /// A settings section: a heading and what follows it, as a region named by the heading.
-/// `danger` marks the section that deletes (`.danger-zone`).
+/// `danger` marks the section that deletes (`.danger-zone`). aba-kit's maud twin is
+/// `aba_kit::ui::settings_section`.
 #[component]
 pub fn SettingsSection(
     #[prop(into)] title: Signal<String>,
     #[prop(optional)] danger: bool,
+    /// More classes on the section, for layout only.
+    #[prop(optional, into)]
+    class: MaybeProp<String>,
+    /// Hides the section (the `hidden` attribute) while true: a section the app shows only in
+    /// some state (one that needs an engine), without a wrapper of its own.
+    #[prop(optional, into)]
+    hidden: Signal<bool>,
     children: Children,
 ) -> impl IntoView {
     let id = uid("s");
-    let class = if danger {
-        "settings-section danger-zone"
-    } else {
-        "settings-section"
-    };
+    let class = move || class.with(|more| section_class(danger, more.as_deref()));
     view! {
-        <section class=class aria-labelledby=id.clone()>
+        <section class=class aria-labelledby=id.clone() hidden=move || hidden.get()>
             <h2 id=id.clone()>{move || title.get()}</h2>
             {children()}
         </section>
@@ -99,39 +123,52 @@ pub struct ImportedFile {
 }
 
 /// Offers `text` as a file download named `file_name` (a `Blob` and a link with `download`,
-/// which the CSP allows). For an export and a safety copy. Nothing on the host.
+/// which the CSP allows). For an export and a safety copy. Nothing on the host. An app that
+/// must tell a refused download (a toast) calls [`try_download_text`].
 pub fn download_text(file_name: &str, mime: &str, text: &str) {
+    let _ = try_download_text(file_name, mime, text);
+}
+
+/// [`download_text`] that tells whether the browser got the file: `true` once the download link
+/// was clicked, `false` when the browser refused it (no document, the `Blob` or its address
+/// failed) and on the host, so the app can say so ("The browser refused the download.").
+pub fn try_download_text(file_name: &str, mime: &str, text: &str) -> bool {
     if !crate::util::in_browser() {
-        return;
+        return false;
     }
     let Some(document) = web_sys::window().and_then(|w| w.document()) else {
-        return;
+        return false;
     };
     let parts = js_sys::Array::of1(&wasm_bindgen::JsValue::from_str(text));
     let options = web_sys::BlobPropertyBag::new();
     options.set_type(mime);
     let Ok(blob) = web_sys::Blob::new_with_str_sequence_and_options(&parts, &options) else {
-        return;
+        return false;
     };
     let Ok(url) = web_sys::Url::create_object_url_with_blob(&blob) else {
-        return;
+        return false;
     };
-    if let Ok(a) = document
+    let Ok(a) = document
         .create_element("a")
         .map(|e| e.unchecked_into::<web_sys::HtmlAnchorElement>())
-    {
-        a.set_href(&url);
-        a.set_download(file_name);
-        a.click();
-    }
+    else {
+        let _ = web_sys::Url::revoke_object_url(&url);
+        return false;
+    };
+    a.set_href(&url);
+    a.set_download(file_name);
+    a.click();
     // The download has its own copy once it started.
     crate::util::after(10_000, move || {
         let _ = web_sys::Url::revoke_object_url(&url);
     });
+    true
 }
 
 /// Data: export everything as a file and import such a file. Both go through the app:
 /// `on_export` makes the file (with [`download_text`]), `on_import` gets the picked file's text.
+/// `children` sit between the line and the buttons: the import's options (merge or replace,
+/// a `RadioGroup` or a `Segmented` the app reads when the file comes in).
 #[component]
 pub fn DataSection(
     on_export: Callback<()>,
@@ -145,6 +182,9 @@ pub fn DataSection(
     text: MaybeProp<String>,
     #[prop(optional, into)] export_label: MaybeProp<String>,
     #[prop(optional, into)] import_label: MaybeProp<String>,
+    /// Options between the line and the buttons (how an import goes in).
+    #[prop(optional)]
+    children: Option<Children>,
 ) -> impl IntoView {
     let title = text_or(title, |t| t.flows.data);
     let line = text_or(text, |t| t.flows.data_text);
@@ -171,9 +211,11 @@ pub fn DataSection(
             }
         });
     };
+    let options = children.map(|c| c());
     view! {
         <SettingsSection title>
             <p>{move || line.get()}</p>
+            {options}
             <div class="btn-row">
                 <button class="btn" type="button" on:click=move |_| on_export.run(())>
                     {icon(Icon::ArrowDown)}
@@ -574,6 +616,21 @@ pub fn AboutSection(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_section_keeps_its_own_classes_first() {
+        assert_eq!(section_class(false, None), "settings-section");
+        assert_eq!(
+            section_class(true, Some(" wide ")),
+            "settings-section danger-zone wide"
+        );
+        assert_eq!(section_class(false, Some("  ")), "settings-section");
+    }
+
+    #[test]
+    fn the_host_offers_no_download() {
+        assert!(!try_download_text("a.json", "application/json", "{}"));
+    }
 
     #[test]
     fn the_word_is_typed_in_any_case() {

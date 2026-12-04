@@ -362,6 +362,258 @@ fn every_flow_text_follows_the_language() {
     }
 }
 
+// ---- 0.5.0 (the flows worker) ----------------------------------------------------------------
+
+/// The drawing of `which` (its first path), to tell an icon in a rendering.
+fn drawn(which: Icon) -> String {
+    format!("d=\"{}\"", which.paths()[0])
+}
+
+#[test]
+fn a_message_page_with_a_second_way_out() {
+    let html = en(|| {
+        view! {
+            <MessagePage
+                kind=MessageKind::NoAccess
+                secondary_href="/today"
+                secondary_label="Back to today"
+            />
+        }
+        .to_html()
+    });
+    check("flows/message-secondary", &html);
+}
+
+#[test]
+fn a_message_page_that_is_the_start_page_itself() {
+    let html = en(|| {
+        view! {
+            <MessagePage
+                kind=MessageKind::NotFound
+                icon=Icon::Info
+                title="Personal data is off"
+                text="This server keeps no personal data."
+                no_home=true
+                extra=|| view! { <p class="hint">"The app on the phone keeps every entry."</p> }
+            />
+        }
+        .to_html()
+    });
+    check("flows/message-no-home-extra", &html);
+    // The icon is the one asked for, not the kind's magnifier.
+    assert!(html.contains(&drawn(Icon::Info)), "{html}");
+    assert!(!html.contains(&drawn(Icon::Search)), "{html}");
+    // Without a home link but with a second one or actions, the row stays.
+    let html = en(|| {
+        view! { <MessagePage no_home=true secondary_href="/" secondary_label="Overview" /> }
+            .to_html()
+    });
+    let norm = aba_contract::norm(&html);
+    assert!(
+        norm.contains(
+            "<div class=\"btn-row\"><a class=\"btn\" href=\"/\"><span>Overview</span></a></div>"
+        ),
+        "{norm}"
+    );
+    assert!(!norm.contains("primary"), "{norm}");
+}
+
+/// An error of another of the app's crates: it has no `Failure` impl (the orphan rule).
+#[derive(Clone)]
+struct ForeignError {
+    status: u16,
+}
+
+#[test]
+fn the_load_view_with_its_own_retry_text_and_actions() {
+    let failed = Load::<u8, String>::Failed("The list could not be loaded.".into());
+    let html = en(|| {
+        view! {
+            <LoadView
+                load=Signal::stored(failed)
+                on_retry=Callback::new(|()| ())
+                retry_label="Reload the page"
+                actions=|| view! { <a class="btn ghost" href="/lists"><span>"All lists"</span></a> }
+                let:n
+            >
+                <p>{n}</p>
+            </LoadView>
+        }
+        .to_html()
+    });
+    check("flows/load-failed-actions", &html);
+
+    let gone = Load::<u8, ForeignError>::Failed(ForeignError { status: 404 });
+    let html = en(|| {
+        let load = described(Signal::stored(gone), |e: &ForeignError| {
+            Described::new(format!("status {}", e.status)).with_not_found(e.status == 404)
+        });
+        view! {
+            <LoadView
+                load
+                actions=|| view! { <a class="btn ghost" href="/lists"><span>"All lists"</span></a> }
+                let:n
+            >
+                <p>{n}</p>
+            </LoadView>
+        }
+        .to_html()
+    });
+    check("flows/load-not-found-actions", &html);
+
+    // A described error that is not "not there": the error box with its line.
+    let broken = Load::<u8, ForeignError>::Failed(ForeignError { status: 500 });
+    let html = en(|| {
+        let load = described(Signal::stored(broken), |e: &ForeignError| {
+            Described::new(format!("status {}", e.status)).with_details(["The server said no."])
+        });
+        view! {
+            <LoadView load let:n>
+                <p>{n}</p>
+            </LoadView>
+        }
+        .to_html()
+    });
+    let norm = aba_contract::norm(&html);
+    assert!(norm.contains("<span>status 500</span>"), "{norm}");
+    assert!(norm.contains("<li>The server said no.</li>"), "{norm}");
+}
+
+#[test]
+fn settings_sections_take_classes_hidden_and_options() {
+    let line = || view! { <p>"Every device keeps its own copy."</p> };
+    let html = en(|| view! { <SettingsSection title="Sync">{line()}</SettingsSection> }.to_html());
+    check("flows/settings-section", &html);
+
+    let html = en(|| {
+        view! {
+            <SettingsSection title="Sync" class="wide" hidden=true>
+                {line()}
+            </SettingsSection>
+        }
+        .to_html()
+    });
+    // `wide` is the app's layout class, styled by the app.
+    aba_contract::assert_fixture("flows/settings-section-hidden", &html);
+    aba_contract::assert_csp_clean(&html);
+    aba_contract::assert_styled(&html, aba_kit::theme::CSS, &["wide"]);
+
+    let html = en(|| {
+        view! {
+            <DataSection on_export=Callback::new(|()| ()) on_import=Callback::new(|_: ImportedFile| ())>
+                <p class="hint">"An import adds to what is here."</p>
+            </DataSection>
+        }
+        .to_html()
+    });
+    check("flows/settings-data-options", &html);
+}
+
+#[test]
+fn an_editor_with_its_own_save_shows_the_bar_only_when_asking() {
+    let html = en(|| {
+        view! {
+            <EditorFrame
+                dirty=true
+                bar_when=BarWhen::Asking
+                on_save=Callback::new(|()| ())
+                on_discard=Callback::new(|()| ())
+            >
+                <p>"Fields"</p>
+            </EditorFrame>
+        }
+        .to_html()
+    });
+    check("flows/editor-asking-quiet", &html);
+}
+
+#[test]
+fn the_image_picker_with_a_camera_and_busy() {
+    let html = en(|| {
+        let picture = RwSignal::new(None::<String>);
+        view! { <ImagePicker bind=picture capture=CameraSide::Environment /> }.to_html()
+    });
+    check("flows/image-picker-capture", &html);
+    let html = en(|| {
+        let picture = RwSignal::new(Some(DOT.to_string()));
+        view! { <ImagePicker bind=picture busy=true /> }.to_html()
+    });
+    check("flows/image-picker-busy", &html);
+    // Without a preview of its own the markup is the same: only the reading differs.
+    let with = en(|| view! { <ImagePicker bind=RwSignal::new(None::<String>) /> }.to_html());
+    let without =
+        en(|| view! { <ImagePicker bind=RwSignal::new(None::<String>) preview=false /> }.to_html());
+    assert_eq!(aba_contract::norm(&with), aba_contract::norm(&without));
+    // The camera button speaks German too.
+    let html = in_lang(Lang::German, || {
+        view! { <ImagePicker bind=RwSignal::new(None::<String>) capture=CameraSide::User /> }
+            .to_html()
+    });
+    assert!(
+        html.contains("Foto aufnehmen") && html.contains("capture=\"user\""),
+        "{html}"
+    );
+}
+
+/// The app frame of a test app.
+fn frame(full_screen: bool) -> String {
+    en(move || {
+        let nav = vec![NavLink::new("/", "Start"), NavLink::new("/chat", "Chat")];
+        view! {
+            <AppFrame app="Planner" nav path="/chat" lang=Lang::English full_screen>
+                <p>"A chat"</p>
+            </AppFrame>
+        }
+        .to_html()
+    })
+}
+
+#[test]
+fn the_app_frame_in_full_screen() {
+    check("flows/app-frame-full-screen", &frame(true));
+    let norm = aba_contract::norm(&frame(false));
+    assert!(norm.contains("<div class=\"shell\">"), "{norm}");
+    assert!(!norm.contains("full-screen"), "{norm}");
+}
+
+#[test]
+fn the_app_frame_shows_toasts_made_before_it() {
+    // A service set up before the frame shows a toast through the toasts it provided.
+    let html = en(|| {
+        provide_context(Toasts::new());
+        let service = use_toasts();
+        service.info("Synced.");
+        let nav = vec![NavLink::new("/", "Start")];
+        view! {
+            <AppFrame app="Planner" nav path="/" lang=Lang::English>
+                <p>"Start"</p>
+            </AppFrame>
+        }
+        .to_html()
+    });
+    let norm = aba_contract::norm(&html);
+    let area = norm.find("class=\"toasts\"").expect("the toast area");
+    assert!(norm[area..].contains("Synced."), "{norm}");
+    // The app's own toasts (the prop) still win.
+    let html = en(|| {
+        provide_context(Toasts::new());
+        use_toasts().info("From the context.");
+        let own = Toasts::new();
+        own.info("Its own.");
+        let nav = vec![NavLink::new("/", "Start")];
+        view! {
+            <AppFrame app="Planner" nav path="/" lang=Lang::English toasts=own>
+                <p>"Start"</p>
+            </AppFrame>
+        }
+        .to_html()
+    });
+    assert!(
+        html.contains("Its own.") && !html.contains("From the context."),
+        "{html}"
+    );
+}
+
 #[test]
 fn every_fixture_is_compared() {
     let tested: Vec<&str> = TESTED.iter().chain(blocks::TESTED).copied().collect();
@@ -390,4 +642,16 @@ const TESTED: &[&str] = &[
     "flows/settings-language",
     "flows/settings-theme",
     "flows/shortcuts",
+    // 0.5.0
+    "flows/app-frame-full-screen",
+    "flows/editor-asking-quiet",
+    "flows/image-picker-busy",
+    "flows/image-picker-capture",
+    "flows/load-failed-actions",
+    "flows/load-not-found-actions",
+    "flows/message-no-home-extra",
+    "flows/message-secondary",
+    "flows/settings-data-options",
+    "flows/settings-section",
+    "flows/settings-section-hidden",
 ];

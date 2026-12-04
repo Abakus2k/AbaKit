@@ -73,6 +73,38 @@
   background: var(--primary);
 }
 
+/* 0.5.0: the tones and the thin bar, second classes of the progress element. A tone colours the
+   fill of a bar with a value (an indeterminate bar runs in the accent colour); the text beside
+   the bar says what the colour shows. Neutral is the muted text colour (4.5:1 on the track),
+   warn the warning text colour. Thin is a 4 px line. */
+.progress.neutral {
+  color: var(--muted);
+}
+
+.progress.neutral::-webkit-progress-value {
+  background: var(--muted);
+}
+
+.progress.neutral::-moz-progress-bar {
+  background: var(--muted);
+}
+
+.progress.warn {
+  color: var(--warn-text);
+}
+
+.progress.warn::-webkit-progress-value {
+  background: var(--warn-text);
+}
+
+.progress.warn::-moz-progress-bar {
+  background: var(--warn-text);
+}
+
+.progress.thin {
+  height: 4px;
+}
+
 /* Without a value the bar runs: a band of the accent colour slides over the track. */
 .progress:indeterminate {
   background: linear-gradient(90deg, var(--surface-2) 0%, var(--primary) 50%, var(--surface-2) 100%)
@@ -167,6 +199,29 @@
   .progress:indeterminate {
     background: repeating-linear-gradient(90deg, Canvas 0 8px, Highlight 8px 16px);
     animation: none;
+  }
+
+  /* The tones (0.5.0) keep a fill of their own in the system colours, and the warn tone a shape
+     too (stripes), since the colour is the user's: neutral in the text colour, warn striped. A
+     thin bar keeps a fill inside its 1 px border. */
+  .progress.neutral::-webkit-progress-value {
+    background: CanvasText;
+  }
+
+  .progress.neutral::-moz-progress-bar {
+    background: CanvasText;
+  }
+
+  .progress.warn::-webkit-progress-value {
+    background: repeating-linear-gradient(-45deg, Highlight 0 4px, Canvas 4px 6px);
+  }
+
+  .progress.warn::-moz-progress-bar {
+    background: repeating-linear-gradient(-45deg, Highlight 0 4px, Canvas 4px 6px);
+  }
+
+  .progress.thin {
+    height: 6px;
   }
 }
 
@@ -395,9 +450,70 @@ a.chip[aria-current="page"]::before {
   font-size: 0.875rem;
 }
 
+/* 0.5.0: the row form (.radio-group.inline; the class is not "row", which is the row list's
+   block). Up to six short choices side by side, all as wide as each other, on a line that never
+   wraps: six fit at 320 px (about 38 px each), each at least 44 px high, its hint in small type
+   under its title. The radio circle is not drawn: the input covers the whole card (as on a chip),
+   and the chosen card is filled and ringed as in the stacked form. The legend shows above. */
+.radio-group.inline {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.radio-group.inline .radio-card {
+  position: relative;
+  flex: 1 1 0;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 4px 2px;
+  border-radius: 10px;
+  text-align: center;
+}
+
+.radio-group.inline .radio-card input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.radio-group.inline .radio-card-text {
+  align-items: center;
+  line-height: 1.15;
+}
+
+.radio-group.inline .radio-card-hint {
+  font-size: 0.7rem;
+}
+
+@media (max-width: 359px) {
+  .radio-group.inline {
+    gap: 4px;
+  }
+}
+
 @media (forced-colors: active) {
   .radio-card:has(input:checked) {
     border-width: 3px;
+  }
+
+  /* Without the radio circle, the chosen card of the row form takes the selection colours, as a
+     chosen chip does. */
+  .radio-group.inline .radio-card:has(input:checked) {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .radio-group.inline .radio-card:has(input:checked) .radio-card-hint {
+    color: HighlightText;
   }
 }
 

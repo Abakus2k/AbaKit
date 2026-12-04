@@ -1,0 +1,13 @@
+<!-- widgets/table-stacked: DataTable in the stacked phone layout: the frame is .stacked, every part carries its role, every cell its column's title as data-label (shown above it below 700 px). Twin (0.5.0). -->
+<div class="table-wrap stacked" role="region" aria-labelledby="{{t}}" tabindex="0">
+  <table class="table" role="table">
+    <caption id="{{t}}">Nutrition</caption>
+    <thead role="rowgroup">
+      <tr role="row"><th scope="col" role="columnheader">Name</th><th scope="col" class="num" role="columnheader">Per serving</th></tr>
+    </thead>
+    <tbody role="rowgroup">
+      <tr role="row"><td role="cell" data-label="Name">Protein</td><td class="num" role="cell" data-label="Per serving">12 g</td></tr>
+      <tr role="row"><td role="cell" data-label="Name">Fat</td><td class="num" role="cell" data-label="Per serving">8 g</td></tr>
+    </tbody>
+  </table>
+</div>

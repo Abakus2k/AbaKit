@@ -1,0 +1,9 @@
+<!-- existing/field-checkbox-label-view: Checkbox whose label holds markup (its children in place of the label text: a subscript), required with the browser's own check (native_required) and an error line. Twin: a field row (`Field::checkbox(..).label_markup(..).native_required()`). -->
+<div class="field-group">
+  <label class="check-line">
+    <input id="{{f}}" name="point" type="checkbox" required aria-required="true" aria-invalid="true"
+      aria-describedby="{{f}}-error">
+    <span>H<sub>2</sub>O boils at 100 °C</span>
+  </label>
+  <p id="{{f}}-error" class="field-error" role="alert">Tick the point first.</p>
+</div>

@@ -1,16 +1,16 @@
-//! Owner: W3 (flows). The crate-root names of the flows.
+//! Owner: flows (W3 in 0.4.0). The crate-root names of the flows.
 
 pub use crate::flows::confirm::ConfirmInline;
 pub use crate::flows::debounce::{Debounce, debounced};
-pub use crate::flows::editor::{DiscardBar, EditorFrame, LeaveGuard, Leaving};
+pub use crate::flows::editor::{BarWhen, DiscardBar, EditorFrame, LeaveGuard, Leaving};
 pub use crate::flows::frame::AppFrame;
-pub use crate::flows::image::ImagePicker;
+pub use crate::flows::image::{CameraSide, ImagePicker};
 pub use crate::flows::keys::{KeyHint, KeyboardShortcuts, Keys, Shortcut};
-pub use crate::flows::load::{Failure, LoadView};
+pub use crate::flows::load::{Described, Failure, LoadView, described};
 pub use crate::flows::markdown::Markdown;
 pub use crate::flows::message::{MessageKind, MessagePage};
 pub use crate::flows::offline::OfflineNote;
 pub use crate::flows::settings::{
     AboutSection, DataSection, DeleteEverything, DeleteStep, ImportedFile, LanguageSection,
-    SafetyCopy, SettingsSection, ThemeSection, download_text,
+    SafetyCopy, SettingsSection, ThemeSection, download_text, try_download_text,
 };

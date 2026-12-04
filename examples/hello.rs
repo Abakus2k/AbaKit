@@ -17,6 +17,11 @@
 //! (loopback by default, `ABA_TRUSTED_PEERS` otherwise); `ABA_DEV_USER=dev` gives every other
 //! request a user. The database lives in `DATA_DIR` (default: `aba-kit-hello` in the temp
 //! directory).
+//!
+//! Every page is in the person's theme (the `aba_theme` cookie that `/aba/theme` stores), written
+//! by the server: `theme::with_look` knows the look for the whole request, and
+//! `Shell::page_current` writes it, also on the pages built in `IntoResponse` (the 404 of an
+//! unknown path, the page of a database error), which have no request at hand.
 
 use std::{
     net::{Ipv4Addr, SocketAddr},
@@ -25,11 +30,12 @@ use std::{
 };
 
 use aba_kit::{
-    AbaUser, Identity,
+    AbaUser, Identity, Lang,
     http::{self, VersionInfo},
     sqlite::{self, Db},
     telemetry,
-    theme::{self, NavLink, Shell},
+    theme::{self, Look, NavLink, Shell},
+    ui::{MessageKind, MessagePage},
 };
 use axum::{
     Router,
@@ -72,17 +78,41 @@ impl FromRef<AppState> for Identity {
     }
 }
 
-/// A database error as the answer: logged (the SQL problem, never a value of a row), 500.
-fn failed(error: rusqlite::Error) -> StatusCode {
-    tracing::error!(%error, "database error");
-    StatusCode::INTERNAL_SERVER_ERROR
+/// The app's look while the person picked none: the kit's default (the aba palette, the
+/// system's scheme).
+const LOOK: Look = Look::palette(theme::Palette::Aba);
+
+/// A page the app answers with instead of the one asked for: built in `IntoResponse`, where no
+/// request is at hand, and still in the person's look (`Shell::page_current`).
+enum Problem {
+    /// The database failed: logged (the SQL problem, never a value of a row), 500.
+    Database(rusqlite::Error),
+    /// No page at this path: 404.
+    NotFound,
+}
+
+impl IntoResponse for Problem {
+    fn into_response(self) -> Response {
+        let (status, kind) = match self {
+            Problem::Database(error) => {
+                tracing::error!(%error, "database error");
+                (StatusCode::INTERNAL_SERVER_ERROR, MessageKind::Fault)
+            }
+            Problem::NotFound => (StatusCode::NOT_FOUND, MessageKind::NotFound),
+        };
+        let message = MessagePage::new(Lang::German, kind).home("/", "Zur Startseite");
+        let page = SHELL.page_current(Lang::German, "Hallo", "/", html! { (message) });
+        (status, [(header::CACHE_CONTROL, "no-store")], page).into_response()
+    }
+}
+
+/// A database error as the answer.
+fn failed(error: rusqlite::Error) -> Problem {
+    Problem::Database(error)
 }
 
 /// `GET /`: the page. `Option<AbaUser>` lets it also answer a request without a user.
-async fn start(
-    State(state): State<AppState>,
-    user: Option<AbaUser>,
-) -> Result<Response, StatusCode> {
+async fn start(State(state): State<AppState>, user: Option<AbaUser>) -> Result<Response, Problem> {
     let greetings = match &user {
         None => 0,
         Some(user) => {
@@ -128,12 +158,13 @@ async fn start(
     };
     // A page about one user is never stored by a cache.
     let no_store = [(header::CACHE_CONTROL, "no-store")];
-    Ok((no_store, SHELL.page("Start", "/", content)).into_response())
+    let page = SHELL.page_current(Lang::German, "Start", "/", content);
+    Ok((no_store, page).into_response())
 }
 
 /// `POST /gruss`: a write. `AbaUser` answers 401 without a user; the guard in front of the
 /// router has already refused the request if another site sent it.
-async fn greet(State(state): State<AppState>, user: AbaUser) -> Result<Redirect, StatusCode> {
+async fn greet(State(state): State<AppState>, user: AbaUser) -> Result<Redirect, Problem> {
     state
         .db
         .write(move |conn| {
@@ -157,6 +188,7 @@ fn app(state: AppState) -> Router {
     let logged = Router::new()
         .route("/", get(start))
         .route("/gruss", post(greet))
+        .fallback(|| async { Problem::NotFound })
         .with_state(state)
         .merge(theme::router())
         .layer(
@@ -165,9 +197,12 @@ fn app(state: AppState) -> Router {
                 .on_response(DefaultOnResponse::new().level(Level::INFO)),
         );
     // /healthz stays out of the request log: a container health check calls it on a timer.
+    // with_look: every page of a request in the person's look, the ones built in IntoResponse
+    // too.
     Router::new()
         .merge(http::health_router(version))
         .merge(logged)
+        .layer(middleware::from_fn_with_state(LOOK, theme::with_look))
         .layer(middleware::from_fn(http::reject_cross_site_writes))
         .layer(middleware::from_fn(http::security_headers))
 }

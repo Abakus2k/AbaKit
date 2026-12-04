@@ -19,7 +19,24 @@
 //! [`ThemeState`](crate::theme::ThemeState) with [`provide_theme`](crate::theme::provide_theme):
 //! the person's choice over the app's default look (`palette` and `scheme`).
 //!
-//! Markup: the shell's (docs/markup-contract.md, section 1, Leptos Shell) and the toast area's.
+//! The toasts: the frame shows the [`Toasts`] the app passes (`toasts`), else the ones an app
+//! provided above it (`provide_context(Toasts::new())` before its own services, which then
+//! reach them with `use_toasts` although they are set up before the frame), else new ones.
+//!
+//! ```ignore
+//! // A service made before the frame that shows toasts:
+//! provide_context(Toasts::new());
+//! provide_context(Sync::new(use_toasts()));
+//! view! { <AppFrame app="Planner" nav=links path=location.pathname>...</AppFrame> }
+//! ```
+//!
+//! A view with its own composer (a chat) sets `full_screen`: on a phone the tab bar goes, the
+//! shell is one screen high (`100dvh`) and the document does not scroll; `main` is that high
+//! and scrolls by itself, so the view fills it (`height: 100%`) and keeps its composer at the
+//! bottom. The shell carries `.full-screen` then (rules in `20-shell.css`).
+//!
+//! Markup: the shell's (docs/markup-contract.md, section 1, Leptos Shell) and the toast area's;
+//! `flows/app-frame-full-screen` (0.5.0) is the frame in full-screen mode.
 
 use aba_core::theme::{Look, Palette, Scheme};
 use leptos::prelude::*;
@@ -58,7 +75,8 @@ pub fn AppFrame(
     /// The app's scheme while the person has chosen none (the system's by default).
     #[prop(optional)]
     scheme: Scheme,
-    /// The app's toasts, when it made them itself (with other times); new ones otherwise.
+    /// The app's toasts, when it made them itself (with other times); without it the ones an
+    /// app provided above the frame (`provide_context`), else new ones.
     #[prop(optional)]
     toasts: Option<Toasts>,
     /// Where the toasts show.
@@ -73,11 +91,18 @@ pub fn AppFrame(
     /// More classes on the shell (a state the app's stylesheet reads).
     #[prop(optional, into)]
     class: MaybeProp<String>,
+    /// A view with its own composer (a chat): no tab bar on a phone, the shell one screen high
+    /// and no document scroll (module doc). The shell carries `.full-screen` while true.
+    #[prop(optional, into)]
+    full_screen: Signal<bool>,
     children: Children,
 ) -> impl IntoView {
     provide_lang(lang);
-    let toasts = toasts.unwrap_or_default();
+    let toasts = frame_toasts(toasts, use_context::<Toasts>());
     provide_context(toasts);
+    let class = Signal::derive(move || {
+        class.with(|more| shell_classes(more.as_deref(), full_screen.get()))
+    });
     provide_theme(Look::new(scheme, palette));
     if in_browser() {
         crate::flows::keys::install();
@@ -102,5 +127,43 @@ pub fn AppFrame(
     view! {
         {shell}
         <ToastArea place=toast_place />
+    }
+}
+
+/// The toasts the frame shows: the app's own (the prop), else the ones provided above the frame,
+/// else new ones.
+fn frame_toasts(own: Option<Toasts>, provided: Option<Toasts>) -> Toasts {
+    own.or(provided).unwrap_or_default()
+}
+
+/// The app's classes for the shell, with `full-screen` while the view fills the screen; `None`
+/// when there are none (the shell then writes its own class alone).
+fn shell_classes(more: Option<&str>, full_screen: bool) -> Option<String> {
+    let more = more.map(str::trim).filter(|m| !m.is_empty());
+    match (more, full_screen) {
+        (Some(more), true) => Some(format!("{more} full-screen")),
+        (Some(more), false) => Some(more.to_string()),
+        (None, true) => Some("full-screen".to_string()),
+        (None, false) => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn full_screen_is_a_class_of_the_shell() {
+        assert_eq!(shell_classes(None, false), None);
+        assert_eq!(shell_classes(None, true).as_deref(), Some("full-screen"));
+        assert_eq!(
+            shell_classes(Some(" in-chat "), true).as_deref(),
+            Some("in-chat full-screen")
+        );
+        assert_eq!(
+            shell_classes(Some("in-chat"), false).as_deref(),
+            Some("in-chat")
+        );
+        assert_eq!(shell_classes(Some(" "), false), None);
     }
 }

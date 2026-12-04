@@ -5,11 +5,34 @@ Each release is a tag (`vX.Y.Z`) that is never moved. An app moves to a new one 
 client), then its own tests. From 0.3.0 the repo holds two crates with one version and one tag:
 aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
-## 0.5.0 (unreleased)
+## 0.5.0 (2026-12-04)
 
-New props and variants the first app rewrites onto 0.4 asked for (the v0.5.0 tasks), and aba-kit
-without its C build. Additive: an app that moves from 0.4.1 changes the tag line and runs
+New props and variants the first app rewrites onto 0.4 asked for (the v0.5.0 tasks T46 to T57),
+and aba-kit without its C build (T37's feature split). Additive apart from the **Breaking:** lines
+below, which touch only an exhaustive `match` over `Icon` or `AvatarSize` and two rare call forms:
+an app that moves from 0.4.1 changes the tag line and runs
 `cargo update -p aba-kit -p aba-ui -p aba-core`; a static app copies the two `/aba/` files again.
+Every addition has its contract fixture where it has markup (the Leptos widget and its maud twin
+compared with the same one), its states in the gallery (Leptos and maud), host tests and browser
+tests.
+
+### Breaking
+
+- **Breaking:** `Icon` gains 16 variants (`Info` and the 15 below) and is not
+  `#[non_exhaustive]`: an app's exhaustive `match` over it needs the new arms (or a `_` arm), and
+  `Icon::ALL` is `[Icon; 60]` (a type that names `[Icon; 44]` changes). No app of the kit matches
+  over `Icon` (checked read-only 2026-12-04).
+- **Breaking:** `aba_ui::AvatarSize` has two more variants, `XLarge` (96 px) and `Fill` (as wide
+  as its box). An app that `match`es over `AvatarSize` without a `_` arm adds the two arms; an app
+  that only passes a size changes nothing.
+- **Breaking (rare):** the maud `button_form`'s button and the maud chips' legend are generic now
+  (`impl FormButton`, `impl Into<ChipsLegend>`). Every call with a `Button`, a `&str`, a `&String`
+  or a `String` compiles unchanged; a legend of another string type (`&Cow<str>`, `&Box<str>`)
+  needs `.as_ref()`, and `button_form` can no longer be named as a `fn` pointer with `Button` in
+  its type. No app does either (checked read-only 2026-12-04).
+- `aba_core::texts::Widgets` and `Flows` gain fields (`widgets.rating_clear_hint`,
+  `flows.opens_in_new_tab`, `flows.take_photo`): an app that builds these structs itself (none
+  does; they come from `texts(lang)`) adds them.
 
 ### aba-kit features
 
@@ -30,8 +53,295 @@ without its C build. Additive: an app that moves from 0.4.1 changes the tag line
   HTML. It moved from aba-ui unchanged (`aba_ui::flows::markdown::{to_html, safe_url}` stay);
   pulldown-cmark is now aba-core's optional dependency instead of aba-ui's direct one (the same
   version, nothing new in an app's lock).
-- A new icon, `Icon::Info` (an i in a circle, Feather's drawing). `Icon` is not
-  `#[non_exhaustive]`: an app's exhaustive `match` over it needs the new arm.
+- 16 new icons, named by what is drawn: `Info` (an i in a circle), `Camera`, `Spark`,
+  `Microphone`, `SoundFile`, `ArrowRightToBar`, `Branch`, `Speaker`, `Pen`, `ChevronsRight`,
+  `DotsHorizontal`, `DotsVertical`, `Bulb`, `ArrowDownToLines`, `Broom`, `RefreshCheck`. Info,
+  camera, microphone, speaker (volume-2), branch (git-branch), pen (edit-3), chevrons right and the
+  two dot icons are Feather's drawings; the outline of `SoundFile` is Feather's file and the turn
+  of `RefreshCheck` Feather's rotate-cw; the others are drawn in the set's style. `Icon::ALL` has
+  60 icons; a test keeps every new drawing on the 24 px grid.
+
+### Buttons and links (aba-ui and the maud twins)
+
+- `Button` takes `aria_label` (an accessible name longer than its text, "Replace Tomato soup" for
+  a row's "Replace"; written as `aria-label` only when it differs from `label`, and it should
+  start with the visible text, WCAG 2.5.3) and `title` (a tooltip). `LinkButton` takes the same two
+  and `on_click: Option<Callback<()>>`, which runs on a click or Enter before the browser or the
+  router follows the link and does not stop it (a link that closes its sheet first, or remembers
+  where the person came from). Fixtures `widgets/button-named`, `widgets/link-button-named`.
+- maud: `Button::aria_label` and `Button::title` (on a button and on a link, `Button::href`);
+  `button_form` takes any `FormButton`, a `Button` (as before) or an `IconButton` (an up and down
+  pair, "Move Mood up"). `FormButton` is a new trait with `into_submit`. Fixture
+  `maud/button-form-icon`.
+
+### Form fields (aba-ui and the maud `Field`)
+
+- `TextField` takes `min` and `max` (a `Date` or `Time` field's earliest and latest value; the
+  browser's picker offers nothing outside them; the app still checks), `inputmode` and
+  `enterkeyhint` (a phone keyboard and its Enter key's label), `autofocus` and `label_aside`.
+  The maud `Field` has the same: `min`, `max`, `inputmode`, `enterkeyhint`, `autofocus()`,
+  `maxlength(n)` (the Leptos fields had it), `label_aside(markup)`. Fixtures
+  `existing/field-date-range`, `existing/field-text-keyboard`.
+- A commit hook: `on_change: Option<Callback<String>>` on `TextField`, `NumberField` and
+  `TextArea` runs with the text when the person commits it (the native `change` event: the field
+  loses the focus, Enter in a one-line field, a day picked). The `Bind` is still set on every key;
+  normalise or save in the hook instead of rewriting the field while the person types. With
+  `on_enter` too, Enter's default is prevented, so the text is committed when the field loses
+  the focus.
+- `autofocus` on `TextField`, `NumberField`, `TextArea`, `Select` and `Checkbox`: the attribute,
+  and the focus once the control is in the page (a browser honours the attribute only when it
+  loads the page, not for a control a client-side app adds later). One per view: of two that
+  mount at once, the last wins.
+- An opt-in native `required` for a form that posts and is answered with a redirect (it cannot
+  hand the typed values back): `native_required` on `TextField`, `NumberField`, `TextArea`,
+  `Select` and `Checkbox`, `Field::native_required()` in maud. It implies `required` (the star,
+  `aria-required`). `required` alone stays `aria-required` only (no validation bubble). Fixture
+  `existing/field-text-native-required`.
+- `Select` takes `groups` (`Vec<OptionGroup<T>>`, `OptionGroup<T> = (String, Vec<(T, String)>)`,
+  new at the crate root): option groups after `options`, each an `<optgroup label>`; a value
+  inside a group is never listed again in front. maud: `Field::select(..).group(label, options)`.
+  Fixture `existing/field-select-groups`.
+- `Select` takes `hide_label` (the label in `.sr-only`, for a row of selects under a heading that
+  names them); maud `Field::hide_label()`. `Field` (the frame) takes `hide_label` too. Fixture
+  `existing/field-select-hidden-label`.
+- `Checkbox` takes its label as children (markup: a formula with a subscript) in place of
+  `label`, which became optional (a checkbox with neither has no accessible name); maud
+  `Field::label_markup(markup)` (any field's label). Fixture `existing/field-checkbox-label-view`.
+- `label_aside`: a small control of the app's beside the label (a row editor's remove button),
+  on `Field`, `TextField`, `NumberField`, `TextArea` and `Select` (`label_aside=|| view! { .. }`);
+  the label and the aside share `div.field-head > label.field + div.field-aside`. Fixture
+  `existing/field-label-aside`.
+- maud `Field::file(name, label)` with `.accept(types)` and `.multiple()`: a native
+  `input.input[type=file]` in the field frame (label `for`, help and error lines,
+  `native_required`), for a form with `enctype="multipart/form-data"`. Fixture `maud/field-file`.
+- maud checkbox and switch: `required()` now writes `aria-required="true"` and `error(..)`
+  `aria-invalid="true"` on the input, as aba-ui's `Checkbox` always did (before, the maud twin
+  wrote neither). A maud page with such a checkbox renders these two attributes more.
+
+### Choice widgets, progress and meter (aba-ui and the maud twins)
+
+- `CheckChips` and `RadioChips` take `show_label` (the legend shows above the chips, as a field's
+  label), `option_disabled: Callback<T, bool>`, `option_class: Callback<T, String>` (the app's
+  class on an option's `label.chip`) and `option_title: Callback<T, String>` (the option's
+  tooltip, on its input, so a screen reader reads it as the chip's description). Each is
+  optional; the callbacks are asked per value and follow the signals they read. maud:
+  `ChoiceChip::disabled`, `ChoiceChip::class` and `ChoiceChip::title`; `ChipsLegend` (a bare text
+  is the screen-reader-only legend of 0.4, `ChipsLegend::shown(text)` shows it). Fixtures
+  `widgets/chips-check-options`, `widgets/chips-radio-options`.
+- `Badge` takes `title` (a tooltip: what the word or number means); maud: a `Badge` builder beside
+  `badge` (which stays and draws the same), `Badge::new(text)` with `kind`, `icon`, `title` and
+  `class`. Fixture `widgets/badge-title`.
+- `StarRating` takes `clearable`: a click, a tap or Space on the chosen star sets the rating back
+  to 0; the stars are then described by a hint (`clear_hint`, built in: the new text
+  `widgets.rating_clear_hint`). Leptos only. Fixture `widgets/star-rating-clearable`.
+- `RadioGroup` takes `row` (maud `RadioGroup::row()`): the row form, up to six short choices side
+  by side with equal widths on one line that never wraps (six fit at 320 px), each at least 44 px
+  high, its hint under its title, the legend shown (`fieldset.radio-group.inline`). For a scale of
+  1 to 5 with "low" and "high", or Yes / No. Fixture `widgets/radio-group-row`.
+- `ProgressBar` and `Meter` take `hide_label` (the label in `.sr-only`: a cell whose column header
+  names it; the bar keeps its name), `decorative` (`aria-hidden` on the whole row and no
+  `aria-labelledby` on the bar: inside a link whose text already says the numbers) and `announce`
+  (`aria-live="polite"` on the label, so "4 of 11 done" is read when it changes). `ProgressBar`
+  also takes `tone: ProgressTone` (`Primary`, the default; `Neutral`, a quiet grey; `Warn`) and
+  `thin` (a 4 px line). `ProgressTone` is new at the crate root of aba-ui and in `aba_kit::ui`. The
+  maud twins have the same as builder methods (`neutral()`, `warn()`, `thin()`). Fixtures
+  `widgets/progress-warn`, `progress-thin`, `progress-decorative`, `progress-announced`,
+  `meter-hidden-label`.
+
+### Rows, disclosure, table, notice, avatar and image (aba-ui and the maud twins)
+
+- `Row` takes `actions` (a `ViewFn`: buttons or forms in `div.row-actions` after the value; they
+  wrap as one group, under the text when they do not fit), `below` (a `ViewFn`: a fold the row
+  wide, `div.row-below`, for an edit form in a `Disclosure`), `current` (`Signal<bool>`:
+  `aria-current="step"`, an edge on the start side and a bold title: today in a plan) and `quiet`
+  (`Signal<bool>`: `li.row.quiet`, a muted title and value: a done day). maud: `Row::titled(title)`
+  (a row without a value), `Row::actions`, `Row::below`, `Row::current`, `Row::quiet`. Fixtures
+  `widgets/row-list-actions`, `widgets/row-list-current`, `widgets/row-list-quiet`.
+- `Disclosure` takes `heading` (`Option<u8>`, 2 to 6, anything else 2: the title as `h2` to `h6`
+  inside the summary, looking like the summary's text), `id` (on the `details`, an anchor) and
+  `bind` (`Bind<bool>`, an `RwSignal<bool>` converts: the open state the app holds and the
+  person's toggle writes back; `on_toggle` still reports only the person's changes). maud: a
+  `Disclosure::new(summary, body)` builder with `.open(bool)`, `.heading(level)`, `.id(..)`,
+  `.class(..)`; `disclosure(summary, open, body)` is unchanged. Fixture
+  `widgets/disclosure-heading`.
+- `DataTable` takes `footer` (`Signal<Vec<R>>`: rows in a `tfoot`, drawn by the same columns,
+  never sorted), `row_class` (`Callback<R, String>`: a class on a body row, an empty text is none)
+  and `stacked` (`bool`: below 700 px each row is a block of its cells, each `td[data-label]` with
+  its column's title above it; the table and its parts carry their ARIA roles, which a browser may
+  drop when their `display` changes; a header of sort buttons stays as a bar, one without is read,
+  not shown). maud: `Table::footer_row(cells)`, `Table::row_with_class(class, cells)` and
+  `Table::stacked()`. Fixtures `widgets/table-footer`, `widgets/table-row-class`,
+  `widgets/table-stacked`.
+- `Notice` takes `flash` (`bool`, maud `Notice::flash()`): the sign of what just happened, in its
+  place; after 3 s it fades and folds its height away (CSS only), waits while hovered, shows in
+  full while the focus is in it, stays in the accessibility tree (height 0, never hidden) and
+  under reduced motion stays as it is. Fixture `widgets/notice-flash`.
+- `NoticeKind::Info` draws `Icon::Info` (an i in a circle) in both twins, no longer the speech
+  bubble (`MessageCircle`). Fixture `widgets/notice-info`.
+- `Avatar` takes `colour` (the app's own colour behind the initials or the picture, set through
+  CSSOM, never a style attribute; the initials black or white by WCAG contrast when the colour is
+  hex, `aba_ui::widgets::avatar::text_on`), `whole` (the whole picture in its own shape, rounded
+  corners, not cut to a circle: `img.avatar.whole`), `crop` (`Signal<AvatarCrop>`: the picture in
+  the avatar's frame, `span.avatar.crop[role=img] > img.avatar-picture`, its `object-position` and
+  zoom set through CSSOM) and `on_load` (`Callback<(u32, u32)>`: the picture's natural size, to
+  choose the crop by its shape); sizes `XLarge` (96 px) and `Fill`. New type `aba_ui::AvatarCrop`
+  (`new(x %, y %, scale)`, clamped to the picture and 1 to 4; `CENTRE`). Leptos only. Fixtures
+  `widgets/avatar-fill`, `widgets/avatar-whole`, `widgets/avatar-crop`.
+- `ImageWithFallback` takes `fill` (`bool`): `.img.fill` covers a framed parent and
+  `.img-fallback.fill` takes its whole place, with no minimum height, shape or edge of its own.
+  Fixtures `widgets/image-fill`, `widgets/image-fallback-fill`.
+
+### Markdown (aba-core, aba-ui and the new maud twin)
+
+- `aba_core::markdown::MarkdownOptions` (`new()` = the rules of 0.4, `all()`, `heading_ids`,
+  `external_links`, `task_lists`, `lang`), `to_html_with(src, options, text_hook)`, `TextHook`
+  and `heading_id` (GitHub's id of a heading's text); `aba_ui::flows::markdown` re-exports them.
+  `to_html` gives the same bytes as in 0.4 (a test compares it with the renderer of 0.4).
+  - Heading ids: lower case, a space is `-`, letters, digits, `-` and `_` stay, the rest goes;
+    unique per document with `-1`, `-2`; taken from the text as written (before the hook); a
+    heading without a letter or digit gets none.
+  - Outside links (`http:`, `https:` in any case, `//`): `target="_blank"
+    rel="noopener noreferrer"` and, at the end of the link, `span.sr-only` with
+    `texts.flows.opens_in_new_tab` in the page's language. `mailto:` and the app's own addresses
+    stay as they are.
+  - Task lists: `input.md-task[type=checkbox][disabled]` (`[checked]` when done) at the start of
+    the item.
+  - The text hook gets each run of text joined and unescaped, and returns HTML to put in its place
+    or `None`; it is not called for code blocks, inline code, a picture's alt text or raw HTML
+    (which stays text, so the hook cannot turn a person's HTML into markup by mistake).
+- aba-ui's `Markdown` takes `heading_ids`, `external_links` and `task_lists` (`bool`s, all off by
+  default: the HTML of 0.4) and `text_hook` (`Callback<String, Option<String>>`).
+- The maud twin: `aba_kit::ui::markdown(source)` (the rules of 0.4) and
+  `aba_kit::ui::Markdown::new(lang, source)` with `.heading_ids()`, `.external_links()`,
+  `.task_lists()`, `.text_hook(&fn)`, `.content_lang(..)`, `.class(..)`: the same renderer as
+  aba-ui, compared with the same fixtures `flows/markdown`, `flows/markdown-heading-ids`,
+  `flows/markdown-external-links`, `flows/markdown-task-lists`, `flows/markdown-text-hook`.
+
+### Flows (aba-ui and the maud twins)
+
+- `MessagePage` takes a second way out (`secondary_href` and `secondary_label`: an `a.btn`, not
+  primary, after the start page's link), `no_home` (no link to the start page, for a page that is
+  itself the start page; without a second link or actions the row of ways out is left out),
+  `extra` (a closure with more content under the line) and `icon` (another icon than the kind's,
+  `Icon::Info` for an information page that is no fault). maud: `MessagePage::secondary(href,
+  label)`, `::no_home()`, `::extra(Markup)` and `::icon(Icon)`. `MessageKind` keeps its three
+  kinds. Fixtures `flows/message-secondary`, `flows/message-no-home-extra`.
+- `LoadView` takes `retry_label` (the retry button's text, "Try again" by default) and `actions`
+  (a closure with the app's own ways on: after the error box's retry, and under the not-found
+  block's line). Fixtures `flows/load-failed-actions`, `flows/load-not-found-actions`.
+- `LoadView` over an error type without `Failure`: `described(load, |e| Described::new(..))`
+  turns the app's `Load<T, E>` into a `Load<T, Described>` (`Described { message, details,
+  not_found }` implements `Failure`; builders `with_details`, `with_not_found`). For an error of
+  another of the app's crates, where the orphan rule forbids `impl Failure`. The impls for
+  `String`, `&'static str` and an app's own types are unchanged.
+- `OfflineNote` takes `retry_on_visible` (runs `on_retry` each time the page comes back to the
+  front, online or not: a stored copy is refreshed) and `retry_every_ms` (while the note shows and
+  the device counts as online, i.e. the app's `offline` says the server does not answer, runs
+  `on_retry` every so many milliseconds; 0, the default, never).
+- `SettingsSection` takes `class` (layout classes after its own) and `hidden` (a signal: the
+  `hidden` attribute while true). `DataSection` takes children: the import's options (merge or
+  replace) between the line and the buttons. Fixtures `flows/settings-section`,
+  `flows/settings-section-hidden`, `flows/settings-data-options`.
+- `try_download_text(file, mime, text) -> bool`: `download_text` that tells whether the browser
+  got the file (false when the Blob or its address failed, and on the host). `download_text` is
+  unchanged (it returns `()`).
+- maud: `settings_section(heading, body)` and `theme_section(lang, back, look)`, the twins of
+  `SettingsSection` and `ThemeSection` (the theme picker under "Theme", posting to `/aba/theme` and
+  coming back to `back`; no script). Fixtures `flows/settings-section`, `flows/settings-theme`,
+  `maud/settings-theme-german`.
+- `AppFrame` takes `full_screen: Signal<bool>`: a view with its own composer (a chat). The shell
+  carries `.full-screen` while true: no tab bar on a phone, the shell one screen high (`100dvh`)
+  with no document scroll, `main` that high and scrolling by itself (the view fills it with
+  `height: 100%`), the tab bar's room gone; from 900 px the side navigation stays. The toasts keep
+  their place above the tab bar's room, so they do not cover a composer. Fixture
+  `flows/app-frame-full-screen`.
+- `AppFrame` shows the `Toasts` an app provided above it (`provide_context(Toasts::new())` before
+  its own services, which then reach them with `use_toasts` although they are set up before the
+  frame) instead of making new ones; its `toasts` prop still wins, and without either it makes new
+  ones as before. (Before, such a service's toasts went to a `Toasts` without an area and never
+  showed.)
+- `EditorFrame` takes `bar_when: BarWhen` (`Dirty`, the default: the bar the whole time the form
+  holds changes; `Asking`: only once a way out was held back, for a form with its own Save and
+  Cancel). The guard itself is the same. Fixture `flows/editor-asking-quiet`.
+- `ImagePicker` takes `capture: Option<CameraSide>` (a second button, "Take a photo" with the
+  Camera icon, whose input has `capture="user"` or `"environment"`; its text `capture_label`, built
+  in: `flows.take_photo`), `busy: Signal<bool>` (inputs and Remove disabled, `aria-busy`, a small
+  spinner in place of the first button's icon) and `preview: bool` (true by default; false hands a
+  picked file to `on_file` at once without a `FileReader` and leaves `bind` to the app, which
+  uploads it and shows the server's copy). Fixtures `flows/image-picker-capture`,
+  `flows/image-picker-busy`.
+- New crate-root names of aba-ui: `BarWhen`, `CameraSide`, `Described`, `described`,
+  `try_download_text`, `ProgressTone`, `OptionGroup`, `AvatarCrop`.
+
+### Page and toasts
+
+- `Page` takes `class` (`<Page class="recipes">`: `div.page.recipes`), for one screen's own
+  styles. Leptos only (the maud shell writes its page frame). Fixture `existing/page-class`.
+- The toasts at the top (`ToastPlace::Top`, and the new maud `toasts_top(&[Toast])`,
+  `div.toasts.top`) start below an app's own sticky header: the app sets the header's height as
+  `--toasts-top` on `:root` (for example `--toasts-top: 56px;` in its stylesheet). The theme reads
+  it with a fallback of 0 and never declares it, so the app's value wins wherever it is set.
+  Fixture `maud/toast-flash-top`.
+
+### aba-kit (maud): the person's look on every page
+
+- `theme::with_look` (middleware: `.layer(middleware::from_fn_with_state(LOOK,
+  theme::with_look))`) knows the person's look for the whole request (the `aba_theme` cookie over
+  the app's default `LOOK`); `theme::current_look()` reads it (`None` outside the layer) and
+  `Shell::page_current(language, title, path, content)` writes it, as `page_themed` does. So a
+  page built where no request is at hand (an error or a refusal in `IntoResponse`, an extractor's
+  rejection, the router's fallback) shows the person's theme too. Outside the layer
+  `page_current` is `page_in` (the boot script applies the theme in the browser). Pure Rust, no
+  tokio needed: it builds with `default-features = false`. `current_look()` answers while the
+  request's own future runs, not in a task the handler spawns nor in a `Db` closure (a blocking
+  thread). `Shell::page`, `page_in`, `page_themed` and `ThemeCookie` are unchanged. The example
+  `hello` uses it (its 404 and its database-error page are built in `IntoResponse`).
+
+### Layout (aba-theme.css)
+
+- In a stack of fields (`.fields`, a settings section, a sheet's body) a field's help line no
+  longer keeps its own bottom margin: the next field starts 12 px below the field's last line
+  (control, help line or error line), as below a field without lines; before, a help line put
+  it 24 px down. Outside a stack the help line keeps its `0.75rem`.
+- New rules: `label.field.sr-only`, `.field-head`, `.field-aside`, the file input and its
+  `::file-selector-button` (35-forms.css); `--toasts-top` in the two `.toasts.top` rules
+  (40-existing.css).
+- `.progress.neutral` and `.progress.warn` colour the fill of a bar with a value (the muted text
+  colour, 4.5:1 on the track by the token table's check, and the warning text colour);
+  `.progress.thin` is 4 px high. In forced colours the neutral fill is `CanvasText`, the warn
+  fill Highlight stripes (a shape, not only a colour), and a thin bar 6 px, so its fill shows
+  inside its border.
+- `.radio-group.inline`: the row form of the radio group (flex row, no wrap, equal widths, gap
+  6 px, 4 px under 360 px, cards at least 48 px high, the radio circle not drawn: the input
+  covers the card as on a chip). In forced colours the chosen card takes the selection colours.
+- 55-blocks.css: `.row-actions`, `.row-below`, `.row[aria-current]` (3 px `--primary` edge,
+  `Highlight` in forced colours), `.row.quiet`; the heading inside a disclosure's summary;
+  `.notice.flash` and its `aba-notice-fold` animation (none under reduced motion);
+  `.avatar.xlarge`, `.avatar.fill`, `img.avatar.whole`, `.avatar.crop`, `.avatar-picture`;
+  `.img.fill`, `.img-fallback.fill`; `.table tfoot td`; `.table-wrap.stacked` below 700 px (rows as
+  a grid of labelled cells; a header without sort buttons read, not shown; a header with them a
+  bar of only the sortable columns; an empty cell hidden).
+- 65-markdown.css: task items (`.md-task`, no bullet), `scroll-margin-top` on a heading with an
+  id.
+- 20-shell.css: `.shell.full-screen` (one screen high, `100vh` then `100dvh`, no overflow, no tab
+  bar below 900 px, `main` at the shell's height with its own scroll and
+  `overscroll-behavior: contain`, its bottom padding `16px` plus the safe area instead of the tab
+  bar's room; from 900 px the side navigation at the shell's height).
+
+### Texts
+
+- `widgets.rating_clear_hint`: "Choose the same star again to clear the rating." / "Denselben
+  Stern noch einmal wählen, um die Bewertung zu entfernen."
+- `flows.take_photo`: "Take a photo" / "Foto aufnehmen".
+- `flows.opens_in_new_tab`: "(opens in a new tab)" / "(öffnet in einem neuen Tab)", the hint at
+  the end of an outside link in Markdown.
+
+### Scripts
+
+- `scripts/measure-layout.ps1 -OpenDetails` opens every `details` element before it measures
+  (what is in a closed one is not laid out, so a squeezed row in it was not seen); the fixture has
+  a row with `.row-actions` and a closed disclosure in `.row-below`; the table shows
+  `DetailsOpened`. The script ends Chrome with `taskkill.exe`, so it runs on Windows only.
 
 ### Inside the repo (no change for an app)
 
@@ -40,7 +350,31 @@ without its C build. Additive: an app that moves from 0.4.1 changes the tag line
 - `50-widgets.css` was split into `50-widgets.css` and `55-blocks.css`, and the Markdown rules
   out of `60-flows.css` into `65-markdown.css`; no rule changed, `aba-theme.css` has the same
   rules (the order of some blocks of different widgets changed, which no selector depends on).
-- docs/conventions.md section 13: how the 0.5.0 wave's four workers share the repo.
+- docs/conventions.md section 13: how the 0.5.0 wave's four workers share the repo, and what the
+  wave learned (one target folder per clone next time).
+- The gallery has the new states (Leptos pages `/existing/fields-more`, `/existing/toasts-top`,
+  `/widgets/choice-*`, `/widgets/rows-more`, `disclosure-more`, `table-more`, `notice-more`,
+  `avatar-more`, `/flows/markdown-options`, `/flows/app-frame-full-screen`,
+  `/flows/app-frame-toasts`; maud pages `/maud/fields-*`, `/maud/choice-*`, `/maud/blocks-*`,
+  `/maud/flows-*`), and the browser tests have four new files (`v05_fields.rs`, `v05_choice.rs`,
+  `v05_blocks.rs`, `v05_flows.rs`). The test server has the `theme::with_look` layer.
+- The forced-colors test of `src/theme.rs` also names the new rules (neutral and warn bars, the
+  chosen card of a radio row, the current row).
+
+### Docs
+
+- README: every new prop, twin and function in its table; "Every page in the person's look" and
+  "Tokens an app sets" in the theme section; the icons list (60); `-OpenDetails`; the tag lines
+  name v0.5.0.
+- docs/markup-contract.md: the new fixtures in sections 1, 2, 3 and 5, and section 6 names every
+  fixture the maud twins are compared with (the maud coverage test reads it).
+- docs/adopt-v0.4.md: the recipe moves an app onto v0.5.0; the gaps 0.5.0 closes are named per app
+  (AbaDay's Markdown viewer, its look middleware and answer forms; AbaKitchen's powder tables,
+  chips, rating and logbook; AbaLearn's symbol pass, retry and import options; AbaWorkout's
+  server's plan list, information page, settings card and file field); the no-own-widgets check
+  knows the new twin functions (`markdown`, `settings_section`, `theme_section`, `toasts_top`).
+- docs/themes.md: the layer `theme::with_look` for a maud app, and `--toasts-top` as a token the
+  app sets.
 
 ## 0.4.1 (2026-12-04)
 

@@ -1,0 +1,15 @@
+<!-- flows/app-frame-full-screen: AppFrame with full_screen (a view with its own composer): the shell carries .full-screen (20-shell.css: no tab bar on a phone, one screen high, no document scroll, main scrolls by itself), then the toast area, English. Leptos only (0.5.0). -->
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="shell full-screen">
+  <nav class="nav" aria-label="Main navigation">
+    <a class="brand" href="/"><span>Planner</span></a>
+    <ul class="nav-list">
+      <li><a class="nav-link" href="/"><span class="nav-label">Start</span></a></li>
+      <li><a class="nav-link" href="/chat" aria-current="page"><span class="nav-label">Chat</span></a></li>
+    </ul>
+  </nav>
+  <main id="main" class="main" tabindex="-1">
+    <p>A chat</p>
+  </main>
+</div>
+<div class="toasts" role="status" aria-live="polite"></div>

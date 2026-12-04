@@ -60,6 +60,57 @@ label.field {
   margin-bottom: 4px;
 }
 
+/* A label only a screen reader reads (hide_label): the label's own margin would undo .sr-only's. */
+label.field.sr-only {
+  margin: -1px;
+}
+
+/* A label with a control of the app's beside it (label_aside, a row's remove button): the label
+   takes the room left and wraps its text in it, the aside keeps its width at the end of the row
+   (and goes under the label only when it is wider than the row itself). The row keeps the
+   label's distance from the control. */
+.field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin-bottom: 4px;
+}
+
+.field-head > label.field {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.field-aside {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A file field (the maud Field::file): the browser's own button in the look of a quiet button;
+   the whole field (44 px high) opens the picker. */
+.input[type="file"] {
+  padding: 6px 12px 6px 6px;
+  cursor: pointer;
+}
+
+.input[type="file"]::file-selector-button {
+  min-height: 30px;
+  margin-inline-end: 12px;
+  padding: 4px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .field-group {
   display: flex;
   flex-direction: column;
@@ -93,6 +144,14 @@ legend {
   font-size: 0.875rem;
   color: var(--muted);
   margin: 0.25rem 0 0.75rem;
+}
+
+/* In a stack the field's lines end the field: the next label is 12 px (the stack's margin) below
+   the last line of the field above, whether that is the control, the help line or the error
+   line, and an error line follows the help line at the group's own 4 px. Without this the help
+   line's bottom margin put the next field 24 px down. */
+:where(.fields, .settings-section, .sheet-body) > .field-group > .hint {
+  margin-bottom: 0;
 }
 
 .error-box {

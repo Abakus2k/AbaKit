@@ -54,6 +54,15 @@
   transform: rotate(-135deg);
 }
 
+/* The title as a heading inside the summary (0.5.0): it looks like the summary's text, the
+   outline and a screen reader's list of headings hold it. */
+.disclosure > summary > :is(h2, h3, h4, h5, h6) {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+}
+
 .disclosure-body {
   padding: 12px 14px;
 }
@@ -145,6 +154,52 @@
 
 .notice.error > .icon {
   color: var(--danger);
+}
+
+/* A flash (0.5.0): the sign of what just happened, in its place ("Saved."). After 3 s it fades,
+   then folds its height (and margins, padding and edge) away, so what follows moves up into its
+   place; CSS only, so a page without a script does it too. It stays in the accessibility tree
+   (height 0, never hidden), read in page order. It waits while the pointer is over it, and the
+   focus in it shows it in full again (the fold starts anew when the focus leaves). Under reduced
+   motion nothing fades or moves: it stays. */
+
+@keyframes aba-notice-fold {
+  0% {
+    max-height: 20rem;
+    opacity: 1;
+  }
+
+  40% {
+    max-height: 20rem;
+    opacity: 0;
+  }
+
+  100% {
+    max-height: 0;
+    margin-block: 0;
+    padding-block: 0;
+    border-width: 0;
+    opacity: 0;
+  }
+}
+
+.notice.flash {
+  overflow: hidden;
+  animation: aba-notice-fold 0.6s ease-in 3s forwards;
+}
+
+.notice.flash:hover {
+  animation-play-state: paused;
+}
+
+.notice.flash:focus-within {
+  animation-name: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice.flash {
+    animation: none;
+  }
 }
 
 /* Card head: the heading wraps, the aside keeps its width. */
@@ -247,6 +302,50 @@
   text-align: right;
 }
 
+/* A row's own buttons and forms (0.5.0): one group at the end, which wraps as a whole under the
+   text when it does not fit beside it; a fold under the row takes the whole width. */
+.row-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+.row-below {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
+.row-below > .disclosure {
+  margin-bottom: 0;
+}
+
+/* The current row (0.5.0): an edge on its start side as well as the attribute a screen reader
+   reads, and a bolder title; a quiet row (a done day) has a quieter title. */
+.row[aria-current] {
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--primary);
+}
+
+.row[aria-current] .row-title {
+  font-weight: 700;
+}
+
+.row.quiet .row-title,
+.row.quiet .row-value {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+@media (forced-colors: active) {
+  .row[aria-current] {
+    border-inline-start-color: Highlight;
+  }
+}
+
 /* Tiles: a grid of links; a tile that is not there yet has a dashed border and is not a link. */
 
 .tiles {
@@ -329,6 +428,42 @@ a.tile:hover {
   font-size: 1.3rem;
 }
 
+/* 0.5.0: 96 px, and a square as wide as its box (a tile's cover). */
+.avatar.xlarge {
+  width: 96px;
+  height: 96px;
+  font-size: 2rem;
+}
+
+.avatar.fill {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--radius);
+  font-size: clamp(1.5rem, 12vw, 3rem);
+}
+
+/* The whole picture in its own shape (0.5.0): a portrait stays a portrait, its corners round. */
+img.avatar.whole {
+  height: auto;
+  aspect-ratio: auto;
+  border-radius: 12px;
+  object-fit: contain;
+}
+
+/* A crop (0.5.0): the picture in the avatar's frame, its position and zoom set by the widget
+   through CSSOM; the frame cuts it. */
+.avatar.crop {
+  position: relative;
+}
+
+.avatar-picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .img {
   display: block;
   max-width: 100%;
@@ -351,6 +486,23 @@ a.tile:hover {
 .img-fallback .icon {
   width: 32px;
   height: 32px;
+}
+
+/* Inside a framed parent (0.5.0, `fill`): the picture covers the frame and the fallback takes
+   its whole place, with no shape, edge or minimum height of its own (the frame has them). */
+.img.fill {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.img-fallback.fill {
+  height: 100%;
+  min-height: 0;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: inherit;
 }
 
 /* Data table: a frame that scrolls sideways and takes the focus, a caption, tabular figures,
@@ -436,4 +588,106 @@ a.tile:hover {
 
 .table th[aria-sort] {
   color: var(--primary-strong);
+}
+
+/* Footer rows (0.5.0): a total, set apart by a stronger line and bold figures. */
+.table tfoot td {
+  border-top: 2px solid var(--border);
+  font-weight: 700;
+}
+
+/* The stacked phone layout (0.5.0, `.table-wrap.stacked`): below 700 px each row is a block of
+   its cells, each with its column's title above it (`data-label`), instead of a table that
+   scrolls sideways. The header row is read, not shown; a header with sort buttons stays as a
+   bar of them, so the buttons are never focused while hidden. The parts keep their roles in the
+   markup, so the table is still a table to a screen reader. */
+@media (max-width: 699.98px) {
+  .table-wrap.stacked {
+    overflow-x: visible;
+  }
+
+  .table-wrap.stacked .table,
+  .table-wrap.stacked .table caption,
+  .table-wrap.stacked .table tbody,
+  .table-wrap.stacked .table tfoot {
+    display: block;
+  }
+
+  .table-wrap.stacked .table thead:not(:has(.th-sort)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .table-wrap.stacked .table thead:has(.th-sort) {
+    display: block;
+  }
+
+  .table-wrap.stacked .table thead:has(.th-sort) tr {
+    display: flex;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+
+  .table-wrap.stacked .table thead:has(.th-sort) th {
+    display: block;
+    border-top: 0;
+  }
+
+  /* In the bar, only the columns that sort; the others are read, as every cell names them. */
+  .table-wrap.stacked .table thead:has(.th-sort) th:not(:has(.th-sort)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  /* An empty cell (a total row's last column) shows no label of its own. */
+  .table-wrap.stacked .table td:empty {
+    display: none;
+  }
+
+  .table-wrap.stacked .table tbody tr,
+  .table-wrap.stacked .table tfoot tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+    gap: 6px 12px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  .table-wrap.stacked .table tfoot tr {
+    border-top-width: 2px;
+  }
+
+  .table-wrap.stacked .table td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .table-wrap.stacked .table td.num {
+    text-align: start;
+  }
+
+  .table-wrap.stacked .table td.table-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+  }
+
+  .table-wrap.stacked .table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
 }

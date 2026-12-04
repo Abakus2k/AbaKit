@@ -10,6 +10,7 @@
 //! |---|---|
 //! | `remove_item` | `RemovableChips`: the name and tooltip of a chip's x |
 //! | `rating`, `star_one`, `star_other` | `StarRating`: the legend and the name of each star |
+//! | `rating_clear_hint` | `StarRating` with `clearable` (0.5.0): the stars' description, how to take the rating back |
 //! | `stars_of` | `Stars`: the name of a shown rating |
 //! | `favourite` | `Heart`: the name and tooltip |
 //! | `percent` | `ProgressBar`: the value text when the app gives none |
@@ -25,6 +26,8 @@ crate::strings! {
         rating: "Rating", "Bewertung";
         star_one: "{n} star", "{n} Stern";
         star_other: "{n} stars", "{n} Sterne";
+        rating_clear_hint: "Choose the same star again to clear the rating.",
+            "Denselben Stern noch einmal wählen, um die Bewertung zu entfernen.";
         stars_of: "{n} of {max} stars", "{n} von {max} Sternen";
         favourite: "Favourite", "Favorit";
         percent: "{n}\u{a0}%", "{n}\u{a0}%";

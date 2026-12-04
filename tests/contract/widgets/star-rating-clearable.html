@@ -1,0 +1,10 @@
+<!-- widgets/star-rating-clearable: StarRating with clearable (0.5.0), English, 2 of 3: a hint after the
+     legend describes every star (aria-describedby); a click, a tap or Space on the chosen star sets
+     the rating to 0. Leptos only (the maud stars only show). -->
+<fieldset class="stars">
+  <legend class="sr-only">Rating</legend>
+  <span id="{{h}}" class="sr-only">Choose the same star again to clear the rating.</span>
+  <label class="star on"><input class="sr-only" type="radio" name="dish" value="1" aria-describedby="{{h}}"><span class="sr-only">1 star</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></label>
+  <label class="star on"><input class="sr-only" type="radio" name="dish" value="2" aria-describedby="{{h}}" checked><span class="sr-only">2 stars</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></label>
+  <label class="star"><input class="sr-only" type="radio" name="dish" value="3" aria-describedby="{{h}}"><span class="sr-only">3 stars</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></label>
+</fieldset>

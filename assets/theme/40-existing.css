@@ -41,7 +41,11 @@
 /* Toasts: the app-wide stack above the tab bar (bottom right from 900 px; .top for an app whose
    bottom holds its controls), or in the flow under an open sheet's body (.in-sheet). The area
    takes no taps, its toasts do. Inverted colours stand out on any page in both themes; the
-   transparent border shows in forced colours, where the background goes. */
+   transparent border shows in forced colours, where the background goes.
+
+   The top offset: an app with a sticky header of its own sets the header's height as the token
+   --toasts-top on :root (for example 56px), and .top starts below it. The theme never declares
+   the token, so the app's value wins wherever the app sets it; without it the offset is 0. */
 
 .toasts {
   position: fixed;
@@ -56,7 +60,7 @@
 }
 
 .toasts.top {
-  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  top: calc(env(safe-area-inset-top, 0px) + 8px + var(--toasts-top, 0px));
   bottom: auto;
 }
 
@@ -68,7 +72,7 @@
   }
 
   .toasts.top {
-    top: 24px;
+    top: calc(24px + var(--toasts-top, 0px));
     bottom: auto;
   }
 }

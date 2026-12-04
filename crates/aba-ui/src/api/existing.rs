@@ -3,7 +3,7 @@
 pub use crate::choice::{Segmented, Tabs};
 pub use crate::feedback::{ErrorBox, Spinner};
 pub use crate::form::{
-    Bind, Checkbox, Field, NumberField, Select, TextArea, TextField, TextKind, bind,
+    Bind, Checkbox, Field, NumberField, OptionGroup, Select, TextArea, TextField, TextKind, bind,
 };
 pub use crate::icon::{Icon, icon};
 pub use crate::layer::{BackGuard, back_closes, back_closes_guarded, close_then, is_layer_state};

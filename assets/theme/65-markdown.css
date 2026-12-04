@@ -103,4 +103,23 @@
   border-top: 1px solid var(--border);
 }
 
+/* Task lists (0.5.0, `task_lists`): the item's disabled checkbox stands where the bullet was. */
+.md li:has(> .md-task, > p:first-child > .md-task:first-child) {
+  list-style: none;
+}
+
+.md .md-task {
+  width: 1rem;
+  height: 1rem;
+  margin-block: 0;
+  margin-inline: -1.4rem 0.4rem;
+  vertical-align: -0.15em;
+  accent-color: var(--primary);
+}
+
+/* A heading with an id (0.5.0, `heading_ids`) that a link leads to stays clear of the top edge. */
+.md :is(h1, h2, h3, h4, h5, h6)[id] {
+  scroll-margin-top: 1rem;
+}
+
 /* Motion: none of the flows animates; the armed confirm and the bar appear at once. */

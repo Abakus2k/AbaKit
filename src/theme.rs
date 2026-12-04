@@ -15,6 +15,10 @@
 //!   default; [`Shell::page_in`] writes them in another [`Language`]. Both load the boot script,
 //!   which applies the person's theme before the first paint; [`Shell::page_themed`] writes the
 //!   theme onto `<html>` on the server instead (no script, no flash).
+//! - [`with_look`] is a middleware that knows the person's look for the whole request (the
+//!   cookie over the app's default): [`current_look`] reads it and [`Shell::page_current`] writes
+//!   it, so a page built where no request is at hand (an error or a refusal in `IntoResponse`, a
+//!   fallback) shows the person's theme too.
 //!
 //! ```
 //! use aba_kit::{
@@ -65,13 +69,17 @@
 //! flex row of an app's own that does not wrap squeeze a short label or button apart, so such a
 //! row needs `flex-wrap: wrap`, or `flex-shrink: 0` on its label or button (README, "Long words").
 
+use std::cell::Cell;
 use std::convert::Infallible;
+use std::pin::Pin;
 use std::sync::LazyLock;
+use std::task::{Context, Poll};
 
 use axum::{
     Form, Router,
-    extract::{FromRequestParts, Query},
+    extract::{FromRequestParts, Query, Request, State},
     http::{HeaderMap, HeaderValue, StatusCode, Uri, header, request::Parts},
+    middleware::Next,
     response::{IntoResponse, Response},
     routing::get,
 };
@@ -217,6 +225,87 @@ where
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
         Ok(ThemeCookie::from_headers(&parts.headers))
+    }
+}
+
+thread_local! {
+    /// The look of the request whose future runs on this thread right now ([`LookScope`]).
+    static REQUEST_LOOK: Cell<Option<Look>> = const { Cell::new(None) };
+}
+
+/// Middleware: the person's look (the request's `aba_theme` cookie over the app's `default`) for
+/// everything that answers the request, through [`current_look`]. With it every maud page of the
+/// app can be [`Shell::page_current`], also one built where no request is at hand: an error or a
+/// refusal in `IntoResponse`, an extractor's rejection, the router's fallback.
+///
+/// ```
+/// use aba_kit::{Language, theme::{self, Look, Palette, Shell}};
+/// use axum::{Router, middleware, response::{IntoResponse, Response}, routing::get};
+/// use maud::{PreEscaped, html};
+///
+/// const SHELL: Shell = Shell { app: "Planner", nav: &[], head: PreEscaped("") };
+/// const LOOK: Look = Look::palette(Palette::Ocean);
+///
+/// /// A refusal: it has no request, and still shows the person's theme.
+/// struct Refused;
+///
+/// impl IntoResponse for Refused {
+///     fn into_response(self) -> Response {
+///         let page = SHELL.page_current(Language::English, "Refused", "/", html! { h1 { "Refused" } });
+///         (axum::http::StatusCode::FORBIDDEN, page).into_response()
+///     }
+/// }
+///
+/// let app: Router = Router::new()
+///     .route("/", get(|| async { Refused }))
+///     .layer(middleware::from_fn_with_state(LOOK, theme::with_look));
+/// ```
+///
+/// [`current_look`] answers while the request's own future runs (a task-local, kept on each
+/// poll, as tokio's `task_local!` does without needing tokio): not in a task the handler spawns,
+/// nor in a `Db` closure (which runs on a blocking thread).
+pub async fn with_look(State(default): State<Look>, request: Request, next: Next) -> Response {
+    let look = ThemeCookie::from_headers(request.headers()).look(default);
+    LookScope::new(look, next.run(request)).await
+}
+
+/// The look of the request being answered: the person's cookie over the app's default, inside
+/// [`with_look`]; `None` outside it (a unit test, a router without the layer).
+pub fn current_look() -> Option<Look> {
+    REQUEST_LOOK.get()
+}
+
+/// A future that runs `inner` with [`current_look`] answering `look`: on each poll the look is
+/// put in place and the one before is put back afterwards (also when `inner` panics).
+struct LookScope<F> {
+    look: Look,
+    inner: Pin<Box<F>>,
+}
+
+impl<F: Future> LookScope<F> {
+    fn new(look: Look, inner: F) -> LookScope<F> {
+        LookScope {
+            look,
+            inner: Box::pin(inner),
+        }
+    }
+}
+
+/// Puts the look before back when dropped.
+struct RestoreLook(Option<Look>);
+
+impl Drop for RestoreLook {
+    fn drop(&mut self) {
+        REQUEST_LOOK.set(self.0);
+    }
+}
+
+impl<F: Future> Future for LookScope<F> {
+    type Output = F::Output;
+
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<F::Output> {
+        let _restore = RestoreLook(REQUEST_LOOK.replace(Some(self.look)));
+        self.inner.as_mut().poll(cx)
     }
 }
 
@@ -470,6 +559,21 @@ impl Shell<'_> {
         self.document(language, Some(look), title, path, content)
     }
 
+    /// [`Shell::page_in`] in the look of the request being answered ([`current_look`]): inside
+    /// [`with_look`] the person's theme, written by the server as [`Shell::page_themed`] writes
+    /// it; outside it [`Shell::page_in`], whose boot script puts the person's theme on in the
+    /// browser. For every page of an app with the layer, above all one built where no request is
+    /// at hand (an error or a refusal in `IntoResponse`).
+    pub fn page_current(
+        &self,
+        language: Language,
+        title: &str,
+        path: &str,
+        content: Markup,
+    ) -> Markup {
+        self.document(language, current_look(), title, path, content)
+    }
+
     fn document(
         &self,
         language: Language,
@@ -565,17 +669,31 @@ mod tests {
         names
     }
 
+    /// Tokens an app sets itself (on `:root`) that the stylesheet reads with a fallback and never
+    /// declares, so the app's value wins wherever the app sets it.
+    const SET_BY_THE_APP: [&str; 1] = ["--toasts-top"];
+
     #[test]
     fn every_token_the_stylesheet_uses_is_declared() {
         let tokens = declared();
         assert!(tokens.contains("--primary") && tokens.contains("--bg"));
-        let used: BTreeSet<&str> = CSS
+        let mut used: BTreeSet<&str> = CSS
             .split("var(")
             .skip(1)
             .filter_map(|rest| rest.split([')', ',']).next())
             .map(str::trim)
             .collect();
         assert!(used.len() > 10, "{used:?}");
+        // An app's own token: used only with a fallback, never declared.
+        for name in SET_BY_THE_APP {
+            assert!(used.remove(name), "{name} is not used");
+            assert_eq!(
+                CSS.matches(&format!("var({name})")).count(),
+                0,
+                "{name} without a fallback"
+            );
+            assert!(!CSS.contains(&format!("  {name}:")), "{name} is declared");
+        }
         let missing: Vec<_> = used.difference(&tokens).collect();
         assert!(missing.is_empty(), "used but not declared: {missing:?}");
         let unused: Vec<_> = tokens.difference(&used).collect();
@@ -640,7 +758,11 @@ mod tests {
             ".chip:has(.chip-input:checked)",
             ".chip:has(:focus-visible)",
             ".progress::-webkit-progress-value",
+            ".progress.neutral::-webkit-progress-value",
+            ".progress.warn::-webkit-progress-value",
             ".meter::-webkit-meter-optimum-value",
+            ".radio-group.inline .radio-card:has(input:checked)",
+            ".row[aria-current]",
             ".spinner",
         ] {
             assert!(forced.contains(selector), "{selector}");
@@ -1174,6 +1296,127 @@ mod tests {
             theme.look(Scheme::Dark),
             Look::new(Scheme::Dark, Palette::Ocean)
         );
+    }
+
+    /// A refusal built in `IntoResponse`, which has no request: its page is `page_current`.
+    struct Refused;
+
+    impl IntoResponse for Refused {
+        fn into_response(self) -> Response {
+            let content = html! { h1 { "Kein Zugriff" } };
+            let page = SHELL.page_current(Language::German, "Kein Zugriff", "/", content);
+            (StatusCode::FORBIDDEN, page).into_response()
+        }
+    }
+
+    /// An app whose default is ember, its pages refusals; with or without the look layer.
+    fn refusing_app(layer: bool) -> Router {
+        let app = Router::new()
+            .route("/geheim", get(|| async { Refused }))
+            .fallback(|| async { Refused });
+        if layer {
+            app.layer(middleware::from_fn_with_state(
+                Look::palette(Palette::Ember),
+                with_look,
+            ))
+        } else {
+            app
+        }
+    }
+
+    async fn refusal(layer: bool, uri: &str, cookie: Option<&str>) -> String {
+        let mut request = Request::builder().uri(uri);
+        if let Some(cookie) = cookie {
+            request = request.header("cookie", cookie);
+        }
+        let response = refusing_app(layer)
+            .oneshot(request.body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        body_string(response).await
+    }
+
+    #[tokio::test]
+    async fn a_page_built_in_into_response_carries_the_persons_look() {
+        let cookie = Some("a=1; aba_theme=scheme=dark&palette=plum");
+        for uri in ["/geheim", "/anderswo"] {
+            let page = refusal(true, uri, cookie).await;
+            assert!(
+                page.starts_with(
+                    r#"<!DOCTYPE html><html lang="de" data-palette="plum" data-theme="dark"><head>"#
+                ),
+                "{uri}: {page}"
+            );
+            // Written by the server: no boot script, the bar in the picked scheme.
+            assert!(!page.contains("<script"), "{page}");
+            assert!(page.contains(r#"<meta name="color-scheme" content="dark">"#));
+            assert_no_inline_code(&page);
+        }
+        // No cookie: the app's default, the system's scheme.
+        let page = refusal(true, "/geheim", None).await;
+        assert!(
+            page.starts_with(r#"<!DOCTYPE html><html lang="de" data-palette="ember"><head>"#),
+            "{page}"
+        );
+        // A choice of one part only: the other from the app's default.
+        let page = refusal(true, "/geheim", Some("aba_theme=scheme=light")).await;
+        assert!(page.starts_with(
+            r#"<!DOCTYPE html><html lang="de" data-palette="ember" data-theme="light"><head>"#
+        ));
+    }
+
+    #[tokio::test]
+    async fn without_the_layer_a_page_is_the_default_one_with_the_boot_script() {
+        let page = refusal(false, "/geheim", Some("aba_theme=scheme=dark&palette=plum")).await;
+        // page_in's page: no look written by the server; the boot script applies the cookie in
+        // the browser.
+        let plain = SHELL
+            .page_in(
+                Language::German,
+                "Kein Zugriff",
+                "/",
+                html! { h1 { "Kein Zugriff" } },
+            )
+            .into_string();
+        assert_eq!(page, plain);
+        assert!(page.starts_with(r#"<!DOCTYPE html><html lang="de"><head>"#));
+        assert!(page.contains(r#"<script src="/aba/aba-boot.js"></script>"#));
+        assert_eq!(current_look(), None);
+    }
+
+    #[tokio::test]
+    async fn the_look_belongs_to_its_own_request_and_is_put_back() {
+        assert_eq!(current_look(), None);
+        let ember = Look::palette(Palette::Ember);
+        let plum = Look::new(Scheme::Dark, Palette::Plum);
+        // Two requests on one thread, each giving the other a turn halfway: each sees its own.
+        let seen = |look: Look| {
+            LookScope::new(look, async move {
+                let first = current_look();
+                tokio::task::yield_now().await;
+                (first, current_look())
+            })
+        };
+        let (a, b) = tokio::join!(seen(ember), seen(plum));
+        assert_eq!(a, (Some(ember), Some(ember)));
+        assert_eq!(b, (Some(plum), Some(plum)));
+        assert_eq!(current_look(), None, "put back after the request");
+        // A scope inside a scope, and the outer one again after it.
+        let nested = LookScope::new(ember, async move {
+            let inner = LookScope::new(plum, async { current_look() }).await;
+            (inner, current_look())
+        })
+        .await;
+        assert_eq!(nested, (Some(plum), Some(ember)));
+        // A panic in the request leaves no look behind on the thread.
+        let panicked = std::panic::catch_unwind(|| {
+            let mut scope = std::pin::pin!(LookScope::new(plum, async { panic!("boom") }));
+            let waker = std::task::Waker::noop();
+            let _ = scope.as_mut().poll(&mut Context::from_waker(waker));
+        });
+        assert!(panicked.is_err());
+        assert_eq!(current_look(), None);
     }
 
     async fn get_theme_page(uri: &str, headers: &[(&str, &str)]) -> String {

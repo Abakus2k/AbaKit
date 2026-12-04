@@ -13,32 +13,37 @@
 //! | Twin | Module | aba-ui twin | Fixtures |
 //! |---|---|---|---|
 //! | [`icon`] | `icon` | `icon` | (inside the others) |
-//! | [`Button`], [`IconButton`], [`button_form`] | `button` | `Button`, `LinkButton`, `IconButton` | `widgets/button*`, `widgets/link-button`, `widgets/icon-button`, `maud/button-form` |
-//! | [`Toast`], [`toasts`] | `toast` | `ToastArea` (CSS only: it hides itself) | `maud/toast-flash`, `maud/toast-flash-error` |
-//! | [`spinner`], [`ErrorBox`], [`Notice`], [`EmptyState`], [`MessagePage`] | `feedback` | `Spinner`, `ErrorBox`, `Notice`, `EmptyState`, `MessagePage` | `existing/spinner`, `existing/error-box`, `maud/error-box-link`, `widgets/notice-*`, `widgets/empty-state`, `flows/message-*` |
-//! | [`ProgressBar`], [`Meter`] | `progress` | `ProgressBar`, `Meter` | `widgets/progress*`, `widgets/meter` |
-//! | [`card_head`], [`rows`], [`tiles`], [`badge`], [`chips`], [`disclosure`] | `blocks` | `CardHead`, `RowList`, `Tiles`, `Badge`, `Chips`, `Disclosure` | `widgets/card-head`, `widgets/row-list`, `widgets/tiles`, `widgets/badge*`, `widgets/chips-static`, `widgets/disclosure*` |
-//! | [`link_chips`], [`check_chips`], [`radio_chips`], [`RadioGroup`], [`stars`] | `choice` | `LinkChips`, `CheckChips`, `RadioChips`, `RadioGroup`, `StarRating` (read-only) | `widgets/chips-*`, `widgets/radio-group`, `widgets/star-rating-readonly` |
-//! | [`Table`] | `table` | `DataTable` (without sorting by script) | `widgets/table` |
-//! | [`Field`] | `field` | `TextField`, `NumberField`, `Select`, `TextArea`, `Checkbox` | `existing/field-*` |
+//! | [`Button`], [`IconButton`], [`button_form`] (any [`FormButton`]) | `button` | `Button`, `LinkButton`, `IconButton` | `widgets/button*`, `widgets/link-button*`, `widgets/icon-button`, `maud/button-form*` |
+//! | [`Toast`], [`toasts`], [`toasts_top`] | `toast` | `ToastArea` (CSS only: it hides itself) | `maud/toast-flash`, `maud/toast-flash-error`, `maud/toast-flash-top` |
+//! | [`spinner`], [`ErrorBox`], [`EmptyState`], [`MessagePage`] | `feedback` | `Spinner`, `ErrorBox`, `EmptyState`, `MessagePage` | `existing/spinner`, `existing/error-box`, `maud/error-box-link`, `widgets/empty-state`, `flows/message-*` |
+//! | [`Notice`] | `notice` | `Notice` | `widgets/notice-*` |
+//! | [`ProgressBar`], [`Meter`] (and [`ProgressTone`]) | `progress` | `ProgressBar`, `Meter` | `widgets/progress*`, `widgets/meter*` |
+//! | [`Badge`], [`badge`] | `badge` | `Badge` | `widgets/badge*` |
+//! | [`card_head`], [`rows`] ([`Row`]), [`tiles`], [`chips`], [`Disclosure`], [`disclosure`] | `blocks` | `CardHead`, `RowList`, `Tiles`, `Chips`, `Disclosure` | `widgets/card-head`, `widgets/row-list*`, `widgets/tiles`, `widgets/chips-static`, `widgets/disclosure*` |
+//! | [`link_chips`], [`check_chips`], [`radio_chips`] ([`ChipsLegend`]), [`RadioGroup`], [`stars`] | `choice` | `LinkChips`, `CheckChips`, `RadioChips`, `RadioGroup`, `StarRating` (read-only) | `widgets/chips-*`, `widgets/radio-group*`, `widgets/star-rating-readonly` |
+//! | [`Table`] | `table` | `DataTable` (without sorting by script) | `widgets/table*` |
+//! | [`Field`] | `field` | `TextField`, `NumberField`, `Select`, `TextArea`, `Checkbox` | `existing/field-*`, `maud/field-file` |
+//! | [`Markdown`], [`markdown`] | `markdown` | `Markdown` | `flows/markdown*` |
+//! | [`settings_section`], [`theme_section`] | `settings` | `SettingsSection`, `ThemeSection` | `flows/settings-section`, `flows/settings-theme`, `maud/settings-theme-german` |
 //! | [`theme_picker`] | `theme_picker` | `ThemePicker` | `themes/theme-picker` |
 //!
 //! What a maud page cannot have (it needs a script): sheets and confirm sheets, tabs, the stepper,
 //! sortable table headers, removable chips, the slider's live value, the heart toggle, the image
-//! fallback, the confirm-in-place and the settings flows. A page does the same with a link to a
-//! page of its own, a native `details` ([`disclosure`]) or a form ([`button_form`]).
+//! fallback, the confirm-in-place and the settings flows other than the plain section and the
+//! theme section (the data, delete-everything, language and about sections). A page does the same
+//! with a link to a page of its own, a native `details` ([`disclosure`]) or a form
+//! ([`button_form`]).
 //!
-//! The icon each twin chooses (the Leptos widget must draw the same): a notice is a speech bubble
-//! (info), a check (ok) or a warning sign (warn, error); a message page is a magnifier (not
-//! found), a warning sign (fault) or a person (no access); the error box has a warning sign and
-//! its retry the refresh icon.
+//! The icon each twin chooses (the Leptos widget must draw the same): a notice is an i in a
+//! circle (info), a check (ok) or a warning sign (warn, error); a message page is a magnifier (not
+//! found), a warning sign (fault) or a person (no access), or the icon the app chose; the error
+//! box has a warning sign and its retry the refresh icon.
 //!
-//! ## Who owns which file (the 0.5.0 wave, docs/conventions.md section 13)
+//! ## Who owned which file (the 0.5.0 wave, docs/conventions.md section 13)
 //!
-//! This file is frozen: every worker module is re-exported with a glob below, so a worker adds a
-//! public name in its own file only (`pub` there means public API; a helper is `pub(crate)` or
-//! `pub(super)`), and a name two modules export is a compile error (`ambiguous_glob_reexports`
-//! under `-D warnings`). The table above is the 0.4 picture; the integrator brings it up to date.
+//! Every module is re-exported with a glob below, so a module adds a public name in its own file
+//! only (`pub` there means public API; a helper is `pub(crate)` or `pub(super)`), and a name two
+//! modules export is a compile error (`ambiguous_glob_reexports` under `-D warnings`).
 //!
 //! | Module | Owner (0.5.0) |
 //! |---|---|
@@ -74,13 +79,9 @@ pub use choice::*;
 pub use feedback::*;
 pub use field::*;
 pub use icon::icon;
-// `markdown` and `settings` are new and empty until their workers fill them (the integrator then
-// drops these two allows).
-#[allow(unused_imports)]
 pub use markdown::*;
 pub use notice::*;
 pub use progress::*;
-#[allow(unused_imports)]
 pub use settings::*;
 pub use table::*;
 pub use theme_picker::{THEME_PATH, theme_picker};

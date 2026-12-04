@@ -1,0 +1,8 @@
+<!-- flows/image-picker-busy: ImagePicker with a picture while the app works on it (busy, an upload): the inputs and Remove disabled, aria-busy, a small spinner in place of the first button's icon, English. Leptos only (0.5.0). -->
+<div class="image-picker">
+  <img class="image-picker-preview" src="data:image/png;base64,{{*}}" alt="Preview">
+  <div class="btn-row">
+    <label class="btn file-btn"><span class="spinner small" aria-hidden="true"></span><span>Choose another</span><input class="sr-only" type="file" accept="image/*" disabled aria-busy="true"></label>
+    <button class="btn ghost" type="button" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span>Remove</span></button>
+  </div>
+</div>

@@ -215,10 +215,20 @@ pub fn Shell(
     }
 }
 
-/// The frame of a page's content inside the shell's main element (its width).
+/// The frame of a page's content inside the shell's main element (its width). `class` adds the
+/// app's classes for one screen's own styles (`<Page class="recipes">`: `div.page.recipes`).
 #[component]
-pub fn Page(children: Children) -> impl IntoView {
-    view! { <div class="page">{children()}</div> }
+pub fn Page(
+    /// More classes on the page, for the screen's own styles.
+    #[prop(optional, into)]
+    class: MaybeProp<String>,
+    children: Children,
+) -> impl IntoView {
+    let page_class = move || match class.get().filter(|c| !c.trim().is_empty()) {
+        Some(more) => format!("page {more}"),
+        None => "page".to_string(),
+    };
+    view! { <div class=page_class>{children()}</div> }
 }
 
 #[cfg(test)]

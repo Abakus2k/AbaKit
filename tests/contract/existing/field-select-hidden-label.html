@@ -1,0 +1,8 @@
+<!-- existing/field-select-hidden-label: Select whose label only a screen reader reads (hide_label: label.field.sr-only), for a row of selects under a heading that names them. Twin: a field row (`.hide_label()`). -->
+<div class="field-group">
+  <label class="field sr-only" for="{{f}}">Result</label>
+  <select id="{{f}}" name="result" class="input">
+    <option value="ok" selected>Worked</option>
+    <option value="no">Failed</option>
+  </select>
+</div>

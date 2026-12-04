@@ -1,0 +1,23 @@
+<!-- maud/settings-theme-german: theme_section in German with the system scheme and the aba palette pressed: the whole section, picker included (flows/settings-theme leaves the picker open). Maud only (0.5.0). -->
+<section class="settings-section" aria-labelledby="{{s}}">
+  <h2 id="{{s}}">Darstellung</h2>
+  <form class="theme-picker" method="post" action="/aba/theme">
+    <input type="hidden" name="back" value="/einstellungen">
+    <fieldset class="segmented">
+      <legend>Modus</legend>
+      <div class="segmented-options">
+        <button type="submit" name="scheme" value="system" aria-pressed="true">System</button>
+        <button type="submit" name="scheme" value="light" aria-pressed="false">Hell</button>
+        <button type="submit" name="scheme" value="dark" aria-pressed="false">Dunkel</button>
+      </div>
+    </fieldset>
+    <fieldset class="swatches">
+      <legend>Farben</legend>
+      <button class="swatch" type="submit" name="palette" value="aba" data-palette="aba" aria-pressed="true"><span class="swatch-colors" aria-hidden="true"></span><span>Grün</span></button>
+      <button class="swatch" type="submit" name="palette" value="ember" data-palette="ember" aria-pressed="false"><span class="swatch-colors" aria-hidden="true"></span><span>Glut</span></button>
+      <button class="swatch" type="submit" name="palette" value="ocean" data-palette="ocean" aria-pressed="false"><span class="swatch-colors" aria-hidden="true"></span><span>Ozean</span></button>
+      <button class="swatch" type="submit" name="palette" value="plum" data-palette="plum" aria-pressed="false"><span class="swatch-colors" aria-hidden="true"></span><span>Pflaume</span></button>
+      <button class="swatch" type="submit" name="palette" value="contrast" data-palette="contrast" aria-pressed="false"><span class="swatch-colors" aria-hidden="true"></span><span>Hoher Kontrast</span></button>
+    </fieldset>
+  </form>
+</section>

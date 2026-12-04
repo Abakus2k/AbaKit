@@ -8,14 +8,22 @@
 //! as a plain signal (an `RwSignal` converts by itself).
 //!
 //! Every field: `name` (a form post), `id` (else a generated one), `disabled`, `required` (the
-//! star and `aria-required`, never the native `required`), `help` and `error` lines named by the
-//! control's `aria-describedby`, the error line announced (`role="alert"`) and the control marked
-//! `aria-invalid`, and `class` for the app's layout. The value is written as the attribute as well
-//! as the property, so a server-rendered twin and the widget agree.
+//! star and `aria-required`; the native `required` only with `native_required`), `help` and
+//! `error` lines named by the control's `aria-describedby`, the error line announced
+//! (`role="alert"`) and the control marked `aria-invalid`, `autofocus` (the focus on the field
+//! once it is in the page), `label_aside` (a small control of the app's beside the label, in
+//! `div.field-head`), and `class` for the app's layout. The value is written as the attribute as
+//! well as the property, so a server-rendered twin and the widget agree.
+//!
+//! The text fields set their [`Bind`] on every key, and run `on_change` when the person commits
+//! the text (the native `change` event: the field loses the focus, Enter where the browser
+//! commits on it, a day picked in a date field): the place to normalise or save a value without
+//! rewriting the field while the person types.
 //!
 //! Keyboards: prose fields keep the browser's suggestions and autocorrect; a field for a name, an
 //! id, a filter, an address, a password ([`TextKind`]) switches autocorrect, capitals and spell
-//! check off and says what the browser may fill in.
+//! check off and says what the browser may fill in. `inputmode` and `enterkeyhint` choose a
+//! phone keyboard and its Enter key's label.
 
 use std::str::FromStr;
 
@@ -201,6 +209,61 @@ fn autocorrect_off_area(node: NodeRef<leptos::html::Textarea>) {
     });
 }
 
+/// Puts the focus on the control once it is in the page (`autofocus`): a browser honours the
+/// attribute only for the page it loads, not for a control a client-side app adds later. The
+/// attribute stays on the control too, so a server-rendered twin and the widget agree.
+macro_rules! focus_when_mounted {
+    ($on:expr, $node:expr) => {
+        if $on {
+            let node = $node;
+            Effect::new(move |_| {
+                if let Some(el) = node.get() {
+                    let _ = el.focus();
+                }
+            });
+        }
+    };
+}
+
+/// Runs `on_change` with the field's text when the person commits it (the native `change`
+/// event).
+fn change_handler(
+    on_change: Option<Callback<String>>,
+) -> impl Fn(leptos::ev::Event) + Clone + 'static {
+    move |ev: leptos::ev::Event| {
+        if let Some(callback) = on_change {
+            callback.run(event_target_value(&ev));
+        }
+    }
+}
+
+/// The label of a field: `label.field[for]` with the star when required, `.sr-only` when hidden;
+/// with an aside, both in `div.field-head` (the label, then `div.field-aside`).
+fn field_label(
+    label: Signal<String>,
+    id: &str,
+    required: bool,
+    hide: bool,
+    aside: Option<ViewFn>,
+) -> AnyView {
+    let label = view! {
+        <label class=if hide { "field sr-only" } else { "field" } for=id.to_string()>
+            {move || label.get()}
+            {required.then(|| view! { <span class="req" aria-hidden="true">" *"</span> })}
+        </label>
+    };
+    match aside {
+        Some(aside) => view! {
+            <div class="field-head">
+                {label}
+                <div class="field-aside">{aside.run()}</div>
+            </div>
+        }
+        .into_any(),
+        None => label.into_any(),
+    }
+}
+
 /// Runs `on_enter` with the field's text when Enter is pressed (not while an input method
 /// composes a word); the form around it is not submitted then.
 fn enter_handler(
@@ -221,10 +284,12 @@ fn enter_handler(
 /// a help line and an error line. The control carries `id`; the fields below build it for
 /// their own control, an app uses it around a control of its own (with [`described_by`]).
 ///
-/// `required` shows the star and gives the fields' controls `aria-required="true"`, never the
+/// `required` shows the star and gives the fields' controls `aria-required="true"`, not the
 /// native `required` attribute: the app checks the value and shows the problem in `error`, so a
-/// form never gets the browser's own validation bubble or its invalid glow. The error line is
-/// an alert: a screen reader says it as it appears.
+/// form never gets the browser's own validation bubble or its invalid glow. A form that posts
+/// and is answered with a redirect (the server cannot hand the typed values back) opts into the
+/// browser's own check with `native_required` on the field. The error line is an alert: a
+/// screen reader says it as it appears.
 #[component]
 pub fn Field(
     #[prop(into)] label: Signal<String>,
@@ -239,29 +304,66 @@ pub fn Field(
     /// More classes on the group, for the app's layout.
     #[prop(optional, into)]
     class: MaybeProp<String>,
+    /// The label for a screen reader only (`.sr-only`): a row of fields under a heading that
+    /// already names them.
+    #[prop(optional)]
+    hide_label: bool,
+    /// A small control of the app's beside the label, at the end of its row (a row editor's
+    /// remove button): `label_aside=|| view! { ... }`.
+    #[prop(optional, into)]
+    label_aside: Option<ViewFn>,
     children: Children,
 ) -> impl IntoView {
-    let (help_id, error_id) = (help_id(&id), error_id(&id));
-    view! {
-        <div class=root_class("field-group", class)>
-            <label class="field" for=id>
-                {move || label.get()}
-                {required.then(|| view! { <span class="req" aria-hidden="true">" *"</span> })}
-            </label>
-            {children()}
-            {move || help.get().map(|text| view! { <p id=help_id.clone() class="hint">{text}</p> })}
-            {move || {
-                error
-                    .get()
-                    .map(|text| {
-                        view! {
-                            <p id=error_id.clone() class="field-error" role="alert">
-                                {text}
-                            </p>
-                        }
-                    })
-            }}
-        </div>
+    Frame {
+        label,
+        id,
+        help,
+        error,
+        required,
+        class,
+        hide_label,
+        aside: label_aside,
+    }
+    .around(children())
+}
+
+/// What a field's frame shows around its control: [`Field`] and the fields below render it.
+struct Frame {
+    label: Signal<String>,
+    id: String,
+    help: MaybeProp<String>,
+    error: MaybeProp<String>,
+    required: bool,
+    class: MaybeProp<String>,
+    hide_label: bool,
+    aside: Option<ViewFn>,
+}
+
+impl Frame {
+    /// The field group with `control` between the label and the lines.
+    fn around(self, control: impl IntoView + 'static) -> impl IntoView {
+        let (help, error) = (self.help, self.error);
+        let (help_id, error_id) = (help_id(&self.id), error_id(&self.id));
+        view! {
+            <div class=root_class("field-group", self.class)>
+                {field_label(self.label, &self.id, self.required, self.hide_label, self.aside)}
+                {control}
+                {move || {
+                    help.get().map(|text| view! { <p id=help_id.clone() class="hint">{text}</p> })
+                }}
+                {move || {
+                    error
+                        .get()
+                        .map(|text| {
+                            view! {
+                                <p id=error_id.clone() class="field-error" role="alert">
+                                    {text}
+                                </p>
+                            }
+                        })
+                }}
+            </div>
+        }
     }
 }
 
@@ -298,13 +400,46 @@ pub fn TextField(
     /// More classes on the group, for the app's layout.
     #[prop(optional, into)]
     class: MaybeProp<String>,
+    /// The earliest value a [`TextKind::Date`] or [`TextKind::Time`] field takes (`min`:
+    /// `YYYY-MM-DD`, `HH:MM`): the browser's picker offers nothing before it. The app still
+    /// checks the value.
+    #[prop(optional, into)]
+    min: MaybeProp<String>,
+    /// The latest value of a date or time field (`max`).
+    #[prop(optional, into)]
+    max: MaybeProp<String>,
+    /// The keyboard a phone shows (`inputmode`: `numeric`, `decimal`, `tel`, `email`, `url`,
+    /// `search`, `none`); the kind's own by default.
+    #[prop(optional, into)]
+    inputmode: MaybeProp<String>,
+    /// The label of a phone keyboard's Enter key (`enterkeyhint`: `done`, `go`, `next`,
+    /// `search`, `send`).
+    #[prop(optional, into)]
+    enterkeyhint: MaybeProp<String>,
+    /// The focus goes to the field once it is in the page.
+    #[prop(optional)]
+    autofocus: bool,
+    /// The browser's own check of a required value as well (the native `required`; implies
+    /// `required`): for a form that posts and is answered with a redirect.
+    #[prop(optional)]
+    native_required: bool,
+    /// Runs with the text when the person commits it (the field loses the focus, Enter, a day
+    /// picked): normalise or save it here. With `on_enter` the Enter is `on_enter`'s, and the
+    /// text is committed when the field loses the focus.
+    #[prop(optional)]
+    on_change: Option<Callback<String>>,
+    /// A small control of the app's beside the label ([`Field`]).
+    #[prop(optional, into)]
+    label_aside: Option<ViewFn>,
 ) -> impl IntoView {
     let id = control_id(id);
+    let required = required || native_required;
     let exact = kind.exact();
     let node = NodeRef::<leptos::html::Input>::new();
     if exact {
         autocorrect_off_input(node);
     }
+    focus_when_mounted!(autofocus, node);
     let control_id = id.clone();
     let described = move || described_by(&control_id, help.get().is_some(), error.get().is_some());
     let fill = move || {
@@ -312,8 +447,17 @@ pub fn TextField(
             .get()
             .or(kind.autocomplete().map(str::to_string))
     };
-    view! {
-        <Field label id=id.clone() help error required class=class>
+    let frame = Frame {
+        label,
+        id: id.clone(),
+        help,
+        error,
+        required,
+        class,
+        hide_label: false,
+        aside: label_aside,
+    };
+    frame.around(view! {
             <input
                 node_ref=node
                 id=id.clone()
@@ -324,6 +468,12 @@ pub fn TextField(
                 autocapitalize=exact.then_some("none")
                 spellcheck=exact.then_some("false")
                 maxlength=maxlength
+                min=move || min.get()
+                max=move || max.get()
+                inputmode=move || inputmode.get()
+                enterkeyhint=move || enterkeyhint.get()
+                autofocus=autofocus
+                required=native_required
                 disabled=move || disabled.get()
                 readonly=move || readonly.get()
                 aria-required=required.then_some("true")
@@ -334,9 +484,9 @@ pub fn TextField(
                 prop:value=move || bind.value.get()
                 on:input=move |ev| bind.set.run(event_target_value(&ev))
                 on:keydown=enter_handler(on_enter)
+                on:change=change_handler(on_change)
             />
-        </Field>
-    }
+    })
 }
 
 /// `text` with only what a number field takes: digits, and with `decimal` one separator (a
@@ -404,8 +554,23 @@ pub fn NumberField(
     #[prop(optional, into)] id: MaybeProp<String>,
     #[prop(optional)] on_enter: Option<Callback<String>>,
     #[prop(optional, into)] class: MaybeProp<String>,
+    /// The focus goes to the field once it is in the page.
+    #[prop(optional)]
+    autofocus: bool,
+    /// The browser's own check of a required value as well ([`TextField`]).
+    #[prop(optional)]
+    native_required: bool,
+    /// Runs with the text when the person commits it ([`TextField`]).
+    #[prop(optional)]
+    on_change: Option<Callback<String>>,
+    /// A small control of the app's beside the label ([`Field`]).
+    #[prop(optional, into)]
+    label_aside: Option<ViewFn>,
 ) -> impl IntoView {
     let id = control_id(id);
+    let required = required || native_required;
+    let node = NodeRef::<leptos::html::Input>::new();
+    focus_when_mounted!(autofocus, node);
     let has_unit = unit.get_untracked().is_some();
     // A whole-number field keeps a typed separator and says what is wrong with it. It looks at
     // the text the person typed as well as at the app's value: an app whose setter ignores a
@@ -438,12 +603,15 @@ pub fn NumberField(
     };
     let input = view! {
         <input
+            node_ref=node
             id=id.clone()
             name=move || name.get()
             class="input"
             type="text"
             inputmode=if decimal { "decimal" } else { "numeric" }
             autocomplete="off"
+            autofocus=autofocus
+            required=native_required
             disabled=move || disabled.get()
             readonly=move || readonly.get()
             aria-required=required.then_some("true")
@@ -470,6 +638,7 @@ pub fn NumberField(
                 }
             }
             on:keydown=enter_handler(on_enter)
+            on:change=change_handler(on_change)
         />
     };
     let control = if has_unit {
@@ -485,11 +654,17 @@ pub fn NumberField(
     } else {
         input.into_any()
     };
-    view! {
-        <Field label id=id.clone() help error required class=class>
-            {control}
-        </Field>
+    Frame {
+        label,
+        id,
+        help,
+        error,
+        required,
+        class,
+        hide_label: false,
+        aside: label_aside,
     }
+    .around(control)
 }
 
 /// A text area. `grow` makes it start at one line and grow with its text (where the browser
@@ -512,21 +687,44 @@ pub fn TextArea(
     #[prop(optional, into)] name: MaybeProp<String>,
     #[prop(optional, into)] id: MaybeProp<String>,
     #[prop(optional, into)] class: MaybeProp<String>,
+    /// The focus goes to the field once it is in the page.
+    #[prop(optional)]
+    autofocus: bool,
+    /// The browser's own check of a required value as well ([`TextField`]).
+    #[prop(optional)]
+    native_required: bool,
+    /// Runs with the text when the person commits it (the area loses the focus).
+    #[prop(optional)]
+    on_change: Option<Callback<String>>,
+    /// A small control of the app's beside the label ([`Field`]).
+    #[prop(optional, into)]
+    label_aside: Option<ViewFn>,
 ) -> impl IntoView {
     let id = control_id(id);
+    let required = required || native_required;
     let exact = kind.exact();
     let node = NodeRef::<leptos::html::Textarea>::new();
     if exact {
         autocorrect_off_area(node);
     }
+    focus_when_mounted!(autofocus, node);
     let control_id = id.clone();
     let described = move || described_by(&control_id, help.get().is_some(), error.get().is_some());
     let first = bind.value.get_untracked();
-    view! {
-        <Field label id=id.clone() help error required class=class>
+    let frame = Frame {
+        label,
+        id: id.clone(),
+        help,
+        error,
+        required,
+        class,
+        hide_label: false,
+        aside: label_aside,
+    };
+    frame.around(view! {
             <textarea
                 node_ref=node
-                id=id.clone()
+                id=id
                 name=move || name.get()
                 class="input"
                 class:grow=grow
@@ -535,6 +733,8 @@ pub fn TextArea(
                 autocapitalize=exact.then_some("none")
                 spellcheck=exact.then_some("false")
                 maxlength=maxlength
+                autofocus=autofocus
+                required=native_required
                 disabled=move || disabled.get()
                 readonly=move || readonly.get()
                 aria-required=required.then_some("true")
@@ -543,11 +743,11 @@ pub fn TextArea(
                 placeholder=move || placeholder.get()
                 prop:value=move || bind.value.get()
                 on:input=move |ev| bind.set.run(event_target_value(&ev))
+                on:change=change_handler(on_change)
             >
                 {first}
             </textarea>
-        </Field>
-    }
+    })
 }
 
 /// The options a select lists: `options`, with the current value in front when it is not among
@@ -563,8 +763,34 @@ pub fn select_options<T: Clone + PartialEq + ToString>(
     list
 }
 
+/// A group of a [`Select`]'s options: its name (the `<optgroup>`'s label) and its options.
+pub type OptionGroup<T> = (String, Vec<(T, String)>);
+
+/// Whether `value` is one of the options in `groups`.
+fn in_groups<T: PartialEq>(groups: &[OptionGroup<T>], value: &T) -> bool {
+    groups
+        .iter()
+        .any(|(_, options)| options.iter().any(|(o, _)| o == value))
+}
+
+/// One option of a [`Select`]: chosen (attribute and property) while it is the value.
+fn option_view<T>(v: T, text: String, value: Signal<Option<T>>) -> impl IntoView
+where
+    T: Clone + PartialEq + ToString + Send + Sync + 'static,
+{
+    let mine = v.clone();
+    let chosen = move || value.with(|c| c.as_ref() == Some(&mine));
+    view! {
+        <option value=v.to_string() selected=chosen.clone() prop:selected=chosen>
+            {text}
+        </option>
+    }
+}
+
 /// A select over values of any type that writes itself as text and reads back from it (ids,
-/// keys, words). `none` adds an empty first option for "no value" with that text.
+/// keys, words). `none` adds an empty first option for "no value" with that text. `groups` lists
+/// more options after `options`, each group under its name (`<optgroup>`: stock voices and own
+/// voices).
 #[component]
 pub fn Select<T>(
     #[prop(into)] label: Signal<String>,
@@ -584,26 +810,75 @@ pub fn Select<T>(
     #[prop(optional, into)] name: MaybeProp<String>,
     #[prop(optional, into)] id: MaybeProp<String>,
     #[prop(optional, into)] class: MaybeProp<String>,
+    /// Option groups after `options`: `(name, options)`, each an `<optgroup label=name>`.
+    #[prop(optional, into)]
+    groups: Signal<Vec<OptionGroup<T>>>,
+    /// The label for a screen reader only (`.sr-only`): a row of selects under a heading that
+    /// already names them.
+    #[prop(optional)]
+    hide_label: bool,
+    /// The focus goes to the select once it is in the page.
+    #[prop(optional)]
+    autofocus: bool,
+    /// The browser's own check of a required choice as well ([`TextField`]).
+    #[prop(optional)]
+    native_required: bool,
+    /// A small control of the app's beside the label ([`Field`]).
+    #[prop(optional, into)]
+    label_aside: Option<ViewFn>,
 ) -> impl IntoView
 where
     T: Clone + PartialEq + ToString + FromStr + Send + Sync + 'static,
 {
     let id = control_id(id);
+    let required = required || native_required;
+    let node = NodeRef::<leptos::html::Select>::new();
+    focus_when_mounted!(autofocus, node);
     let control_id = id.clone();
     let described = move || described_by(&control_id, help.get().is_some(), error.get().is_some());
     let value = bind.value;
-    // Tracks the value as well: a value the app sets later that is not among the options is
-    // listed then too (the list is keyed, so a re-run keeps the other options' nodes).
+    // Tracks the value as well: a value the app sets later that is not among the options (nor
+    // in a group) is listed then too (the list is keyed, so a re-run keeps the other options'
+    // nodes).
     let listed = move || {
         let current = value.get();
-        select_options(options.get(), current.as_ref())
+        let grouped = groups.with(|g| current.as_ref().is_some_and(|v| in_groups(g, v)));
+        select_options(options.get(), current.as_ref().filter(|_| !grouped))
     };
-    view! {
-        <Field label id=id.clone() help error required class=class>
+    let grouped = move || {
+        groups
+            .get()
+            .into_iter()
+            .map(|(name, list)| {
+                view! {
+                    <optgroup label=name>
+                        {list
+                            .into_iter()
+                            .map(|(v, text)| option_view(v, text, value))
+                            .collect_view()}
+                    </optgroup>
+                }
+            })
+            .collect_view()
+    };
+    let frame = Frame {
+        label,
+        id: id.clone(),
+        help,
+        error,
+        required,
+        class,
+        hide_label,
+        aside: label_aside,
+    };
+    frame.around(view! {
             <select
-                id=id.clone()
+                node_ref=node
+                id=id
                 name=move || name.get()
                 class="input"
+                autofocus=autofocus
+                required=native_required
                 disabled=move || disabled.get()
                 aria-required=required.then_some("true")
                 aria-invalid=move || error.get().map(|_| "true")
@@ -627,27 +902,22 @@ where
                 <For
                     each=listed
                     key=|(v, text)| (v.to_string(), text.clone())
-                    children=move |(v, text)| {
-                        let mine = v.clone();
-                        let chosen = move || value.with(|c| c.as_ref() == Some(&mine));
-                        view! {
-                            <option value=v.to_string() selected=chosen.clone() prop:selected=chosen>
-                                {text}
-                            </option>
-                        }
-                    }
+                    children=move |(v, text)| option_view(v, text, value)
                 />
+                {grouped}
             </select>
-        </Field>
-    }
+    })
 }
 
 /// A checkbox with its label on one line (a 44 px target); with `switch` it shows as a switch
 /// (`role="switch"`, the same checkbox underneath, so keyboard and screen reader work as for a
-/// checkbox).
+/// checkbox). A label that holds markup (a formula with a subscript) is the checkbox's children,
+/// in place of `label`: `<Checkbox bind=done>"H"<sub>"2"</sub>"O"</Checkbox>`.
 #[component]
 pub fn Checkbox(
-    #[prop(into)] label: Signal<String>,
+    /// The label's text; the children take its place when there are any.
+    #[prop(optional, into)]
+    label: Signal<String>,
     #[prop(into)] bind: Bind<bool>,
     #[prop(optional)] switch: bool,
     #[prop(optional, into)] help: MaybeProp<String>,
@@ -661,24 +931,44 @@ pub fn Checkbox(
     #[prop(optional, into)] name: MaybeProp<String>,
     #[prop(optional, into)] id: MaybeProp<String>,
     #[prop(optional, into)] class: MaybeProp<String>,
+    /// The browser's own check as well (the native `required`; implies `required`): for a form
+    /// that posts and is answered with a redirect.
+    #[prop(optional)]
+    native_required: bool,
+    /// The focus goes to the box once it is in the page.
+    #[prop(optional)]
+    autofocus: bool,
+    /// The label as markup, in place of `label`.
+    #[prop(optional)]
+    children: Option<Children>,
 ) -> impl IntoView {
     let id = control_id(id);
+    let required = required || native_required;
+    let node = NodeRef::<leptos::html::Input>::new();
+    focus_when_mounted!(autofocus, node);
     let (hint_id, problem_id) = (help_id(&id), error_id(&id));
     let described = {
         let id = id.clone();
         move || described_by(&id, help.get().is_some(), error.get().is_some())
     };
     let checked = move || bind.value.get();
+    let text = match children {
+        Some(children) => children(),
+        None => view! { {move || label.get()} }.into_any(),
+    };
     view! {
         <div class=root_class("field-group", class)>
             <label class="check-line" class:toggle=switch>
                 <input
+                    node_ref=node
                     id=id
                     name=move || name.get()
                     type="checkbox"
                     role=switch.then_some("switch")
                     checked=checked
                     prop:checked=checked
+                    autofocus=autofocus
+                    required=native_required
                     disabled=move || disabled.get()
                     aria-required=required.then_some("true")
                     aria-invalid=move || error.get().map(|_| "true")
@@ -686,7 +976,7 @@ pub fn Checkbox(
                     on:change=move |ev| bind.set.run(event_target_checked(&ev))
                 />
                 {switch.then(|| view! { <span class="toggle-track" aria-hidden="true"></span> })}
-                <span>{move || label.get()}</span>
+                <span>{text}</span>
             </label>
             {move || help.get().map(|text| view! { <p id=hint_id.clone() class="hint">{text}</p> })}
             {move || {
@@ -750,6 +1040,17 @@ mod tests {
         let listed = select_options(options, Some(&7));
         assert_eq!(listed[0], (7, "7".to_string()));
         assert_eq!(listed.len(), 3);
+    }
+
+    #[test]
+    fn a_value_in_a_group_is_not_listed_again_in_front() {
+        let groups = vec![
+            ("Stock".to_string(), vec![(2_i64, "Alto".to_string())]),
+            ("Own".to_string(), vec![(7, "Mine".to_string())]),
+        ];
+        assert!(in_groups(&groups, &7) && in_groups(&groups, &2));
+        assert!(!in_groups(&groups, &1));
+        assert!(!in_groups(&[], &1));
     }
 
     #[test]

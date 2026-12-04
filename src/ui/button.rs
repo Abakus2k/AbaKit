@@ -4,7 +4,12 @@
 //! A maud page has no script, so a button either submits the form it sits in or is a link:
 //! [`Button`] renders `button.btn` (type `button` unless [`Button::submit`]) or, with
 //! [`Button::href`], `a.btn`. [`button_form`] is the pattern every form-only page needs: one POST
-//! button in its own form (done, delete, move up).
+//! button in its own form (done, delete, move up); from 0.5.0 it takes an [`IconButton`] too (any
+//! [`FormButton`]).
+//!
+//! From 0.5.0 a [`Button`] takes [`Button::aria_label`] (a longer accessible name than its text,
+//! "Move Mood up" for an "Up", written only when it differs from the text) and [`Button::title`]
+//! (a tooltip), as aba-ui's `Button` and `LinkButton` do.
 
 use aba_core::Icon;
 use maud::{Markup, Render, html};
@@ -64,6 +69,8 @@ pub struct Button {
     named: Option<(String, String)>,
     disabled: bool,
     class: Option<String>,
+    aria_label: Option<String>,
+    title: Option<String>,
 }
 
 impl Button {
@@ -79,7 +86,34 @@ impl Button {
             named: None,
             disabled: false,
             class: None,
+            aria_label: None,
+            title: None,
         }
+    }
+
+    /// The accessible name when the text alone does not say enough (0.5.0): an "Up" in a list
+    /// of fields is "Move Mood up". It should start with the visible text (what a person says to
+    /// a speech input). Written as `aria-label` only when it differs from the label.
+    ///
+    /// ```
+    /// use aba_kit::ui::Button;
+    /// use maud::Render;
+    ///
+    /// let up = Button::new("Up").aria_label("Move Mood up").title("One place up").render();
+    /// assert!(up.into_string().contains(r#"aria-label="Move Mood up" title="One place up""#));
+    /// let same = Button::new("Up").aria_label("Up").render().into_string();
+    /// assert!(!same.contains("aria-label"));
+    /// ```
+    pub fn aria_label(mut self, name: impl Into<String>) -> Button {
+        self.aria_label = Some(name.into());
+        self
+    }
+
+    /// A tooltip (`title`, 0.5.0): more about what the button does. Not a name; a touch screen
+    /// never shows it.
+    pub fn title(mut self, title: impl Into<String>) -> Button {
+        self.title = Some(title.into());
+        self
     }
 
     pub fn kind(mut self, kind: ButtonKind) -> Button {
@@ -160,18 +194,29 @@ impl Render for Button {
             @if let Some(which) = self.icon { (icon(which)) }
             span { (self.label) }
         };
+        let aria_label = name_beyond_text(self.aria_label.as_deref(), &self.label);
+        let title = self.title.as_deref();
         match &self.href {
-            Some(href) => html! { a class=(class) href=(href) { (inside) } },
+            Some(href) => html! {
+                a class=(class) href=(href) aria-label=[aria_label] title=[title] { (inside) }
+            },
             None => {
                 let name = self.named.as_ref().map(|(name, _)| name);
                 let value = self.named.as_ref().map(|(_, value)| value);
                 html! {
                     button class=(class) type=(if self.submit { "submit" } else { "button" })
+                        aria-label=[aria_label] title=[title]
                         name=[name] value=[value] disabled[self.disabled] { (inside) }
                 }
             }
         }
     }
+}
+
+/// The `aria-label` of a control with a visible text: the app's name for it, or none when there
+/// is none or it says the same as the text (the text names the control then).
+pub(crate) fn name_beyond_text<'a>(name: Option<&'a str>, text: &str) -> Option<&'a str> {
+    name.filter(|name| !name.trim().is_empty() && *name != text)
 }
 
 /// A button that has only an icon: its name is `aria-label`, the same text is its tooltip.
@@ -224,24 +269,47 @@ impl Render for IconButton {
     }
 }
 
+/// A button [`button_form`] can hold (0.5.0): a [`Button`] or an [`IconButton`]. In the form it
+/// becomes the submit button.
+pub trait FormButton: Render {
+    /// The same button as a form's submit button: `type="submit"`, never a link.
+    fn into_submit(self) -> Self;
+}
+
+impl FormButton for Button {
+    fn into_submit(self) -> Button {
+        Button {
+            href: None,
+            ..self.submit()
+        }
+    }
+}
+
+impl FormButton for IconButton {
+    fn into_submit(self) -> IconButton {
+        self.submit()
+    }
+}
+
 /// A form that is one button: `POST action` with the `hidden` fields (name and value; often
 /// where to go back to) and `button` as its submit button. Inline, so several sit in one row.
+/// The button is a [`Button`] or (0.5.0) an [`IconButton`].
 ///
 /// ```
-/// use aba_kit::ui::{Button, Icon, button_form};
+/// use aba_kit::ui::{Button, Icon, IconButton, button_form};
 ///
 /// let form = button_form("/tasks/7/delete", &[("back", "/tasks")],
 ///     Button::new("Delete").danger().icon(Icon::Trash)).into_string();
 /// assert!(form.starts_with(r#"<form class="btn-form" method="post" action="/tasks/7/delete">"#));
 /// assert!(form.contains(r#"<input type="hidden" name="back" value="/tasks">"#));
 /// assert!(form.contains(r#"type="submit""#));
+/// let up = button_form("/fields/3/move", &[("to", "up")],
+///     IconButton::new(Icon::ArrowUp, "Move Mood up")).into_string();
+/// assert!(up.contains(r#"<button class="icon-btn" type="submit" aria-label="Move Mood up""#));
 /// ```
-pub fn button_form(action: &str, hidden: &[(&str, &str)], button: Button) -> Markup {
+pub fn button_form(action: &str, hidden: &[(&str, &str)], button: impl FormButton) -> Markup {
     // A form button always submits and is never a link.
-    let button = Button {
-        href: None,
-        ..button.submit()
-    };
+    let button = button.into_submit();
     html! {
         form class="btn-form" method="post" action=(action) {
             @for (name, value) in hidden {
@@ -299,6 +367,50 @@ mod tests {
     fn the_hidden_fields_are_escaped() {
         let form = button_form("/x", &[("back", r#"/a?b="c""#)], Button::new("Go")).into_string();
         assert!(form.contains(r#"value="/a?b=&quot;c&quot;""#), "{form}");
+    }
+
+    #[test]
+    fn an_aria_label_and_a_title_go_on_a_button_and_on_a_link() {
+        let button = Button::new("Replace")
+            .aria_label("Replace Tomato soup")
+            .title("Put another dish here")
+            .render()
+            .into_string();
+        assert!(
+            button.contains(r#"aria-label="Replace Tomato soup" title="Put another dish here""#),
+            "{button}"
+        );
+        let link = Button::new("Open")
+            .href("/goals/3")
+            .aria_label("Open Run a 10k")
+            .render()
+            .into_string();
+        assert!(
+            link.starts_with(r#"<a class="btn" href="/goals/3" aria-label="Open Run a 10k">"#),
+            "{link}"
+        );
+        // The same text as the label, or a blank one, is no second name.
+        for same in ["Replace", " "] {
+            let html = Button::new("Replace")
+                .aria_label(same)
+                .render()
+                .into_string();
+            assert!(!html.contains("aria-label"), "{html}");
+        }
+    }
+
+    #[test]
+    fn a_button_form_takes_an_icon_button_and_makes_it_submit() {
+        let form = button_form(
+            "/x",
+            &[("to", "up")],
+            IconButton::new(Icon::ArrowUp, "Move Mood up").named("go", "1"),
+        )
+        .into_string();
+        assert!(
+            form.contains(r#"<button class="icon-btn" type="submit" aria-label="Move Mood up" title="Move Mood up" name="go" value="1">"#),
+            "{form}"
+        );
     }
 
     #[test]

@@ -8,10 +8,15 @@
 //!   span.row-value`; the numbers are tabular and on the right.
 //! - [`Tiles`] and [`Tile`]: `ul.tiles > li > a.tile (span.tile-name + span.tile-about)`; a
 //!   tile that is not there yet is a `span.tile.planned`, not a link.
+//!
+//! 0.5.0 (T50): a row's actions (`div.row-actions` after the value) and a fold the row wide
+//! (`div.row-below`; fixture `widgets/row-list-actions`), the current row
+//! (`li.row[aria-current=step]`; fixture `widgets/row-list-current`) and a quiet one
+//! (`li.row.quiet`; fixture `widgets/row-list-quiet`). The maud twin is `aba_kit::ui::Row`.
 
 use leptos::prelude::*;
 
-use super::common::class_attr;
+use super::common::{class_attr, join_class};
 
 /// A card's head: the heading on the left and what stands beside it (a link, a badge) on the
 /// right.
@@ -75,6 +80,14 @@ pub fn RowList(
 }
 
 /// One row of a [`RowList`].
+///
+/// ```ignore
+/// <Row title="Water the plants" meta="Today"
+///     actions=|| view! { <Button label="Done" /> }
+///     below=|| view! { <Disclosure title="Rename"><RenameForm /></Disclosure> } />
+/// <Row title="Tuesday" value="30 min" current=true />
+/// <Row title="Monday" value="45 min" quiet=true />
+/// ```
 #[component]
 pub fn Row(
     #[prop(into)] title: Signal<String>,
@@ -88,13 +101,33 @@ pub fn Row(
     /// Makes the title a link.
     #[prop(optional, into)]
     href: MaybeProp<String>,
-    /// More at the end of the row (a button).
+    /// Buttons, links or one-button forms that act on the row (`div.row-actions`, after the
+    /// value): they wrap as one group, and the row wraps them under its text when they do not
+    /// fit beside it.
+    #[prop(optional, into)]
+    actions: Option<ViewFn>,
+    /// A fold under the row, the whole row wide (`div.row-below`): an edit form in a
+    /// [`Disclosure`](crate::Disclosure), a note.
+    #[prop(optional, into)]
+    below: Option<ViewFn>,
+    /// The row the list stands at now (`aria-current="step"`): today in a plan, the step being
+    /// done. An edge on its start side marks it as well as the attribute (not colour alone).
+    #[prop(optional, into)]
+    current: Signal<bool>,
+    /// A row that matters less now (`.quiet`): a done day, a skipped item. Its title is quieter.
+    #[prop(optional, into)]
+    quiet: Signal<bool>,
+    /// More at the end of the row (a button), after the value.
     #[prop(optional)]
     children: Option<Children>,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
+    let row_class = move || {
+        let own = if quiet.get() { "row quiet" } else { "row" };
+        join_class(own, class.get())
+    };
     view! {
-        <li class=class_attr("row", class)>
+        <li class=row_class aria-current=move || current.get().then_some("step")>
             <div class="row-main">
                 <span class="row-title">
                     {move || match href.get() {
@@ -106,6 +139,8 @@ pub fn Row(
             </div>
             {move || value.get().map(|text| view! { <span class="row-value">{text}</span> })}
             {children.map(|children| children())}
+            {actions.map(|actions| view! { <div class="row-actions">{actions.run()}</div> })}
+            {below.map(|below| view! { <div class="row-below">{below.run()}</div> })}
         </li>
     }
 }

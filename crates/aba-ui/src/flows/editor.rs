@@ -13,11 +13,14 @@
 //!
 //! After Discard nothing is held until the form has changes again.
 //!
+//! A form with its own Save and Cancel sets `bar_when=BarWhen::Asking` (0.5.0): the guard is the
+//! same, but the bar shows only once a way out was held back, as the question.
+//!
 //! An editor on a page that is not a layer has no history entry of its own, so the back gesture
 //! there leaves without asking; open such an editor as a layer to guard it too.
 //!
 //! Markup: docs/markup-contract.md, section 3 (EditorFrame / DiscardBar; fixtures
-//! `flows/editor-dirty`, `flows/discard-bar`).
+//! `flows/editor-dirty`, `flows/discard-bar`, `flows/editor-asking-quiet`).
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -261,10 +264,33 @@ pub fn DiscardBar(
     }
 }
 
+/// When [`EditorFrame`] shows its [`DiscardBar`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BarWhen {
+    /// The whole time the form holds unsaved changes (a form whose only Save is the bar's).
+    #[default]
+    Dirty,
+    /// Only once a way out was held back: a form with its own Save and Cancel, where the bar
+    /// is the question "Leave without saving?" and nothing more.
+    Asking,
+}
+
+impl BarWhen {
+    /// Whether the bar shows for a form that is `dirty` and `asking` (a way out held back).
+    pub fn shows(self, dirty: bool, asking: bool) -> bool {
+        dirty
+            && match self {
+                BarWhen::Dirty => true,
+                BarWhen::Asking => asking,
+            }
+    }
+}
+
 /// A form with the unsaved-changes guard: the app's fields (children), and while `dirty` the
-/// [`DiscardBar`]. Save (the bar's button, Enter in a field) runs `on_save`; Discard runs
-/// `on_discard` (the app resets the form or closes the editor) and then goes a way out that was
-/// held back. The form is `novalidate`: the app checks its values and shows the problems.
+/// [`DiscardBar`] (with `bar_when=BarWhen::Asking` only once a way out was held back). Save (the
+/// bar's button, Enter in a field) runs `on_save`; Discard runs `on_discard` (the app resets the
+/// form or closes the editor) and then goes a way out that was held back. The form is
+/// `novalidate`: the app checks its values and shows the problems.
 #[component]
 pub fn EditorFrame(
     /// Whether the form holds changes that are not saved.
@@ -283,6 +309,9 @@ pub fn EditorFrame(
     /// More classes on the form, for layout only.
     #[prop(optional, into)]
     class: MaybeProp<String>,
+    /// When the bar shows: while dirty (the default), or only once a way out was held back.
+    #[prop(optional)]
+    bar_when: BarWhen,
     children: Children,
 ) -> impl IntoView {
     let guard = LeaveGuard::new(dirty);
@@ -309,8 +338,8 @@ pub fn EditorFrame(
         >
             {children()}
             {move || {
-                dirty
-                    .get()
+                bar_when
+                    .shows(dirty.get(), asking.get())
                     .then(|| {
                         view! { <DiscardBar on_discard=discard asking saving label /> }
                     })
@@ -322,6 +351,18 @@ pub fn EditorFrame(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_bar_shows_while_dirty_or_only_when_asking() {
+        assert!(BarWhen::default().shows(true, false));
+        assert!(!BarWhen::Dirty.shows(false, false));
+        assert!(
+            !BarWhen::Asking.shows(true, false),
+            "its own Save and Cancel"
+        );
+        assert!(BarWhen::Asking.shows(true, true), "a way out was held back");
+        assert!(!BarWhen::Asking.shows(false, true));
+    }
 
     #[test]
     fn only_a_plain_click_that_leaves_the_page_is_held() {

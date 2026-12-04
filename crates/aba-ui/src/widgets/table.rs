@@ -8,6 +8,13 @@
 //! cells are `.num` (right-aligned, tabular figures). A sortable header is `th[aria-sort]` with a
 //! `button.th-sort`; the sort state is kept by the table (a column, a direction) and told by
 //! `aria-sort` and the arrow, never by colour alone.
+//!
+//! 0.5.0 (T51): footer rows (`tfoot`, drawn by the same columns, never sorted; fixture
+//! `widgets/table-footer`), a class per body row from the row (`row_class`; fixture
+//! `widgets/table-row-class`) and an opt-in stacked phone layout (`div.table-wrap.stacked`: below
+//! 700 px each row is a block of its cells, each `td[data-label]` with its column's title above
+//! it; the table, its row groups, rows, header cells and cells carry their roles, which a browser
+//! may drop when the stylesheet changes their `display`; fixture `widgets/table-stacked`).
 
 use std::cmp::Ordering;
 use std::sync::Arc;
@@ -152,6 +159,9 @@ impl<R: 'static> Column<R> {
 ///         Column::text("Name", |n: &Nutrient| n.name.clone()).sortable_by(|n| n.name.clone()),
 ///         Column::text("Per serving", |n| n.amount.clone()).numeric(),
 ///     ]
+///     footer=vec![total]
+///     row_class=Callback::new(|n: Nutrient| if n.extra { "muted".into() } else { String::new() })
+///     stacked=true
 /// />
 /// ```
 #[component]
@@ -170,6 +180,19 @@ pub fn DataTable<R>(
     /// What a table without rows says; "Nothing to show" by default.
     #[prop(optional, into)]
     empty: MaybeProp<String>,
+    /// Rows at the foot of the table (`tfoot`: a total, a sum), drawn by the same columns and
+    /// never sorted.
+    #[prop(optional, into)]
+    footer: Option<Signal<Vec<R>>>,
+    /// The classes of a body row (`tr`), from the row: a state the app styles (`muted` for one
+    /// that does not count, an app's own class). An empty text is no class.
+    #[prop(optional)]
+    row_class: Option<Callback<R, String>>,
+    /// On a phone (below 700 px) each row is a block of its cells, each cell with its column's
+    /// title above it (`data-label`), instead of a table that scrolls sideways. The table keeps
+    /// its roles (`role` on every part) for a screen reader in either layout.
+    #[prop(optional)]
+    stacked: bool,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView
 where
@@ -181,6 +204,12 @@ where
     let empty_text = text_or(empty, |t| t.widgets.no_rows);
     let columns = Arc::new(columns);
     let column_count = columns.len();
+    let own = if stacked {
+        "table-wrap stacked"
+    } else {
+        "table-wrap"
+    };
+    let role = move |name: &'static str| stacked.then_some(name);
 
     let head = columns
         .iter()
@@ -214,6 +243,7 @@ where
                 <th
                     scope="col"
                     class=column.numeric.then_some("num")
+                    role=role("columnheader")
                     aria-sort=move || here().map(|(_, dir)| dir.aria())
                 >
                     {inside}
@@ -233,8 +263,12 @@ where
             }
             if list.is_empty() {
                 return view! {
-                    <tr>
-                        <td class="table-empty" colspan=column_count.to_string()>
+                    <tr role=role("row")>
+                        <td
+                            class="table-empty"
+                            colspan=column_count.to_string()
+                            role=role("cell")
+                        >
                             {move || empty_text.get()}
                         </td>
                     </tr>
@@ -243,39 +277,78 @@ where
             }
             list.into_iter()
                 .map(|row| {
-                    let cells = columns
-                        .iter()
-                        .map(|column| {
-                            view! {
-                                <td class=column.numeric.then_some("num")>{(column.cell)(&row)}</td>
-                            }
-                        })
-                        .collect_view();
-                    view! { <tr>{cells}</tr> }
+                    let class = row_class
+                        .map(|class_of| class_of.run(row.clone()))
+                        .filter(|class| !class.trim().is_empty());
+                    let cells = row_cells(&columns, &row, stacked);
+                    view! {
+                        <tr class=class role=role("row")>
+                            {cells}
+                        </tr>
+                    }
                 })
                 .collect_view()
                 .into_any()
         }
     };
 
+    let foot = footer.map(|footer| {
+        let columns = columns.clone();
+        view! {
+            <tfoot role=role("rowgroup")>
+                {move || {
+                    footer
+                        .get()
+                        .into_iter()
+                        .map(|row| {
+                            let cells = row_cells(&columns, &row, stacked);
+                            view! { <tr role=role("row")>{cells}</tr> }
+                        })
+                        .collect_view()
+                }}
+            </tfoot>
+        }
+    });
+
     view! {
         <div
-            class=class_attr("table-wrap", class)
+            class=class_attr(own, class)
             role="region"
             aria-labelledby=caption_id
             tabindex="0"
         >
-            <table class="table">
+            <table class="table" role=role("table")>
                 <caption id=caption_for class=hide_caption.then_some("sr-only")>
                     {move || caption.get()}
                 </caption>
-                <thead>
-                    <tr>{head}</tr>
+                <thead role=role("rowgroup")>
+                    <tr role=role("row")>{head}</tr>
                 </thead>
-                <tbody>{body}</tbody>
+                <tbody role=role("rowgroup")>{body}</tbody>
+                {foot}
             </table>
         </div>
     }
+}
+
+/// The cells of one row: `td` per column (`.num` for numbers); in the stacked layout each with
+/// its column's title as `data-label` and the cell role.
+fn row_cells<R: 'static>(columns: &[Column<R>], row: &R, stacked: bool) -> impl IntoView + use<R> {
+    columns
+        .iter()
+        .map(|column| {
+            let title = column.title;
+            view! {
+                <td
+                    class=column.numeric.then_some("num")
+                    role=stacked.then_some("cell")
+                    data-label=move || stacked.then(|| title.get())
+                >
+                    {(column.cell)(row)}
+                </td>
+            }
+        })
+        .collect_view()
 }
 
 #[cfg(test)]

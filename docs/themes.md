@@ -1,4 +1,4 @@
-# Themes (0.4.0)
+# Themes (0.4.0; 0.5.0 additions marked)
 
 One look for every app, now with themes a person picks: a **palette** (the colours) times a
 **scheme** (light, dark or the system's). The choice is made once and every app under
@@ -67,6 +67,11 @@ is between 2.45:1 and 3.3:1 in the palettes other than `contrast`, and its `--su
 differs from the tint (measured 2026-12-04 over the table). Such a control is a text button: its
 label identifies it (WCAG 1.4.11 asks no edge of a control its text identifies), and the label's
 contrast is checked. Do not put an icon-only control or a bare field on a tint.
+
+**Tokens an app sets (0.5.0).** One token is never declared by the theme and is the app's to
+set on `:root`: `--toasts-top`, the height of the app's own sticky header (`--toasts-top: 56px;`).
+The toasts at the top read it as `var(--toasts-top, 0px)`, so without it the offset is 0.
+aba-kit's token test lists it in `SET_BY_THE_APP`; a later token of this kind goes there too.
 
 **A new token:** a field in `Tokens`, its value in all ten sets, its name in `Tokens::entries`,
 a check in `CHECKS` if a person reads it, then `cargo xtask css`. **A new palette:** a `Palette`
@@ -156,6 +161,12 @@ by default).
        async fn tasks(theme: ThemeCookie) -> Markup {
            SHELL.page_themed(Language::German, theme.look(LOOK), "Aufgaben", "/aufgaben", html! { ... })
        }
+
+- From 0.5.0, also for a page built where no request is at hand (an error or a refusal in
+  `IntoResponse`, the router's fallback): the layer `theme::with_look` (`.layer(
+  middleware::from_fn_with_state(LOOK, theme::with_look))`) knows the person's look for the whole
+  request, `theme::current_look()` reads it and `Shell::page_current` writes it as `page_themed`
+  does. Outside the layer `page_current` is `page_in` (the boot script applies the look).
 
 - The picker is a form (the markup contract's `themes/theme-picker`): each button posts its part
   to `POST /aba/theme` with the page to come back to in `back`. The endpoint keeps the other part

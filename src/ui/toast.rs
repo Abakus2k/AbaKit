@@ -97,9 +97,21 @@ impl Render for Toast {
 /// live region as on the Leptos side, though a toast sent with the page is read in page order,
 /// not announced: module doc). Nothing when `items` is empty, so a page can always call it.
 pub fn toasts(items: &[Toast]) -> Markup {
+    area("toasts", items)
+}
+
+/// The same area at the top of the screen (`div.toasts.top`, aba-ui's `ToastPlace::Top`), for a
+/// page whose bottom holds its controls (`maud/toast-flash-top`). It starts below an app's own
+/// sticky header when the app sets that header's height as `--toasts-top` on `:root`.
+pub fn toasts_top(items: &[Toast]) -> Markup {
+    area("toasts top", items)
+}
+
+/// The area with `class`, or nothing without toasts.
+fn area(class: &str, items: &[Toast]) -> Markup {
     html! {
         @if !items.is_empty() {
-            div class="toasts" role="status" aria-live="polite" {
+            div class=(class) role="status" aria-live="polite" {
                 @for toast in items { (toast.item()) }
             }
         }
@@ -113,6 +125,19 @@ mod tests {
     #[test]
     fn no_toast_is_no_area() {
         assert_eq!(toasts(&[]).into_string(), "");
+        assert_eq!(toasts_top(&[]).into_string(), "");
+    }
+
+    #[test]
+    fn the_top_area_is_the_same_area_with_its_place() {
+        let items = [Toast::info("Saved.")];
+        let top = toasts_top(&items).into_string();
+        assert_eq!(
+            top,
+            toasts(&items)
+                .into_string()
+                .replace(r#"class="toasts""#, r#"class="toasts top""#)
+        );
     }
 
     #[test]
