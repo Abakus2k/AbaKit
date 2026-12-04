@@ -12,6 +12,9 @@
 //! `Failure`), the offline note (retry on visible, a retry timer), the settings (a hidden
 //! section, the import's options, a download that tells a refusal), the editor (its own Save and
 //! Cancel) and the image picker (the camera button, busy, no preview of its own).
+//!
+//! 0.5.3: the settings' data section of an app whose data lives on its own server (no export,
+//! no import, the app's own warning; its delete everything without a safety copy).
 
 use std::time::Duration;
 
@@ -85,6 +88,8 @@ mod demo {
             write: "Write a message", "Nachricht schreiben";
             send: "Send", "Senden";
             field_n: "Field {n}", "Feld {n}";
+            on_server: "Your entries live on the server, which keeps a copy every night. A new device loads them from there.", "Deine Einträge liegen auf dem Server, der jede Nacht eine Kopie behält. Ein neues Gerät lädt sie von dort.";
+            server_warning: "Delete everything below also deletes the server's copy.", "Alles löschen weiter unten löscht auch die Kopie auf dem Server.";
         }
     }
 }
@@ -642,6 +647,15 @@ fn settings() -> AnyView {
                 <ul data-log="import">
                     {move || imports.get().into_iter().map(|l| view! { <li>{l}</li> }).collect_view()}
                 </ul>
+            },
+        )}
+        {state(
+            "data-on-server",
+            view! {
+                <DataSection text=say(|d| d.on_server)>
+                    <p class="note">{say(|d| d.server_warning)}</p>
+                </DataSection>
+                <DeleteEverything on_delete=Callback::new(|()| ()) />
             },
         )}
         {state(

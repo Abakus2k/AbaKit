@@ -59,7 +59,7 @@ check) are under Feather's MIT licence; its copyright line and permission notice
 
 ```toml
 [dependencies]
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.2" }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.3" }
 ```
 
 A Leptos client takes `aba-ui` from the same tag in its own crate (see
@@ -90,7 +90,7 @@ names no feature gets everything, as before. A server that keeps no database, ab
 for musl without a C toolchain (a gate, a static site's server), leaves it out:
 
 ```toml
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.2", default-features = false }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.3", default-features = false }
 ```
 
 What stays is pure Rust: identity (the id rule, `AbaUser`), http (security headers, the CSRF
@@ -289,7 +289,7 @@ system):
 | Palette (`data-palette`) | Look |
 |---|---|
 | `aba` (the default) | the green look of 0.3, unchanged |
-| `ember` | orange on deep blue (dark), burnt orange on warm paper (light) |
+| `ember` | the workout app's former look (0.5.3): orange on deep blue (dark), orange on cool grey and white (light) |
 | `ocean` | blue |
 | `plum` | violet |
 | `contrast` | high contrast, every text at least 7:1 |
@@ -297,7 +297,10 @@ system):
 The scheme is `data-theme="light"` or `"dark"` on `<html>` (the attribute of 0.3), none for the
 system's preference. Every palette times scheme passes a contrast test (text 4.5:1, focus ring and
 the edges of controls 3:1), on the host and as Chrome draws it. `--control-border` is the edge of
-a control, `--border` a divider's.
+a control, `--border` a divider's. For an app's own good and information colours (a correct
+answer, a gain, a hint) the theme declares `--ok`, `--ok-bg`, `--ok-text`, `--info`, `--info-bg`
+and `--info-text` in every palette and scheme (0.5.3), checked like `--danger` and the warning
+pair; the kit's own badges and notices keep their colours.
 
 **The person's choice** is the `aba_theme` cookie (`scheme=dark&palette=ember`), shared by every
 app under abaserver.net (`Domain=abaserver.net`; host-only on any other host, so a local run keeps
@@ -850,7 +853,7 @@ tag and serves `/aba/` (`theme::router()`, under "theme" above):
 
 ```toml
 [dependencies]
-aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.2" }
+aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.3" }
 leptos = { version = "0.8.23", features = ["csr"] }
 ```
 
@@ -997,7 +1000,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `SettingsSection` | `title`, children, (`danger`, `class`, `hidden: Signal<bool>`) | a region named by its heading; `danger` marks the one that deletes; maud twin `settings_section` |
 | `ThemeSection` | (`title` built-in) | `<ThemePicker/>` under "Theme"; maud twin `theme_section` |
 | `LanguageSection` | `bind: Bind<Lang>`, (`title`) | the language as a segmented control, each language named in itself |
-| `DataSection` | `on_export`, `on_import: Callback<ImportedFile>` (`name`, `text`), (`accept` `application/json`, `title`, `text`, `export_label`, `import_label`, children: the import's options, merge or replace) | export and import; `download_text(file_name, mime, text)` makes the download, `try_download_text(..)` the same and tells whether the browser got the file |
+| `DataSection` | (`on_export`, `on_import: Callback<ImportedFile>` (`name`, `text`), both optional since 0.5.3, `accept` `application/json`, `title`, `text`, `export_label`, `import_label`, children: the import's options, merge or replace, or the app's own words) | export and import; `download_text(file_name, mime, text)` makes the download, `try_download_text(..)` the same and tells whether the browser got the file; an app whose data lives on its own server gives neither (no buttons, no file input: its heading, its `text` and its children) and no `safety_copy` to `DeleteEverything` |
 | `DeleteEverything` | `on_delete`, (`safety_copy: SafetyCopy` (`SafetyCopy::now(..)` or the async `SafetyCopy::new(..)`), `title`, `text`, `word`, `step`) | two confirmations: in place (focus on Cancel), then a sheet that asks to type a word ("DELETE" / "LÖSCHEN"); the safety copy runs first and a failed copy stops the wipe |
 | `AboutSection` | `version`, (`build_id`, `title`, children) | version and build |
 | `ConfirmInline` | `label`, `on_confirm`, (`question`, `cancel_label`, `armed`, `timeout_ms` 6000, `disabled`) | a button that asks "Sure?" in place; Cancel or Escape go back; it disarms itself 6 s after the focus left it, never while the focus is in it (`timeout_ms` 0: never) |
@@ -1077,7 +1080,9 @@ behaviour: keyboard paths, the focus after each step, names and roles in Chrome'
 tree, timers, the history layer, forced colours and reduced motion. The files: `smoke.rs`,
 `w1_existing.rs` (the widgets of 0.3), `w2_widgets.rs`, `w3_flows.rs`, `w4_maud.rs`,
 `w5_themes.rs`, the additions of 0.5.0 in `v05_fields.rs`, `v05_choice.rs`, `v05_blocks.rs`,
-`v05_flows.rs`, the fixes of 0.5.1 in `v051.rs` and those of 0.5.2 in `v052.rs`. The helpers are
+`v05_flows.rs`, the fixes of 0.5.1 in `v051.rs`, those of 0.5.2 in `v052.rs`, and 0.5.3's Ember
+(every gallery and maud page in Ember light and dark at the three widths) and data section
+without export in `v053.rs`. The helpers are
 in docs/conventions.md, section 10. Since 0.5.1 a click lands only on the element it names: one
 that something else covers (a phone's fixed tab bar) is scrolled to the middle of the window first,
 and when it is still covered the test fails and names the cover; since 0.5.2 a hit inside a form

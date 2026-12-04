@@ -1,4 +1,4 @@
-# AbaKit conventions (0.4.0 to 0.5.2; section 13: the 0.5.0 wave)
+# AbaKit conventions (0.4.0 to 0.5.3; section 13: the 0.5.0 wave)
 
 The rule book for every widget, flow and maud twin in AbaKit. Goal (AbaRoot decision 22): every
 widget and repeating workflow the apps need lives here, modular and tested; apps own no widget
@@ -227,6 +227,12 @@ At most `ABA_BROWSERS` (default 2) Chromes per test binary run at once.
 | `problems()`, `assert_clean()`, `assert_clean_except(&["/api/"])`, `assert_clean_except_loads(&["/api/savefile"])`, `assert_no_overflow()` | console errors, exceptions and CSP violations since the page opened (all, or all but those containing one of the texts, or all but the browser's "Failed to load resource" line of one of the paths, 0.5.2: a CSP violation or a console error that names the path still fails); `scrollWidth > clientWidth` with the elements that stick out |
 | `forced_colors(on)`, `reduced_motion(on)`, `offline(on)`, `cookies()`, `reload()` | emulation and state; a page's service worker starts and answers (0.5.1), and `offline(true)` takes the page off the network. A worker that stores its shell while it installs reads each answer's body as it comes (`cache.addAll`, or `put` right after each fetch): the test server speaks HTTP/1.1, so Chrome opens at most six connections to it, and a worker that holds six unread answers stalls its own install for ever (0.5.2, found by an app's worker) |
 | `screenshot(name)` | `<target>/aba-screens/<checkout>/<test>/<name>.png`; the page keeps its view (0.5.2: the whole-page capture cleared the emulated size, so later checks ran at the headless window's width) |
+
+A test that opens many pages keeps one `Session` under 50 page loads (0.5.3: `v053.rs` opens one
+browser per view). In one tab with the `aba_theme` cookie set, the 51st load never finished on
+Windows (a tab keeps 50 history entries; the page's renderer stopped answering, twice at the same
+count on different pages), and `goto` has no timeout of its own, so the test hung instead of
+failing.
 
 Screenshots are for looking at, not compared: pixel baselines differ between Windows and Linux
 fonts and would not be stable on one platform either (font hinting, GPU); none is committed.

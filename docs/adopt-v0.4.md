@@ -1,6 +1,6 @@
-# Moving an app onto AbaKit v0.5.2 (one rewrite agent per app)
+# Moving an app onto AbaKit v0.5.3 (one rewrite agent per app)
 
-The recipe one rewrite agent follows to move ONE app onto AbaKit v0.5.2 in one change. After the
+The recipe one rewrite agent follows to move ONE app onto AbaKit v0.5.3 in one change. After the
 move the app defines no widget of its own, no CSS rule for a kit class and no token: every widget
 and every repeating workflow comes from the kit, so a UI bug fixed in the kit is fixed in the app
 with the next tag (AbaRoot decision 22).
@@ -22,15 +22,15 @@ the gap.
 
 | Kind | Change |
 |---|---|
-| Leptos client | its web crate: `aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.2" }`, Leptos `0.8.23` with `csr`; its server crate: `aba-kit` on the same tag. Then `cargo update -p aba-kit -p aba-ui -p aba-core` (all three move together) |
-| maud server | `aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.2" }`, `cargo update -p aba-kit -p aba-core` |
-| static app (no kit server) | copy `assets/aba-theme.css` and `assets/aba-boot.js` from the tag (an app that vendors them with a tool of its own runs that tool against the tag): `git show v0.5.2:assets/aba-theme.css`, or the files of cargo's checkout of the tag, never a kit working tree (it may hold CSS of the next release) |
+| Leptos client | its web crate: `aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.3" }`, Leptos `0.8.23` with `csr`; its server crate: `aba-kit` on the same tag. Then `cargo update -p aba-kit -p aba-ui -p aba-core` (all three move together) |
+| maud server | `aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.3" }`, `cargo update -p aba-kit -p aba-core` |
+| static app (no kit server) | copy `assets/aba-theme.css` and `assets/aba-boot.js` from the tag (an app that vendors them with a tool of its own runs that tool against the tag): `git show v0.5.3:assets/aba-theme.css`, or the files of cargo's checkout of the tag, never a kit working tree (it may hold CSS of the next release) |
 
 An app that was on 0.1.0 or 0.2.0 reads the 0.2.0 and 0.3.0 entries of the CHANGELOG too
 (stricter user ids, two `X-Aba-Name` headers a 400, CORP and COOP headers). The CI's and the
 image build's `--locked` need the new `Cargo.lock` in the same commit. A later `v0.5.x` patch tag
-changes no API an app uses (fixes, and additions only where they break nothing, as 0.5.2's): an
-app moves to it with the tag line and the same `cargo update`.
+changes no API an app uses (fixes, and additions only where they break nothing, as 0.5.2's and
+0.5.3's): an app moves to it with the tag line and the same `cargo update`.
 
 **One look.** Every app shows the kit's default palette, `aba` (AbaRoot decision 23: one look,
 default aba): `Palette::Aba` (`Look::default()`), and `data-palette="aba"` on the boot script. The
@@ -53,10 +53,10 @@ person's own pick in the theme picker still wins over it.
    two copied files at the same paths.
 
    **A static app whose service worker answers `/aba/` from its cache first** links the two
-   files with the kit's version, the tag without its `v`: `/aba/aba-theme.css?v=0.5.2` and
-   `/aba/aba-boot.js?v=0.5.2` in `index.html` and in the worker's list, written (and checked)
+   files with the kit's version, the tag without its `v`: `/aba/aba-theme.css?v=0.5.3` and
+   `/aba/aba-boot.js?v=0.5.3` in `index.html` and in the worker's list, written (and checked)
    by the app's tool that copies the files. The tool that moves an app to a new kit tag changes
-   only a value of that shape (`0.5.2`, not `v0.5.2`): a page that wrote `?v=v0.5.1`, as this doc
+   only a value of that shape (`0.5.3`, not `v0.5.3`): a page that wrote `?v=v0.5.1`, as this doc
    said until 0.5.2, stays on the old value after a move, so write the version without the `v`.
    Without the version the first visit after a new kit tag draws
    the new page with the previous tag's stylesheet: the address stays the same, so the worker
@@ -89,7 +89,11 @@ person's own pick in the theme picker still wins over it.
    `LanguageSection`, `DataSection` (export and import; `download_text`), `DeleteEverything`
    (with `SafetyCopy` when the app can write a copy first) and `AboutSection`. From 0.5.0
    `SettingsSection` takes `class` and `hidden`; `DataSection` takes the import's options (merge
-   or replace) as children; `try_download_text` tells a refused download.
+   or replace) as children; `try_download_text` tells a refused download. From 0.5.3 an app
+   whose data lives on its own server (nightly backups there, a new device loads the server's
+   copy) gives `DataSection` neither `on_export` nor `on_import`: the section keeps its heading,
+   the app's `text` and the app's own warning as children, and its `DeleteEverything` takes no
+   `safety_copy`.
 6. **Widgets.** Replace each of the app's widgets with the kit's (section 5 has the map per app,
    the README's tables the props). Typical moves: hand-built confirm-twice blocks become
    `ConfirmInline` (in place) or `ConfirmSheet`; an unsaved-changes guard becomes `EditorFrame`;
@@ -113,7 +117,10 @@ person's own pick in the theme picker still wins over it.
    defines. The app's stylesheet keeps its own tokens (names of its own, not the kit's) and its
    own screens. A kit class that the app colours with its own data (a level's colour through
    `Segmented`'s `option_class`) is the one allowed kind of rule: on a class the app named itself,
-   only a colour from an app token.
+   only a colour from an app token. An app's own colour for a good state (a correct answer, a
+   gain) or for information (a hint, a reference line) is the kit's `--ok`, `--ok-bg`,
+   `--ok-text` or `--info`, `--info-bg`, `--info-text` (0.5.3, docs/themes.md section 2), not a
+   literal: it then follows the person's palette and scheme.
 8. **Tests.** Host tests of rules that moved (a toast stack, a back-gesture rule, a key rule) go;
    the kit tests them. Add the no-own-widgets check (section 4).
 
@@ -396,7 +403,7 @@ data or screens; it keeps using kit widgets inside.
 
 | The app's piece | Kit |
 |---|---|
-| `Shell` + `ThemeSwitch` + `init_theme` | `AppFrame` (the default palette aba); `ThemeSection`; `aba-boot.js` with `data-legacy-key` (re-vendor `aba-theme.css` and add `aba-boot.js` with its theme tool, both linked with `?v=<version>`, the tag without its `v` (`?v=0.5.2`): its service worker answers `/aba/` from its cache, section 2 step 1) |
+| `Shell` + `ThemeSwitch` + `init_theme` | `AppFrame` (the default palette aba); `ThemeSection`; `aba-boot.js` with `data-legacy-key` (re-vendor `aba-theme.css` and add `aba-boot.js` with its theme tool, both linked with `?v=<version>`, the tag without its `v` (`?v=0.5.3`): its service worker answers `/aba/` from its cache, section 2 step 1) |
 | hand-written `.btn` buttons and links, `div.page` | `Button`, `LinkButton`, `Page` |
 | its progress tables | `DataTable` (a `Meter` or `ProgressBar` in a cell through `Column::new`; `hide_label` when the column header names it) |
 | `Md` / `md_html` with its symbol pass | `Markdown` with `text_hook` (its `symbols_html` already has the hook's contract: unescaped text in, escaped HTML or `None` out) |

@@ -118,6 +118,25 @@ fn preview(palette: Palette, scheme: Scheme) -> impl IntoView {
             <div class="error-box" data-sample="error">
                 <p class="error-title">"An error box."</p>
             </div>
+            // 0.5.3: the status tokens an app's own rules use (--ok, --info and their tints).
+            <p class="gallery-ok" data-sample="ok">
+                "Good: 12 of 12 right."
+            </p>
+            <div class="gallery-ok-note" data-sample="ok-note">
+                <p data-sample="ok-note-text">"A good note."</p>
+                <p class="gallery-body" data-sample="ok-note-body">
+                    "Body text in a good box."
+                </p>
+            </div>
+            <p class="gallery-info" data-sample="info">
+                "Information: 3 left."
+            </p>
+            <div class="gallery-info-note" data-sample="info-note">
+                <p data-sample="info-note-text">"An information note."</p>
+                <p class="gallery-body" data-sample="info-note-body">
+                    "Body text in an information box."
+                </p>
+            </div>
         </div>
     }
 }

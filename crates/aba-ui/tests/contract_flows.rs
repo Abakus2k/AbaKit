@@ -509,6 +509,53 @@ fn settings_sections_take_classes_hidden_and_options() {
     check("flows/settings-data-options", &html);
 }
 
+/// The line and the warning of a test app whose data lives on its own server.
+const SERVER_LINE: &str = "Your entries live on the server, which keeps a copy every night. A new device loads them from there.";
+
+#[test]
+fn a_data_section_without_export_and_import() {
+    // An app whose data lives on its own server (0.5.3): heading, line and children only.
+    let html = en(|| {
+        view! {
+            <DataSection text=SERVER_LINE>
+                <p class="note">"Delete everything below also deletes the server's copy."</p>
+            </DataSection>
+        }
+        .to_html()
+    });
+    check("flows/settings-data-server", &html);
+    let norm = aba_contract::norm(&html);
+    assert!(
+        !norm.contains("btn-row") && !norm.contains("type=\"file\""),
+        "{norm}"
+    );
+
+    // One of them alone: its own button, never the other.
+    let export_only = aba_contract::norm(&en(|| {
+        view! { <DataSection on_export=Callback::new(|()| ()) /> }.to_html()
+    }));
+    assert!(
+        export_only.contains("<div class=\"btn-row\"><button class=\"btn\" type=\"button\">")
+            && export_only.contains("<span>Export</span>")
+            && !export_only.contains("file-btn")
+            && !export_only.contains("type=\"file\""),
+        "{export_only}"
+    );
+    let import_only = aba_contract::norm(&en(|| {
+        view! { <DataSection on_import=Callback::new(|_: ImportedFile| ()) /> }.to_html()
+    }));
+    assert!(
+        import_only.contains("<div class=\"btn-row\"><label class=\"btn file-btn\">")
+            && import_only.contains("<span>Import</span>")
+            && import_only.contains("type=\"file\"")
+            && !import_only.contains("<span>Export</span>"),
+        "{import_only}"
+    );
+    aba_contract::assert_csp_clean(&export_only);
+    aba_contract::assert_csp_clean(&import_only);
+    // Such an app's DeleteEverything takes no safety_copy: no copy is offered (the test above).
+}
+
 #[test]
 fn an_editor_with_its_own_save_shows_the_bar_only_when_asking() {
     let html = en(|| {
@@ -670,4 +717,6 @@ const TESTED: &[&str] = &[
     "flows/settings-data-options",
     "flows/settings-section",
     "flows/settings-section-hidden",
+    // 0.5.3
+    "flows/settings-data-server",
 ];

@@ -99,3 +99,42 @@
   padding: 16px;
   color: var(--danger);
 }
+
+/* 0.5.3: the status tokens the theme declares for an app's own rules, as an app would use them
+   (the palettes page's swatches; the browser test measures each pair). */
+.gallery-ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.gallery-info {
+  color: var(--info);
+  font-weight: 600;
+}
+
+.gallery-ok-note,
+.gallery-info-note {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+
+.gallery-ok-note > p,
+.gallery-info-note > p {
+  margin: 0;
+}
+
+.gallery-ok-note {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.gallery-info-note {
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+
+.gallery-ok-note > .gallery-body,
+.gallery-info-note > .gallery-body {
+  color: var(--text);
+}

@@ -1,7 +1,7 @@
 [package]
 name = "aba-core"
 description = "The plain data the maud side (aba-kit) and the Leptos side (aba-ui) of the Aba apps share: the language and the built-in texts, the icon drawings, the theme's palettes and tokens, the Markdown renderer"
-version = "0.5.2"
+version = "0.5.3"
 repository = "https://github.com/Abakus2k/AbaKit"
 edition = "2024"
 license = "MIT OR Apache-2.0"

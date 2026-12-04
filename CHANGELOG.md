@@ -5,6 +5,90 @@ Each release is a tag (`vX.Y.Z`) that is never moved. An app moves to a new one 
 client), then its own tests. From 0.3.0 the repo holds two crates with one version and one tag:
 aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
+## 0.5.3 (2026-12-05)
+
+The Ember palette becomes the workout app's former look, the data section works without export
+and import, and the theme gains status tokens for an app's own good and information colours
+(T43's first point). Compatible: an app on 0.5.2 builds unchanged and moves with the tag line and
+`cargo update -p aba-kit -p aba-ui -p aba-core` (a static app copies the two `/aba/` files
+again). What a person sees changes only where they picked Ember.
+
+### Themes
+
+- **Ember is the workout app's former look** in both schemes, so every app's theme picker offers
+  it (its name and value stay `Ember` and `ember`: a saved `palette=ember` keeps working; the
+  former app called its two sets "dark" and "light", which are schemes, not a look).
+  - **Dark** already had the old page, surfaces, text and accent; the rest now takes the old
+    values: the edge of a control is the old text-faint `#5f6c7b` (was `#5b6a7c`; the old
+    border-strong `#3b4756` is 2.03:1 on the page, below the 3:1 a control's edge needs), the
+    focus ring the accent `#ff7a45` (the old app's focus ring; was a blue `#7fb2ff`), the text on
+    a danger button the old text on the accent `#1a0b04` (was `#1f0606`), the warning text the
+    old warning `#fbbf24` (was `#fbd58a`), and each tint the old colour at 16 % on `--surface`:
+    `--primary-soft` `#3a2928` (was `#3a2219`), `--danger-soft` `#38282f` (was `#3a1a1d`),
+    `--warn-bg` `#393422` (the old look had no warning tint; the warning at 16 % the same way, was
+    `#3a2c10`).
+  - **Light** changes from warm paper to the old cool grey with the orange accent, token by
+    token: page `#f6f7f9`, cards `#ffffff`, `--surface-2` `#eef1f5`, dividers `#dfe4ea`, text
+    `#111827`, muted `#5b6776`, the focus ring the old accent `#e8632f` (3.13:1 on the page), the
+    tints the old colours at 14 % on white (`--primary-soft` `#fce9e2`, `--danger-soft` at 12 %
+    `#fbe5e5`, `--warn-bg` `#faecdc` made the same way). Where a kit check failed, only that token
+    is darker, in HSL lightness steps of 0.5 % until its checks pass: `--control-border`
+    `#c5ced9` to `#7d91aa` (23.5 %; 1.48:1 on the page, needs 3:1), `--primary` `#e8632f` to
+    `#c64816` (11.5 %; 3.13:1 as a link on the page and 3.36:1 under white text, need 4.5:1),
+    `--primary-strong` `#c94f1f` to `#b7481c` (4 %; 3.87:1 on `--primary-soft`), `--danger`
+    `#dc2626` to `#cd2121` (4 %; 4.01:1 on `--danger-soft`, 4.26:1 on `--surface-2`),
+    `--warn-text` `#d97706` to `#a25904` (11 %; 2.75:1 on `--warn-bg`), `--ok` `#16a34a` to
+    `#11813b` (7.5 %; 3.07:1 on the page), `--ok-text` `#16a34a` to `#117b38` (9 %; 2.82:1 on
+    `--ok-bg`), `--info-text` `#2563eb` to `#1c5cea` (2 %; 4.24:1 on `--info-bg`). The browser
+    bar (`theme-color`) of Ember light is the new accent `#c64816`.
+- **Status tokens for an app's own colours** (T43): `--ok`, `--ok-bg`, `--ok-text` and `--info`,
+  `--info-bg`, `--info-text` in every palette and both schemes, built like the danger and warning
+  tokens: the word colour (`--ok`, `--info`) for a word, a number or an icon on the page or a
+  card, 4.5:1 on `--bg` and `--surface`; the tint (`-bg`) for a note or a box, with its text
+  (`-text`) and body text (`--text`) 4.5:1 on it; 7:1 in the `contrast` palette. Ember takes the
+  old app's success green and rest blue. So an app's good and information colours (a learning
+  app's correct answer, a cooking app's fresh and cool tints, a chart's reference line) follow the
+  person's palette instead of literals of its own. The kit's own `ok` and `info` badges and
+  notices keep their 0.5.2 colours. In Rust: six new fields of `aba_core::tokens::Tokens`
+  (`ok`, `ok_bg`, `ok_text`, `info`, `info_bg`, `info_text`), `TOKEN_COUNT` (24) and
+  `FOR_THE_APP` (the six names); `Tokens::entries()` returns 24 pairs instead of 18 and `CHECKS`
+  has eight more. An app that built a `Tokens` itself or named the array's length would change
+  that line; no app uses the token table (checked read-only 2026-12-04).
+- The gallery's palettes page shows a good and an information word and note in every palette
+  times scheme, and the browser test measures them (`w5_themes.rs`).
+
+### Flows
+
+- **`DataSection` without export and import** (the workout app keeps its data on its own server,
+  with nightly backups there, and a new phone loads the server's copy): `on_export` and
+  `on_import` are optional props. Without both the section keeps its heading, its line (`text`)
+  and its children (what the server keeps, and the app's own warning), with no button row and no
+  file input; with one of them the row holds that one button. Such an app gives its
+  `DeleteEverything` no `safety_copy`, so the wipe asks twice and takes no copy. Every existing
+  call compiles unchanged and renders the same markup (`flows/settings-data` and
+  `settings-data-options` unchanged). Fixture `flows/settings-data-server`, a gallery state
+  `data-on-server` on `/flows/settings`, a contract test for it and for each button alone.
+
+### Browser tests
+
+- `v053.rs`: every page of the gallery and of the maud gallery in Ember light and dark at 320,
+  390 and 1280 px (clean, no horizontal overflow, Ember on `<html>`), every Ember token drawn as
+  the table says and every check as the browser draws it at each width, the picker's Ember
+  swatch, and the data section without export and import (no buttons, no file input, its region
+  named, its delete without a copy). It opens one browser per view: in a single tab with the
+  theme cookie set, the 51st page load (a tab keeps 50 history entries) never finished on Windows,
+  twice at the same count on different pages (docs/conventions.md, section 10).
+
+### Docs
+
+- docs/themes.md: the Ember line, the status tokens' rows and what they are for, how Ember was
+  taken from the old look, a new token's steps (`NAMES`, `TOKEN_COUNT`), the control edge on a
+  tint now 2.32:1 at the least (Ember dark on its warning tint). docs/markup-contract.md:
+  `flows/settings-data-server`. docs/conventions.md: a `Session` under 50 page loads (section
+  10). docs/adopt-v0.4.md: the pins are v0.5.3, a server-data app's settings, the status tokens
+  for an app's own colours. README: the Ember line, the status tokens, `DataSection`'s optional
+  props, `v053.rs`.
+
 ## 0.5.2 (2026-12-04)
 
 Fixes from the four app moves onto 0.5.1 (AbaDay, AbaWorkout's web app, AbaGems and AbaGamble's

@@ -542,6 +542,15 @@ struct Sample {
     error_bg: String,
     error_text: String,
     track_bg: String,
+    // 0.5.3: the status tokens.
+    ok: String,
+    ok_note_bg: String,
+    ok_note_fg: String,
+    ok_note_body: String,
+    info: String,
+    info_note_bg: String,
+    info_note_fg: String,
+    info_note_body: String,
 }
 
 const SAMPLE_JS: &str = r#"((scope) => {
@@ -566,6 +575,14 @@ const SAMPLE_JS: &str = r#"((scope) => {
     error_bg: c("[data-sample='error']", "background-color"),
     error_text: c("[data-sample='error'] .error-title", "color"),
     track_bg: c(".toggle-track", "background-color"),
+    ok: c("[data-sample='ok']", "color"),
+    ok_note_bg: c("[data-sample='ok-note']", "background-color"),
+    ok_note_fg: c("[data-sample='ok-note-text']", "color"),
+    ok_note_body: c("[data-sample='ok-note-body']", "color"),
+    info: c("[data-sample='info']", "color"),
+    info_note_bg: c("[data-sample='info-note']", "background-color"),
+    info_note_fg: c("[data-sample='info-note-text']", "color"),
+    info_note_body: c("[data-sample='info-note-body']", "color"),
   };
 })"#;
 
@@ -590,7 +607,21 @@ fn assert_readable(name: &str, palette: Palette, set: &Tokens, got: &Sample) {
     assert_eq!(rgb(&got.card_bg), hex(set.surface), "{name}: card");
     assert_eq!(rgb(&got.primary_bg), hex(set.primary), "{name}: primary");
     assert_eq!(rgb(&got.track_bg), hex(set.primary), "{name}: switch on");
+    assert_eq!(rgb(&got.ok), hex(set.ok), "{name}: ok");
+    assert_eq!(rgb(&got.ok_note_bg), hex(set.ok_bg), "{name}: ok-bg");
+    assert_eq!(rgb(&got.info), hex(set.info), "{name}: info");
+    assert_eq!(rgb(&got.info_note_bg), hex(set.info_bg), "{name}: info-bg");
     for (what, fg, bg) in [
+        ("ok", &got.ok, &got.page_bg),
+        ("ok note", &got.ok_note_fg, &got.ok_note_bg),
+        ("text in an ok box", &got.ok_note_body, &got.ok_note_bg),
+        ("info", &got.info, &got.page_bg),
+        ("info note", &got.info_note_fg, &got.info_note_bg),
+        (
+            "text in an info box",
+            &got.info_note_body,
+            &got.info_note_bg,
+        ),
         ("text", &got.text, &got.page_bg),
         ("muted", &got.muted, &got.page_bg),
         ("link", &got.link, &got.page_bg),

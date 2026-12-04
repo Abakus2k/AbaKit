@@ -14,10 +14,13 @@
 //! `settings_section` and `theme_section` render a section and the theme section without a
 //! script.
 //!
+//! Since 0.5.3 the data section's export and import are optional: an app whose data lives on its
+//! own server shows neither.
+//!
 //! Markup: docs/markup-contract.md, section 3 (Settings sections; fixtures
 //! `flows/settings-language`, `settings-about`, `settings-data`, `settings-data-options`,
-//! `settings-delete`, `settings-delete-armed`, `settings-theme`, `settings-section`,
-//! `settings-section-hidden`).
+//! `settings-data-server`, `settings-delete`, `settings-delete-armed`, `settings-theme`,
+//! `settings-section`, `settings-section-hidden`).
 
 use std::future::Future;
 use std::pin::Pin;
@@ -169,10 +172,19 @@ pub fn try_download_text(file_name: &str, mime: &str, text: &str) -> bool {
 /// `on_export` makes the file (with [`download_text`]), `on_import` gets the picked file's text.
 /// `children` sit between the line and the buttons: the import's options (merge or replace,
 /// a `RadioGroup` or a `Segmented` the app reads when the file comes in).
+///
+/// Both are optional (0.5.3): an app whose data lives on its own server gives neither and the
+/// section keeps its heading, its line and the children (what the server keeps, and the app's
+/// own warning), with no buttons; one of them alone shows its button only. Such an app gives its
+/// [`DeleteEverything`] no `safety_copy`, so the wipe asks twice and takes no copy.
 #[component]
 pub fn DataSection(
-    on_export: Callback<()>,
-    on_import: Callback<ImportedFile>,
+    /// Makes the export file; without it no export button (0.5.3).
+    #[prop(optional)]
+    on_export: Option<Callback<()>>,
+    /// Gets the picked file; without it no import button and no file input (0.5.3).
+    #[prop(optional)]
+    on_import: Option<Callback<ImportedFile>>,
     /// The file types the import offers (`accept`): JSON by default.
     #[prop(into, default = "application/json".to_string())]
     accept: String,
@@ -197,42 +209,53 @@ pub fn DataSection(
         let id = error_id.clone();
         move || error.get().then(|| id.clone())
     };
-    let pick = move |ev: leptos::ev::Event| {
-        let el = event_target::<web_sys::HtmlInputElement>(&ev);
-        let file = el.files().and_then(|list| list.get(0));
-        el.set_value("");
-        let Some(file) = file else { return };
-        let name = file.name();
-        error.set(false);
-        read_file(&file, ReadAs::Text, move |result| match result {
-            Ok(text) => on_import.run(ImportedFile { name, text }),
-            Err(()) => {
-                error.try_set(true);
-            }
-        });
-    };
+    let export_button = on_export.map(|on_export| {
+        view! {
+            <button class="btn" type="button" on:click=move |_| on_export.run(())>
+                {icon(Icon::ArrowDown)}
+                <span>{move || export.get()}</span>
+            </button>
+        }
+    });
+    let import_button = on_import.map(|on_import| {
+        let pick = move |ev: leptos::ev::Event| {
+            let el = event_target::<web_sys::HtmlInputElement>(&ev);
+            let file = el.files().and_then(|list| list.get(0));
+            el.set_value("");
+            let Some(file) = file else { return };
+            let name = file.name();
+            error.set(false);
+            read_file(&file, ReadAs::Text, move |result| match result {
+                Ok(text) => on_import.run(ImportedFile { name, text }),
+                Err(()) => {
+                    error.try_set(true);
+                }
+            });
+        };
+        view! {
+            <label class="btn file-btn">
+                {icon(Icon::ArrowUp)}
+                <span>{move || import.get()}</span>
+                <input
+                    class="sr-only"
+                    type="file"
+                    accept=accept
+                    aria-describedby=described
+                    on:change=pick
+                />
+            </label>
+        }
+    });
+    // No row at all when the app gives neither (its data lives on its own server).
+    let buttons = (export_button.is_some() || import_button.is_some()).then(move || {
+        view! { <div class="btn-row">{export_button}{import_button}</div> }
+    });
     let options = children.map(|c| c());
     view! {
         <SettingsSection title>
             <p>{move || line.get()}</p>
             {options}
-            <div class="btn-row">
-                <button class="btn" type="button" on:click=move |_| on_export.run(())>
-                    {icon(Icon::ArrowDown)}
-                    <span>{move || export.get()}</span>
-                </button>
-                <label class="btn file-btn">
-                    {icon(Icon::ArrowUp)}
-                    <span>{move || import.get()}</span>
-                    <input
-                        class="sr-only"
-                        type="file"
-                        accept=accept
-                        aria-describedby=described
-                        on:change=pick
-                    />
-                </label>
-            </div>
+            {buttons}
             {move || {
                 error
                     .get()

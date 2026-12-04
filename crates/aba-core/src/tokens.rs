@@ -49,12 +49,40 @@ pub struct Tokens {
     pub warn_bg: &'static str,
     /// Text on `warn_bg`.
     pub warn_text: &'static str,
+    /// A good state as a word, a number or an icon on the page or a card (0.5.3, for an app's
+    /// own rules: a correct answer, a gain, a done mark).
+    pub ok: &'static str,
+    /// The background of a good note or box (0.5.3).
+    pub ok_bg: &'static str,
+    /// Text on `ok_bg` (0.5.3).
+    pub ok_text: &'static str,
+    /// Information that is neither good nor bad, as a word, a number or an icon on the page or
+    /// a card (0.5.3, for an app's own rules: a hint, a rest, a reference line).
+    pub info: &'static str,
+    /// The background of an information note or box (0.5.3).
+    pub info_bg: &'static str,
+    /// Text on `info_bg` (0.5.3).
+    pub info_text: &'static str,
     /// The shadow of cards, toasts and sheets.
     pub shadow: &'static str,
 }
 
+/// The number of tokens of one set.
+pub const TOKEN_COUNT: usize = 24;
+
+/// The status tokens the theme declares for an app's own rules (0.5.3): the kit's stylesheet
+/// itself keeps its `ok` and `info` badges and notices on the accent and the second surface.
+pub const FOR_THE_APP: [&str; 6] = [
+    "--ok",
+    "--ok-bg",
+    "--ok-text",
+    "--info",
+    "--info-bg",
+    "--info-text",
+];
+
 /// The custom property of each field.
-const NAMES: [&str; 18] = [
+const NAMES: [&str; TOKEN_COUNT] = [
     "--bg",
     "--surface",
     "--surface-2",
@@ -72,12 +100,18 @@ const NAMES: [&str; 18] = [
     "--danger-soft",
     "--warn-bg",
     "--warn-text",
+    "--ok",
+    "--ok-bg",
+    "--ok-text",
+    "--info",
+    "--info-bg",
+    "--info-text",
     "--shadow",
 ];
 
 impl Tokens {
     /// Every token as `(custom property, value)`, in the order of the stylesheet.
-    pub const fn entries(&self) -> [(&'static str, &'static str); 18] {
+    pub const fn entries(&self) -> [(&'static str, &'static str); TOKEN_COUNT] {
         let values = [
             self.bg,
             self.surface,
@@ -96,11 +130,17 @@ impl Tokens {
             self.danger_soft,
             self.warn_bg,
             self.warn_text,
+            self.ok,
+            self.ok_bg,
+            self.ok_text,
+            self.info,
+            self.info_bg,
+            self.info_text,
             self.shadow,
         ];
-        let mut out = [("", ""); 18];
+        let mut out = [("", ""); TOKEN_COUNT];
         let mut i = 0;
-        while i < 18 {
+        while i < TOKEN_COUNT {
             out[i] = (NAMES[i], values[i]);
             i += 1;
         }
@@ -138,6 +178,12 @@ pub const ABA_LIGHT: Tokens = Tokens {
     danger_soft: "#fbe8e5",
     warn_bg: "#fcefdc",
     warn_text: "#6e3510",
+    ok: "#2b6e3f",
+    ok_bg: "#e1f0df",
+    ok_text: "#1d4a25",
+    info: "#1f5a9e",
+    info_bg: "#e3eaf6",
+    info_text: "#22406c",
     shadow: SHADOW_LIGHT,
 };
 
@@ -160,32 +206,54 @@ pub const ABA_DARK: Tokens = Tokens {
     danger_soft: "#3a1d1a",
     warn_bg: "#3a2a16",
     warn_text: "#f5cf9f",
+    ok: "#7fd08f",
+    ok_bg: "#20362a",
+    ok_text: "#c9ebce",
+    info: "#8ab8f0",
+    info_bg: "#1c2a3d",
+    info_text: "#cfe0f7",
     shadow: SHADOW_DARK,
 };
 
-/// ember, light: burnt orange on warm paper.
+/// ember, light (0.5.3): the workout app's former light look, orange on cool grey. Its values
+/// token by token (text-dim is `muted`, surface-alt `surface_2`, its accent the focus ring as
+/// in that app; a tint is its colour at 12 to 14 % on white, the warning's at 14 % like the
+/// others); where a check failed, only that token is darker in HSL lightness, as far as the
+/// check needs: `control_border` (border-strong #c5ced9), `primary` (#e8632f),
+/// `primary_strong` (#c94f1f), `danger` (#dc2626), `warn_text` (#d97706), `ok` and `ok_text`
+/// (#16a34a), `info_text` (#2563eb). CHANGELOG 0.5.3 lists the steps.
 pub const EMBER_LIGHT: Tokens = Tokens {
-    bg: "#fbf7f2",
+    bg: "#f6f7f9",
     surface: "#ffffff",
-    surface_2: "#f3ebe2",
-    text: "#1f1a16",
-    muted: "#62574e",
-    border: "#e4d8cc",
-    control_border: "#928579",
-    primary: "#b4441a",
-    primary_strong: "#8c3210",
+    surface_2: "#eef1f5",
+    text: "#111827",
+    muted: "#5b6776",
+    border: "#dfe4ea",
+    control_border: "#7d91aa",
+    primary: "#c64816",
+    primary_strong: "#b7481c",
     on_primary: "#ffffff",
-    primary_soft: "#fbe3d6",
-    focus: "#1d5fbf",
-    danger: "#b42318",
+    primary_soft: "#fce9e2",
+    focus: "#e8632f",
+    danger: "#cd2121",
     on_danger: "#ffffff",
-    danger_soft: "#fde8e6",
-    warn_bg: "#fdf0d5",
-    warn_text: "#6b3a0c",
+    danger_soft: "#fbe5e5",
+    warn_bg: "#faecdc",
+    warn_text: "#a25904",
+    ok: "#11813b",
+    ok_bg: "#def2e6",
+    ok_text: "#117b38",
+    info: "#2563eb",
+    info_bg: "#e0e9fc",
+    info_text: "#1c5cea",
     shadow: SHADOW_LIGHT,
 };
 
-/// ember, dark: orange on deep blue (the feel of the workout app's own tokens).
+/// ember, dark (0.5.3): the workout app's former dark look, orange on deep blue. Its values
+/// token by token; `control_border` is its text-faint (its border-strong #3b4756 is 2.03:1 on
+/// the page, below the 3:1 a control's edge needs), the focus ring its accent (as in that app),
+/// `on_danger` its text on the accent, a tint its colour at 16 % (the rest's 18 %) on
+/// `surface`, the warning's tint made the same way.
 pub const EMBER_DARK: Tokens = Tokens {
     bg: "#0b0f14",
     surface: "#141a22",
@@ -193,17 +261,23 @@ pub const EMBER_DARK: Tokens = Tokens {
     text: "#e8edf2",
     muted: "#94a1b0",
     border: "#2a3441",
-    control_border: "#5b6a7c",
+    control_border: "#5f6c7b",
     primary: "#ff7a45",
     primary_strong: "#ff9366",
     on_primary: "#1a0b04",
-    primary_soft: "#3a2219",
-    focus: "#7fb2ff",
+    primary_soft: "#3a2928",
+    focus: "#ff7a45",
     danger: "#f87171",
-    on_danger: "#1f0606",
-    danger_soft: "#3a1a1d",
-    warn_bg: "#3a2c10",
-    warn_text: "#fbd58a",
+    on_danger: "#1a0b04",
+    danger_soft: "#38282f",
+    warn_bg: "#393422",
+    warn_text: "#fbbf24",
+    ok: "#4ade80",
+    ok_bg: "#1d3931",
+    ok_text: "#4ade80",
+    info: "#60a5fa",
+    info_bg: "#223349",
+    info_text: "#60a5fa",
     shadow: SHADOW_DARK,
 };
 
@@ -226,6 +300,12 @@ pub const OCEAN_LIGHT: Tokens = Tokens {
     danger_soft: "#fbe8e5",
     warn_bg: "#fcefdc",
     warn_text: "#6e3510",
+    ok: "#1f6e48",
+    ok_bg: "#dff1e7",
+    ok_text: "#175a37",
+    info: "#0e6575",
+    info_bg: "#ddf1f4",
+    info_text: "#0b4d59",
     shadow: SHADOW_LIGHT,
 };
 
@@ -248,6 +328,12 @@ pub const OCEAN_DARK: Tokens = Tokens {
     danger_soft: "#3a1d22",
     warn_bg: "#33290f",
     warn_text: "#f5cf9f",
+    ok: "#7fd6a6",
+    ok_bg: "#173426",
+    ok_text: "#c4eed6",
+    info: "#6fd0dd",
+    info_bg: "#123540",
+    info_text: "#c2eef3",
     shadow: SHADOW_DARK,
 };
 
@@ -270,6 +356,12 @@ pub const PLUM_LIGHT: Tokens = Tokens {
     danger_soft: "#fbe8e5",
     warn_bg: "#fcefdc",
     warn_text: "#6e3510",
+    ok: "#2b6e47",
+    ok_bg: "#e2f2e8",
+    ok_text: "#1d5434",
+    info: "#2256a3",
+    info_bg: "#e2eaf7",
+    info_text: "#1d4479",
     shadow: SHADOW_LIGHT,
 };
 
@@ -292,6 +384,12 @@ pub const PLUM_DARK: Tokens = Tokens {
     danger_soft: "#3a1b22",
     warn_bg: "#382a14",
     warn_text: "#f5cf9f",
+    ok: "#7fd6a0",
+    ok_bg: "#1d3328",
+    ok_text: "#c6efd4",
+    info: "#93bdf5",
+    info_bg: "#1e2a40",
+    info_text: "#d0e1f9",
     shadow: SHADOW_DARK,
 };
 
@@ -314,6 +412,12 @@ pub const CONTRAST_LIGHT: Tokens = Tokens {
     danger_soft: "#ffe5e5",
     warn_bg: "#fff1c2",
     warn_text: "#3d2600",
+    ok: "#00561c",
+    ok_bg: "#e0f5e4",
+    ok_text: "#003d14",
+    info: "#004a66",
+    info_bg: "#e0f2ff",
+    info_text: "#002a4d",
     shadow: "none",
 };
 
@@ -336,6 +440,12 @@ pub const CONTRAST_DARK: Tokens = Tokens {
     danger_soft: "#3d0000",
     warn_bg: "#332600",
     warn_text: "#ffe08a",
+    ok: "#5dff8a",
+    ok_bg: "#00300f",
+    ok_text: "#b3ffc8",
+    info: "#66d9ff",
+    info_bg: "#002838",
+    info_text: "#c2efff",
     shadow: "none",
 };
 
@@ -449,6 +559,19 @@ pub const CHECKS: &[Check] = &[
         "a danger-text button, hovered",
     ),
     check("--warn-text", "--warn-bg", 4.5, "a warning note"),
+    check("--ok", "--bg", 4.5, "a good word, number or icon"),
+    check("--ok", "--surface", 4.5, "a good word on a card"),
+    check("--ok-text", "--ok-bg", 4.5, "a good note"),
+    check("--text", "--ok-bg", 4.5, "body text in a good box"),
+    check("--info", "--bg", 4.5, "an information word, number or icon"),
+    check("--info", "--surface", 4.5, "an information word on a card"),
+    check("--info-text", "--info-bg", 4.5, "an information note"),
+    check(
+        "--text",
+        "--info-bg",
+        4.5,
+        "body text in an information box",
+    ),
     check("--focus", "--bg", 3.0, "the focus ring"),
     check("--focus", "--surface", 3.0, "the focus ring on a card"),
     check("--control-border", "--bg", 3.0, "the edge of a control"),
@@ -648,6 +771,108 @@ mod tests {
         assert_eq!(ABA_DARK.warn_text, "#f5cf9f");
         assert_eq!(theme_color(Palette::Aba, false), "#2f6b3a");
         assert_eq!(theme_color(Palette::Aba, true), "#141713");
+    }
+
+    #[test]
+    fn ember_is_the_workout_apps_former_look() {
+        // Dark: the old values token by token (its text-faint as a control's edge, its accent
+        // as the focus ring, its tints at 16 % on the surface).
+        let dark = (
+            EMBER_DARK.bg,
+            EMBER_DARK.surface,
+            EMBER_DARK.surface_2,
+            EMBER_DARK.border,
+            EMBER_DARK.control_border,
+            EMBER_DARK.text,
+            EMBER_DARK.muted,
+        );
+        assert_eq!(
+            dark,
+            (
+                "#0b0f14", "#141a22", "#1b232d", "#2a3441", "#5f6c7b", "#e8edf2", "#94a1b0"
+            )
+        );
+        assert_eq!(
+            (
+                EMBER_DARK.primary,
+                EMBER_DARK.primary_strong,
+                EMBER_DARK.on_primary,
+                EMBER_DARK.focus,
+                EMBER_DARK.danger,
+                EMBER_DARK.warn_text,
+                EMBER_DARK.ok,
+                EMBER_DARK.info,
+            ),
+            (
+                "#ff7a45", "#ff9366", "#1a0b04", "#ff7a45", "#f87171", "#fbbf24", "#4ade80",
+                "#60a5fa"
+            )
+        );
+        assert_eq!(EMBER_DARK.primary_soft, "#3a2928");
+        // Light: the cool grey and white of the old look; the accent and the status colours
+        // only as much darker as their checks need.
+        assert_eq!(
+            (
+                EMBER_LIGHT.bg,
+                EMBER_LIGHT.surface,
+                EMBER_LIGHT.surface_2,
+                EMBER_LIGHT.border,
+                EMBER_LIGHT.text,
+                EMBER_LIGHT.muted,
+                EMBER_LIGHT.focus,
+            ),
+            (
+                "#f6f7f9", "#ffffff", "#eef1f5", "#dfe4ea", "#111827", "#5b6776", "#e8632f"
+            )
+        );
+        assert_eq!(
+            (
+                EMBER_LIGHT.control_border,
+                EMBER_LIGHT.primary,
+                EMBER_LIGHT.primary_strong,
+                EMBER_LIGHT.danger,
+                EMBER_LIGHT.warn_text,
+                EMBER_LIGHT.ok,
+                EMBER_LIGHT.info,
+            ),
+            (
+                "#7d91aa", "#c64816", "#b7481c", "#cd2121", "#a25904", "#11813b", "#2563eb"
+            )
+        );
+        // The browser bar: the accent in light, the page in dark.
+        assert_eq!(theme_color(Palette::Ember, false), "#c64816");
+        assert_eq!(theme_color(Palette::Ember, true), "#0b0f14");
+        // The old light accent fails as a link and under white text; the darker one passes
+        // (the whole table passes in every_palette_passes_the_contrast_checks).
+        let ratio = |a: &str, b: &str| {
+            crate::contrast::ratio(Rgb::parse_hex(a).unwrap(), Rgb::parse_hex(b).unwrap())
+        };
+        assert!(ratio("#e8632f", EMBER_LIGHT.bg) < 4.5);
+        assert!(ratio(EMBER_LIGHT.primary, EMBER_LIGHT.bg) >= 4.5);
+        assert!(ratio("#c5ced9", EMBER_LIGHT.surface) < 3.0);
+        assert!(ratio("#3b4756", EMBER_DARK.bg) < 3.0);
+    }
+
+    #[test]
+    fn the_status_tokens_are_in_every_set() {
+        for palette in Palette::ALL {
+            for dark in [false, true] {
+                let set = tokens(palette, dark);
+                for name in FOR_THE_APP {
+                    assert!(set.get(name).is_some(), "{} {name}", palette.name());
+                }
+                // Good and information are two colours, and neither is the danger colour.
+                assert_ne!(set.ok, set.info, "{}", palette.name());
+                assert_ne!(set.ok, set.danger, "{}", palette.name());
+            }
+        }
+        for name in FOR_THE_APP {
+            assert!(
+                CHECKS.iter().any(|c| c.fg == name || c.bg == name),
+                "{name} has no check"
+            );
+        }
+        assert_eq!(NAMES.len(), TOKEN_COUNT);
     }
 
     #[test]

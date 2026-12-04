@@ -697,8 +697,16 @@ mod tests {
         }
         let missing: Vec<_> = used.difference(&tokens).collect();
         assert!(missing.is_empty(), "used but not declared: {missing:?}");
-        let unused: Vec<_> = tokens.difference(&used).collect();
+        // The status tokens of 0.5.3 are declared for an app's own rules; the kit's own ok and
+        // info badges and notices keep their 0.5.2 colours.
+        let unused: Vec<_> = tokens
+            .difference(&used)
+            .filter(|name| !aba_core::tokens::FOR_THE_APP.contains(*name))
+            .collect();
         assert!(unused.is_empty(), "declared but never used: {unused:?}");
+        for name in aba_core::tokens::FOR_THE_APP {
+            assert!(tokens.contains(name), "{name} is not in the table");
+        }
         // Every one is declared in the stylesheet, as the table generates it.
         for name in &tokens {
             assert!(CSS.contains(&format!("  {name}: ")), "{name}");

@@ -1,4 +1,4 @@
-# Themes (0.4.0; 0.5.0 additions marked)
+# Themes (0.4.0; 0.5.0 to 0.5.3 additions marked)
 
 One look for every app, now with themes a person picks: a **palette** (the colours) times a
 **scheme** (light, dark or the system's). The choice is made once and every app under
@@ -10,7 +10,7 @@ theme system: where the values live, how they reach a page, and what each kind o
 | Palette | `data-palette` | Look |
 |---|---|---|
 | Green | `aba` | the green look of 0.3, unchanged; the default |
-| Ember | `ember` | burnt orange on warm paper (light), orange on deep blue (dark) |
+| Ember | `ember` | the workout app's former look (0.5.3): orange on cool grey and white (light), orange on deep blue (dark) |
 | Ocean | `ocean` | blue |
 | Plum | `plum` | violet |
 | High contrast | `contrast` | black on white with a dark blue accent, white on black with a yellow one; every text at least 7:1 |
@@ -50,6 +50,8 @@ writes. Never edit `00-tokens.css` by hand.
 | `--focus` | the focus ring | 3:1 on `--bg` and `--surface` |
 | `--danger`, `--on-danger`, `--danger-soft` | errors, destructive buttons, the error box, a danger badge | `--danger` 4.5:1 on `--bg`, `--surface`, `--surface-2` (a danger-text button, hovered) and `--danger-soft` (a danger badge's text, the error icon); `--on-danger` 4.5:1 on `--danger` |
 | `--warn-bg`, `--warn-text` | a warning (`.note`) | 4.5:1 |
+| `--ok`, `--ok-bg`, `--ok-text` (0.5.3) | an app's own good state: `--ok` a word, a number or an icon on the page or a card (a correct answer, a gain), `--ok-bg` a good note's or box's background, `--ok-text` its text | `--ok` 4.5:1 on `--bg` and `--surface`; `--ok-text` and `--text` 4.5:1 on `--ok-bg` |
+| `--info`, `--info-bg`, `--info-text` (0.5.3) | an app's own information, neither good nor bad (a hint, a rest, a reference line), the same three roles | `--info` 4.5:1 on `--bg` and `--surface`; `--info-text` and `--text` 4.5:1 on `--info-bg` |
 | `--shadow` | cards, toasts, sheets | |
 | `--radius`, `--nav-h`, `--safe-b` | the same in every palette | |
 
@@ -61,10 +63,20 @@ and the edges of controls). The `contrast` palette must reach 7:1 where the tabl
 A widget uses tokens only, never a literal colour, so the test covers it; the edge of a control
 is `--control-border` (dividers stay `--border`).
 
+**Status tokens for the app (0.5.3).** `--ok`, `--ok-bg`, `--ok-text`, `--info`, `--info-bg` and
+`--info-text` are declared in every palette and scheme for an app's own rules, so its good and
+information colours follow the person's palette instead of literals of its own (a learning app's
+correct answer, a cooking app's fresh and cool tints, a chart's up and reference lines). The
+kit's own `ok` and `info` badges and notices keep their 0.5.2 colours (the accent's tint, the
+second surface) in 0.5.x; aba-kit's token test lists the six in `aba_core::tokens::FOR_THE_APP`,
+the tokens the theme declares and its own rules need not use. Like `--danger`, the word colour is
+for a word, a number or an icon (never colour alone: the word says it), the `-bg` and `-text`
+pair for a note or a box.
+
 A control on a tinted background (a button in a notice, the error box or a warning: `--warn-bg`,
 `--danger-soft`, `--primary-soft`) is not covered by the edge checks: there its `--control-border`
-is between 2.45:1 and 3.3:1 in the palettes other than `contrast`, and its `--surface` fill hardly
-differs from the tint (measured 2026-12-04 over the table). Such a control is a text button: its
+is between 2.32:1 and 3.3:1 in the palettes other than `contrast`, and its `--surface` fill hardly
+differs from the tint (measured 2026-12-04 over the table of 0.5.3; 2.45:1 at the least in 0.5.2). Such a control is a text button: its
 label identifies it (WCAG 1.4.11 asks no edge of a control its text identifies), and the label's
 contrast is checked. Do not put an icon-only control or a bare field on a tint.
 
@@ -77,8 +89,17 @@ aba-kit's token test lists it in `SET_BY_THE_APP`; a later token of this kind go
 scroll padding adds it, `var(--discard-h, 64px)`, so a focused field ends above the sticky bar.
 A page that draws a `.discard-bar` of its own may set it the same way.
 
-**A new token:** a field in `Tokens`, its value in all ten sets, its name in `Tokens::entries`,
-a check in `CHECKS` if a person reads it, then `cargo xtask css`. **A new palette:** a `Palette`
+**A new token:** a field in `Tokens`, its value in all ten sets, its name in `NAMES` and
+`Tokens::entries` (and `TOKEN_COUNT` one up), a check in `CHECKS` if a person reads it, then
+`cargo xtask css`.
+
+**Ember (0.5.3)** is the workout app's former look in both schemes (the name stays, so a saved
+`palette=ember` keeps working). Dark takes its values token by token: its text-faint is the edge
+of a control (its border-strong is 2.03:1 on the page, below 3:1), its accent the focus ring (as
+in that app), its text on the accent `--on-danger`, and each tint its colour at 16 % (the rest's
+18 %) on `--surface`. Light takes its cool grey and white and its values token by token (tints at
+12 to 14 % on white); where a check failed, only that token is darker in HSL lightness, in steps
+of 0.5 %, until its checks pass (CHANGELOG 0.5.3 lists each one). **A new palette:** a `Palette`
 variant, its two sets in `tokens()`, its names in `texts/themes.rs` (`palette_<name>`), its name
 in the `PALETTES` list of `assets/aba-boot.js` (a host test compares the lists), then
 `cargo xtask css`.
@@ -224,7 +245,9 @@ app's key is not read once a cookie exists.
 | `crates/xtask/tests/committed.rs` | the committed `00-tokens.css` and `aba-theme.css` are what the generator writes |
 | `aba-kit` (`src/theme.rs`) | the stylesheet declares every token it uses and uses every token; forced-colors rules exist; the boot script knows the Rust lists; `POST /aba/theme` (host-only and shared cookie, Secure, the kept part, a foreign `back`, the CSRF guard's 403); `ThemeCookie`; `page_themed`; the theme page; the form against the fixture |
 | `crates/aba-ui/tests/contract_themes.rs` | `ThemePicker` against `themes/theme-picker`, its default, German, a subset, no props |
-| `crates/aba-browser-tests/tests/w5_themes.rs` | the theme pages at 320, 390 and 1280 px in light and dark; a pick changes `<html>`, the computed colours and the cookie, keeps the focus, works by keyboard, and is named in the accessibility tree; the choice survives a reload and is on `<html>` in the first frame (gallery app, maud page, theme page), with no change after the first paint on the server-rendered pages; the form without a script; the 0.3 key moved once (aba-ui and the boot script); every palette times scheme measured in the browser, nested and on `<html>`, and the system's dark; forced colours keep every state visible |
+| `crates/aba-browser-tests/tests/w5_themes.rs` | the theme pages at 320, 390 and 1280 px in light and dark; a pick changes `<html>`, the computed colours and the cookie, keeps the focus, works by keyboard, and is named in the accessibility tree; the choice survives a reload and is on `<html>` in the first frame (gallery app, maud page, theme page), with no change after the first paint on the server-rendered pages; the form without a script; the 0.3 key moved once (aba-ui and the boot script); every palette times scheme measured in the browser, nested and on `<html>`, and the system's dark, with the status tokens' swatches (0.5.3); forced colours keep every state visible |
+| `crates/aba-browser-tests/tests/v053.rs` | Ember (0.5.3): every page of the gallery and of the maud gallery in Ember light and dark at 320, 390 and 1280 px (clean, no overflow), every token as the table says and every check as the browser draws it |
 
-The gallery's pages: `/themes/palettes` (every palette times scheme side by side),
+The gallery's pages: `/themes/palettes` (every palette times scheme side by side, with a
+good and an information word and note in each since 0.5.3),
 `/themes/picker`, `/themes/app` (an app's frame, bare), `/themes/forced-colors`.
