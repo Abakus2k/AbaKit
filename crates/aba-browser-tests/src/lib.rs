@@ -50,7 +50,11 @@ use chromiumoxide::cdp::browser_protocol::input::{
     InsertTextParams, MouseButton,
 };
 use chromiumoxide::cdp::browser_protocol::log::{EventEntryAdded, LogEntryLevel};
+use chromiumoxide::cdp::browser_protocol::network::{
+    EmulateNetworkConditionsByRuleParams, NetworkConditions, OverrideNetworkStateParams,
+};
 use chromiumoxide::cdp::browser_protocol::page::AddScriptToEvaluateOnNewDocumentParams;
+use chromiumoxide::cdp::browser_protocol::target::SetAutoAttachParams;
 use chromiumoxide::cdp::js_protocol::runtime::{
     ConsoleApiCalledType, EventConsoleApiCalled, EventExceptionThrown,
 };
@@ -430,6 +434,66 @@ const OVERFLOW_JS: &str = r##"(() => {
   return "page " + d.scrollWidth + " px wide in a " + w + " px viewport; wider elements: " + out.join(", ");
 })()"##;
 
+/// Where [`Session::click`] clicks: `[x, y]`, the middle of the element's first box, or a text that
+/// says why it cannot (no element, not shown, covered by another element). `__SEL__` is the
+/// selector as a JavaScript string; `__SCROLL__` scrolls the element to the middle of the window
+/// first. A hit on the element, on something inside it, on something it sits in (an icon in a
+/// button) or on the control of the label it is part of (a radio card's input covers its text) is
+/// a click on it, as a mouse makes it.
+const CLICK_POINT_JS: &str = r##"(() => {
+  const e = document.querySelector(__SEL__);
+  if (!e) return "no element " + __SEL__;
+  if (__SCROLL__) e.scrollIntoView({ block: "center", inline: "center" });
+  const box = [...e.getClientRects()].find(r => r.width > 0 && r.height > 0);
+  if (!box) return "the element " + __SEL__ + " is not shown (no box)";
+  const x = box.left + box.width / 2, y = box.top + box.height / 2;
+  if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) {
+    return "the middle of " + __SEL__ + " is outside the window at (" + Math.round(x) + ", " + Math.round(y) + ")";
+  }
+  const top = document.elementFromPoint(x, y);
+  const label = e.closest("label");
+  if (top && (top === e || e.contains(top) || top.contains(e) || (label && label.control === top))) {
+    return [x, y];
+  }
+  const name = (n) => !n ? "nothing" : n.tagName.toLowerCase() + (n.id ? "#" + n.id : "") +
+    (typeof n.className === "string" && n.className.trim() ? "." + n.className.trim().split(/\s+/).join(".") : "");
+  let path = name(top);
+  for (let p = top && top.parentElement, i = 0; p && i < 2; p = p.parentElement, i++) path += " in " + name(p);
+  return "covered by " + path + " at (" + Math.round(x) + ", " + Math.round(y) + ")";
+})()"##;
+
+/// The `name=value` rows of a maud gallery page's "posted" state.
+const POSTED_JS: &str = "[...document.querySelectorAll(\"[data-state='posted'] .row\")]\
+    .map(r => r.querySelector('.row-title').textContent + '=' + r.querySelector('.row-value').textContent)";
+
+/// The words of 16 characters or less inside the elements matching `__SEL__` that are broken
+/// across two lines: scripts/measure-layout.ps1's probe. A break right after a hyphen (`line-up`,
+/// `Wochen-Ende`) or a soft hyphen is where a word may break and is not counted: each part up to
+/// and with its hyphen is checked on its own.
+const BROKEN_WORDS_JS: &str = r#"(() => {
+  const found = [];
+  // A hyphen, a soft hyphen, the hyphen U+2010 and the en dash: a word may break after one.
+  const HY = "-" + String.fromCharCode(0xad, 0x2010, 0x2013);
+  document.querySelectorAll(__SEL__).forEach(scope => {
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+    for (let node; (node = walker.nextNode());) {
+      const words = /\S+/g;
+      for (let m; (m = words.exec(node.nodeValue));) {
+        if (m[0].length > 16) continue;
+        const parts = new RegExp("[^" + HY + "]+[" + HY + "]*|[" + HY + "]+", "g");
+        for (let p; (p = parts.exec(m[0]));) {
+          const range = document.createRange();
+          range.setStart(node, m.index + p.index);
+          range.setEnd(node, m.index + p.index + p[0].length);
+          const tops = new Set([...range.getClientRects()].filter(q => q.width > 0).map(q => Math.round(q.top)));
+          if (tops.size > 1) { found.push(m[0]); break; }
+        }
+      }
+    }
+  });
+  return found;
+})()"#;
+
 const FOCUSED_JS: &str = r#"(() => {
   const e = document.activeElement || document.body;
   return {
@@ -503,6 +567,16 @@ impl Session {
             let (browser, mut handler) = Browser::launch(config).await.expect("Chrome starts");
             tokio::spawn(async move { while handler.next().await.is_some() {} });
             let page = browser.new_page("about:blank").await.expect("a page");
+            // chromiumoxide attaches to every target the page starts with "wait for the
+            // debugger" on; a service worker is then never resumed, so its registration stays
+            // pending for ever. The page's own targets start at once instead (0.5.1).
+            let attach = SetAutoAttachParams::builder()
+                .auto_attach(true)
+                .wait_for_debugger_on_start(false)
+                .flatten(true)
+                .build()
+                .expect("auto-attach settings");
+            page.execute(attach).await.expect("auto-attach settings");
             let problems = Arc::new(Mutex::new(Vec::new()));
             listen(&page, problems.clone()).await;
             page.execute(AddScriptToEvaluateOnNewDocumentParams::new(CSP_LISTENER))
@@ -585,13 +659,32 @@ impl Session {
     /// Opens `path` exactly as given (no query added), in the current view.
     pub fn open_raw(&mut self, path: &str) {
         let url = self.url(path);
+        self.goto(&url);
+    }
+
+    /// Opens any address exactly as given (a deployed copy of an app: `https://...`), with the
+    /// view's width, height and colour scheme emulated (no query added: the page reads its own
+    /// settings), and waits for its load event. The problems are cleared as for [`Session::open`]
+    /// (0.5.1).
+    pub fn open_url(&mut self, url: &str, view: View) {
+        self.emulate(view);
+        self.goto(url);
+    }
+
+    fn goto(&mut self, url: &str) {
         self.rt
-            .block_on(self.page.goto(url.as_str()))
+            .block_on(self.page.goto(url))
             .unwrap_or_else(|e| panic!("open {url}: {e}"));
         self.wait_until("document.readyState === 'complete'", 10_000);
     }
 
     fn navigate(&mut self, path: &str, view: View) {
+        self.emulate(view);
+        self.open_raw(path);
+    }
+
+    /// The view's viewport and colour scheme, and the problems cleared, before a page opens.
+    fn emulate(&mut self, view: View) {
         self.clear_problems();
         let mobile = view.width < 900;
         let metrics = SetDeviceMetricsOverrideParams::new(
@@ -610,7 +703,32 @@ impl Session {
         }
         .to_string();
         self.set_media();
-        self.open_raw(path);
+    }
+
+    /// Takes the page offline (`true`: every request of the page fails as without a network, a
+    /// service worker's answers still come) or back online, as DevTools' "Offline" does (0.5.1).
+    pub fn offline(&mut self, on: bool) {
+        // The requests (every one: an empty pattern) and `navigator.onLine` with its events.
+        let requests = EmulateNetworkConditionsByRuleParams::new(
+            on,
+            vec![NetworkConditions::new("", 0.0, -1.0, -1.0)],
+        );
+        let state = OverrideNetworkStateParams::new(on, 0.0, -1.0, -1.0);
+        let rules = self.rt.block_on(async {
+            self.page.execute(requests).await?;
+            self.page.execute(state).await
+        });
+        if let Err(error) = rules {
+            // A Chrome older than the two commands has only the one they replace.
+            #[allow(deprecated)]
+            let old =
+                chromiumoxide::cdp::browser_protocol::network::EmulateNetworkConditionsParams::new(
+                    on, 0.0, -1.0, -1.0,
+                );
+            self.rt
+                .block_on(self.page.execute(old))
+                .unwrap_or_else(|e| panic!("offline({on}): {error}; the older command: {e}"));
+        }
     }
 
     /// Emulates `forced-colors: active` (Windows high contrast) or turns it off again.
@@ -672,6 +790,45 @@ impl Session {
         }
     }
 
+    /// Waits until a JavaScript condition is true on a page that is parsed to the end
+    /// (`document.readyState` is `complete`). After a click that loads a new page (a form post, a
+    /// link) a server's answer can show its first part while a later part is still being parsed:
+    /// a wait for one element of it, then a read of a later one, races the parser (seen on the
+    /// Linux CI). Use this, not [`Session::wait_until`], for what a new page shows (0.5.1).
+    pub fn wait_loaded(&self, condition: &str, timeout_ms: u64) {
+        self.wait_until(
+            &format!("document.readyState === 'complete' && !!({condition})"),
+            timeout_ms,
+        );
+    }
+
+    /// The `name=value` rows of the "posted" state a maud gallery page answers a form with (in
+    /// page order; empty when the page shows none).
+    pub fn posted(&self) -> Vec<String> {
+        self.eval(POSTED_JS)
+    }
+
+    /// Waits until the page is the answer to a post that sent exactly `rows` (`name=value`), parsed
+    /// to the end ([`Session::wait_loaded`]). The page before may be an answer too, so this waits
+    /// for the new one.
+    pub fn wait_posted(&self, rows: &[&str]) {
+        let want = serde_json::to_string(rows).expect("rows as JSON");
+        self.wait_loaded(
+            &format!(
+                "document.querySelector(\"[data-state='posted']\") !== null && JSON.stringify({POSTED_JS}) === {}",
+                js_string(&want)
+            ),
+            5_000,
+        );
+    }
+
+    /// The words of 16 characters or less inside the elements matching `selector` that are broken
+    /// across two lines (scripts/measure-layout.ps1's probe; a break right after a hyphen is
+    /// allowed). Empty when every word is whole (0.5.1).
+    pub fn broken_words(&self, selector: &str) -> Vec<String> {
+        self.eval(&BROKEN_WORDS_JS.replace("__SEL__", &js_string(selector)))
+    }
+
     /// Waits until an element matches `selector`.
     pub fn wait_for(&self, selector: &str, timeout_ms: u64) {
         self.wait_until(
@@ -729,13 +886,62 @@ impl Session {
             .unwrap_or_else(|e| panic!("no element {selector}: {e}"))
     }
 
-    /// Clicks the middle of the first element matching `selector` (scrolled into view first), as
-    /// a mouse does.
+    /// Clicks the middle of the first element matching `selector`, as a mouse does. Only when the
+    /// element is the topmost one there: when it is outside the window or something else covers
+    /// it (on a phone the fixed tab bar covers the bottom of the page), it is scrolled to the
+    /// middle of the window first, and if it is still covered the click is refused with a panic
+    /// that names the covering element, instead of landing on whatever is on top (0.5.1).
     pub fn click(&self, selector: &str) {
-        let element = self.element(selector);
-        self.rt
-            .block_on(element.click())
+        let point = |scroll: bool| {
+            let js = CLICK_POINT_JS
+                .replace("__SEL__", &js_string(selector))
+                .replace("__SCROLL__", if scroll { "true" } else { "false" });
+            self.eval_json(&js)
+        };
+        let mut at = point(false);
+        if !at.is_array() {
+            at = point(true);
+        }
+        let xy = match at.as_array() {
+            Some(xy) if xy.len() == 2 => (
+                xy[0].as_f64().unwrap_or_default(),
+                xy[1].as_f64().unwrap_or_default(),
+            ),
+            _ => panic!(
+                "click {selector}: {}",
+                at.as_str().map_or_else(|| at.to_string(), str::to_string)
+            ),
+        };
+        self.mouse_click(xy.0, xy.1)
             .unwrap_or_else(|e| panic!("click {selector}: {e}"));
+    }
+
+    /// A left click at (`x`, `y`) in the window: the mouse moves there, is pressed and let go.
+    fn mouse_click(&self, x: f64, y: f64) -> Result<(), chromiumoxide::error::CdpError> {
+        let mouse = |kind: DispatchMouseEventType| {
+            let moved = kind == DispatchMouseEventType::MouseMoved;
+            let pressed = kind == DispatchMouseEventType::MousePressed;
+            let mut b = DispatchMouseEventParams::builder().r#type(kind).x(x).y(y);
+            if !moved {
+                b = b
+                    .button(MouseButton::Left)
+                    .buttons(i64::from(pressed))
+                    .click_count(1);
+            }
+            b.build().expect("a mouse event")
+        };
+        self.rt.block_on(async {
+            self.page
+                .execute(mouse(DispatchMouseEventType::MouseMoved))
+                .await?;
+            self.page
+                .execute(mouse(DispatchMouseEventType::MousePressed))
+                .await?;
+            self.page
+                .execute(mouse(DispatchMouseEventType::MouseReleased))
+                .await?;
+            Ok(())
+        })
     }
 
     /// Puts the focus on the first element matching `selector` (as a script does: no
@@ -947,6 +1153,21 @@ impl Session {
         assert!(
             problems.is_empty(),
             "the page reported problems: {problems:#?}"
+        );
+    }
+
+    /// [`Session::assert_clean`], except for the problems that contain one of `allowed` (a test
+    /// bed without the app's backend: `"/api/"`). An allowed text that matched nothing is fine
+    /// (0.5.1).
+    pub fn assert_clean_except(&self, allowed: &[&str]) {
+        let problems: Vec<String> = self
+            .problems()
+            .into_iter()
+            .filter(|p| !allowed.iter().any(|a| p.contains(a)))
+            .collect();
+        assert!(
+            problems.is_empty(),
+            "the page reported problems (other than {allowed:?}): {problems:#?}"
         );
     }
 

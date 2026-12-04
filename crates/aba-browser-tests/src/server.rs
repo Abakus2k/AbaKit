@@ -8,6 +8,10 @@
 //! | `/maud...` | `maud_pages::router()` (W4): the maud twins' gallery |
 //! | `/look/refused` | a refusal built in `IntoResponse` with `Shell::page_current`: the person's look from the `theme::with_look` layer (0.5.0, fields) |
 //! | `/__harness/csp-violation` | a page that breaks the CSP on purpose: the harness's own check |
+//! | `/__harness/covered` | the click check's page: a free link, a covered one, one under a fixed bar (0.5.1) |
+//! | `/__harness/sw`, `/__harness/sw.js` | a page that registers a service worker, which answers `/__harness/sw-page` itself (0.5.1) |
+//! | `/__harness/slow` | a page sent in two parts 800 ms apart (0.5.1) |
+//! | `/__harness/hyphens` | prose whose hyphenated words break after their hyphens (0.5.1) |
 //!
 //! Every answer passes `aba_kit::theme::with_look` (the kit's default look under the person's
 //! `aba_theme` cookie), as an app with maud pages has it.
@@ -30,6 +34,7 @@ use axum::{
     response::{Html, IntoResponse, Response},
     routing::get,
 };
+use futures_util::StreamExt;
 use maud::{PreEscaped, Render};
 use tower_http::services::ServeFile;
 
@@ -66,6 +71,116 @@ const CSP_VIOLATION_PAGE: &str = r#"<!doctype html>
 <body><p style="color: red">An inline style.</p><script>document.title = "inline";</script></body>
 </html>"#;
 
+/// The harness's own pages' stylesheet (the CSP refuses an inline one).
+const HARNESS_CSS: &str = "\
+body { margin: 0; font: 16px sans-serif; }
+p { margin: 0; padding: 12px; }
+.harness-box { position: relative; margin: 12px; }
+.harness-cover { position: absolute; inset: 0; z-index: 1; background: #ddd; }
+.harness-low { position: absolute; top: calc(100vh - 44px); }
+.harness-narrow { width: 6em; }
+.harness-tall { height: 250vh; }
+.harness-bar { position: fixed; inset: auto 0 0 0; height: 72px; background: #eee; }
+.harness-bar a { display: block; height: 100%; }
+";
+
+/// A page for the click check: a link that is free, one covered by another element, and one
+/// just above the bottom edge under a fixed bar (a phone's tab bar), with room below to scroll.
+const COVERED_PAGE: &str = r##"<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Click check</title>
+<link rel="stylesheet" href="/__harness/harness.css"></head>
+<body>
+<p><a id="free" href="#free-hit">Free</a></p>
+<div class="harness-box"><p><a id="covered" href="#covered-hit">Covered</a></p><div class="harness-cover" id="cover"></div></div>
+<p class="harness-low"><a id="low" href="#low-hit">Low</a></p>
+<div class="harness-tall"></div>
+<nav class="harness-bar" id="bar"><a href="#bar-hit">Bar</a></nav>
+</body></html>"##;
+
+/// A page of ordinary prose for the layout check: hyphenated words in a column narrower than each
+/// of them, so every one breaks right after a hyphen (allowed), and none inside a part.
+const HYPHENS_PAGE: &str = r#"<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>Hyphens</title>
+<link rel="stylesheet" href="/aba/aba-theme.css"><link rel="stylesheet" href="/__harness/harness.css"></head>
+<body><main class="main" id="main"><div class="page">
+<p class="harness-narrow">Wochen-Ende-Plan Vor-Ort-Termin Line-up</p>
+</div></main></body></html>"#;
+
+/// A page that registers the service worker below (its script is a file: the CSP refuses an
+/// inline one) and says how far it got in `data-sw` on `<html>`.
+const SW_PAGE: &str = r#"<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,"><title>Service worker check</title></head>
+<body><p id="by">the network</p><script src="/__harness/sw-register.js"></script></body>
+</html>"#;
+
+const SW_REGISTER_JS: &str = "\
+const root = document.documentElement;
+root.dataset.sw = 'asked';
+navigator.serviceWorker.register('/__harness/sw.js', { scope: '/__harness/' })
+  .then(() => { root.dataset.sw = 'registered'; return navigator.serviceWorker.ready; })
+  .then(() => { root.dataset.sw = 'ready'; })
+  .catch((e) => { root.dataset.sw = 'failed: ' + e; });
+";
+
+/// The service worker: it answers `/__harness/sw-page` itself (without the network) and leaves
+/// every other request alone.
+const SW_JS: &str = "\
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', (event) => {
+  if (new URL(event.request.url).pathname === '/__harness/sw-page') {
+    event.respondWith(new Response(
+      '<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><link rel=\"icon\" href=\"data:,\"><title>Worker</title></head>' +
+      '<body><p id=\"by\">the worker</p></body></html>',
+      { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
+  }
+});
+";
+
+/// The first part of the slow page: an element a test waits for, padded past the size a browser
+/// may hold back before it parses.
+fn slow_first_part() -> String {
+    format!(
+        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Slow page</title></head>\n\
+         <body><p id=\"first\">The first part.</p>\n<!-- {} -->\n",
+        "padding ".repeat(256)
+    )
+}
+
+/// A page sent in two parts 800 ms apart (the second holds `#later`): what a server's answer
+/// looks like to a test while it is still being parsed.
+async fn slow_page() -> Response {
+    let parts = futures_util::stream::iter([
+        (0_u64, slow_first_part()),
+        (
+            800,
+            "<p id=\"later\">The later part.</p>\n</body></html>\n".to_string(),
+        ),
+    ])
+    .then(|(wait, text)| async move {
+        tokio::time::sleep(std::time::Duration::from_millis(wait)).await;
+        Ok::<_, std::io::Error>(axum::body::Bytes::from(text))
+    });
+    (
+        [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+        axum::body::Body::from_stream(parts),
+    )
+        .into_response()
+}
+
+/// A file of the harness with its type.
+fn harness_file(content_type: &'static str, body: &'static str) -> Response {
+    (
+        [
+            (header::CONTENT_TYPE, content_type),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        body,
+    )
+        .into_response()
+}
+
 /// The router of the test server for the gallery built into `dist`.
 pub fn router(dist: PathBuf) -> Router {
     Router::new()
@@ -75,6 +190,23 @@ pub fn router(dist: PathBuf) -> Router {
             "/__harness/csp-violation",
             get(|| async { Html(CSP_VIOLATION_PAGE) }),
         )
+        .route(
+            "/__harness/harness.css",
+            get(|| async { harness_file("text/css; charset=utf-8", HARNESS_CSS) }),
+        )
+        .route("/__harness/covered", get(|| async { Html(COVERED_PAGE) }))
+        .route("/__harness/sw", get(|| async { Html(SW_PAGE) }))
+        .route("/__harness/sw-page", get(|| async { Html(SW_PAGE) }))
+        .route(
+            "/__harness/sw-register.js",
+            get(|| async { harness_file("text/javascript; charset=utf-8", SW_REGISTER_JS) }),
+        )
+        .route(
+            "/__harness/sw.js",
+            get(|| async { harness_file("text/javascript; charset=utf-8", SW_JS) }),
+        )
+        .route("/__harness/slow", get(slow_page))
+        .route("/__harness/hyphens", get(|| async { Html(HYPHENS_PAGE) }))
         .route("/favicon.ico", get(|| async { StatusCode::NO_CONTENT }))
         .route("/look/refused", get(|| async { Refused }))
         .fallback(static_file)

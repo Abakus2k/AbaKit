@@ -451,17 +451,19 @@ a.chip[aria-current="page"]::before {
 }
 
 /* 0.5.0: the row form (.radio-group.inline; the class is not "row", which is the row list's
-   block). Up to six short choices side by side, all as wide as each other, on a line that never
-   wraps, each at least 44 px high, its hint in small type under its title. The cards have no
-   side padding, so a short word fits whole: at 320 px inside a card six choices are about 37 px
-   wide inside, room for a title of two digits and a hint of seven letters ("niedrig"); fewer
-   choices leave room for longer ones, and a longer word still breaks (.main's overflow-wrap)
-   rather than overlap its neighbour. The radio circle is not drawn: the input covers the whole
-   card (as on a chip), and the chosen card is filled with the primary colour, as a chosen chip
-   is. The legend shows above. */
+   block). Up to six short choices side by side, all as wide as each other where their words
+   fit, each at least 44 px high, its hint in small type under its title. The cards have no side
+   padding. A word never breaks (0.5.1; the six cards of a phone's card are about 33 to 38 px
+   wide inside, and Linux's wider fonts left "niedrig" only a few px): a card is at least as wide
+   as its longest word (the flex item's automatic minimum, with .main's overflow-wrap undone), so
+   a card with a long hint (nine letters) takes the room it needs and the others share the rest.
+   Only when the words of all choices together are wider than the row does it wrap onto a second
+   line, rather than break a word or stick out. The radio circle is not drawn: the input covers
+   the whole card (as on a chip), and the chosen card is filled with the primary colour, as a
+   chosen chip is. The legend shows above. */
 .radio-group.inline {
   flex-direction: row;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
@@ -470,7 +472,6 @@ a.chip[aria-current="page"]::before {
   flex: 1 1 0;
   justify-content: center;
   align-items: center;
-  min-width: 0;
   min-height: 48px;
   padding: 4px 0;
   border-radius: 10px;
@@ -500,6 +501,8 @@ a.chip[aria-current="page"]::before {
 .radio-group.inline .radio-card-text {
   align-items: center;
   line-height: 1.15;
+  overflow-wrap: normal;
+  hyphens: manual;
 }
 
 .radio-group.inline .radio-card-hint {

@@ -554,10 +554,14 @@ fn markdown_with_heading_ids_outside_links_task_lists_and_a_text_hook() {
     }
     let all = at("markdown-everything", ".md");
 
-    // A link to a heading's id leads to it; the second heading of the same name is numbered.
-    assert!(s.exists("#method") && s.exists("#method-1"));
-    s.click(&format!("{all} a[href='#method']"));
-    s.wait_until("location.hash === '#method'", 2_000);
+    // A link to a heading as GitHub writes it (`#method`) leads to it; the ids are namespaced
+    // (0.5.1: `md-`), and the second heading of the same name is numbered.
+    assert!(s.exists("#md-method") && s.exists("#md-method-1"));
+    assert!(!s.exists("#method"));
+    s.click(&format!("{all} a[href='#md-method']"));
+    s.wait_until("location.hash === '#md-method'", 2_000);
+    let target: String = s.eval("document.getElementById(location.hash.slice(1)).textContent");
+    assert_eq!(target, "Method");
 
     // An outside link opens a new tab and says so; the app's own and a mail link do not.
     let outside = format!("{all} a[href='https://example.org/shop']");
@@ -796,7 +800,6 @@ fn a_maud_flash_after_a_post_folds_away_and_the_stacked_table_labels_its_cells()
 
 /// Runs the layout check of the repo against `url` (no fixture: the page as it is), with
 /// `-OpenDetails` or without; its exit code and its table.
-#[cfg(windows)]
 fn measure_layout(url: &str, open_details: bool) -> (i32, String) {
     let script = aba_browser_tests::repo_root()
         .join("scripts")
@@ -827,7 +830,6 @@ fn measure_layout(url: &str, open_details: bool) -> (i32, String) {
     (out.status.code().unwrap_or(-1), text)
 }
 
-#[cfg(windows)]
 #[test]
 fn measure_layout_opens_every_details_element_before_it_measures() {
     let s = Session::new();
@@ -836,9 +838,10 @@ fn measure_layout_opens_every_details_element_before_it_measures() {
     let (code, text) = measure_layout(&url, false);
     assert_eq!(code, 0, "{text}");
     assert!(!text.contains("FAIL"), "{text}");
-    // Opened, the 1600 px picture inside it sticks out at every width.
+    // Opened, the 1600 px picture inside it sticks out at every width (five since 0.5.1: 360 too).
+    // This runs on Linux as well since 0.5.1 (the script no longer needs taskkill.exe).
     let (code, text) = measure_layout(&url, true);
     assert_eq!(code, 1, "{text}");
-    assert_eq!(text.matches("FAIL").count(), 4, "{text}");
+    assert_eq!(text.matches("FAIL").count(), 5, "{text}");
     assert!(text.contains("img"), "the picture is named: {text}");
 }

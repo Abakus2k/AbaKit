@@ -16,8 +16,9 @@
 //! What 0.5.0 adds, each switched on in [`MarkdownOptions`] (all off: exactly the HTML of 0.4,
 //! [`to_html`]):
 //!
-//! - heading ids the way GitHub makes them (`## Next time (B2)` is `next-time-b2`), made unique
-//!   in the document with `-1`, `-2`, so a link to `#steps` finds its heading;
+//! - heading ids: `md-` and the id GitHub makes (`## Next time (B2)` is `md-next-time-b2`), made
+//!   unique in the document with `-1`, `-2`; the prefix (0.5.1) keeps them apart from the page's
+//!   own ids, and a link inside the document to `#steps` is pointed at `#md-steps`;
 //! - links to another site (`http`, `https`, `//`) open in a new tab
 //!   (`target="_blank" rel="noopener noreferrer"`) and say so to a screen reader in the page's
 //!   language (`span.sr-only` with `texts.flows.opens_in_new_tab` at the end of the link);
@@ -71,7 +72,7 @@ pub fn safe_url(url: &str, image: bool) -> bool {
 /// use aba_core::markdown::{MarkdownOptions, to_html_with};
 ///
 /// let options = MarkdownOptions::new().heading_ids(true).lang(Lang::English);
-/// assert_eq!(to_html_with("## Steps", options, None), "<h2 id=\"steps\">Steps</h2>\n");
+/// assert_eq!(to_html_with("## Steps", options, None), "<h2 id=\"md-steps\">Steps</h2>\n");
 /// ```
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct MarkdownOptions {
@@ -100,11 +101,15 @@ impl MarkdownOptions {
             .task_lists(true)
     }
 
-    /// Headings get GitHub's ids (`## Next time (B2)` is `next-time-b2`), unique in the document
-    /// (a second `## Steps` is `steps-1`, a third `steps-2`) and never one of the shell's own
-    /// ([`RESERVED_IDS`]: `# Main` is `main-1`, as `main#main` is the skip link's target). A
-    /// heading without a letter or a digit gets none. The app's own ids on the same page (a
-    /// field's) are not known here: keep them apart from the headings' words, or leave this off.
+    /// Headings get ids in a namespace of their own: `md-` and GitHub's id of the heading
+    /// ([`heading_id`]: `## Next time (B2)` is `md-next-time-b2`), unique in the document (a
+    /// second `## Steps` is `md-steps-1`, a third `md-steps-2`). The prefix keeps them apart from
+    /// every id of the page around the Markdown: the shell's `main` ([`RESERVED_IDS`]), a
+    /// field's, a widget's (0.5.1; in 0.5.0 a heading "Title" took the id `title` and could
+    /// collide with a field's). A link inside the document to a heading as GitHub writes it
+    /// (`[see](#next-time-b2)`) is pointed at the heading's id (`#md-next-time-b2`); a link from
+    /// another page names the id with its prefix (`/log/b2#md-next-time-b2`). A heading without
+    /// a letter or a digit gets none.
     pub const fn heading_ids(mut self, on: bool) -> Self {
         self.heading_ids = on;
         self
@@ -150,8 +155,13 @@ pub fn to_html(src: &str) -> String {
 }
 
 /// The ids of the page around the Markdown that a heading id must not repeat: the shell's
-/// `main#main` (both shells; the skip link's target). A heading "Main" gets `main-1`.
+/// `main#main` (both shells; the skip link's target). Since 0.5.1 every heading id starts with
+/// `md-` (a heading "Main" is `md-main`), so none can be one of these, nor any other id of the
+/// page.
 pub const RESERVED_IDS: &[&str] = &["main"];
+
+/// The namespace of the heading ids (0.5.1): `md-` and the heading's GitHub id.
+const ID_PREFIX: &str = "md-";
 
 /// What an open link or picture became.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -189,8 +199,8 @@ pub fn to_html_with(src: &str, options: MarkdownOptions, text: Option<TextHook<'
     let mut open: Vec<Open> = Vec::new();
     // The heading being read: where its start is in `events`, and its text so far.
     let mut heading: Option<(usize, String)> = None;
-    // The ids the page has already: a heading never takes one of them.
-    let mut ids: HashSet<String> = RESERVED_IDS.iter().map(|id| id.to_string()).collect();
+    // The headings' GitHub ids so far (without the prefix): a second "Steps" is "steps-1".
+    let mut ids: HashSet<String> = HashSet::new();
     let mut in_code_block = 0_usize;
     let in_picture = |open: &[Open]| open.contains(&Open::Image);
 
@@ -278,7 +288,7 @@ pub fn to_html_with(src: &str, options: MarkdownOptions, text: Option<TextHook<'
                     if let (Some(id), Event::Start(Tag::Heading { id: slot, .. })) =
                         (id, &mut events[at])
                     {
-                        *slot = Some(CowStr::from(id));
+                        *slot = Some(CowStr::from(format!("{ID_PREFIX}{id}")));
                     }
                 }
                 events.push(event);
@@ -317,6 +327,22 @@ pub fn to_html_with(src: &str, options: MarkdownOptions, text: Option<TextHook<'
                 ))));
             }
             other => events.push(other),
+        }
+    }
+
+    // A link to a heading of this document as GitHub writes it (`#steps`, or `#%C3%BCber` for
+    // "Über") goes to the heading's id in the namespace (`#md-steps`).
+    if options.heading_ids {
+        for event in &mut events {
+            if let Event::Start(Tag::Link { dest_url, .. }) = event {
+                let target = dest_url
+                    .strip_prefix('#')
+                    .filter(|fragment| ids.contains(&percent_decoded(fragment)))
+                    .map(|fragment| format!("#{ID_PREFIX}{fragment}"));
+                if let Some(target) = target {
+                    *dest_url = CowStr::from(target);
+                }
+            }
         }
     }
 
@@ -373,6 +399,33 @@ fn unique_id(base: &str, ids: &mut HashSet<String>) -> Option<String> {
         n += 1;
     }
     Some(id)
+}
+
+/// `text` with its `%XX` escapes decoded as UTF-8 (a fragment as a browser compares it with an
+/// id); `text` as written when the escapes are not UTF-8.
+fn percent_decoded(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let escaped = (bytes[i] == b'%')
+            .then(|| bytes.get(i + 1..i + 3))
+            .flatten()
+            .filter(|hex| hex.iter().all(u8::is_ascii_hexdigit))
+            .and_then(|hex| std::str::from_utf8(hex).ok())
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        match escaped {
+            Some(byte) => {
+                out.push(byte);
+                i += 3;
+            }
+            None => {
+                out.push(bytes[i]);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8(out).unwrap_or_else(|_| text.to_string())
 }
 
 /// A built-in text for the HTML body.
@@ -531,12 +584,12 @@ mod tests {
             None,
         );
         for part in [
-            "<h1 id=\"steps\">Steps</h1>",
-            "<h2 id=\"steps-1\">Steps</h2>",
-            "<h3 id=\"steps-2\">Steps</h3>",
+            "<h1 id=\"md-steps\">Steps</h1>",
+            "<h2 id=\"md-steps-1\">Steps</h2>",
+            "<h3 id=\"md-steps-2\">Steps</h3>",
             // A heading that reads like a made id gets a number of its own.
-            "<h2 id=\"steps-1-1\">Steps-1</h2>",
-            "<h2 id=\"x--y--z\"><code>x &lt; y</code> &amp; <em>z</em></h2>",
+            "<h2 id=\"md-steps-1-1\">Steps-1</h2>",
+            "<h2 id=\"md-x--y--z\"><code>x &lt; y</code> &amp; <em>z</em></h2>",
             "<h2>?!</h2>",
         ] {
             assert!(h.contains(part), "{part} in {h}");
@@ -544,7 +597,7 @@ mod tests {
         // Raw HTML in a heading is its text, and part of its id.
         let raw = to_html_with("## A <b>bold</b> move", ids, None);
         assert!(
-            raw.contains("<h2 id=\"a-bboldb-move\">A &lt;b&gt;bold&lt;/b&gt; move</h2>"),
+            raw.contains("<h2 id=\"md-a-bboldb-move\">A &lt;b&gt;bold&lt;/b&gt; move</h2>"),
             "{raw}"
         );
         // Each document counts on its own.
@@ -555,19 +608,61 @@ mod tests {
     }
 
     #[test]
-    fn a_heading_never_takes_the_shells_main_id() {
+    fn a_heading_never_takes_an_id_of_the_page_around_it() {
         let ids = MarkdownOptions::new().heading_ids(true);
-        let h = to_html_with("# Main\n\n## main\n\n## Main-1", ids, None);
+        // The shell's main, a field's and a widget's id: a heading of the same words gets its own
+        // namespace (0.5.1; in 0.5.0 "Title" was `title`, a field's id).
+        let h = to_html_with("# Main\n\n## main\n\n## Title\n\n## Main-1", ids, None);
         for part in [
-            "<h1 id=\"main-1\">Main</h1>",
-            "<h2 id=\"main-2\">main</h2>",
-            "<h2 id=\"main-1-1\">Main-1</h2>",
+            "<h1 id=\"md-main\">Main</h1>",
+            "<h2 id=\"md-main-1\">main</h2>",
+            "<h2 id=\"md-title\">Title</h2>",
+            "<h2 id=\"md-main-1-1\">Main-1</h2>",
         ] {
             assert!(h.contains(part), "{part} in {h}");
         }
-        assert!(!h.contains("id=\"main\""), "{h}");
+        for id in RESERVED_IDS.iter().chain(&["title"]) {
+            assert!(!h.contains(&format!("id=\"{id}\"")), "{id} in {h}");
+        }
         // Only with heading ids on: no id at all without them.
         assert_eq!(to_html("# Main"), "<h1>Main</h1>\n");
+    }
+
+    #[test]
+    fn a_link_to_a_heading_of_the_document_finds_its_namespaced_id() {
+        let ids = MarkdownOptions::new().heading_ids(true);
+        let h = to_html_with(
+            "[Steps](#steps) [second](#steps-1) [Über](#%C3%BCber-uns) [raw](#über-uns) \
+             [none](#nowhere) [other page](/log/b2#steps) [main](#main)\n\n\
+             ## Steps\n\n## Steps\n\n## Über uns",
+            ids,
+            None,
+        );
+        for part in [
+            "<a href=\"#md-steps\">Steps</a>",
+            "<a href=\"#md-steps-1\">second</a>",
+            "<a href=\"#md-%C3%BCber-uns\">Über</a>",
+            // Not a heading of the document, or another page: as written.
+            "<a href=\"#nowhere\">none</a>",
+            "<a href=\"/log/b2#steps\">other page</a>",
+            // The shell's main is no heading here: the skip link's target stays.
+            "<a href=\"#main\">main</a>",
+            "<h2 id=\"md-steps\">Steps</h2>",
+            "<h2 id=\"md-steps-1\">Steps</h2>",
+            "<h2 id=\"md-über-uns\">Über uns</h2>",
+        ] {
+            assert!(h.contains(part), "{part} in {h}");
+        }
+        // pulldown-cmark escapes the raw "ü" in the address; it still finds the heading.
+        assert!(h.contains("<a href=\"#md-%C3%BCber-uns\">raw</a>"), "{h}");
+        // Without heading ids no link changes.
+        assert_eq!(
+            to_html("[Steps](#steps)\n\n## Steps"),
+            "<p><a href=\"#steps\">Steps</a></p>\n<h2>Steps</h2>\n"
+        );
+        assert_eq!(percent_decoded("%C3%BCber%2"), "über%2");
+        assert_eq!(percent_decoded("%+1%zz"), "%+1%zz");
+        assert_eq!(percent_decoded("%FF"), "%FF");
     }
 
     #[test]
@@ -681,7 +776,7 @@ mod tests {
         assert!(h.contains("alt=\"m_m\""), "{h}");
         assert!(h.contains("<a href=\"/m\">m<sub>m</sub></a>"), "{h}");
         // The heading's id comes from the text as written.
-        assert!(h.contains("<h2 id=\"m_m\">m<sub>m</sub></h2>"), "{h}");
+        assert!(h.contains("<h2 id=\"md-m_m\">m<sub>m</sub></h2>"), "{h}");
         let seen = seen.into_inner();
         // A run that pulldown-cmark splits at `_` comes joined.
         assert!(seen.contains(&"Set m_m & ".to_string()), "{seen:?}");
@@ -696,8 +791,8 @@ mod tests {
             MarkdownOptions::all().lang(Lang::English),
             None,
         );
-        assert!(h.contains("<h1 id=\"a\">A</h1>"), "{h}");
-        assert!(h.contains("<h1 id=\"a-1\">A</h1>"), "{h}");
+        assert!(h.contains("<h1 id=\"md-a\">A</h1>"), "{h}");
+        assert!(h.contains("<h1 id=\"md-a-1\">A</h1>"), "{h}");
         assert!(h.contains("class=\"md-task\""), "{h}");
         assert!(h.contains("rel=\"noopener noreferrer\""), "{h}");
         assert_eq!(MarkdownOptions::default(), MarkdownOptions::new());

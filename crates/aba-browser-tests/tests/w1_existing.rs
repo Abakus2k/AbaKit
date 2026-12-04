@@ -1116,13 +1116,13 @@ fn a_long_tab_label_never_widens_the_tab_bar() {
         s.assert_no_overflow();
         let tabs = rects(&s, ".nav-list .nav-link");
         assert_eq!(tabs.len(), 5);
-        let width = tabs[0][2];
+        // Since 0.5.1 a tab is at least as wide as its longest word, so "Notifications" and
+        // "Achievements" stay whole and their tabs are wider than the others; the bar still ends
+        // at the screen's edge.
+        let broken = s.broken_words(".nav");
+        assert!(broken.is_empty(), "at {}: {broken:?}", view.slug());
         for t in &tabs {
-            assert!(
-                (t[2] - width).abs() < 1.0,
-                "tabs of other widths at {}: {tabs:?}",
-                view.slug()
-            );
+            assert!(t[0] >= -0.5, "{tabs:?}");
             assert!(t[0] + t[2] <= f64::from(view.width) + 0.5, "{tabs:?}");
         }
         // The long label stays inside its tab.

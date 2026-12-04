@@ -508,7 +508,11 @@ img.avatar.whole {
 /* Data table: a frame that scrolls sideways and takes the focus, a caption, tabular figures,
    numeric columns on the right and sortable headers (a button with an arrow). */
 
+/* The scrolling frame is the containing block of what is positioned inside it (0.5.1): a
+   .sr-only text in a cell (a sort state in a header) is placed in the frame, not on the page, so
+   a cell scrolled out of view does not make the page wider than the phone. */
 .table-wrap {
+  position: relative;
   max-width: 100%;
   margin: 0 0 12px;
   border: 1px solid var(--border);

@@ -59,7 +59,7 @@ check) are under Feather's MIT licence; its copyright line and permission notice
 
 ```toml
 [dependencies]
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.0" }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.1" }
 ```
 
 A Leptos client takes `aba-ui` from the same tag in its own crate (see
@@ -90,7 +90,7 @@ names no feature gets everything, as before. A server that keeps no database, ab
 for musl without a C toolchain (a gate, a static site's server), leaves it out:
 
 ```toml
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.0", default-features = false }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.1", default-features = false }
 ```
 
 What stays is pure Rust: identity (the id rule, `AbaUser`), http (security headers, the CSRF
@@ -422,6 +422,10 @@ tab bar's right-hand tabs off the screen. `.main` has `overflow-wrap: anywhere`,
 the shell's main element inherits (headings, paragraphs, list lines, labels). A `.kv` pair keeps a
 label and its value on one line when they fit and puts them on two lines when they do not, so a
 short label is never squeezed apart. Put your own markup in the shell and it follows the same rule.
+Three bars of the kit keep every word whole instead (0.5.1): the bottom tab bar, the segmented bar
+and the radio row's cards are each at least as wide as their longest word, so a long word
+("Einstellungen", "Wahnsinnig") takes the room it needs and the others share the rest. Their words
+together must fit the phone: five tabs with one word of 13 letters fit at 320 px.
 
 **Your own flex rows need one of two remedies.** `overflow-wrap: anywhere` lowers the minimum width
 of every flex item in `.main` to one letter, not only of the items that hold a long word. In a row
@@ -780,7 +784,7 @@ server):
 | `/healthz`, `/api/version` | `no-store` from the cache middleware | They set `no-store` themselves. Give `health_router` the app's `method_not_allowed_fallback` and merge it outside the request log, so a wrong method keeps its JSON 405 and `/healthz` is not logged (under http, `health_router`) |
 | The version body | `VersionInfo` only | `health_router` takes any `Serialize + Clone` body, so an app with more to say (`personal_data`) flattens `VersionInfo` into its own struct instead of copying the router |
 | Cross-origin headers | None | `Cross-Origin-Resource-Policy: same-origin` and `Cross-Origin-Opener-Policy: same-origin` on every response: another site's page cannot load an answer as a subresource or share a window with a page |
-| Navigation columns | Six, fixed | One per tab, all of one width (`minmax(0, 1fr)`, since 0.4.1); a label longer than its tab wraps inside it instead of widening the bar |
+| Navigation columns | Six, fixed | One per tab, all of one width where the words fit; a label of several words wraps inside its tab, and a word stays whole: a tab is at least as wide as its longest word (`minmax(min-content, 1fr)`, since 0.5.1; 0.4.1 to 0.5.0 broke a long word inside its tab) |
 | Long words | A long unbroken word widens the page unless the class has its own `overflow-wrap` (a few do); a `.kv` value like `12,34 €` is squeezed onto two lines at 320 px | `.main` breaks anywhere, and a `.kv` label and value go onto two lines when they do not fit on one (`flex-wrap`, `min-width: 0` on the value). Drop the original's copies of `.kv > div` and `.kv dd` when switching: they would come after the theme and override its `gap` and margin. **Check its other flex rows:** many of them do not wrap and have no `flex-shrink: 0` on the short side, and `.main`'s `overflow-wrap: anywhere` squeezes a short label or button in such a row apart next to an ordinary sentence. After the switch run `scripts/measure-layout.ps1 -NoFixture` on its pages and give each row that breaks `flex-wrap: wrap` or `flex-shrink: 0` on the label or button (see "Long words" under theme) |
 | Language of the shell texts and the three JSON error messages | German only | German by default, the same; `Language::English` is a setting (`Shell::page_in`, `Identity::with_language`, `http::reject_cross_site_writes_in`) |
 | Upgrade copies | Named with chrono; `VACUUM INTO`, made one file | Same names; `backup_to` (online backup, one file, `quick_check`, written as `.part` first): a damaged database is not upgraded |
@@ -826,7 +830,7 @@ tag and serves `/aba/` (`theme::router()`, under "theme" above):
 
 ```toml
 [dependencies]
-aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.0" }
+aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.1" }
 leptos = { version = "0.8.23", features = ["csr"] }
 ```
 
@@ -927,7 +931,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `ToastArea` | (`place`: `ToastPlace::Bottom` or `Top`; `in_sheet`) | `.toasts`, `.toast` (`.error`), `.toast-text`, `.toast-action` |
 | `Sheet` | `open: RwSignal<bool>`, `title`, children (built while open), (`back_closes`, `close_label` built-in, `described_by`) | `dialog.sheet`, `.sheet-inner`, `.sheet-head`, `.sheet-body` |
 | `ConfirmSheet` | `open`, `title`, `text`, `on_confirm`, (`confirm_label`, `cancel_label`, `close_label` built-in, `danger` true, `busy`, `back_closes`); opens on Cancel | the sheet's, `.btn-row` |
-| `Segmented<T>` | `label`, `options: Vec<(T, Signal<String>)>`, `value: Bind<T>`, (`on_change`, `hide_label`, `option_class`, `disabled`); one row of equal columns (a long choice wraps inside its column), the chosen one with a check mark that changes no width | `fieldset.segmented`, `.segmented-options`, `button[aria-pressed]` |
+| `Segmented<T>` | `label`, `options: Vec<(T, Signal<String>)>`, `value: Bind<T>`, (`on_change`, `hide_label`, `option_class`, `disabled`); one row of equal columns (a choice of several words wraps inside its column); a word never breaks (0.5.1): a column is at least as wide as its longest word, so a choice with a long word takes the room it needs, and only when the words of all choices together do not fit does the bar scroll sideways; the chosen one with a check mark that changes no width (on a phone with four or more choices the mark goes on a line of its own above a label that has no room for it) | `fieldset.segmented`, `.segmented-options`, `button[aria-pressed]` |
 | `Tabs<T>` | `label`, `options`, `value: Bind<T>`, children (the panel), (`marked: Callback<T, bool>`, `marked_label` built-in, `on_change`); the ARIA tabs pattern | `.tabs`, `.tab[aria-selected]`, `.tab-dot`, `.tab-panel` |
 | `Stepper` | `value: Signal<f64>`, `min`, `max`, `step`, `on_change`, `label`, (`unit`, `decimals`, `format`, `less_label`, `more_label` built-in); a step rounds to the decimals of the value and the step (an `f32` value has no binary noise) | `.stepper`, `.stepper-label`, `.stepper-controls` |
 | `SearchField` | `value: Bind<String>`, `label`, (`placeholder`, `clear_label` built-in, `icon`, `on_enter`, `name`); Enter never submits a form around it | `.search-field`, `.input.search`, `.search-clear` |
@@ -955,7 +959,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `Avatar` | `name`, (`src`, `size: AvatarSize` Small, Medium, Large, XLarge (96 px), Fill (as wide as its box); `decorative`, `colour` (the app's colour, CSSOM; the initials black or white by contrast), `whole` (the whole picture, rounded corners), `crop: Signal<AvatarCrop>` (position and zoom in the frame), `on_load` (the picture's natural size)) | `.avatar` (`.xlarge`, `.fill`, `.whole`, `.crop`), `.avatar-picture` |
 | `ImageWithFallback` | `src`, `alt`, (`srcset`, `sizes`, `width`, `height`, `eager`, `failed`, `fill`: covers a framed parent); with an empty `alt` the fallback frame is hidden from screen readers | `.img`, `.img-fallback` (`.fill`) |
 | `Slider` | `label`, `bind: Bind<f64>`, (`min`, `max` 100, `step` 1, `unit`, `format`, `name`, `help`, `disabled`) | `.slider-row`, `.slider`, `.slider-value` |
-| `RadioGroup<T>` | `label`, `options: Signal<Vec<RadioOption<T>>>` (`RadioOption::new(value, title).hint(..)`), `bind`, (`name`, `hide_label`, `disabled`, `row`: up to six short choices side by side, a 1-5 scale) | `.radio-group` (`.inline` for the row), `.radio-card`, `.radio-card-title`, `.radio-card-hint` |
+| `RadioGroup<T>` | `label`, `options: Signal<Vec<RadioOption<T>>>` (`RadioOption::new(value, title).hint(..)`), `bind`, (`name`, `hide_label`, `disabled`, `row`: up to six short choices side by side, a 1-5 scale; a word never breaks: a card is at least as wide as its longest word, and the row wraps onto a second line only when the words of all choices do not fit, 0.5.1) | `.radio-group` (`.inline` for the row), `.radio-card`, `.radio-card-title`, `.radio-card-hint` |
 | `StarRating` | `bind: Bind<u8>`, (`max` 5, `label` built-in, `name`, `disabled`, `clearable` (the chosen star again sets 0), `clear_hint` built-in) | `fieldset.stars`, `.star` (`.on`) |
 | `Stars` | `value: Signal<u8>`, (`max` 5): one image "4 of 5 stars" | `.stars.readonly`, `.star` |
 | `Heart` | `bind: Bind<bool>`, (`label` built-in, `disabled`) | `.icon-btn.heart[aria-pressed]` |
@@ -984,7 +988,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `KeyboardShortcuts` | `shortcuts: Vec<Shortcut>` (`Shortcut::key(key, label, action)`, `::digits(from, to, label, action)`, `::go(label, action)`), (`help`, `enabled`) | page shortcuts, never in a field, with Ctrl, Alt or Meta, under a dialog or on a repeat; `enabled` is the app's setting that switches one-key shortcuts off (WCAG 2.1.4) |
 | `KeyHint` | `keys: Vec<(Keys, Signal<String>)>`, (`lead`) | the one-line hint, hidden on touch screens |
 | `ImagePicker` | `bind: Bind<Option<String>>` (a `data:` URL), (`max_bytes` 10 MB, `on_file`, `alt`, labels, `disabled`, `capture: Option<CameraSide>` (a second button, "Take a photo", that opens the camera), `capture_label` built-in, `busy`, `preview` true: false hands the file to `on_file` without reading it, for an app that uploads and shows the server's copy) | choose, preview, choose another, remove; refuses a file too large or not a picture |
-| `Markdown` | `text`, (`lang`, `heading_ids` (GitHub's ids, made unique, never the shell's `main`), `external_links` (a new tab, `rel="noopener noreferrer"`, and a screen-reader hint), `task_lists` (a drawn checkbox, its state a word for a screen reader), `text_hook: Callback<String, Option<String>>`) | pulldown-cmark through `aba_core::markdown`, the one renderer of both twins; raw HTML as text, only safe links and pictures. The hook gets each run of text outside code, alt text and raw HTML, unescaped, and returns HTML it escaped itself (or `None` to keep the text); everything new is off by default, so the HTML of 0.4 stays byte for byte |
+| `Markdown` | `text`, (`lang`, `heading_ids` (`md-` and GitHub's id, made unique: `md-next-time`, so never an id of the page; a link in the text to `#next-time` is pointed at it; 0.5.1), `external_links` (a new tab, `rel="noopener noreferrer"`, and a screen-reader hint), `task_lists` (a drawn checkbox, its state a word for a screen reader), `text_hook: Callback<String, Option<String>>`) | pulldown-cmark through `aba_core::markdown`, the one renderer of both twins; raw HTML as text, only safe links and pictures. The hook gets each run of text outside code, alt text and raw HTML, unescaped, and returns HTML it escaped itself (or `None` to keep the text); everything new is off by default, so the HTML of 0.4 stays byte for byte |
 | `debounced(signal, ms)`, `Debounce` | | a signal that follows after a quiet time; tickets for the newest answer |
 
 ### The theme in a Leptos app
@@ -1052,8 +1056,14 @@ and dark (no console error, no CSP violation, no horizontal overflow, a screensh
 behaviour: keyboard paths, the focus after each step, names and roles in Chrome's accessibility
 tree, timers, the history layer, forced colours and reduced motion. The files: `smoke.rs`,
 `w1_existing.rs` (the widgets of 0.3), `w2_widgets.rs`, `w3_flows.rs`, `w4_maud.rs`,
-`w5_themes.rs`, and the additions of 0.5.0 in `v05_fields.rs`, `v05_choice.rs`, `v05_blocks.rs`,
-`v05_flows.rs`. The helpers are in docs/conventions.md, section 10.
+`w5_themes.rs`, the additions of 0.5.0 in `v05_fields.rs`, `v05_choice.rs`, `v05_blocks.rs`,
+`v05_flows.rs`, and the fixes of 0.5.1 in `v051.rs`. The helpers are in docs/conventions.md,
+section 10. Since 0.5.1 a click lands only on the element it names: one that something else covers
+(a phone's fixed tab bar) is scrolled to the middle of the window first, and when it is still
+covered the test fails and names the cover. A page's service worker starts (`offline(true)` takes
+the page off the network), `wait_loaded` waits for a new page parsed to the end (a server's answer
+to a form), and `open_url(url, view)` opens any address in a view, a deployed copy of an app
+among them, with `assert_clean_except(&["/api/"])` for a test bed without the app's backend.
 
 In the repository's folder (PowerShell; a shared `CARGO_TARGET_DIR` is fine, cargo takes turns):
 
@@ -1093,13 +1103,21 @@ After a change to `aba-theme.css`, also measure the shell's layout in headless C
 Start the example as shown under "The whole thing in one file", then:
 
 ```powershell
-pwsh -File scripts/measure-layout.ps1 -Url http://127.0.0.1:8080/ -Widths 320,390,900,1280 -ScreenshotDir target/layout
+pwsh -File scripts/measure-layout.ps1 -Url http://127.0.0.1:8080/ -ScreenshotDir target/layout
 ```
 
-The script (it needs Chrome at its usual place on Windows, or `-Chrome`) replaces the page's
+The script measures at 320, 360, 390, 900 and 1280 px (`-Widths` for others). It runs in
+PowerShell 7 on Windows and Linux and finds Chrome by itself (`-Chrome`, else `ABA_CHROME`, else
+Chrome's usual place on Windows, else `google-chrome`, `google-chrome-stable`, `chromium` or
+`chromium-browser` on the PATH). It replaces the page's
 content by a fixture with a 60-character web address and a 60-character unbroken word in every
 building block, and fails (exit 1) when a width is wider than its viewport, a tab of the bottom
-bar is off screen, or a word of 16 characters or less is broken across two lines. The fixture also
+bar is off screen, or a word of 16 characters or less is broken across two lines, in `main` or
+(below 900 px) in the tab bar's labels. A break right after a hyphen ("line-up", "Wochen-Ende", a
+soft hyphen) is where a word may break in prose: it is counted in the `AtHyphen` column, not as a
+fault (0.5.1). The fixture also has a segmented bar of four choices with one long German word on
+the page and in a card, a radio row of six with a hint at each end in a card, and five German tab
+labels with "Einstellungen" (each broke a word before 0.5.1). The fixture also
 holds five flex rows of an app's own, a short label or button next to an ordinary sentence: three
 with a remedy (`flex-wrap: wrap`, `flex-shrink: 0` on a label, `flex-shrink: 0` on a button),
 which must pass, and two without (none, and `min-width: 0` on the text side), which must squeeze
@@ -1107,5 +1125,6 @@ the label; when they do not, the check is blind or the advice under "Long words"
 run fails. With `-NoFixture` it measures the page as it is (an app's own page). With
 `-OpenDetails` it opens every `details` element before it measures (what is in a closed one is not
 laid out, so a squeezed row in it would not be seen); the fixture has a row with `.row-actions` and
-a closed disclosure in `.row-below`, and the table shows `DetailsOpened`. The script ends Chrome
-with `taskkill.exe`, so it runs on Windows only.
+a closed disclosure in `.row-below`, and the table shows `DetailsOpened`. The script stops Chrome
+and its helper processes itself when it ends (on every system; before 0.5.1 it used
+`taskkill.exe` and ran on Windows only).

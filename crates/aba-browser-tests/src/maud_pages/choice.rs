@@ -163,6 +163,21 @@ fn radio_row_page(ctx: &Ctx) -> Markup {
                 .option("5", "5", Some("hoch"))
                 .value("1"))
         }
+        // 0.5.1: a hint longer than a sixth of a phone's card, the card inside the state's padded
+        // box (two boxes around the row): the word stays whole and its card takes the room.
+        (state("radio-row-long", html! {
+            div class="card" {
+                (RadioGroup::new("Day", "day")
+                    .row()
+                    .option("1", "1", Some("mies"))
+                    .option("2", "2", None)
+                    .option("3", "3", None)
+                    .option("4", "4", None)
+                    .option("5", "5", None)
+                    .option("6", "6", Some("großartig"))
+                    .value("6"))
+            }
+        }))
     }
 }
 

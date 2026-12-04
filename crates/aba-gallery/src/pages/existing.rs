@@ -353,6 +353,24 @@ fn choice() -> AnyView {
     let levels: Vec<(u8, Signal<String>)> = (1..=5_u8)
         .map(|n| (n, Signal::from(n.to_string())))
         .collect();
+    let tier = RwSignal::new(2_u8);
+    let tier_card = RwSignal::new(2_u8);
+    let tiers = || -> Vec<(u8, Signal<String>)> {
+        [
+            ("Easy", "Leicht"),
+            ("Medium", "Mittel"),
+            ("Hard", "Schwer"),
+            ("Insane", "Wahnsinnig"),
+        ]
+        .into_iter()
+        .zip(1_u8..)
+        .map(|((en, de), n)| {
+            let text =
+                Signal::derive(move || if lang() == Lang::German { de } else { en }.to_string());
+            (n, text)
+        })
+        .collect()
+    };
     view! {
         {state(
             "segmented",
@@ -404,6 +422,21 @@ fn choice() -> AnyView {
                     ]
                     value=liking
                 />
+            },
+        )}
+        // 0.5.1: four choices with one long word, as an app's tier picker ("Wahnsinnig" broke as
+        // "Wahnsinni" / "g" at 320 and 390 px, the chosen "Medium" as "Mediu" / "m"), on the page
+        // and inside a card.
+        {state(
+            "segmented-four",
+            view! { <Segmented label="Tier" options=tiers() value=tier /> },
+        )}
+        {state(
+            "segmented-four-card",
+            view! {
+                <div class="card">
+                    <Segmented label="Tier" options=tiers() value=tier_card />
+                </div>
             },
         )}
         {state(
@@ -1210,19 +1243,20 @@ fn shell() -> AnyView {
             .collect()
     };
     let href = move |p: &str| format!("/existing/shell?p={p}{keep}");
-    // `?long=1`: two labels longer than a tab of a small phone is wide.
-    let long = query.read_untracked().get("long").is_some();
-    let (people, settings) = if long {
-        ("Notifications", "Achievements")
-    } else {
-        ("People", "Settings")
+    // `?long=1`: two labels longer than a tab of a small phone is wide. `?long=de` (0.5.1): an
+    // app's German tab bar, whose "Einstellungen" broke as "Einstellung" / "en" at 320 and 360 px.
+    let long = query.read_untracked().get("long");
+    let [today, lists, notes, people, settings] = match long.as_deref() {
+        Some("de") => ["Heute", "Workouts", "Übungen", "Verlauf", "Einstellungen"],
+        Some(_) => ["Today", "Lists", "Notes", "Notifications", "Achievements"],
+        None => ["Today", "Lists", "Notes", "People", "Settings"],
     };
     let nav = vec![
-        NavLink::new(href("today"), "Today").with_icon(Icon::Calendar),
-        NavLink::new(href("lists"), "Lists")
+        NavLink::new(href("today"), today).with_icon(Icon::Calendar),
+        NavLink::new(href("lists"), lists)
             .with_icon(Icon::Check)
             .with_heading("Planning"),
-        NavLink::new(href("notes"), "Notes").with_icon(Icon::Edit),
+        NavLink::new(href("notes"), notes).with_icon(Icon::Edit),
         NavLink::new(href("people"), people).with_icon(Icon::People),
         NavLink::new(href("settings"), settings)
             .with_icon(Icon::Sliders)

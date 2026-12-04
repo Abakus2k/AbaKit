@@ -1,7 +1,7 @@
 [package]
 name = "aba-contract"
 description = "The markup contract of AbaKit's widgets: a normaliser for rendered HTML and the compare against the fixtures in tests/contract (tests only)"
-version = "0.5.0"
+version = "0.5.1"
 repository = "https://github.com/Abakus2k/AbaKit"
 edition = "2024"
 license = "MIT OR Apache-2.0"

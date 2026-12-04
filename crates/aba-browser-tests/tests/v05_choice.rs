@@ -47,20 +47,6 @@ fn click_centered(s: &Session, selector: &str) {
     s.click(selector);
 }
 
-/// The `name=value` rows of the "posted" state a maud page answers a form with, once it shows
-/// exactly `rows`.
-fn wait_posted(s: &Session, rows: &[&str]) {
-    let want = serde_json::to_string(rows).expect("rows as JSON");
-    s.wait_until(
-        &format!(
-            "document.querySelector(\"[data-state='posted']\") !== null && JSON.stringify(\
-             [...document.querySelectorAll(\"[data-state='posted'] .row\")].map(r => \
-             r.querySelector('.row-title').textContent + '=' + r.querySelector('.row-value').textContent)) === {want:?}"
-        ),
-        5_000,
-    );
-}
-
 /// A maud page in the six views of `View::all` and in English on a phone: clean, no overflow,
 /// a screenshot each.
 fn check_maud_page(s: &mut Session, slug: &str) {
@@ -98,23 +84,7 @@ fn assert_one_even_row(s: &Session, selector: &str, count: usize) {
 /// The words of 16 characters or less inside the radio rows that are broken across two lines:
 /// the probe of scripts/measure-layout.ps1, over every `.radio-group.inline` on the page.
 fn broken_words_in_rows(s: &Session) -> Vec<String> {
-    s.eval(
-        "(() => { const found = []; \
-         document.querySelectorAll('.radio-group.inline').forEach(scope => { \
-           const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT); \
-           for (let node; (node = walker.nextNode());) { \
-             const re = /\\S+/g; let m; \
-             while ((m = re.exec(node.nodeValue))) { \
-               if (m[0].length > 16) continue; \
-               const range = document.createRange(); \
-               range.setStart(node, m.index); range.setEnd(node, m.index + m[0].length); \
-               const tops = new Set([...range.getClientRects()].map(q => Math.round(q.top))); \
-               if (tops.size > 1) found.push(m[0]); \
-             } \
-           } \
-         }); \
-         return found; })()",
-    )
+    s.broken_words(".radio-group.inline")
 }
 
 /// No word inside a radio row is broken across two lines.
@@ -207,11 +177,11 @@ fn maud_buttons_with_names_and_a_one_button_form_with_an_icon_button() {
 
     // A click posts it, and so does the keyboard.
     click_centered(&s, &up);
-    wait_posted(&s, &["to=up"]);
+    s.wait_posted(&["to=up"]);
     let down = at("button-form-icon", "form:nth-child(2) button.icon-btn");
     s.focus(&down);
     s.press("Enter");
-    wait_posted(&s, &["to=down"]);
+    s.wait_posted(&["to=down"]);
     s.assert_clean();
 }
 
@@ -308,7 +278,7 @@ fn maud_chips_with_a_shown_legend_and_option_states_post_without_the_disabled_on
     // Oat on, then send: the locked chip is not sent, the chosen ones are.
     click_centered(&s, &at("chips-options-form", "label.chip.struck"));
     click_centered(&s, &at("chips-options-form", "button[type='submit']"));
-    wait_posted(&s, &["powder=whey", "powder=oat", "kind=note"]);
+    s.wait_posted(&["powder=whey", "powder=oat", "kind=note"]);
     s.assert_clean();
 }
 
@@ -550,7 +520,7 @@ fn maud_radio_row_is_one_even_row_and_posts_its_choice() {
         ),
     );
     click_centered(&s, &at("radio-row-form", "button[type='submit']"));
-    wait_posted(&s, &["mood=2", "sleep=5"]);
+    s.wait_posted(&["mood=2", "sleep=5"]);
     // The answer shows the posted choice as chosen.
     assert!(s.exists(&at(
         "radio-row-form",

@@ -8,7 +8,10 @@
 
     - the document is not wider than the viewport (document.documentElement.scrollWidth),
     - at phone widths every tab of the bottom bar is inside the viewport, and
-    - no word of 16 characters or less is broken across two lines.
+    - no word of 16 characters or less is broken across two lines, in main and (at phone widths)
+      in the bottom tab bar's labels. A break right after a hyphen ("line-up", "Wochen-Ende", a
+      soft hyphen) is where a word may break in ordinary prose: it is counted in the AtHyphen
+      column, not as a fault (0.5.1).
 
   The fixture puts a 60-character web address and a 60-character unbroken word into an h1, a
   paragraph, a list item, the .kv pairs (next to a label of 16 characters), the .eyebrow,
@@ -24,9 +27,17 @@
   not help) and must squeeze their label: if they do not, the check is blind or the README's
   advice is stale, and the width fails.
 
+  The fixture (0.5.1) also holds a segmented bar of four choices with one long German word
+  (Leicht, Mittel, Schwer, Wahnsinnig) on the page and inside a card, a radio row of six choices
+  with a hint at each end inside a card, and it gives the bottom tab bar five German labels
+  (Heute, Workouts, Uebungen, Verlauf, Einstellungen): each of them broke a word in two before
+  0.5.1.
+
   Chrome runs headless (no window) and is stopped at the end. It is driven over the DevTools
   protocol with Emulation.setDeviceMetricsOverride: a plain --window-size would only crop a
-  layout that is too wide. Exit code 0 when every width passes, 1 otherwise.
+  layout that is too wide. Exit code 0 when every width passes, 1 otherwise. It runs on Windows
+  and Linux (PowerShell 7): without -Chrome it takes ABA_CHROME, else Chrome's usual place on
+  Windows, else google-chrome, google-chrome-stable, chromium or chromium-browser on the PATH.
 
   With -NoFixture the page is measured as it is (an app's own page, for example). With
   -ScreenshotDir one PNG per width is written: look at them, they show what a number cannot.
@@ -47,9 +58,10 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Url,
-    # Viewport widths in CSS pixels, separated by commas.
-    [string]$Widths = '320,390,900,1280',
-    [string]$Chrome = 'C:\Program Files\Google\Chrome\Application\chrome.exe',
+    # Viewport widths in CSS pixels, separated by commas (360: a German tab bar's tightest width).
+    [string]$Widths = '320,360,390,900,1280',
+    # The browser. Empty: ABA_CHROME, else Chrome's usual place on Windows, else the PATH.
+    [string]$Chrome = '',
     # The DevTools port of the script's own Chrome. 0 (the default): Chrome picks a free one and
     # names it in DevToolsActivePort in its profile, so a second run or another debug-enabled
     # browser on a fixed port can never be the one that gets measured.
@@ -64,6 +76,21 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+if (-not $Chrome) {
+    $windowsChrome = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+    if ($env:ABA_CHROME) {
+        $Chrome = $env:ABA_CHROME
+    } elseif ($IsWindows -and (Test-Path -LiteralPath $windowsChrome)) {
+        $Chrome = $windowsChrome
+    } else {
+        foreach ($name in 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'chrome') {
+            $found = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { $Chrome = $found.Source; break }
+        }
+    }
+    if (-not $Chrome) { throw 'no Chrome found: pass -Chrome or set ABA_CHROME' }
+}
+
 # Runs in the page. `expected` is the emulated viewport width.
 $probe = @'
 (function (expected, useFixture, openDetails) {
@@ -72,6 +99,19 @@ $probe = @'
   // Ordinary words, none longer than 16 characters, and wider than any row at any width.
   var SENTENCE = ('Ein ganz normaler Satz mit mehreren kurzen Woertern, der nicht neben das Label ' +
     'passt und deshalb auf mehrere Zeilen umbrechen muss. ').repeat(4);
+  // 0.5.1: an app's tier picker, four choices with one long German word (the chosen one carries
+  // the check mark), and a radio row of six choices with a hint at each end.
+  var SEGMENTED = '<fieldset class="segmented"><legend>Stufe</legend><div class="segmented-options">' +
+    '<button type="button" aria-pressed="false">Leicht</button>' +
+    '<button type="button" aria-pressed="true">Mittel</button>' +
+    '<button type="button" aria-pressed="false">Schwer</button>' +
+    '<button type="button" aria-pressed="false">Wahnsinnig</button></div></fieldset>';
+  var RADIO_ROW = '<fieldset class="radio-group inline"><legend>Schlaf</legend>' +
+    [['1', 'niedrig'], ['2', ''], ['3', ''], ['4', ''], ['5', ''], ['6', 'wunderbar']].map(function (c) {
+      return '<label class="radio-card"><input type="radio" name="t-sleep" value="' + c[0] + '">' +
+        '<span class="radio-card-text"><span class="radio-card-title">' + c[0] + '</span>' +
+        (c[1] ? '<span class="radio-card-hint">' + c[1] + '</span>' : '') + '</span></label>';
+    }).join('') + '</fieldset>';
   var fixture =
     '<div class="page-head"><h1>Hallo ' + LONG + '</h1>' +
     '<p class="sub">Adresse ' + URL60 + ' ist erreichbar.</p></div>' +
@@ -124,9 +164,18 @@ $probe = @'
     '<div class="t-row t-keep"><a class="btn" href="#">Bearbeiten</a><span>' + SENTENCE + '</span></div>' +
     '<div class="t-row" data-hazard="none"><span>Gelesen</span><span>' + SENTENCE + '</span></div>' +
     '<div class="t-row t-minw" data-hazard="minwidth"><span>Gelesen</span><span>' + SENTENCE + '</span></div>' +
-    '</div>';
+    '</div>' +
+    SEGMENTED + '<div class="card">' + SEGMENTED + RADIO_ROW + '</div>';
   if (useFixture) {
     document.querySelector('.page').innerHTML = fixture;
+    // An app's German tab bar of five ("Einstellungen" broke at 320 and 360 px before 0.5.1).
+    var list = document.querySelector('.nav-list');
+    if (list) {
+      list.innerHTML = ['Heute', 'Workouts', 'Uebungen', 'Verlauf', 'Einstellungen'].map(function (label, i) {
+        return '<li><a class="nav-link" href="#"' + (i === 0 ? ' aria-current="page"' : '') + '>' +
+          '<span class="nav-label">' + label + '</span></a></li>';
+      }).join('');
+    }
     // Through the CSSOM: the page's CSP (default-src 'self') refuses a <style> element and a
     // style attribute, but not a constructed stylesheet.
     var rows = new CSSStyleSheet();
@@ -164,10 +213,25 @@ $probe = @'
     });
   }
 
-  // The words of 16 characters or less under `scope` that are broken across two lines. The
-  // hazard rows (data-hazard) are skipped unless the scope is one of them.
+  // The words of 16 characters or less under `scope` that are broken across two lines. A break
+  // right after a hyphen (a hyphen, a soft hyphen, U+2010, an en dash) is where a word may break:
+  // such a word is counted in `atHyphen`, not in `broken` (each part up to and with its hyphen
+  // must stay on one line). The hazard rows (data-hazard) are skipped unless the scope is one of
+  // them. The browser tests' probe (aba_browser_tests::Session::broken_words) is the same.
+  var HY = '-' + String.fromCharCode(0xad, 0x2010, 0x2013);
+  function lines(node, start, end) {
+    var range = document.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, end);
+    var tops = {};
+    Array.prototype.forEach.call(range.getClientRects(), function (q) {
+      if (q.width > 0) tops[Math.round(q.top)] = 1;
+    });
+    return Object.keys(tops).length;
+  }
   function brokenWords(scope) {
-    var found = [];
+    var found = [], atHyphen = 0;
+    if (!scope) return { broken: found, atHyphen: atHyphen };
     var walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, {
       acceptNode: function (n) {
         return scope === main && n.parentElement.closest('[data-hazard]')
@@ -178,22 +242,25 @@ $probe = @'
       var re = /\S+/g, m;
       while ((m = re.exec(node.nodeValue))) {
         if (m[0].length > 16) continue;
-        var range = document.createRange();
-        range.setStart(node, m.index);
-        range.setEnd(node, m.index + m[0].length);
-        var tops = {};
-        Array.prototype.forEach.call(range.getClientRects(), function (q) { tops[Math.round(q.top)] = 1; });
-        if (Object.keys(tops).length > 1) found.push(m[0]);
+        if (lines(node, m.index, m.index + m[0].length) < 2) continue;
+        var parts = new RegExp('[^' + HY + ']+[' + HY + ']*|[' + HY + ']+', 'g'), p, whole = true;
+        while ((p = parts.exec(m[0]))) {
+          if (lines(node, m.index + p.index, m.index + p.index + p[0].length) > 1) { whole = false; break; }
+        }
+        if (whole) atHyphen += 1; else found.push(m[0]);
       }
     }
-    return found;
+    return { broken: found, atHyphen: atHyphen };
   }
-  var broken = brokenWords(main);
+  var inMain = brokenWords(main);
+  // The bottom tab bar's labels (a phone; from 900 px the navigation is a side bar).
+  var inNav = expected < 900 ? brokenWords(document.querySelector('.nav')) : { broken: [], atHyphen: 0 };
+  var broken = inMain.broken.concat(inNav.broken);
 
   // The hazard rows must squeeze their label: that is what the remedy rows are measured against.
   var hazard = {};
   document.querySelectorAll('[data-hazard]').forEach(function (row) {
-    hazard[row.getAttribute('data-hazard')] = brokenWords(row).length;
+    hazard[row.getAttribute('data-hazard')] = brokenWords(row).broken.length;
   });
 
   return {
@@ -203,6 +270,7 @@ $probe = @'
     tabsOutside: tabsOutside,
     wide: wide.slice(0, 6),
     broken: broken,
+    atHyphen: inMain.atHyphen + inNav.atHyphen,
     hazard: hazard,
     opened: opened
   };
@@ -248,6 +316,8 @@ $chromeArgs = @(
     '--headless=new', "--remote-debugging-port=$DebugPort", "--user-data-dir=$profileDir",
     '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars', 'about:blank'
 )
+# A Linux CI runner gives Chrome no user namespace for its sandbox (as the browser tests do).
+if ($IsLinux -and $env:CI) { $chromeArgs = @('--no-sandbox') + $chromeArgs }
 # Started as a child process with no window of its own (not through Start-Process, which an
 # agent's hook refuses): the browser is headless, its output is read and dropped.
 $startInfo = [Diagnostics.ProcessStartInfo]::new($Chrome)
@@ -320,6 +390,7 @@ try {
             ScrollWidth = $m.scrollWidth
             TabsOutside = "$($m.tabsOutside) of $($m.tabs)"
             Broken      = (@($m.broken) -join ' ')
+            AtHyphen    = $m.atHyphen
             WiderThanViewport = (@($m.wide) -join ' ')
             HazardRows  = if ($NoFixture) { '-' } elseif ($blind) { 'NOT squeezed (blind)' } else { 'squeezed, as expected' }
             DetailsOpened = if ($OpenDetails) { $m.opened } else { '-' }
@@ -330,7 +401,11 @@ try {
 }
 finally {
     if ($script:socket) { $script:socket.Dispose() }
-    if ($process -and -not $process.HasExited) { & taskkill.exe /PID $process.Id /T /F 2>&1 | Out-Null }
+    # The browser and its helper processes (Kill with the whole tree: Windows and Linux alike).
+    if ($process -and -not $process.HasExited) {
+        try { $process.Kill($true) } catch { Write-Warning "could not stop Chrome: $($_.Exception.Message)" }
+        $null = $process.WaitForExit(10000)
+    }
     # Chrome's helper processes let go of the profile folder a moment after they are stopped.
     foreach ($attempt in 1..20) {
         Remove-Item -Recurse -Force $profileDir -ErrorAction SilentlyContinue

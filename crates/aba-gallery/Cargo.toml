@@ -1,7 +1,7 @@
 [package]
 name = "aba-gallery"
 description = "AbaKit's gallery: every widget and flow of aba-ui in every state, in both schemes, every palette and both languages; the browser tests open its pages"
-version = "0.5.0"
+version = "0.5.1"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false

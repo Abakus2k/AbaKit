@@ -32,28 +32,6 @@ fn check_maud_page(s: &mut Session, slug: &str) {
     }
 }
 
-/// The `name=value` pairs of the "posted" state a form page answers with.
-fn posted(s: &Session) -> Vec<String> {
-    s.eval(
-        "[...document.querySelectorAll(\"[data-state='posted'] .row\")]\
-         .map(r => r.querySelector('.row-title').textContent + '=' + r.querySelector('.row-value').textContent)",
-    )
-}
-
-/// Waits until the page is the answer to a post that sent exactly `rows` (`name=value`): the page
-/// before it may be an answer too, so this waits for the new one.
-fn wait_posted(s: &Session, rows: &[&str]) {
-    let want = serde_json::to_string(rows).expect("rows as JSON");
-    s.wait_until(
-        &format!(
-            "document.querySelector(\"[data-state='posted']\") !== null && JSON.stringify(\
-             [...document.querySelectorAll(\"[data-state='posted'] .row\")].map(r => \
-             r.querySelector('.row-title').textContent + '=' + r.querySelector('.row-value').textContent)) === {want:?}"
-        ),
-        5_000,
-    );
-}
-
 /// Moves the mouse to the middle of the first element matching `selector`.
 fn hover(s: &Session, selector: &str) {
     let rect = s.eval_json(&format!(
@@ -594,17 +572,17 @@ fn a_button_form_posts_its_hidden_fields_from_the_mouse_and_the_keyboard() {
         s.eval("getComputedStyle(document.querySelector('form.btn-form')).marginBottom");
     assert_eq!(margin, "0px");
     click_centered(&s, "[data-state='button-forms'] form:nth-child(1) button");
-    wait_posted(&s, &["back=/maud/blocks"]);
+    s.wait_posted(&["back=/maud/blocks"]);
     s.assert_clean();
     // The keyboard: Space on the second button.
     s.focus("[data-state='button-forms'] form:nth-child(2) button");
     s.press(" ");
-    wait_posted(&s, &["id=7"]);
+    s.wait_posted(&["id=7"]);
     s.assert_clean();
     // The third has no fields: the form posts nothing, and the page still answers.
     s.focus("[data-state='button-forms'] form:nth-child(3) button");
     s.press("Enter");
-    wait_posted(&s, &[]);
+    s.wait_posted(&[]);
     s.assert_clean();
 }
 
@@ -685,11 +663,11 @@ fn a_form_round_trip_shows_the_servers_error_and_then_what_was_sent() {
     );
     // What the form sent stays in the fields.
     assert!(
-        posted(&s).contains(&"title=".to_string()),
+        s.posted().contains(&"title=".to_string()),
         "{:?}",
-        posted(&s)
+        s.posted()
     );
-    assert!(posted(&s).contains(&"amount=-2,5".to_string()));
+    assert!(s.posted().contains(&"amount=-2,5".to_string()));
     // Type a title and press Enter in the field: the form submits.
     s.focus("input[name='title']");
     s.type_text("Soup");
@@ -702,7 +680,7 @@ fn a_form_round_trip_shows_the_servers_error_and_then_what_was_sent() {
         5_000,
     );
     s.assert_clean();
-    let sent = posted(&s);
+    let sent = s.posted();
     for want in [
         "title=Soup",
         "amount=-2,5",
@@ -790,12 +768,12 @@ fn chips_and_radio_cards_work_without_a_script() {
     assert_ne!(name, "plan", "Tab stays inside the radio group");
     // The round trip: the server re-renders with the choice kept.
     click_centered(&s, "[data-state='form'] button[type='submit']");
-    s.wait_until(
+    s.wait_loaded(
         "document.querySelector(\"[data-state='posted']\") !== null",
         5_000,
     );
     s.assert_clean();
-    let sent = posted(&s);
+    let sent = s.posted();
     for want in ["diet=veg", "diet=quick", "sort=az", "plan=full"] {
         assert!(sent.contains(&want.to_string()), "{want} not in {sent:?}");
     }

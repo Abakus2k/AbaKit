@@ -43,7 +43,7 @@ pub fn markdown(source: &str) -> Markup {
 ///     .external_links()
 ///     .render()
 ///     .into_string();
-/// assert!(page.contains("<h2 id=\"steps\">Steps</h2>"));
+/// assert!(page.contains("<h2 id=\"md-steps\">Steps</h2>"));
 /// assert!(page.contains(
 ///     "<input class=\"md-task\" type=\"checkbox\" disabled checked aria-hidden=\"true\">\
 ///      <span class=\"sr-only\">Done: </span>Flour"
@@ -72,8 +72,9 @@ impl<'a> Markdown<'a> {
         }
     }
 
-    /// Headings get GitHub's ids (`## Next time` is `next-time`), unique in the block (`steps`,
-    /// `steps-1`, `steps-2`).
+    /// Headings get `md-` and GitHub's id (`## Next time` is `md-next-time`), unique in the
+    /// block (`md-steps`, `md-steps-1`, `md-steps-2`); the prefix (0.5.1) keeps them apart from
+    /// the page's own ids, and a link in the block to `#next-time` is pointed at its heading.
     pub fn heading_ids(mut self) -> Markdown<'a> {
         self.options = self.options.heading_ids(true);
         self

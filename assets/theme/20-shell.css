@@ -58,10 +58,14 @@
   padding: 0;
   display: grid;
   /* One column per tab, whatever their number (six tabs are 65 px each at 390 px), all of the
-     same width: minmax(0, 1fr), not 1fr, so a long label cannot widen its column and push the
-     bar past the screen. */
+     same width where the words fit. A word never breaks (0.5.1: "Einstellungen" broke as
+     "Einstellung" / "en" at 320 and 360 px): a column is at least as wide as its label's longest
+     word (minmax(min-content, 1fr)), so a tab with a long word takes the room it needs and the
+     others share the rest. The labels of all tabs together must fit the phone's width (five tabs
+     with one word of 13 letters fit at 320 px); scripts/measure-layout.ps1 fails a bar whose tabs
+     do not. */
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-columns: minmax(min-content, 1fr);
 }
 
 .nav-link {
@@ -79,11 +83,12 @@
   font-weight: 600;
 }
 
-/* A label longer than its tab wraps inside it, and a word longer than the tab breaks. */
+/* A label of several words wraps inside its tab; a word stays whole (its tab is wide enough),
+   with no automatic hyphens, so the width does not depend on the browser's dictionaries. */
 .nav-label {
   max-width: 100%;
-  overflow-wrap: anywhere;
-  hyphens: auto;
+  overflow-wrap: normal;
+  hyphens: manual;
   text-align: center;
 }
 
@@ -196,8 +201,10 @@
     font-size: 0.95rem;
   }
 
+  /* The side navigation is a fixed 232 px: a word longer than that breaks rather than stick out. */
   .nav-label {
     text-align: start;
+    overflow-wrap: anywhere;
   }
 
   .nav-link .icon {

@@ -32,8 +32,9 @@ pub fn Markdown(
     /// The content's language (`de`, `en`) when it differs from the page's.
     #[prop(optional, into)]
     lang: MaybeProp<String>,
-    /// Headings get GitHub's ids (`## Next time` is `next-time`), unique in the block
-    /// (`steps`, `steps-1`, `steps-2`), so a link to `#next-time` finds its heading.
+    /// Headings get `md-` and GitHub's id (`## Next time` is `md-next-time`), unique in the
+    /// block (`md-steps`, `md-steps-1`, `md-steps-2`); the prefix (0.5.1) keeps them apart from
+    /// the page's own ids, and a link in the block to `#next-time` is pointed at its heading.
     #[prop(optional)]
     heading_ids: bool,
     /// A link to another site (`http:`, `https:`, `//`) opens in a new tab

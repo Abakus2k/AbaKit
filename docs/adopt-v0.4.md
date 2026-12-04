@@ -1,6 +1,6 @@
-# Moving an app onto AbaKit v0.5.0 (one rewrite agent per app)
+# Moving an app onto AbaKit v0.5.1 (one rewrite agent per app)
 
-The recipe one rewrite agent follows to move ONE app onto AbaKit v0.5.0 in one change. After the
+The recipe one rewrite agent follows to move ONE app onto AbaKit v0.5.1 in one change. After the
 move the app defines no widget of its own, no CSS rule for a kit class and no token: every widget
 and every repeating workflow comes from the kit, so a UI bug fixed in the kit is fixed in the app
 with the next tag (AbaRoot decision 22).
@@ -22,9 +22,9 @@ the gap.
 
 | Kind | Change |
 |---|---|
-| Leptos client | its web crate: `aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.0" }`, Leptos `0.8.23` with `csr`; its server crate: `aba-kit` on the same tag. Then `cargo update -p aba-kit -p aba-ui -p aba-core` (all three move together) |
-| maud server | `aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.0" }`, `cargo update -p aba-kit -p aba-core` |
-| static app (no kit server) | copy `assets/aba-theme.css` and `assets/aba-boot.js` from the tag (an app that vendors them with a tool of its own runs that tool against the tag) |
+| Leptos client | its web crate: `aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.1" }`, Leptos `0.8.23` with `csr`; its server crate: `aba-kit` on the same tag. Then `cargo update -p aba-kit -p aba-ui -p aba-core` (all three move together) |
+| maud server | `aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.1" }`, `cargo update -p aba-kit -p aba-core` |
+| static app (no kit server) | copy `assets/aba-theme.css` and `assets/aba-boot.js` from the tag (an app that vendors them with a tool of its own runs that tool against the tag): `git show v0.5.1:assets/aba-theme.css`, or the files of cargo's checkout of the tag, never a kit working tree (it may hold CSS of the next release) |
 
 An app that was on 0.1.0 or 0.2.0 reads the 0.2.0 and 0.3.0 entries of the CHANGELOG too
 (stricter user ids, two `X-Aba-Name` headers a 400, CORP and COOP headers). The CI's and the
@@ -41,15 +41,19 @@ person's own pick in the theme picker still wins over it.
 
        <script src="/aba/aba-boot.js" data-palette="aba" data-legacy-key="<its 0.3 ThemeSwitch key, if it had one>"></script>
        <link rel="stylesheet" href="/aba/aba-theme.css" />
+       <link rel="icon" href="data:," />
 
+   The empty icon link stays until the app links an icon of its own: without any icon link
+   Chrome asks for `/favicon.ico`, and its 404 is a console error that fails a browser test's
+   clean-page check (the maud shell writes the same empty link since 0.4.1).
    Drop any `data-theme` written into `<html>` and any own boot code that set the theme. Under
    `trunk serve` the `/aba/` paths need a `[[proxy]]` to the app's server; a service worker that
    keeps the app shell lists `/aba/aba-theme.css` and `/aba/aba-boot.js`. A static app serves the
    two copied files at the same paths.
 
    **A static app whose service worker answers `/aba/` from its cache first** links the two
-   files with the kit's tag as a version: `/aba/aba-theme.css?v=v0.5.0` and
-   `/aba/aba-boot.js?v=v0.5.0` in `index.html` and in the worker's list, written (and checked)
+   files with the kit's tag as a version: `/aba/aba-theme.css?v=v0.5.1` and
+   `/aba/aba-boot.js?v=v0.5.1` in `index.html` and in the worker's list, written (and checked)
    by the app's tool that copies the files. Without it the first visit after a new kit tag draws
    the new page with the previous tag's stylesheet: the address stays the same, so the worker
    answers from its old store (listing the files in the worker does not prevent this).
@@ -376,7 +380,7 @@ data or screens; it keeps using kit widgets inside.
 | `HealthBadge` and its tooltip | `Badge` with a `BadgeKind` per range and `title` |
 | its tables (`.nutr`, `.ptable`, `.nt`, ...); the powder tables | `DataTable`; the powder tables with `footer`, `row_class` and `stacked` |
 | the pill-bar tabs of the dish picker | `Tabs` (the kit's look) |
-| Markdown shown as server HTML in `.md`; the logbook (`infused_log.rs`) | `Markdown` when the source is Markdown (`heading_ids`, `external_links`, `task_lists` for the logbook); otherwise the kit's `.md` rules |
+| Markdown shown as server HTML in `.md`; the logbook (`infused_log.rs`) | `Markdown` when the source is Markdown (`heading_ids`, `external_links`, `task_lists` for the logbook); otherwise the kit's `.md` rules. The kit's heading ids are `md-` and GitHub's id (0.5.1): a link inside a page to `#chocolate` keeps working (the renderer points it at `#md-chocolate`), a link from another page names the prefix (`/infused/logbuch/B001#md-chocolate`), so the logbook's stored links to another page's heading get the prefix in the same change |
 | `FilterChips` on the powder page, the hand-written `chips-label` lines, per-chip descriptions | `CheckChips` with `show_label`, `option_disabled`, `option_class` (its `pf-off` mark, the allowed kind of rule) and `option_title` |
 | the replace sheet's raw "Ersetzen" buttons; the hand-typed `.btn` links to the plan and the recipe | `Button` with `aria_label`; `LinkButton` with `on_click` |
 | `<div class="page <screen>">` by hand | `Page class` |

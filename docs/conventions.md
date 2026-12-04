@@ -10,7 +10,7 @@ markup; docs/themes.md the theme system; docs/adopt-v0.4.md how an app moves ont
 | Crate | Builds for | Holds |
 |---|---|---|
 | `aba-kit` (repo root) | host | server side: identity, http (CSP, CSRF guard), theme (stylesheet, boot script, maud `Shell`), `ui` (maud twins), sqlite, time |
-| `crates/aba-core` | host and wasm32 | data both sides share, no dependencies: `Lang` and `strings!`, the built-in texts (`texts`), the icon drawings (`Icon`), palettes and schemes (`theme`), the token table (`tokens`), `contrast` |
+| `crates/aba-core` | host and wasm32 | data both sides share, no dependencies without features: `Lang` and `strings!`, the built-in texts (`texts`), the icon drawings (`Icon`), palettes and schemes (`theme`), the token table (`tokens`), `contrast`; the feature `markdown` adds `markdown` and pulldown-cmark (pure Rust), which aba-kit and aba-ui turn on |
 | `crates/aba-ui` | wasm32 (tests on the host with `ssr`) | the Leptos widgets and flows, the language context |
 | `crates/aba-gallery` | wasm32 (trunk) | every widget and flow in every state |
 | `crates/aba-browser-tests` | host | the test server and the headless-Chrome harness, the maud gallery pages |
@@ -211,14 +211,16 @@ At most `ABA_BROWSERS` (default 2) Chromes per test binary run at once.
 
 | Helper | Does |
 |---|---|
-| `open(path, view)` / `open_page(path, view)` / `open_raw(path)` | a gallery page (waits for `data-gallery-ready`, checks the build is this checkout's), any page with the view's query, a path as it is |
-| `View::phone()`, `small_phone()`, `desktop()`, `.dark()`, `.light()`, `.system()`, `.palette("ember")`, `.lang("en")`, `View::all()` | width 320/390/1280, scheme, palette, language |
+| `open(path, view)` / `open_page(path, view)` / `open_raw(path)` / `open_url(url, view)` | a gallery page (waits for `data-gallery-ready`, checks the build is this checkout's), any page with the view's query, a path as it is, any address as it is in the view's size and scheme (a deployed copy; 0.5.1) |
+| `View::phone()`, `small_phone()`, `desktop()`, `View::new(360)`, `.dark()`, `.light()`, `.system()`, `.palette("ember")`, `.lang("en")`, `View::all()` | width 320/390/1280 or any, scheme, palette, language |
 | `check_page(path)` | every view of `View::all()`: clean, no overflow, a screenshot |
-| `click`, `focus`, `press("Shift+Tab")`, `type_text`, `drag(sel, dx, dy)` | input as a person makes it (CDP Input) |
-| `focused()`, `text`, `attr`, `count`, `exists`, `outer_html`, `eval`, `wait_for`, `wait_until`, `sleep_ms` | reading the page |
+| `click`, `focus`, `press("Shift+Tab")`, `type_text`, `drag(sel, dx, dy)` | input as a person makes it (CDP Input). `click` clicks the middle of the element only when it is the topmost element there (or something inside it, or the control of its label); a covered one is scrolled to the middle of the window first, and when it is still covered the test fails naming the cover (0.5.1: a phone's fixed tab bar took clicks meant for the page) |
+| `focused()`, `text`, `attr`, `count`, `exists`, `outer_html`, `eval`, `wait_for`, `wait_until`, `wait_loaded`, `sleep_ms` | reading the page; `wait_loaded(condition)` also waits until the page is parsed to the end: use it for what a new page shows (a server's answer to a form can show its first part while a later one is still parsed) |
+| `posted()`, `wait_posted(rows)` | the maud gallery's "posted" state: the `name=value` rows a form sent, and the wait for exactly those on a page parsed to the end |
+| `broken_words(selector)` | the words of 16 characters or less inside the matching elements that break across two lines (measure-layout.ps1's probe; a break right after a hyphen is allowed) |
 | `ax_tree()`, `ax_of(sel)`, `assert_ax(role, name)` | the accessibility tree as Chrome computes it |
-| `problems()`, `assert_clean()`, `assert_no_overflow()` | console errors, exceptions and CSP violations since the page opened; `scrollWidth > clientWidth` with the elements that stick out |
-| `forced_colors(on)`, `reduced_motion(on)`, `cookies()`, `reload()` | emulation and state |
+| `problems()`, `assert_clean()`, `assert_clean_except(&["/api/"])`, `assert_no_overflow()` | console errors, exceptions and CSP violations since the page opened (all, or all but those containing one of the texts); `scrollWidth > clientWidth` with the elements that stick out |
+| `forced_colors(on)`, `reduced_motion(on)`, `offline(on)`, `cookies()`, `reload()` | emulation and state; a page's service worker starts and answers (0.5.1), and `offline(true)` takes the page off the network |
 | `screenshot(name)` | `<target>/aba-screens/<checkout>/<test>/<name>.png` |
 
 Screenshots are for looking at, not compared: pixel baselines differ between Windows and Linux

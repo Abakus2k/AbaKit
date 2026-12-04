@@ -237,9 +237,14 @@ dialog.sheet::backdrop {
 
 /* Segmented control: a few exclusive choices as one joined bar (aria-pressed), in columns of one
    width: as wide as the longest choice needs, never wider than its place. Where the bar does
-   not fit (a phone), the columns share the width and a long choice wraps inside its column, so
-   the bar never breaks into a second row of buttons. The chosen one has a check mark and a bar
-   under its text as well as its colour (never colour alone). */
+   not fit (a phone), the columns share the width and a choice of several words wraps inside its
+   column, so the bar never breaks into a second row of buttons. A word never breaks (0.5.1:
+   "Wahnsinnig" broke as "Wahnsinni" / "g" in a bar of four at 320 and 390 px): a column is at
+   least as wide as its longest word (minmax(min-content, 1fr)), so a choice with a long word
+   takes the room it needs and the others share the rest. Only when the words of all choices
+   together are wider than the place does the bar scroll sideways rather than cut a choice off.
+   The chosen one has a check mark and a bar under its text as well as its colour (never colour
+   alone). */
 
 .segmented {
   margin: 0 0 12px;
@@ -248,11 +253,12 @@ dialog.sheet::backdrop {
 .segmented-options {
   display: inline-grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-columns: minmax(min-content, 1fr);
   max-width: 100%;
   border: 1px solid var(--control-border);
   border-radius: 10px;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   background: var(--surface);
 }
 
@@ -271,8 +277,10 @@ dialog.sheet::backdrop {
   font: inherit;
   font-weight: 600;
   line-height: 1.25;
-  overflow-wrap: anywhere;
-  hyphens: auto;
+  /* Whole words (not .main's anywhere): the column's minimum is its longest word. No automatic
+     hyphens either, so the width does not depend on the browser's dictionaries. */
+  overflow-wrap: normal;
+  hyphens: manual;
   cursor: pointer;
 }
 
@@ -281,17 +289,19 @@ dialog.sheet::backdrop {
 }
 
 /* On a phone, four choices or more share the width: less room beside each word and no room kept
-   for the mark. Such a bar fills its place, so its columns are one width whatever is chosen, and
-   the mark stands in the line of the chosen label (it takes room in the first line only, so a
-   label that wraps keeps its whole column from the second line on). */
+   for the mark. The mark stands in the line of the chosen label, followed by a space where the
+   line may break: when the label's column has no room for both, the mark goes on a line of its
+   own above the label, so choosing never widens a column and never breaks the chosen word
+   ("Medium" broke as "Mediu" / "m" in a card at 390 px before 0.5.1). */
 @media (max-width: 699px) {
   .segmented-options:has(> button:nth-child(4)) button {
     padding-inline: 6px;
   }
 
   .segmented-options:has(> button:nth-child(4)) button[aria-pressed="true"]::before {
+    content: "\2713\0020" / "";
     position: static;
-    margin-inline: 0 0.3em;
+    margin-inline: 0;
   }
 }
 

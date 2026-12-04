@@ -1,7 +1,7 @@
 [package]
 name = "aba-ui"
 description = "Shared Leptos widgets and flows of the Aba apps: toasts, sheets, icons, form fields, buttons, chips, settings, message pages and the app frame, styled by aba-kit's aba-theme.css"
-version = "0.5.0"
+version = "0.5.1"
 repository = "https://github.com/Abakus2k/AbaKit"
 edition = "2024"
 license = "MIT OR Apache-2.0"
@@ -19,7 +19,7 @@ publish = false
 # The language, the built-in texts, the icon drawings and the palettes, shared with aba-kit;
 # `markdown`: the Markdown renderer the `Markdown` flow and aba-kit's maud twin share
 # (pulldown-cmark, which aba-ui depended on directly until 0.4.1).
-aba-core = { path = "../aba-core", version = "0.5.0", features = ["markdown"] }
+aba-core = { path = "../aba-core", version = "0.5.1", features = ["markdown"] }
 js-sys = "0.3.107"
 leptos = "0.8.23"
 wasm-bindgen = "0.2.130"
