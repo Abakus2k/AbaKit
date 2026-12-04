@@ -19,7 +19,9 @@ changes, so an app moves with the tag line and `cargo update -p aba-kit -p aba-u
   automatic hyphens): a choice with a long word takes the room it needs and the others share the
   rest; columns stay equal where the words fit. In a bar of four, "Wahnsinnig" broke as
   "Wahnsinni" / "g" at 320 and 390 px and the chosen "Medium" as "Mediu" / "m" in a card. On a
-  phone with four or more choices the chosen one's check mark is followed by a space where the
+  phone a bar of four or more choices has 4 px beside each word (was 6) and smaller type
+  (0.875rem, 0.75rem below 360 px), so those four German words sit side by side in a card at
+  320 px also in Linux's wider fonts. Its chosen one's check mark is followed by a space where the
   line may break, so it goes on a line of its own above a label that has no room for both;
   choosing never widens a column. Only when the words of all choices together are wider than the
   place does the bar scroll sideways (`overflow-x: auto`) rather than cut a choice off.

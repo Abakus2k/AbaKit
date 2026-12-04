@@ -288,14 +288,18 @@ dialog.sheet::backdrop {
   padding-inline: calc(14px + 1em) 14px;
 }
 
-/* On a phone, four choices or more share the width: less room beside each word and no room kept
-   for the mark. The mark stands in the line of the chosen label, followed by a space where the
-   line may break: when the label's column has no room for both, the mark goes on a line of its
-   own above the label, so choosing never widens a column and never breaks the chosen word
-   ("Medium" broke as "Mediu" / "m" in a card at 390 px before 0.5.1). */
+/* On a phone, four choices or more share the width: less room beside each word (4 px), smaller
+   type (0.875rem, 0.75rem below 360 px) and no room kept for the mark, so four choices with one
+   long word ("Leicht", "Mittel", "Schwer", "Wahnsinnig") sit whole side by side in a card at
+   320 px also in the wider fonts of Linux (DejaVu: 245 px of words at 14 px). The mark stands in
+   the line of the chosen label, followed by a space where the line may break: when the label's
+   column has no room for both, the mark goes on a line of its own above the label, so choosing
+   never widens a column and never breaks the chosen word ("Medium" broke as "Mediu" / "m" in a
+   card at 390 px before 0.5.1). */
 @media (max-width: 699px) {
   .segmented-options:has(> button:nth-child(4)) button {
-    padding-inline: 6px;
+    padding-inline: 4px;
+    font-size: 0.875rem;
   }
 
   .segmented-options:has(> button:nth-child(4)) button[aria-pressed="true"]::before {
@@ -314,6 +318,10 @@ dialog.sheet::backdrop {
 
   .segmented-options button[aria-pressed="true"] {
     padding-inline: calc(6px + 1em) 6px;
+  }
+
+  .segmented-options:has(> button:nth-child(4)) button {
+    font-size: 0.75rem;
   }
 }
 
