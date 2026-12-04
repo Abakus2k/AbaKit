@@ -7,7 +7,28 @@
 //! Owner in the 0.4.0 wave: W1 (existing widgets). Moved here from aba-ui's `icon.rs` unchanged.
 //!
 //! Heart, star, check, close, warning, external, refresh and image follow Feather Icons
-//! (MIT licence, <https://feathericons.com>); the others were drawn for the apps this set came from.
+//! (<https://feathericons.com>); the others were drawn for the apps this set came from. The names
+//! say what is drawn; [`Icon::Back`] is the long chevron of a "back" link (kept under its 0.3 name),
+//! [`Icon::ChevronLeft`] the short one of a pager.
+//!
+//! Feather's licence (the MIT licence; its copyright line names the Feather Icons author, see
+//! <https://github.com/feathericons/feather/blob/main/LICENSE>), as it asks to be kept with copies
+//! of its drawings:
+//!
+//! > Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+//! > and associated documentation files (the "Software"), to deal in the Software without
+//! > restriction, including without limitation the rights to use, copy, modify, merge, publish,
+//! > distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+//! > Software is furnished to do so, subject to the following conditions:
+//! >
+//! > The above copyright notice and this permission notice shall be included in all copies or
+//! > substantial portions of the Software.
+//! >
+//! > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+//! > BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+//! > NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+//! > DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+//! > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /// Every icon of the set. The name says what is drawn, not what an app uses it for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -3,12 +3,29 @@
 //! - [`Scheme`]: system, light or dark; written as `data-theme="light|dark"` on `<html>` (no
 //!   attribute for system), as in 0.3, so a 0.3 app keeps working.
 //! - [`Palette`]: the colours; written as `data-palette="<name>"` on `<html>`. Every palette has
-//!   a light and a dark variant. `aba` (the green look of 0.3) is the default.
+//!   a light and a dark variant ([`crate::tokens`]). `aba` (the green look of 0.3) is the default.
+//! - [`Look`]: what a page shows (a scheme and a palette); [`ThemeChoice`]: what the person
+//!   picked (either part may be unpicked, and then the app's default [`Look`] decides).
 //!
-//! The one preference every app reads and writes is the cookie [`COOKIE_NAME`] (W5 defines its
-//! value, the domain rule and the reading of the 0.3 `localStorage` key; docs/themes.md).
+//! The one preference every app reads and writes is the cookie [`COOKIE_NAME`]. Its value is
+//! [`ThemeChoice::cookie_value`] (`scheme=dark&palette=ember`, an unpicked part left out); on a
+//! host under [`SHARED_DOMAIN`] it is written with `Domain=abaserver.net`, so a choice in one app
+//! applies to every app ([`cookie_domain`], [`set_cookie_headers`]). aba-kit's maud pages read it
+//! from the request, aba-ui reads and writes `document.cookie`, and `aba-boot.js` (the same rules
+//! in JavaScript) applies it before the first paint. docs/themes.md is the whole picture.
 //!
-//! Foundation stub: the names below are what the gallery's top bar offers; W5 fills in the rest.
+//! ```
+//! use aba_core::theme::{Look, Palette, Scheme, ThemeChoice};
+//!
+//! // The person picked dark in one app and never a palette.
+//! let choice = ThemeChoice::parse("scheme=dark");
+//! assert_eq!(choice.cookie_value(), "scheme=dark");
+//! // An app whose default palette is ember shows ember in dark.
+//! let look = choice.look(Look::from(Palette::Ember));
+//! assert_eq!((look.scheme, look.palette), (Scheme::Dark, Palette::Ember));
+//! ```
+
+use crate::texts::themes::Themes;
 
 /// The light/dark scheme.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
@@ -45,6 +62,15 @@ impl Scheme {
             Scheme::Dark => Some("dark"),
         }
     }
+
+    /// The scheme's name for a person (`themes.scheme_*`).
+    pub const fn text(self, texts: &Themes) -> &'static str {
+        match self {
+            Scheme::System => texts.scheme_system,
+            Scheme::Light => texts.scheme_light,
+            Scheme::Dark => texts.scheme_dark,
+        }
+    }
 }
 
 /// A named palette.
@@ -59,7 +85,7 @@ pub enum Palette {
     Ocean,
     /// Violet.
     Plum,
-    /// High contrast, for accessibility.
+    /// High contrast, for accessibility: every text at least 7:1.
     Contrast,
 }
 
@@ -87,14 +113,233 @@ impl Palette {
     pub fn parse(text: &str) -> Option<Palette> {
         Palette::ALL.into_iter().find(|p| p.name() == text)
     }
+
+    /// The palette's name for a person (`themes.palette_*`).
+    pub const fn text(self, texts: &Themes) -> &'static str {
+        match self {
+            Palette::Aba => texts.palette_aba,
+            Palette::Ember => texts.palette_ember,
+            Palette::Ocean => texts.palette_ocean,
+            Palette::Plum => texts.palette_plum,
+            Palette::Contrast => texts.palette_contrast,
+        }
+    }
 }
 
-/// The cookie that holds the person's theme for every app (W5 defines the value).
+/// What a page shows: a scheme and a palette. The default is the look of 0.3 (the system's
+/// scheme, the aba palette); an app's own default is a `Look` too (`Look::from(Palette::Ember)`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct Look {
+    pub scheme: Scheme,
+    pub palette: Palette,
+}
+
+impl Look {
+    /// A look.
+    pub const fn new(scheme: Scheme, palette: Palette) -> Look {
+        Look { scheme, palette }
+    }
+
+    /// The system's scheme in `palette`: an app's default when it only names its palette.
+    pub const fn palette(palette: Palette) -> Look {
+        Look {
+            scheme: Scheme::System,
+            palette,
+        }
+    }
+}
+
+impl From<Palette> for Look {
+    fn from(palette: Palette) -> Look {
+        Look::palette(palette)
+    }
+}
+
+impl From<Scheme> for Look {
+    fn from(scheme: Scheme) -> Look {
+        Look {
+            scheme,
+            palette: Palette::default(),
+        }
+    }
+}
+
+/// What the person picked: either part may be unpicked (`None`), and then the app's default
+/// decides ([`ThemeChoice::look`]). The value of the [`COOKIE_NAME`] cookie.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct ThemeChoice {
+    pub scheme: Option<Scheme>,
+    pub palette: Option<Palette>,
+}
+
+impl ThemeChoice {
+    /// Nothing picked.
+    pub const NONE: ThemeChoice = ThemeChoice {
+        scheme: None,
+        palette: None,
+    };
+
+    /// Both parts picked.
+    pub const fn new(scheme: Scheme, palette: Palette) -> ThemeChoice {
+        ThemeChoice {
+            scheme: Some(scheme),
+            palette: Some(palette),
+        }
+    }
+
+    /// Whether nothing is picked.
+    pub const fn is_empty(self) -> bool {
+        self.scheme.is_none() && self.palette.is_none()
+    }
+
+    /// The cookie's value read back: `scheme=dark&palette=ember` (either part may be missing).
+    /// Lenient, because the cookie is shared by apps on different kit versions: an unknown word
+    /// leaves its part unpicked, an unknown key is skipped, and anything unreadable is
+    /// [`ThemeChoice::NONE`].
+    pub fn parse(value: &str) -> ThemeChoice {
+        let mut choice = ThemeChoice::NONE;
+        for part in value.trim().trim_matches('"').split('&') {
+            match part.split_once('=') {
+                Some(("scheme", word)) => choice.scheme = Scheme::parse(word),
+                Some(("palette", word)) => choice.palette = Palette::parse(word),
+                _ => {}
+            }
+        }
+        choice
+    }
+
+    /// The cookie's value: `scheme=<word>&palette=<name>`, an unpicked part left out (empty when
+    /// nothing is picked). Only `[a-z=&]`: a valid cookie value without quoting.
+    pub fn cookie_value(self) -> String {
+        let mut parts = Vec::new();
+        if let Some(scheme) = self.scheme {
+            parts.push(format!("scheme={}", scheme.as_str()));
+        }
+        if let Some(palette) = self.palette {
+            parts.push(format!("palette={}", palette.name()));
+        }
+        parts.join("&")
+    }
+
+    /// The look this choice gives in an app whose default is `default`.
+    pub fn look(self, default: impl Into<Look>) -> Look {
+        let default = default.into();
+        Look {
+            scheme: self.scheme.unwrap_or(default.scheme),
+            palette: self.palette.unwrap_or(default.palette),
+        }
+    }
+
+    /// This choice with `scheme` picked.
+    pub const fn with_scheme(self, scheme: Scheme) -> ThemeChoice {
+        ThemeChoice {
+            scheme: Some(scheme),
+            palette: self.palette,
+        }
+    }
+
+    /// This choice with `palette` picked.
+    pub const fn with_palette(self, palette: Palette) -> ThemeChoice {
+        ThemeChoice {
+            scheme: self.scheme,
+            palette: Some(palette),
+        }
+    }
+
+    /// This choice with the parts `other` picks picked over.
+    pub fn merged(self, other: ThemeChoice) -> ThemeChoice {
+        ThemeChoice {
+            scheme: other.scheme.or(self.scheme),
+            palette: other.palette.or(self.palette),
+        }
+    }
+}
+
+/// The cookie that holds the person's theme for every app.
 pub const COOKIE_NAME: &str = "aba_theme";
+
+/// Where the theme picker's form posts (aba-kit's theme router stores the choice and comes back;
+/// `GET` is aba-kit's theme page).
+pub const THEME_PATH: &str = "/aba/theme";
+
+/// How long the cookie lives, in seconds (`Max-Age`): one year, renewed with every choice.
+pub const COOKIE_MAX_AGE: u32 = 365 * 24 * 60 * 60;
+
+/// The domain the apps share: on a host under it the cookie is written for the whole domain.
+pub const SHARED_DOMAIN: &str = "abaserver.net";
+
+/// The `Domain` attribute for a cookie set on `host` (a host name, maybe with a port):
+/// [`SHARED_DOMAIN`] for `abaserver.net` and every host under it (`day.abaserver.net`), `None`
+/// (a host-only cookie) for anything else, as `127.0.0.1` or `localhost` in a local run.
+pub fn cookie_domain(host: &str) -> Option<&'static str> {
+    let host = host.trim();
+    // A port goes; an IPv6 literal (`[::1]:8080`) is never under the domain anyway.
+    let name = match host.rsplit_once(':') {
+        Some((name, port)) if !name.contains(':') && port.bytes().all(|b| b.is_ascii_digit()) => {
+            name
+        }
+        _ => host,
+    };
+    let name = name.trim_end_matches('.').to_ascii_lowercase();
+    let shared = name == SHARED_DOMAIN
+        || name
+            .strip_suffix(SHARED_DOMAIN)
+            .is_some_and(|rest| rest.ends_with('.') && rest.len() > 1);
+    shared.then_some(SHARED_DOMAIN)
+}
+
+/// The value of the [`COOKIE_NAME`] cookie in a `Cookie:` request header or in
+/// `document.cookie` (both are `name=value` pairs separated by `;`); the first one wins.
+pub fn find_cookie(cookies: &str) -> Option<&str> {
+    cookies.split(';').find_map(|pair| {
+        let (name, value) = pair.trim().split_once('=')?;
+        (name.trim() == COOKIE_NAME).then_some(value.trim())
+    })
+}
+
+/// The choice a `Cookie:` header or `document.cookie` holds ([`ThemeChoice::NONE`] without the
+/// cookie).
+pub fn choice_from_cookies(cookies: &str) -> ThemeChoice {
+    find_cookie(cookies).map_or(ThemeChoice::NONE, ThemeChoice::parse)
+}
+
+/// The cookie lines that store `choice` for a page on `host`, in order: each is the value of
+/// one `Set-Cookie` header, or one assignment to `document.cookie`.
+///
+/// `Path=/; Max-Age=<one year>; SameSite=Lax`, `Secure` when `secure` (the page came over
+/// https), and on a shared host `Domain=abaserver.net`, preceded by a line that deletes a
+/// host-only cookie of the same name (so a stale one cannot shadow the shared one).
+pub fn set_cookie_headers(choice: ThemeChoice, host: &str, secure: bool) -> Vec<String> {
+    let secure = if secure { "; Secure" } else { "" };
+    let mut lines = Vec::new();
+    let domain = cookie_domain(host);
+    if domain.is_some() {
+        lines.push(format!(
+            "{COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax{secure}"
+        ));
+    }
+    let domain = domain.map_or(String::new(), |d| format!("; Domain={d}"));
+    lines.push(format!(
+        "{COOKIE_NAME}={}; Path=/; Max-Age={COOKIE_MAX_AGE}; SameSite=Lax{secure}{domain}",
+        choice.cookie_value()
+    ));
+    lines
+}
+
+/// The 0.3 `localStorage` value (`system`, `light` or `dark`, what 0.3's `ThemeSwitch` stored
+/// under the app's key) as a choice: the scheme picked, the palette not. Anything else is
+/// `None`. Read once, when no cookie exists yet (docs/themes.md, "From 0.3").
+pub fn legacy_choice(stored: &str) -> Option<ThemeChoice> {
+    Scheme::parse(stored.trim()).map(|scheme| ThemeChoice {
+        scheme: Some(scheme),
+        palette: None,
+    })
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::texts::themes;
 
     #[test]
     fn names_round_trip() {
@@ -107,5 +352,174 @@ mod tests {
         assert_eq!(Palette::default(), Palette::Aba);
         assert_eq!(Scheme::System.attribute(), None);
         assert_eq!(Scheme::parse("Dark"), None);
+    }
+
+    #[test]
+    fn every_scheme_and_palette_has_a_text_in_both_languages() {
+        assert_eq!(Palette::Contrast.text(&themes::EN), "High contrast");
+        assert_eq!(Scheme::Dark.text(&themes::DE), "Dunkel");
+        for table in [&themes::EN, &themes::DE] {
+            let mut seen: Vec<&str> = Palette::ALL.iter().map(|p| p.text(table)).collect();
+            seen.extend(Scheme::ALL.iter().map(|s| s.text(table)));
+            let before = seen.len();
+            seen.sort_unstable();
+            seen.dedup();
+            assert_eq!(seen.len(), before, "two names alike: {seen:?}");
+        }
+    }
+
+    #[test]
+    fn a_choice_round_trips_through_its_cookie_value() {
+        for scheme in [None, Some(Scheme::System), Some(Scheme::Dark)] {
+            for palette in [None, Some(Palette::Aba), Some(Palette::Plum)] {
+                let choice = ThemeChoice { scheme, palette };
+                let value = choice.cookie_value();
+                assert!(
+                    value
+                        .bytes()
+                        .all(|b| b.is_ascii_lowercase() || b == b'=' || b == b'&'),
+                    "{value}"
+                );
+                assert_eq!(ThemeChoice::parse(&value), choice, "{value}");
+            }
+        }
+        assert_eq!(
+            ThemeChoice::new(Scheme::Dark, Palette::Ember).cookie_value(),
+            "scheme=dark&palette=ember"
+        );
+        assert_eq!(ThemeChoice::NONE.cookie_value(), "");
+        assert!(ThemeChoice::NONE.is_empty());
+    }
+
+    #[test]
+    fn a_cookie_of_another_kit_version_is_read_leniently() {
+        // The order does not matter, unknown keys and words are skipped.
+        assert_eq!(
+            ThemeChoice::parse("palette=ocean&scheme=light"),
+            ThemeChoice::new(Scheme::Light, Palette::Ocean)
+        );
+        assert_eq!(
+            ThemeChoice::parse("scheme=dark&palette=neon&density=compact"),
+            ThemeChoice::NONE.with_scheme(Scheme::Dark)
+        );
+        assert_eq!(
+            ThemeChoice::parse("\"palette=plum\""),
+            ThemeChoice::NONE.with_palette(Palette::Plum)
+        );
+        for junk in [
+            "",
+            "dark",
+            "scheme",
+            "scheme=",
+            "=dark",
+            "&&",
+            "scheme=DARK",
+        ] {
+            assert_eq!(ThemeChoice::parse(junk), ThemeChoice::NONE, "{junk}");
+        }
+    }
+
+    #[test]
+    fn an_unpicked_part_takes_the_apps_default() {
+        let ember = Look::from(Palette::Ember);
+        assert_eq!(ember, Look::new(Scheme::System, Palette::Ember));
+        assert_eq!(ThemeChoice::NONE.look(ember), ember);
+        assert_eq!(
+            ThemeChoice::NONE.with_scheme(Scheme::Dark).look(ember),
+            Look::new(Scheme::Dark, Palette::Ember)
+        );
+        assert_eq!(
+            ThemeChoice::NONE
+                .with_palette(Palette::Ocean)
+                .look(Scheme::Dark),
+            Look::new(Scheme::Dark, Palette::Ocean)
+        );
+        // A picked "system" overrides an app that is dark by default.
+        assert_eq!(
+            ThemeChoice::NONE
+                .with_scheme(Scheme::System)
+                .look(Scheme::Dark),
+            Look::default()
+        );
+        let merged = ThemeChoice::NONE
+            .with_scheme(Scheme::Light)
+            .merged(ThemeChoice::NONE.with_palette(Palette::Plum));
+        assert_eq!(merged, ThemeChoice::new(Scheme::Light, Palette::Plum));
+        assert_eq!(
+            merged.merged(ThemeChoice::NONE.with_scheme(Scheme::Dark)),
+            ThemeChoice::new(Scheme::Dark, Palette::Plum)
+        );
+    }
+
+    #[test]
+    fn the_cookie_is_shared_only_under_the_domain() {
+        for shared in [
+            "abaserver.net",
+            "day.abaserver.net",
+            "Day.AbaServer.NET",
+            "day.abaserver.net:443",
+            "a.b.abaserver.net.",
+        ] {
+            assert_eq!(cookie_domain(shared), Some("abaserver.net"), "{shared}");
+        }
+        for own in [
+            "127.0.0.1",
+            "127.0.0.1:8080",
+            "localhost",
+            "[::1]:8080",
+            "notabaserver.net",
+            "abaserver.net.evil.example",
+            ".abaserver.net",
+            "pc2024.tail917729.ts.net",
+            "",
+        ] {
+            assert_eq!(cookie_domain(own), None, "{own}");
+        }
+    }
+
+    #[test]
+    fn the_cookie_is_found_among_others() {
+        assert_eq!(
+            find_cookie("a=1; aba_theme=scheme=dark; b=2"),
+            Some("scheme=dark")
+        );
+        assert_eq!(find_cookie("aba_theme=palette=plum"), Some("palette=plum"));
+        assert_eq!(find_cookie("aba_themes=x; xaba_theme=y"), None);
+        assert_eq!(find_cookie(""), None);
+        assert_eq!(
+            choice_from_cookies("aba_theme=scheme=light&palette=ocean;aba_theme=scheme=dark"),
+            ThemeChoice::new(Scheme::Light, Palette::Ocean)
+        );
+        assert_eq!(choice_from_cookies("other=1"), ThemeChoice::NONE);
+    }
+
+    #[test]
+    fn the_cookie_lines_follow_the_host_and_the_scheme() {
+        let choice = ThemeChoice::new(Scheme::Dark, Palette::Ember);
+        assert_eq!(
+            set_cookie_headers(choice, "127.0.0.1:3000", false),
+            ["aba_theme=scheme=dark&palette=ember; Path=/; Max-Age=31536000; SameSite=Lax"]
+        );
+        assert_eq!(
+            set_cookie_headers(choice, "day.abaserver.net", true),
+            [
+                "aba_theme=; Path=/; Max-Age=0; SameSite=Lax; Secure",
+                "aba_theme=scheme=dark&palette=ember; Path=/; Max-Age=31536000; SameSite=Lax; Secure; Domain=abaserver.net",
+            ]
+        );
+    }
+
+    #[test]
+    fn the_03_word_becomes_a_scheme_choice() {
+        assert_eq!(
+            legacy_choice("dark"),
+            Some(ThemeChoice::NONE.with_scheme(Scheme::Dark))
+        );
+        assert_eq!(
+            legacy_choice(" system "),
+            Some(ThemeChoice::NONE.with_scheme(Scheme::System))
+        );
+        assert_eq!(legacy_choice("blossom"), None);
+        assert_eq!(legacy_choice(""), None);
     }
 }

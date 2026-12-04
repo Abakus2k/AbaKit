@@ -11,5 +11,7 @@ pub use crate::search::SearchField;
 pub use crate::sheet::{ConfirmSheet, Sheet};
 pub use crate::shell::{NavLink, Page, Shell, nav_active};
 pub use crate::stepper::Stepper;
-pub use crate::toast::{Toast, ToastArea, ToastConfig, ToastPlace, Toasts, use_toasts};
+pub use crate::toast::{
+    Toast, ToastAction, ToastArea, ToastConfig, ToastPlace, Toasts, use_toasts,
+};
 pub use crate::util::{Load, spawn_load, uid};

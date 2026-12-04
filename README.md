@@ -1,30 +1,48 @@
 # AbaKit
 
-The repo is AbaKit. It holds two crates, named as Rust crates are named:
+The repo is AbaKit. It holds three crates that share one version and one tag, named as Rust
+crates are named:
 
 - `aba-kit` (the repo root, `aba_kit` in code): the server side, everything below up to
-  [aba-ui](#aba-ui-the-leptos-widgets).
-- `aba-ui` (`crates/aba-ui`, `aba_ui` in code): the Leptos widgets of the client side, styled by
-  aba-kit's `aba-theme.css`. It builds for wasm32 and needs nothing of aba-kit's server crates. See
-  [aba-ui](#aba-ui-the-leptos-widgets).
+  [aba-ui](#aba-ui-the-leptos-widgets-and-flows), including the maud twins of the widgets
+  ([ui](#ui-the-maud-twins)).
+- `aba-core` (`crates/aba-core`): what both sides share, with no dependencies: the language and
+  the built-in German and English texts, the icon drawings, the palettes, the token table.
+- `aba-ui` (`crates/aba-ui`, `aba_ui` in code): the Leptos widgets and flows of the client side,
+  styled by aba-kit's `aba-theme.css`. It builds for wasm32 and needs nothing of aba-kit's server
+  crates. See [aba-ui](#aba-ui-the-leptos-widgets-and-flows).
+
+Four more crates are for working on the kit, not for apps: `crates/aba-gallery` (every widget and
+flow in every state), `crates/aba-browser-tests` (the gallery in headless Chrome under the
+production CSP), `crates/aba-contract` (the markup contract's compare) and `crates/xtask`
+(`cargo xtask css`).
 
 The pieces a small Rust web app behind a sign-on proxy needs, so that the next app does not write
-them again. They were taken out of an existing app's server (axum, maud, SQLite), not redesigned.
+them again. The server side was taken out of an existing app's server (axum, maud, SQLite), not
+redesigned.
 
 | Module | What an app gets |
 |---|---|
 | `identity` | `AbaUser`: the user the sign-on proxy names in `X-Aba-User` |
 | `http` | the security headers, the guard against cross-site writes, `/healthz` and `/api/version` |
-| `theme` | `aba-theme.css` at `/aba/aba-theme.css` and the page shell for maud |
+| `theme` | `aba-theme.css`, the theme boot script and the theme endpoint under `/aba/`, the person's theme (`ThemeCookie`) and the page shell for maud |
+| `ui` | the maud twins of the widgets: the same markup and classes as aba-ui, rendered on the server |
 | `telemetry` | the `tracing` setup |
 | `sqlite` | the data layer: open and migrate a database, the `Db` handle, backup and restore ([Data: one way](#data-one-way)) |
 | `time` | instants as UTC RFC 3339 text, calendar days as `YYYY-MM-DD` |
-| `Language` (crate root) | German (the default) or English for the six texts aba-kit writes itself |
+| `Language` / `Lang` (crate root) | German (the default) or English for the texts aba-kit writes itself |
 
-**The rule for this crate:** the API stays small, and every change is checked against the apps
-that use it before it is committed.
+**The rule for this repo:** an app owns no widget of its own. Every widget and every workflow that
+repeats in the apps (settings, export and import, delete everything, confirm in place, the
+unsaved-changes guard, loading and errors, message pages, ...) lives here, in aba-ui and as a maud
+twin, tested in the gallery and in headless Chrome, so a UI bug fixed here is fixed in every app
+(AbaRoot decision 22). [docs/adopt-v0.4.md](docs/adopt-v0.4.md) moves an app onto the kit in one
+change; [docs/conventions.md](docs/conventions.md) is the rule book for a widget,
+[docs/markup-contract.md](docs/markup-contract.md) its markup, [docs/themes.md](docs/themes.md)
+the theme system.
 
-Built and tested with stable Rust 1.97.1 (edition 2024).
+Built and tested with stable Rust 1.97.1 (edition 2024; `rust-toolchain.toml`), Leptos 0.8 and
+trunk 0.22.1.
 
 **Licence:** `MIT OR Apache-2.0`: either [LICENSE-MIT](LICENSE-MIT) or [LICENSE-APACHE](LICENSE-APACHE),
 at your option. Unless you explicitly state otherwise, any contribution intentionally submitted for
@@ -35,18 +53,18 @@ any additional terms or conditions.
 
 ```toml
 [dependencies]
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.3.0" }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.4.0" }
 ```
 
 A Leptos client takes `aba-ui` from the same tag in its own crate (see
-[aba-ui](#aba-ui-the-leptos-widgets)); keep both on one tag, because the widgets' markup and the
-classes in `aba-theme.css` that the server serves belong together.
+[aba-ui](#aba-ui-the-leptos-widgets-and-flows)); keep every crate of the kit on one tag, because
+the widgets' markup and the classes in `aba-theme.css` that the server serves belong together.
 
 The tag names a release, and `Cargo.lock` pins the commit it points to. Every tag stays as it was
-(`v0.1.0` keeps working); what each one brought is in [CHANGELOG.md](CHANGELOG.md). To follow the newest `main`
-instead, write `branch = "main"` (`cargo update -p aba-kit` then moves the lock); to pin one commit,
-write `rev = "<commit>"`. The repository is public, so this needs no token and no key: a CI runner
-and an image build fetch it like any other git dependency.
+(`v0.1.0` keeps working); what each one brought is in [CHANGELOG.md](CHANGELOG.md). Until a
+release is tagged, `branch = "main"` follows the newest `main` (`cargo update -p aba-kit` then
+moves the lock); to pin one commit, write `rev = "<commit>"`. The repository is public, so this
+needs no token and no key: a CI runner and an image build fetch it like any other git dependency.
 
 To work on the crate next to an app, point the app at a checkout instead (a path dependency only
 builds where that checkout is):
@@ -230,46 +248,36 @@ An error this crate answers with (400, 401, 403) has one JSON body:
 `{"code": "forbidden", "message": "...", "details": []}`. The message is German unless the app
 sets a [language](#language-the-six-texts-aba-kit-writes-itself).
 
-## theme: one look
+## theme: one look, five palettes
 
-`aba-theme.css` holds the design tokens (custom properties on `:root`, light and dark by
-`prefers-color-scheme`), the base rules, the shell with its navigation (bottom tab bar on phones,
-side navigation from 900 px), and the generic building blocks: `.card`, `.page-head`, `.eyebrow`,
-`.btn` (`.primary`, `.danger`, `.ghost`, `.big`), `.btn-row`, `.icon-btn`, `.input`, `label.field`,
-`.field-group`, `.badge`, `.note`, `.error-box`, `.kv`. It needs nothing from another origin.
+`aba-theme.css` holds the design tokens, the base rules, the shell with its navigation (bottom tab
+bar on phones, side navigation from 900 px), the generic building blocks (`.card`, `.page-head`,
+`.eyebrow`, `.btn` with `.primary`, `.danger`, `.ghost`, `.big`, `.btn-row`, `.icon-btn`, `.input`,
+`label.field`, `.field-group`, `.badge`, `.note`, `.error-box`, `.kv`) and the classes of every
+aba-ui widget and flow and of every maud twin. It needs nothing from another origin and no inline
+style. It is generated (`cargo xtask css`) from the token table in `aba_core::tokens` and the
+ordered partials in `assets/theme/`; a test fails when the committed file differs.
 
-Since 0.3.0 it also holds the classes of the [aba-ui](#aba-ui-the-leptos-widgets) widgets (toasts,
-sheet, spinner, segmented control, tabs, stepper, search field, field lines, checkbox and switch;
-the list is under aba-ui), which a maud page may use with the same markup, and a picked theme:
+**Themes.** A theme is a palette times a scheme ([docs/themes.md](docs/themes.md) is the whole
+system):
 
-**`data-theme`.** Without it, the system's preference decides, as before. With
-`data-theme="light"` or `data-theme="dark"` on `<html>` that theme applies whatever the system
-prefers (aba-ui's `ThemeSwitch` sets it). The two blocks repeat the token values of the two
-schemes exactly (a test compares them), so an app never copies the token blocks into its own
-stylesheet to pin a theme.
+| Palette (`data-palette`) | Look |
+|---|---|
+| `aba` (the default) | the green look of 0.3, unchanged |
+| `ember` | orange on deep blue (dark), burnt orange on warm paper (light) |
+| `ocean` | blue |
+| `plum` | violet |
+| `contrast` | high contrast, every text at least 7:1 |
 
-**Long words.** A text with one long unbroken word (a path, a web address, a long compound) breaks
-inside the page; it does not make the page wider than the phone, which would also push the fixed
-tab bar's right-hand tabs off the screen. `.main` has `overflow-wrap: anywhere`, which everything in
-the shell's main element inherits (headings, paragraphs, list lines, labels). A `.kv` pair keeps a
-label and its value on one line when they fit and puts them on two lines when they do not, so a
-short label is never squeezed apart. Put your own markup in the shell and it follows the same rule.
+The scheme is `data-theme="light"` or `"dark"` on `<html>` (the attribute of 0.3), none for the
+system's preference. Every palette times scheme passes a contrast test (text 4.5:1, focus ring and
+the edges of controls 3:1), on the host and as Chrome draws it. `--control-border` is the edge of
+a control, `--border` a divider's.
 
-**Your own flex rows need one of two remedies.** `overflow-wrap: anywhere` lowers the minimum width
-of every flex item in `.main` to one letter, not only of the items that hold a long word. In a row
-of your own that does not wrap, a short label or a `.btn` next to an ordinary multi-word sentence is
-squeezed until it breaks apart (measured at 320 and 390 px: "Gelesen" becomes G/el/es/e/n, and
-"Bearbeiten" becomes Be/ar/bei/ten). Prevent it in one of two ways:
-
-- `flex-wrap: wrap` on the row: the label and the text go onto two lines when they do not fit on one, or
-- `flex-shrink: 0` on the label or button side: it keeps its width and the text gives way.
-
-`min-width: 0` on the free-text side does **not** prevent it (measured: the label is still broken
-apart); it is only the right rule for the value of a `.kv` pair, which also wraps. The alternative
-`overflow-wrap: break-word` on `.main` would leave flex items alone, but then every flex item that
-holds a long word needs its own `min-width: 0` or the page widens again, which is the problem this
-rule solves, so the theme keeps `anywhere`. `scripts/measure-layout.ps1` has all three cases as
-fixture rows (see "Checks"); for an app's own pages use `-NoFixture`.
+**The person's choice** is the `aba_theme` cookie (`scheme=dark&palette=ember`), shared by every
+app under abaserver.net (`Domain=abaserver.net`; host-only on any other host, so a local run keeps
+its own), `Path=/`, `SameSite=Lax`, `Secure` on https, a year. An app has a default look (its
+palette and scheme); a part the person never picked shows the app's default.
 
 Serve it:
 
@@ -279,8 +287,17 @@ use aba_kit::theme;
 let logged = Router::new()
     .route("/", get(start))
     .with_state(state)
-    .merge(theme::router()); // GET /aba/aba-theme.css
+    .merge(theme::router());
 ```
+
+`theme::router()` answers:
+
+| Path | What |
+|---|---|
+| `GET /aba/aba-theme.css` | the stylesheet (`Cache-Control: no-cache` with an ETag) |
+| `GET /aba/aba-boot.js` | the boot script: puts the cookie's look on `<html>` before the first paint (an external file, so the CSP needs no inline script) |
+| `POST /aba/theme` | the theme picker's form without a script: the posted `scheme` or `palette` over the cookie's choice, stored, `303` back to `back` (a path of the app; anything else goes to `/`). The app's `reject_cross_site_writes` guards it like any write |
+| `GET /aba/theme` | a theme page every app gets (`?back=<path>&lang=de\|en&default=<palette>`), rendered on the server in the person's theme |
 
 **A maud app** wraps every view in the shell, which also links the stylesheet:
 
@@ -307,25 +324,70 @@ let content = html! {
 SHELL.page("Start", "/", content) // title "Start · Hello"; "/" is the request path
 ```
 
-The three texts the shell writes itself (`lang`, the skip link, the navigation's `aria-label`)
-are German; `SHELL.page_in(Language::English, "Start", "/", content)` writes them in English
-(see "Language" below).
+`page` and `page_in` (another language, see "Language" below) load the boot script, so the page
+shows the person's theme with no change of the app's own. Better, the server writes the theme
+itself, with no script and no flash: `ThemeCookie` is an extractor that never fails, and
+`page_themed` writes `data-palette`, `data-theme`, the browser's `color-scheme` and a
+`theme-color` onto the page:
 
-**A Leptos app** links the stylesheet in its `index.html`, in front of its own:
+```rust
+use aba_kit::{Language, theme::{Look, Palette, ThemeCookie}};
+
+const LOOK: Look = Look::palette(Palette::Ember); // the app's default look
+
+async fn tasks(theme: ThemeCookie) -> Markup {
+    SHELL.page_themed(Language::German, theme.look(LOOK), "Aufgaben", "/aufgaben", html! { ... })
+}
+```
+
+The picker of a maud page is the twin `aba_kit::ui::theme_picker(lang, back, scheme, palette)`, a
+form that posts to `/aba/theme` (see [ui](#ui-the-maud-twins)).
+
+**A Leptos app** loads the boot script and the stylesheet in its `index.html`, in front of its own
+stylesheet (`data-palette` names the app's default palette; see
+[aba-ui](#aba-ui-the-leptos-widgets-and-flows) for the rest):
 
 ```html
+<script src="/aba/aba-boot.js" data-palette="aba"></script>
 <link rel="stylesheet" href="/aba/aba-theme.css" />
 ```
 
-and renders the same markup as the shell (`.skip-link`, `.shell`, `.nav`, `.main`, `.page`):
-aba-ui's `Shell` and `Page` are that markup in Leptos.
+**A static app** (no kit server) copies `aba-boot.js` and `aba-theme.css` from the tag and loads
+them the same way; its own script changes the theme through `window.abaTheme.set({ scheme:
+"dark" })`.
 
-An app's own stylesheet may add tokens and classes. It should not redefine the shared ones.
+An app's own stylesheet may add tokens and classes. It does not redefine the kit's, and it holds
+no rule for a kit widget: the widget's look is fixed here, for every app.
+
+**Long words.** A text with one long unbroken word (a path, a web address, a long compound) breaks
+inside the page; it does not make the page wider than the phone, which would also push the fixed
+tab bar's right-hand tabs off the screen. `.main` has `overflow-wrap: anywhere`, which everything in
+the shell's main element inherits (headings, paragraphs, list lines, labels). A `.kv` pair keeps a
+label and its value on one line when they fit and puts them on two lines when they do not, so a
+short label is never squeezed apart. Put your own markup in the shell and it follows the same rule.
+
+**Your own flex rows need one of two remedies.** `overflow-wrap: anywhere` lowers the minimum width
+of every flex item in `.main` to one letter, not only of the items that hold a long word. In a row
+of your own that does not wrap, a short label or a `.btn` next to an ordinary multi-word sentence is
+squeezed until it breaks apart (measured at 320 and 390 px: "Gelesen" becomes G/el/es/e/n, and
+"Bearbeiten" becomes Be/ar/bei/ten). Prevent it in one of two ways:
+
+- `flex-wrap: wrap` on the row: the label and the text go onto two lines when they do not fit on one, or
+- `flex-shrink: 0` on the label or button side: it keeps its width and the text gives way.
+
+`min-width: 0` on the free-text side does **not** prevent it (measured: the label is still broken
+apart); it is only the right rule for the value of a `.kv` pair, which also wraps. The alternative
+`overflow-wrap: break-word` on `.main` would leave flex items alone, but then every flex item that
+holds a long word needs its own `min-width: 0` or the page widens again, which is the problem this
+rule solves, so the theme keeps `anywhere`. `scripts/measure-layout.ps1` has all three cases as
+fixture rows (see "Checks"); for an app's own pages use `-NoFixture`.
 
 ## Language: the six texts aba-kit writes itself
 
-aba-kit writes six short texts that a person or a client reads. `Language` (crate root) is German
-or English for exactly these, and for nothing else; every other text on a page is the app's.
+aba-kit writes six short texts that a person or a client reads. `Language` (crate root; since
+0.4.0 the same type as `aba_kit::Lang`, `aba_ui::Lang` and `aba_core::Lang`) is German or English
+for these. The built-in texts of the maud twins and of aba-ui's widgets (`aba_core::texts(lang)`)
+take the same `Lang`; every other text on a page is the app's.
 
 | Where | German (the default) | English |
 |---|---|---|
@@ -361,7 +423,60 @@ Router::new()
 
 `Shell::page`, `http::reject_cross_site_writes` and an `Identity` without `with_language` are the
 German forms. `IdentityRejection` carries the language of its identity (`Missing(Language)`,
-`Invalid(Language)`). A Leptos client writes its own `lang` and skip link.
+`Invalid(Language)`). A Leptos client's `Shell` writes the same `lang`, skip link and navigation
+label in the language it is given (`provide_lang`).
+
+## ui: the maud twins
+
+`aba_kit::ui` is the maud twin of every widget a server-rendered page can use: the same elements,
+classes and ARIA as the aba-ui widget (both are compared with the same fixture of
+[docs/markup-contract.md](docs/markup-contract.md)), so a page of a maud app and a page of a
+Leptos app look and read the same, and one fix in `aba-theme.css` fixes both. A twin that writes a
+built-in text takes the page's `Lang` and reads the same table as aba-ui
+(`aba_core::texts(lang)`); a twin with options is a small builder that implements `maud::Render`.
+Nothing writes an inline style or script: every action is a link or a form.
+
+```rust
+use aba_kit::Lang;
+use aba_kit::ui::{Button, ErrorBox, Field, Notice, NoticeKind, Row, button_form, rows, spinner};
+use maud::html;
+
+let lang = Lang::German;
+html! {
+    (Notice::new(NoticeKind::Warn, "Der Speicher ist fast voll.").title("Achtung"))
+    (rows([Row::new("Brot", "2,40 €").meta("Bäckerei")]))
+    form method="post" action="/tasks" {
+        (Field::text("title", "Titel").value("Einkaufen").help("Erscheint in der Liste.").required())
+        (Button::new("Speichern").primary().submit())
+    }
+    (button_form("/tasks/42/delete", &[], Button::new("Löschen").danger()))
+    (ErrorBox::new("Die Liste konnte nicht geladen werden.").retry(lang, "/tasks"))
+    (spinner(lang))
+}
+```
+
+| Twin | aba-ui widget |
+|---|---|
+| `spinner(lang)`, `spinner_text(text)` | `Spinner` |
+| `ErrorBox::new(message)` (`.details`, `.retry(lang, href)` as a link, `.retry_as`, `.extra`), `error_box` | `ErrorBox` |
+| `Notice::new(kind, text)` (`.title`, `.actions`, `.announced()`), `NoticeKind` | `Notice` |
+| `EmptyState::new(title)` (`.text`, `.icon`, `.action`) | `EmptyState` |
+| `MessagePage::new(lang, kind)` (`.title`, `.text`, `.home(href, label)`), `MessageKind::{NotFound, Fault, NoAccess}` | `MessagePage` |
+| `Toast` and `toasts(..)`: the flash toast after a form post; it hides itself by CSS after 6 s (12 s for an error), not while hovered or focused | `ToastArea` |
+| `Button::new(label)` (`.primary()`, `.danger()`, `.ghost()`, `.danger_text()`, `.big()`, `.icon`, `.href` makes it a link, `.submit()`, `.named(name, value)`, `.disabled()`), `IconButton::new(icon, label)`, `button_form(action, hidden, button)` (one POST button in its own form) | `Button`, `LinkButton`, `IconButton` |
+| `ProgressBar`, `Meter` (native `<progress>` and `<meter>`) | `ProgressBar`, `Meter` |
+| `card_head(heading, aside)`, `card_head_level`, `rows([Row::new(title, value).meta(..)])`, `tiles([Tile::link(name, href).about(..), Tile::planned(name)])`, `badge(kind, icon, text)`, `chips(items)`, `disclosure(summary, open, body)` | `CardHead`, `RowList`, `Tiles`, `Badge`, `Chips`, `Disclosure` |
+| `link_chips(label, [LinkChip::new(text, href).current(..)])`, `check_chips`, `radio_chips` (`ChoiceChip`), `RadioGroup::new(legend, name).option(..)`, `stars(lang, value, max)` | `LinkChips`, `CheckChips`, `RadioChips`, `RadioGroup`, `Stars` |
+| `Table::new(caption).column(..).numeric_column(..).row([..])` | `DataTable` (without sorting) |
+| `Field::text`, `::number` (`.unit`), `::textarea`, `::select`, `::checkbox`, `::switch`, `::custom` (`.id`, `.value`, `.checked`, `.help`, `.error`, `.required`) | `TextField`, `NumberField`, `TextArea`, `Select`, `Checkbox`, `Field` |
+| `theme_picker(lang, back, scheme, palette)`: posts to `/aba/theme` (`THEME_PATH`) | `ThemePicker` |
+
+Also there: `icon(Icon)`, `Icon`, `Palette`, `Scheme`, `texts(lang)` and `Texts` (the built-in
+words, for a button of the page's own), `uid(prefix)` and `describedby`.
+
+What needs a script has no twin: sheets, tabs, the stepper, sortable table headers, removable
+chips, the slider's live value, the heart, the image fallback, confirm in place and the settings
+flows. A server page does the same with a page of its own, a native `<details>` or a form.
 
 ## telemetry: logs
 
@@ -621,46 +736,50 @@ error type with its extractors, the shutdown signal, the app's icon files (favic
 the line icons of a Leptos page are aba-ui's), and the nightly timer (a server script, which runs
 the app's own `backup` subcommand).
 
-## aba-ui: the Leptos widgets
+## aba-ui: the Leptos widgets and flows
 
-The second crate, in `crates/aba-ui`: the widgets that the Leptos apps had each built by hand
-(toasts, the sheet, the error box, the icons, the switches, the form fields), taken out of two
-apps and unified into one API, plus the Leptos twin of the maud page shell above. Its classes are
-in `aba-theme.css` (served by aba-kit), so a client links one stylesheet and copies no token
-block. [docs/aba-ui-migration.md](docs/aba-ui-migration.md) says, per app, what replaces what.
+The crate in `crates/aba-ui`: every widget and every repeating flow of the Leptos apps, built once.
+Its classes are in `aba-theme.css` (served by aba-kit), so a client links one stylesheet and has
+no widget rule of its own. [docs/adopt-v0.4.md](docs/adopt-v0.4.md) moves an app onto it in one
+change.
 
-- Leptos 0.8 (built and tested with 0.8.23, wasm-bindgen 0.2.130, the versions the apps lock),
+- Leptos 0.8 (built and tested with 0.8.23 and wasm-bindgen 0.2.130, the versions the apps lock),
   client side only: it builds for `wasm32-unknown-unknown` and depends on nothing of aba-kit's
   server crates. The app picks Leptos' mode (`csr`) in its own `Cargo.toml`.
-- Every text a person reads is a prop. The defaults are English; an app passes its own words, as
-  plain text or as a signal that follows its language switch (`Signal::derive(...)` or a
-  closure).
-- No inline script, no `style` attribute (the apps' CSP): a dragged toast moves through CSSOM,
-  which the CSP allows. The markup tests check it.
-- On the host (not wasm32) the widgets render to HTML and leave the document, the history,
-  timers and storage alone; that is how their markup is tested.
+- Every text a widget writes itself has a built-in German and English version
+  (`aba_core::texts`); the app provides its language once and passes a text only to say
+  something else.
+- Keyboard, focus, names and roles follow docs/conventions.md, section 5: native elements first,
+  one Tab stop and the arrow keys for a composite widget, Escape gives the focus back, every
+  control at least 44 px, no state told by colour alone, forced-colours rules, reduced motion.
+- No inline script, no `style` attribute (the apps' CSP): a moving part (a dragged toast) moves
+  through CSSOM, which the CSP allows. The markup tests and the browser tests check it.
+- On the host (not wasm32) the widgets render to HTML and leave the document, the history, timers
+  and storage alone; that is how their markup is tested.
 
 ### Add it to a client
 
 The client crate (the one trunk builds) takes aba-ui; the app's server takes aba-kit from the same
-tag and serves the stylesheet (`theme::router()`, under "theme" above):
+tag and serves `/aba/` (`theme::router()`, under "theme" above):
 
 ```toml
 [dependencies]
-aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.3.0" }
+aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.4.0" }
 leptos = { version = "0.8.23", features = ["csr"] }
 ```
 
 ```html
-<!-- index.html: the shared look first, then the app's own -->
+<!-- index.html, in <head>: the person's theme before the first paint, the shared look, then
+     the app's own stylesheet (screens only, no widget rules) -->
+<script src="/aba/aba-boot.js" data-palette="ocean"></script>
 <link rel="stylesheet" href="/aba/aba-theme.css" />
 ```
 
-During `trunk serve` the stylesheet comes from the app's server too, through a `[[proxy]]` for
-`/aba/` in `Trunk.toml`. A service worker that keeps the app shell for offline use lists
-`/aba/aba-theme.css` among its files.
+During `trunk serve` the `/aba/` paths come from the app's server through a `[[proxy]]` in
+`Trunk.toml`. A service worker that keeps the app shell for offline use lists
+`/aba/aba-theme.css` and `/aba/aba-boot.js` among its files.
 
-The app's frame, with leptos_router (`use_location` needs the router around it):
+The app's root, with leptos_router (`use_location` needs the router around it):
 
 ```rust
 use aba_ui::*;
@@ -668,139 +787,237 @@ use leptos::prelude::*;
 use leptos_router::hooks::use_location;
 
 #[component]
-fn App() -> impl IntoView {
-    provide_context(Toasts::new());
-    init_theme("planner.theme", Theme::System); // the remembered theme on <html>
-    view! { <Router><Frame /></Router> }
-}
-
-#[component]
 fn Frame() -> impl IntoView {
     let location = use_location();
+    let lang = RwSignal::new(Lang::English); // the app's setting; a constant works too
     view! {
-        <Shell
+        <AppFrame
             app="Planner"
             nav=vec![
                 NavLink::new("/", "Today").with_icon(Icon::Calendar),
                 NavLink::new("/tasks", "Tasks").with_icon(Icon::Check),
+                NavLink::new("/settings", "Settings").with_icon(Icon::Sliders).with_separator(),
             ]
             path=location.pathname
+            lang
+            palette=Palette::Ocean
             brand_icon=Icon::Pot
         >
-            <Routes fallback=|| view! { <Page><h1>"Not found"</h1></Page> }>
+            <Routes fallback=|| view! { <MessagePage /> }>
                 // each page renders <Page> around its content
             </Routes>
-        </Shell>
-        <ToastArea />
+        </AppFrame>
     }
 }
 ```
 
+`AppFrame` provides the language (`provide_lang`), the theme (`provide_theme`: the person's
+choice over the app's default `palette` and `scheme`), the toasts (`Toasts` in context and the
+`ToastArea`), draws the `Shell` (skip link, navigation, `main`; it keeps `document.title` as
+`<title> · <app>` and `<html lang>` in step and moves the focus to `main` after a navigation)
+and installs the page-wide keyboard listeners. Its props: `app`, `nav`, `path`, `lang`, `title`,
+`palette`, `scheme`, `toasts` (own times), `toast_place`, `brand_icon`, `current` (the app's own
+rule for the current entry), `class`.
+
 `<Shell ..><Page>{content}</Page></Shell>` renders the maud shell's `<body>`, element for element
 (a test compares the two for the same input in English and German).
 
+### The language
+
+`provide_lang(Lang::English)` or `provide_lang(signal)` (AppFrame does it); without a provider a
+widget speaks German. `use_lang()`, `lang()`, `texts()`, `text(|t| t.flows.save)` (a built-in text
+as a signal), `text_or(prop, |t| ...)` (the pattern of every text prop), `in_lang(lang, || ..)`
+(renders in a language, for tests). An app's own texts use the same table macro,
+`aba_ui::strings!`, with `check_entries` in a test:
+
+```rust
+mod words {
+    aba_ui::strings! {
+        /// The app's own words.
+        Words {
+            tasks: "Tasks", "Aufgaben";
+            left_one: "{n} task left", "{n} Aufgabe übrig";
+            left_other: "{n} tasks left", "{n} Aufgaben übrig";
+        }
+    }
+}
+// words::EN.tasks, words::DE.tasks; words::ENTRIES for check_entries in a test;
+// aba_ui::plural(n, t.left_one, t.left_other) fills {n}, aba_ui::fill the other placeholders.
+```
+
 ### The widgets
 
-| Widget | Props (default) | Classes |
-|---|---|---|
-| `Toasts` (context) | `Toasts::new()`, `.with_config(ToastConfig { info_ms: 4000, error_ms: 7000, max_shown: 4 })`, `.with_dismiss_label("Dismiss")`; `info(text)`, `error(text)`, `error_with_details(text, details)`, `with_action(text, label, action, ms)`, `show(..)` (all return the id), `dismiss(id)`, `current()`; `use_toasts()` | |
-| `ToastArea` | `place` (`ToastPlace::Bottom`: above the tab bar, bottom right from 900 px; `Top`), `in_sheet` (the sheet sets it) | `.toasts` (`.top`, `.in-sheet`), `.toast` (`.error`, `.dragging`), `.toast-text`, `.toast-action`, the x an `.icon-btn` |
-| `Sheet` | `open: RwSignal<bool>`, `title`, `back_closes` (false), `close_label` ("Close"), children (built only while open) | `dialog.sheet`, `.sheet-inner`, `.sheet-head`, `.sheet-body` |
-| `ConfirmSheet` | `open`, `title`, `text`, `on_confirm` (closing is up to it), `confirm_label` ("Confirm"), `cancel_label` ("Cancel"), `danger` (true), `busy` (false), `back_closes`, `close_label` | the sheet's, `.btn-row`, `.btn.danger` or `.btn.primary` |
-| `Spinner` | `label` ("Loading …") | `.loading`, `.spinner` (`.spinner.small` fits into a button) |
-| `ErrorBox` | `message`, `details` (none), `retry: Callback<()>` (none: no button), `retry_label` ("Try again"), children (more actions, such as a link) | `.error-box`, `.error-title`, `.error-details` |
-| `icon(Icon)` | one of `Icon::ALL` (below) | `svg.icon` |
-| `Segmented<T>` | `label` (the legend), `options: Vec<(T, Signal<String>)>`, `value: RwSignal<T>`, `on_change` (none; runs after a tap changed the value), `hide_label` (false) | `fieldset.segmented`, `.segmented-options`, `button[aria-pressed]` |
-| `Tabs<T>` | `label` (the tablist's name), `options`, `value`, `marked: Callback<T, bool>` (none; a dot after the text) | `.tabs`, `.tab[aria-selected]`, `.tab-dot` (`.on`) |
-| `Stepper` | `value: Signal<f64>`, `min`, `max`, `step`, `on_change: Callback<f64>`, `label`, `unit` (none), `decimals` (0), `format: Callback<f64, String>` (none: a point, no trailing zeros), `less_label` ("Decrease"), `more_label` ("Increase") | `.stepper`, `.stepper-label`, `.stepper-controls`, `output` |
-| `ThemeSwitch` | `storage_key` (one per app), `fallback` (`Theme::System`), `choices` (System, Light, Dark), `label` ("Theme"), `system_label`, `light_label`, `dark_label` ("System", "Light", "Dark"), `hide_label` | the segmented control's |
-| `SearchField` | `value: RwSignal<String>`, `label` (its accessible name), `placeholder` (none), `clear_label` ("Clear search"), `icon` (none; `Icon::Search` in front) | `.search-field`, `.input.search`, `.search-clear` |
-| `Field` | `label`, `id` (of the control, `uid("f")`), `help`, `error`, `required` (the star; the fields' controls get `aria-required="true"`, never the native `required`, so the browser shows no validation bubble: the app checks and sets `error`), children (the control) | `.field-group`, `label.field`, `.req`, `.hint`, `.field-error` |
-| `TextField` | `label`, `bind: Bind<String>` (an `RwSignal<String>` converts; `bind(signal, get, set)` edits a part of a bigger value), `help`, `error`, `placeholder`, `kind` (`TextKind::Prose`; `Plain` for names, ids and filters: no autocomplete, autocorrect, autocapitalize or spellcheck), `required` | the field's, `.input`, `aria-invalid` while there is an error |
-| `NumberField` | as `TextField` without `kind`, plus `decimal` (false: digits only; true: one `.` or `,` too); the text stays as typed, the app parses it | the field's, `.input` |
-| `TextArea` | as `TextField`, plus `rows` (4), `grow` (false; one line that grows with its text) | the field's, `textarea.input` (`.grow`) |
-| `Select<T>` | `label`, `options: Signal<Vec<(T, String)>>`, `value: RwSignal<Option<T>>`, `none` (the empty option's text; without it no empty option), `help`, `error`, `required`; `T` writes itself as text and reads back (`ToString + FromStr`: ids, keys); a current value that is not among the options is listed in front, also one the app sets later | the field's, `select.input` |
-| `Checkbox` | `label`, `bind: Bind<bool>`, `switch` (false; the switch look and `role="switch"`), `help`, `disabled` | `.check-line` (`.toggle`), `.toggle-track` |
-| `Shell` | `app`, `nav: Vec<NavLink>` (or a signal of it), `path`, `current` (`nav_active`, the maud rule; an app's own `fn(&str, &str) -> bool`), `brand_icon` (none), `class` (more classes on `.shell`), `skip_label` ("Skip to content"), `nav_label` ("Main navigation"), children | the maud shell's: `.skip-link`, `.shell`, `.nav`, `.brand`, `.nav-list`, `.nav-link`, `.nav-label`, `.main` |
-| `Page` | children | `.page` |
+The props in brackets are optional; a text prop with a built-in default is marked "(built-in)".
+`bind` takes a `Bind<T>`: an `RwSignal<T>` converts, `bind(signal, get, set)` edits one part of a
+bigger value. Every widget takes `class` (layout only) unless the table says otherwise.
 
-`NavLink::new(href, label)` with `.with_icon(icon)`; the maud `NavLink` has no icon, so with icons
-the Leptos navigation shows them (the theme sizes `.nav-link .icon` and `.brand .icon`) and
-without them it is the maud markup.
+| Widget | Props | Classes |
+|---|---|---|
+| `Spinner` | (`label`, built-in) | `.loading`, `.spinner` (`.small` in a button) |
+| `ErrorBox` | `message`, (`details`, `retry: Callback<()>`, `retry_label` built-in, children: more actions) | `.error-box`, `.error-title`, `.error-details` |
+| `Toasts` (context) | `Toasts::new()`, `.with_config(ToastConfig { info_ms, error_ms, max_shown })`, `.with_dismiss_label(..)`; `info`, `error`, `error_with_details`, `with_action(text, label, action, ms)`, `show(..)`, `dismiss(id)`, `current()`; `use_toasts()`. The time stands still while hovered or focused; an error is an alert | |
+| `ToastArea` | (`place`: `ToastPlace::Bottom` or `Top`; `in_sheet`) | `.toasts`, `.toast` (`.error`), `.toast-text`, `.toast-action` |
+| `Sheet` | `open: RwSignal<bool>`, `title`, children (built while open), (`back_closes`, `close_label` built-in, `described_by`) | `dialog.sheet`, `.sheet-inner`, `.sheet-head`, `.sheet-body` |
+| `ConfirmSheet` | `open`, `title`, `text`, `on_confirm`, (`confirm_label`, `cancel_label`, `close_label` built-in, `danger` true, `busy`, `back_closes`); opens on Cancel | the sheet's, `.btn-row` |
+| `Segmented<T>` | `label`, `options: Vec<(T, Signal<String>)>`, `value: Bind<T>`, (`on_change`, `hide_label`, `option_class`, `disabled`) | `fieldset.segmented`, `.segmented-options`, `button[aria-pressed]` |
+| `Tabs<T>` | `label`, `options`, `value: Bind<T>`, children (the panel), (`marked: Callback<T, bool>`, `marked_label` built-in, `on_change`); the ARIA tabs pattern | `.tabs`, `.tab[aria-selected]`, `.tab-dot`, `.tab-panel` |
+| `Stepper` | `value: Signal<f64>`, `min`, `max`, `step`, `on_change`, `label`, (`unit`, `decimals`, `format`, `less_label`, `more_label` built-in) | `.stepper`, `.stepper-label`, `.stepper-controls` |
+| `SearchField` | `value: Bind<String>`, `label`, (`placeholder`, `clear_label` built-in, `icon`, `on_enter`, `name`) | `.search-field`, `.input.search`, `.search-clear` |
+| `Field` | `label`, `id`, children (the control), (`help`, `error`, `required`) | `.field-group`, `label.field`, `.req`, `.hint`, `.field-error` |
+| `TextField` | `label`, `bind`, (`help`, `error`, `placeholder`, `kind: TextKind` Prose, Plain, Email, Password, NewPassword, Url, Tel, Date, Time; `required`, `disabled`, `readonly`, `maxlength`, `name`, `id`, `autocomplete`, `on_enter`) | the field's, `.input` |
+| `NumberField` | as TextField without `kind`, plus (`decimal`, `negative`, `unit`) | `.input`, `.input-unit`, `.unit` |
+| `TextArea` | as TextField, plus (`rows` 4, `grow`) | `textarea.input` (`.grow`) |
+| `Select<T>` | `label`, `options: Signal<Vec<(T, String)>>`, `bind: Bind<Option<T>>`, (`none`, `help`, `error`, `required`, `disabled`, `name`, `id`) | `select.input` |
+| `Checkbox` | `label`, `bind: Bind<bool>`, (`switch`, `help`, `error`, `required`, `disabled`, `name`, `id`) | `.check-line` (`.toggle`), `.toggle-track` |
+| `Button` | `label`, (`kind: ButtonKind` Default, Primary, Danger, Ghost, DangerText; `size` Normal or Big; `icon`, `submit`, `disabled`, `busy`, `pressed`, `on_click`, `id`) | `.btn` (+ kind) |
+| `IconButton` | `icon`, `label` (its name and tooltip), (`submit`, `disabled`, `pressed`, `on_click`, `id`) | `.icon-btn` |
+| `LinkButton` | `href`, `label`, (`kind`, `size`, `icon`, `external`, `id`) | `a.btn` |
+| `ProgressBar` | `label`, (`value` none: indeterminate; `max` 100, `value_text`, `hide_value`) | `.progress-row`, `.progress`, `.progress-label`, `.progress-value` |
+| `Meter` | `label`, `value`, (`min`, `max` 100, `low`, `high`, `optimum`, `value_text`, `hide_value`) | `.meter` in the same row |
+| `Chips` | `items: Signal<Vec<String>>`, (`label`) | `ul.chips`, `.chip` |
+| `CheckChips<T>`, `RadioChips<T>` | `label`, `options`, `bind` (a `Vec<T>` or a `T`), (`name`, `disabled`) | `fieldset.chips`, `label.chip`, `.chip-input` |
+| `LinkChips` | `label`, `items: Signal<Vec<(href, text)>>`, (`current`) | `nav.chips`, `a.chip[aria-current]` |
+| `RemovableChips<T>` | `items`, `on_remove`, (`remove_label` built-in, `label`, `empty_focus`) | `.chip.removable`, `.chip-remove` |
+| `Disclosure` | `title`, children, (`open`, `count`, `on_toggle`) | `details.disclosure`, `.disclosure-body` |
+| `EmptyState` | `title`, (`text`, `icon`, children: the action) | `.empty`, `.empty-title`, `.empty-text` |
+| `Notice` | (`kind: NoticeKind` Info, Ok, Warn, Error; `title`, `text`, `announce`, `icon`, children, `actions`) | `.notice` (+ kind), `.notice-body`, `.notice-title`, `.notice-actions` |
+| `CardHead` | `title`, (`level` 2 or 3, `id`, children: the aside) | `.card-head` |
+| `RowList`, `Row` | `RowList` (`label`), children; `Row` `title`, (`meta`, `value`, `href`, children: an action) | `.rows`, `.row`, `.row-main`, `.row-title`, `.row-meta`, `.row-value` |
+| `Tiles`, `Tile` | `Tiles` (`label`), children; `Tile` `name`, (`about`, `href`, `planned`) | `.tiles`, `.tile`, `.tile-name`, `.tile-about` |
+| `Avatar` | `name`, (`src`, `size: AvatarSize`, `decorative`) | `.avatar` |
+| `ImageWithFallback` | `src`, `alt`, (`srcset`, `sizes`, `width`, `height`, `eager`, `failed`) | `.img`, `.img-fallback` |
+| `Slider` | `label`, `bind: Bind<f64>`, (`min`, `max` 100, `step` 1, `unit`, `format`, `name`, `help`, `disabled`) | `.slider-row`, `.slider`, `.slider-value` |
+| `RadioGroup<T>` | `label`, `options: Signal<Vec<RadioOption<T>>>` (`RadioOption::new(value, title).hint(..)`), `bind`, (`name`, `hide_label`, `disabled`) | `.radio-group`, `.radio-card`, `.radio-card-title`, `.radio-card-hint` |
+| `StarRating` | `bind: Bind<u8>`, (`max` 5, `label` built-in, `name`, `disabled`) | `fieldset.stars`, `.star` (`.on`) |
+| `Stars` | `value: Signal<u8>`, (`max` 5): one image "4 of 5 stars" | `.stars.readonly`, `.star` |
+| `Heart` | `bind: Bind<bool>`, (`label` built-in, `disabled`) | `.icon-btn.heart[aria-pressed]` |
+| `Badge`, `Badges` | `Badge` (`kind: BadgeKind` Default, Ok, Warn, Danger, Info; `icon`), children; `Badges` children | `.badge` (+ kind), `.badges` |
+| `DataTable<R>` | `caption`, `columns: Vec<Column<R>>` (`Column::text(title, cell)`, `Column::new(title, view)`, `.numeric()`, `.sortable(compare)`, `.sortable_by(key)`), `rows: Signal<Vec<R>>`, (`sort`, `hide_caption`, `empty` built-in) | `.table-wrap`, `.table`, `.num`, `.th-sort` |
+| `ThemePicker` | (`back`, `scheme_label`, `palette_label` built-in, `schemes`, `palettes`, `state`, `on_change`): the scheme as a segmented control, the palettes as swatches; a tap stores the cookie and changes `<html>` in place | `.theme-picker`, `.swatches`, `.swatch` |
+| `ThemeSwitch` | `storage_key` (0.3's key, moved into the cookie once), (`fallback`, `choices`, `label`, `system_label`, `light_label`, `dark_label` built-in, `hide_label`): 0.3's scheme switch | the segmented control's |
+| `Shell`, `Page` | see above; `NavLink::new(href, label)` with `.with_icon(icon)`, `.with_heading(text)` (a section heading before it), `.with_separator()` | `.skip-link`, `.shell`, `.nav`, `.brand`, `.nav-list`, `.nav-link`, `.nav-label`, `.nav-section`, `.nav-heading`, `.nav-sep`, `.main`, `.page` |
+
+### The flows
+
+| Flow | Props | What it does |
+|---|---|---|
+| `AppFrame` | see "Add it to a client" | the app's root |
+| `SettingsSection` | `title`, children, (`danger`) | a region named by its heading; `danger` marks the one that deletes |
+| `ThemeSection` | (`title` built-in) | `<ThemePicker/>` under "Theme" |
+| `LanguageSection` | `bind: Bind<Lang>`, (`title`) | the language as a segmented control, each language named in itself |
+| `DataSection` | `on_export`, `on_import: Callback<ImportedFile>` (`name`, `text`), (`accept` `application/json`, `title`, `text`, `export_label`, `import_label`) | export and import; `download_text(file_name, mime, text)` makes the download |
+| `DeleteEverything` | `on_delete`, (`safety_copy: SafetyCopy` (`SafetyCopy::now(..)` or the async `SafetyCopy::new(..)`), `title`, `text`, `word`, `step`) | two confirmations: in place (focus on Cancel), then a sheet that asks to type a word ("DELETE" / "LÖSCHEN"); the safety copy runs first and a failed copy stops the wipe |
+| `AboutSection` | `version`, (`build_id`, `title`, children) | version and build |
+| `ConfirmInline` | `label`, `on_confirm`, (`question`, `cancel_label`, `armed`, `timeout_ms` 6000, `disabled`) | a button that asks "Sure?" in place; Cancel or Escape go back, it disarms itself |
+| `EditorFrame` | `dirty`, `on_save`, `on_discard`, children, (`saving`, `label`) | `form.editor`; while dirty the `DiscardBar`; links, the back gesture of its layer, Escape and closing the tab ask first (`LeaveGuard`, `Leaving`) |
+| `LoadView<T, E: Failure>` | `load: Signal<Load<T, E>>`, children (`let:value`), (`on_retry`, `loading_label`, `not_found_title`, `not_found_text`) | spinner, error box with retry, not found, the content |
+| `MessagePage` | (`kind: MessageKind` NotFound, Fault, NoAccess; `title`, `text`, `href`, `link_label`, children) | a page with an icon, a heading, a line and a way out |
+| `OfflineNote` | `on_retry`, (`offline`, `text`, `retry_label`) | a status line while offline; runs `on_retry` when the device is back |
+| `KeyboardShortcuts` | `shortcuts: Vec<Shortcut>` (`Shortcut::key(key, label, action)`, `::digits(from, to, label, action)`, `::go(label, action)`), (`help`) | page shortcuts, never in a field, with Ctrl, Alt or Meta, under a dialog or on a repeat |
+| `KeyHint` | `keys: Vec<(Keys, Signal<String>)>`, (`lead`) | the one-line hint, hidden on touch screens |
+| `ImagePicker` | `bind: Bind<Option<String>>` (a `data:` URL), (`max_bytes` 10 MB, `on_file`, `alt`, labels, `disabled`) | choose, preview, choose another, remove; refuses a file too large or not a picture |
+| `Markdown` | `text`, (`lang`) | pulldown-cmark; raw HTML as text, only safe links and pictures |
+| `debounced(signal, ms)`, `Debounce` | | a signal that follows after a quiet time; tickets for the newest answer |
+
+### The theme in a Leptos app
+
+`provide_theme(default)` (AppFrame does it) reads the cookie, puts the look on `<html>`, provides
+the `ThemeState` and reads the cookie again when the window gets the focus back, so a choice made
+meanwhile in another app shows. `use_theme()` gives the state (`look()`, `choice()`,
+`pick_scheme`, `pick_palette`, `pick`, `set_default`, `refresh`); `apply_look`, `document_look`,
+`read_theme_cookie`, `write_theme_cookie` act directly; `migrate_legacy_theme(key)` moves 0.3's
+`localStorage` word into the cookie once (`aba-boot.js` does the same with `data-legacy-key`).
+`Look`, `Palette`, `Scheme` and `ThemeChoice` are at the crate root.
+
+### The back gesture
+
+With `back_closes`, opening a sheet pushes a history entry with the same URL that names it, and
+the phone's back gesture closes the sheet instead of leaving the page; closing it from the page
+steps back once, and a sheet below another one stays open. The parts are public for a menu or an
+editor of the app's own: `back_closes(open)`, `back_closes_guarded(open)` with a `BackGuard` (a
+form with unsaved changes sets it, and every way out, back, Escape, the backdrop and the close
+button, leaves the layer open and runs the form's "why" callback; a `Sheet` provides one to its
+content as context), and `close_then(open, then)`, which closes such a layer and navigates only
+after the browser took its step back. An app whose own popstate code must ignore these entries
+asks `is_layer_state(&state)`.
 
 **Toasts in a sheet.** A modal `<dialog>` covers everything else, so a toast outside it would sit
 behind the backdrop. While a `Sheet` is open the app-wide `ToastArea` shows nothing and the sheet
-shows the same toasts at the bottom of itself; a sheet in an app without `Toasts` in context has
-no toast area. Over `max_shown` the oldest toast without an action goes first, so an undo stays as
-long as it can. A sideways swipe (48 px, more sideways than up or down) dismisses a toast.
+shows the same toasts at the bottom of itself. Over `max_shown` the oldest toast without an action
+goes first, so an undo stays as long as it can. A sideways swipe dismisses a toast.
 
-**The back gesture.** With `back_closes`, opening a sheet pushes a history entry with the same
-URL that names it, and the phone's back gesture closes the sheet instead of leaving the page;
-closing it from the page steps back once, and a sheet below another one stays open. The parts
-are public for a menu or an editor of the app's own: `back_closes(open)`,
-`back_closes_guarded(open)` with a `BackGuard` (a form with unsaved changes sets it, and every way
-out, back, Escape, the backdrop and the close button, leaves the layer open and runs the form's
-"why" callback; a `Sheet` provides one to its content as context), and `close_then(open, then)`,
-which closes such a layer and navigates only after the browser took its step back. An app whose
-own popstate code must ignore these entries asks `is_layer_state(&state)`.
+### Icons and helpers
 
-**The theme.** `ThemeSwitch` sets `data-theme` on `<html>` (none for System) and remembers the
-choice under `storage_key` in `localStorage`; a refused storage (a private window) only loses the
-memory. `init_theme(key, fallback)` applies the remembered one when the app starts. So that the
-page does not flash in the other theme while the WASM loads, an app also sets it from its boot
-script (an external file: the CSP allows no inline script):
+**The icons** (`Icon::ALL`, 24 px grid, stroked in `currentColor`, inline SVG; the drawings are in
+`aba_core::icon`, so the maud twins draw the same): ArrowDown, ArrowUp, Back, Book, Bottle,
+Calendar, Canister, Cart, Check, ChevronDown, ChevronLeft, ChevronRight, Clear (a small x for a
+field), Clock, Close, CloudOff, Database, Edit, External, Heart, Image, Leaf, MapPin, Menu (three
+lines), MessageCircle, MessageSquare, Minus, Pause, People, Person, Pin (a pushpin), Play, Plus,
+Pot, Refresh, Search, Send, Shaker, Sliders, Star, Stop, Swap, Trash, Warning. Each name says what
+is drawn, not what an app uses it for. Eight follow Feather Icons (MIT).
 
-```js
-try {
-  const theme = localStorage.getItem("planner.theme");
-  if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
-} catch {}
+**Helpers.** `uid(prefix)` (an id for `for` and `aria-*`), `Load<T, E>` with `spawn_load` (`type
+Load<T> = aba_ui::Load<T, ApiError>;`), `bind` and `Bind`, `nav_active`, `stepper::step` and
+`stepper::number`, `form::clean_number` and `form::clean_signed`, and the pure rules with their
+unit tests: `toast::rules`, `layer::rules`, `widgets::table::{next_sort, sorted_rows}`,
+`widgets::chips::toggled`, `widgets::progress::percent_of`, `widgets::avatar::initials`.
+
+**Not in aba-ui:** anything that names an app's own data or screens (a recipe card, a calendar
+grid, a chat row), an app's own tokens, and one-line helpers tied to an app's names.
+
+## The gallery and the browser tests
+
+`crates/aba-gallery` shows every widget and flow in every state, one page per group
+(`/existing/...`, `/widgets/...`, `/flows/...`, `/themes/...`), each state in a
+`section.gallery-state[data-state]`; the query `?scheme=light|dark|system&palette=<name>&lang=de|en`
+sets the look and the language. The browser-test server also serves the maud twins' gallery
+(`/maud`, `/maud/<slug>`), rendered with `Shell::page_themed`. Both run under aba-kit's production
+CSP and CSRF guard.
+
+`crates/aba-browser-tests` drives them in headless Chrome over the DevTools protocol (a scratch
+profile, no window, a free port per run). Every page is checked at 320, 390 and 1280 px in light
+and dark (no console error, no CSP violation, no horizontal overflow, a screenshot), then the
+behaviour: keyboard paths, the focus after each step, names and roles in Chrome's accessibility
+tree, timers, the history layer, forced colours and reduced motion. The files: `smoke.rs`,
+`w1_existing.rs` (the widgets of 0.3), `w2_widgets.rs`, `w3_flows.rs`, `w4_maud.rs`,
+`w5_themes.rs`. The helpers are in docs/conventions.md, section 10.
+
+In the repository's folder (PowerShell; a shared `CARGO_TARGET_DIR` is fine, cargo takes turns):
+
+```powershell
+cd crates/aba-gallery; trunk build; cd ../..   # optional: the tests build it when it is stale
+cargo test -p aba-browser-tests                   # every file; one file: --test w3_flows
+cargo run -p aba-browser-tests --bin aba-gallery-serve -- 0   # serves the gallery, prints the URL
 ```
 
-An app that is dark unless asked otherwise writes `data-theme="dark"` into its `index.html`,
-gives `ThemeSwitch` `fallback=Theme::Dark` and `choices=vec![Theme::Dark, Theme::Light]`.
-
-**The icons** (`Icon::ALL`, 24 px grid, stroked in `currentColor`, inline SVG): ArrowDown,
-ArrowUp, Back, Book, Bottle, Calendar, Canister, Cart, Check, ChevronDown, ChevronLeft,
-ChevronRight, Clear (a small x for a field), Clock, Close, CloudOff, Database, Edit, External,
-Heart, Image, Leaf, MapPin, Menu (three lines), MessageCircle, MessageSquare, Minus, Pause, People,
-Person, Pin (a pushpin), Play, Plus, Pot, Refresh, Search, Send, Shaker, Sliders, Star, Stop, Swap,
-Trash, Warning. Each name says what is drawn, not what an app uses it for. Eight follow Feather Icons
-(MIT).
-
-**Helpers.** `uid(prefix)` (an id for `for` and `aria-*`), `Load<T, E>` with `spawn_load` (what a
-screen shows while it waits; the app names its error type: `type Load<T> = aba_ui::Load<T,
-ApiError>;`), `bind` and `Bind`, `nav_active`, `stepper::step` and `stepper::number`,
-`form::clean_number`, `toast::rules` and `layer::rules` (the pure rules, unit tested).
-
-**Not in aba-ui** (each stays in its app, [docs/aba-ui-migration.md](docs/aba-ui-migration.md)
-says why): widgets only one app has (a star rating, a favourite heart, a score badge, an offline
-note, the crop of round images, a colour field), the language switch (it saves into the app's own
-settings; it is a `Segmented` there), debouncing, and anything that names an app's own data.
+Environment: `ABA_CHROME` (the browser; else Chrome's usual place on Windows, else
+`google-chrome`, `google-chrome-stable` or `chromium` on the PATH), `ABA_BROWSERS` (browsers per
+test binary at once, default 2), `ABA_GALLERY_DIST` (use a built `dist` as it is; CI does),
+`ABA_GALLERY_NO_BUILD` (never run trunk). Screenshots go to
+`<target>/aba-screens/<checkout>/<test>/`; they are for looking at, not compared.
 
 ## Checks
 
-In the repository's folder, for aba-kit:
+In the repository's folder:
 
 ```sh
 cargo fmt --all --check
-cargo test
-cargo clippy --all-targets -- -D warnings
+cargo xtask css --check                     # aba-theme.css and 00-tokens.css are up to date
+cargo clippy --workspace --exclude aba-gallery --all-targets -- -D warnings
+cargo clippy -p aba-core -p aba-ui -p aba-gallery --target wasm32-unknown-unknown -- -D warnings
+cargo test --workspace --exclude aba-gallery --exclude aba-browser-tests
+cargo test -p aba-browser-tests
 ```
 
-and for aba-ui (the wasm32 target once: `rustup target add wasm32-unknown-unknown`):
+`cargo test` and `cargo clippy` without `-p` or `--workspace` act on aba-kit only (the repo root is
+its package). The gallery is never built on the host or with `--workspace` without
+`--exclude aba-gallery`: it turns on Leptos' `csr` feature, aba-ui's tests turn on `ssr`, and one
+build of both would unify them. After a change to a partial in `assets/theme/` or to the token
+table, `cargo xtask css` writes the generated files. CI (`.github/workflows/ci.yml`) runs all of
+this on Linux and aba-kit's tests on Windows; a tag is cut only on a green run.
 
-```sh
-cargo build -p aba-ui --target wasm32-unknown-unknown
-cargo clippy -p aba-ui --target wasm32-unknown-unknown -- -D warnings
-cargo clippy -p aba-ui --all-targets -- -D warnings
-cargo test -p aba-ui
-```
-
-`cargo test` and `cargo clippy` without `-p` act on aba-kit only (the repo root is its package).
-
-After a change to `aba-theme.css`, measure the layout in headless Chrome (no window). Start the
-example as shown under "The whole thing in one file", then:
+After a change to `aba-theme.css`, also measure the shell's layout in headless Chrome (no window).
+Start the example as shown under "The whole thing in one file", then:
 
 ```powershell
 pwsh -File scripts/measure-layout.ps1 -Url http://127.0.0.1:8080/ -Widths 320,390,900,1280 -ScreenshotDir target/layout

@@ -1,3 +1,164 @@
-/* Owner: W5 (themes). The theme picker and its swatches, rules a palette needs beyond its tokens,
-   and the forced-colors rules for controls that use colour only (switch track, focus ring,
-   chips, progress). Foundation: empty. */
+/* Owner: W5 (themes). The theme picker and its swatches, the theme preview, and the
+   forced-colors rules for the controls that show a state by colour only (switch track, focus
+   ring, pressed and current, a chip's focus, spinner; a checked chip, progress and meter are in
+   50-widgets.css). The token values are in 00-tokens.css. */
+
+/* Theme picker: one form (docs/markup-contract.md, "Themes"): the scheme as a segmented control,
+   the palettes as swatches. Each swatch carries data-palette, so it is drawn in its own
+   palette's colours (00-tokens.css applies a palette to any element), in the page's scheme. */
+
+.theme-picker {
+  display: grid;
+  gap: 16px;
+  margin: 0 0 16px;
+}
+
+.theme-picker .segmented {
+  margin: 0;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px 0 8px;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.swatch:hover {
+  background: var(--surface-2);
+}
+
+/* Picked: a thicker edge and a check mark, not the colour alone. */
+.swatch[aria-pressed="true"] {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.swatch[aria-pressed="true"]::after {
+  content: "\2713" / "";
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.swatch-colors {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--control-border);
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary) 0 50%, var(--bg) 50% 100%);
+}
+
+/* Theme preview: a block in another palette or scheme than the page (div.theme-preview with
+   data-palette and data-theme): its own page colour and text colour, which its content uses. */
+
+.theme-preview {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* Several previews side by side, as many as fit (one column on a phone). */
+.theme-previews {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+}
+
+/* Forced colours (Windows contrast themes): the browser replaces every colour, so a state
+   drawn by a background colour alone would vanish. These controls draw it with system colours
+   (which a forced-colors page keeps). */
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+
+  /* A colour in transition is no system colour, and the browser replaces it: no transition. */
+  .toggle-track,
+  .toggle-track::after {
+    border-color: CanvasText;
+    transition: none;
+  }
+
+  .toggle-track::after {
+    background: CanvasText;
+  }
+
+  .check-line.toggle input:checked + .toggle-track {
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  .check-line.toggle input:checked + .toggle-track::after {
+    background: HighlightText;
+  }
+
+  .check-line.toggle input:focus-visible + .toggle-track {
+    outline-color: Highlight;
+  }
+
+  /* Filled with the highlight. Not adjusted: the browser would draw a Canvas backplate behind
+     the HighlightText label and hide it. */
+  .segmented-options button[aria-pressed="true"],
+  .btn[aria-pressed="true"],
+  .swatch[aria-pressed="true"] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .swatch[aria-pressed="true"]::after {
+    color: HighlightText;
+  }
+
+  .swatch-colors {
+    border-color: CanvasText;
+  }
+
+  .tab[aria-selected="true"] {
+    border-bottom-color: Highlight;
+    color: Highlight;
+  }
+
+  .tab-dot {
+    background: GrayText;
+  }
+
+  .tab-dot.on {
+    background: Highlight;
+  }
+
+  .nav-link[aria-current="page"] {
+    color: Highlight;
+  }
+
+  /* A checked chip, the progress and the meter fill: 50-widgets.css. */
+
+  .chip:has(:focus-visible) {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .spinner {
+    border-color: GrayText;
+    border-top-color: Highlight;
+  }
+}

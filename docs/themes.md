@@ -1,0 +1,208 @@
+# Themes (0.4.0)
+
+One look for every app, now with themes a person picks: a **palette** (the colours) times a
+**scheme** (light, dark or the system's). The choice is made once and every app under
+abaserver.net shows it. docs/conventions.md is the rule book for widgets; this document is the
+theme system: where the values live, how they reach a page, and what each kind of app does.
+
+## 1. Palettes and schemes
+
+| Palette | `data-palette` | Look |
+|---|---|---|
+| Green | `aba` | the green look of 0.3, unchanged; the default |
+| Ember | `ember` | burnt orange on warm paper (light), orange on deep blue (dark) |
+| Ocean | `ocean` | blue |
+| Plum | `plum` | violet |
+| High contrast | `contrast` | black on white with a dark blue accent, white on black with a yellow one; every text at least 7:1 |
+
+| Scheme | `data-theme` | |
+|---|---|---|
+| System | none | `prefers-color-scheme` decides |
+| Light | `light` | |
+| Dark | `dark` | |
+
+Both are attributes of `<html>`. `data-theme` is the attribute of 0.3, so a 0.3 app keeps
+working; a page without `data-palette` shows `aba`. In code: `aba_core::theme::{Palette,
+Scheme}`, and `Look` (what a page shows: a scheme and a palette). aba-kit re-exports them in
+`aba_kit::theme`, aba-ui at its root (`aba_ui::Theme` is the 0.3 name of `Scheme`).
+
+## 2. The token table: one source
+
+Every value is written once, in `crates/aba-core/src/tokens.rs`: a `Tokens` set per palette
+and variant (light, dark). `cargo xtask css` generates `assets/theme/00-tokens.css` from it
+(`aba_core::tokens::generated_css()`) and then `assets/aba-theme.css`;
+`crates/xtask/tests/committed.rs` fails when a committed file differs from what the generator
+writes. Never edit `00-tokens.css` by hand.
+
+| Token | Use | Contrast rule |
+|---|---|---|
+| `--bg` | the page | |
+| `--surface` | cards, sheets, fields, the navigation | |
+| `--surface-2` | hover, a badge, a switch's track | |
+| `--text` | body text (a toast: `--text` behind `--bg`) | 4.5:1 on `--bg`, `--surface`, `--surface-2`, `--primary-soft`, `--danger-soft` |
+| `--muted` | hints, meta lines, navigation labels | 4.5:1 on `--bg`, `--surface`, `--surface-2` |
+| `--border` | dividers and card edges (decoration) | none |
+| `--control-border` | the edge of a control: field, select, switch track, segmented control, swatch | 3:1 on `--bg` and `--surface` |
+| `--primary` | links, primary buttons, the checked switch | 4.5:1 on `--bg` and `--surface` |
+| `--primary-strong` | accent text on `--primary-soft` (pressed, current), hover | 4.5:1 on `--surface` and `--primary-soft` |
+| `--on-primary` | text on `--primary` | 4.5:1 on `--primary` and `--primary-strong` |
+| `--primary-soft` | pressed and current backgrounds | |
+| `--focus` | the focus ring | 3:1 on `--bg` and `--surface` |
+| `--danger`, `--on-danger`, `--danger-soft` | errors, destructive buttons, the error box | `--danger` 4.5:1 on `--bg` and `--surface`; `--on-danger` 4.5:1 on `--danger`; the error icon 3:1 on `--danger-soft` |
+| `--warn-bg`, `--warn-text` | a warning (`.note`) | 4.5:1 |
+| `--shadow` | cards, toasts, sheets | |
+| `--radius`, `--nav-h`, `--safe-b` | the same in every palette | |
+
+The rules are `aba_core::tokens::CHECKS`; the test `every_palette_passes_the_contrast_checks`
+runs them over every palette times variant (WCAG 2.2: 1.4.3 for text, 1.4.11 for the focus ring
+and the edges of controls). The `contrast` palette must reach 7:1 where the table says 4.5 and
+4.5:1 where it says 3. The browser test measures the same pairs as Chrome draws them (section 8).
+
+A widget uses tokens only, never a literal colour, so the test covers it; the edge of a control
+is `--control-border` (dividers stay `--border`).
+
+**A new token:** a field in `Tokens`, its value in all ten sets, its name in `Tokens::entries`,
+a check in `CHECKS` if a person reads it, then `cargo xtask css`. **A new palette:** a `Palette`
+variant, its two sets in `tokens()`, its names in `texts/themes.rs` (`palette_<name>`), its name
+in the `PALETTES` list of `assets/aba-boot.js` (a host test compares the lists), then
+`cargo xtask css`.
+
+## 3. How the CSS applies a theme
+
+For each palette the generated file has three rules, in this order: the light set; the dark set
+inside `@media (prefers-color-scheme: dark)`; the dark set for a picked `data-theme="dark"`. The
+light rule also carries the selectors of a picked `data-theme="light"`. A picked scheme has the
+higher specificity, so it beats the system's; a palette comes later than `aba`, so it beats the
+default (`:root` stands for `aba` as well).
+
+The attributes work on any element, not only on `<html>`:
+
+- an element with `data-palette` and `data-theme` shows that palette in that scheme, whatever
+  the page shows (the gallery's side-by-side page);
+- an element with `data-palette` alone shows that palette in the scheme of the `data-theme`
+  above it, or in the system's (a swatch of the theme picker is drawn in its own palette);
+- `.theme-preview` gives such an element its own page colour and text colour (`.theme-previews`
+  lays several side by side).
+
+One limit: with two `data-theme` ancestors of different schemes above an element that has
+`data-palette` alone, the dark one wins. Give such an element its own `data-theme`.
+
+## 4. The person's choice: the `aba_theme` cookie
+
+| | |
+|---|---|
+| Name | `aba_theme` (`aba_core::theme::COOKIE_NAME`) |
+| Value | `scheme=<system\|light\|dark>&palette=<name>`; a part the person never picked is left out (`scheme=dark`) |
+| Attributes | `Path=/; Max-Age=31536000` (a year, renewed with every choice); `SameSite=Lax`; `Secure` when the page came over https; `Domain=abaserver.net` on `abaserver.net` and every host under it, so one choice applies to every app; host-only anywhere else (`127.0.0.1`, `localhost`) |
+| Before a shared write | a line deleting a host-only `aba_theme` of the same host, which would shadow the shared one |
+| Reading | lenient: the apps may run different kit versions, so an unknown word leaves its part unpicked and an unknown key is skipped |
+
+The rules are written once in Rust (`aba_core::theme`: `ThemeChoice::parse`, `cookie_value`,
+`cookie_domain`, `set_cookie_headers`, `find_cookie`) and once in JavaScript
+(`assets/aba-boot.js`); a host test checks that the script's name, lifetime, domain and word
+lists are the Rust ones, and a browser test compares the two domain rules.
+
+**The app's default.** An app has a default look (`Look::palette(Palette::Ember)`, or
+`Look::default()`: the system's scheme and `aba`). A part the person never picked shows the
+app's default; a picked part shows everywhere (a picked `system` overrides an app that is dark
+by default).
+
+## 5. What each kind of app does
+
+### A Leptos app
+
+1. `index.html`, in `<head>`, before the stylesheet, without `async` or `defer`:
+
+       <script src="/aba/aba-boot.js" data-palette="ember"></script>
+       <link rel="stylesheet" href="/aba/aba-theme.css" />
+
+   The boot script puts the cookie's look on `<html>` before the first paint (no flash). Its
+   optional attributes: `data-palette` and `data-scheme` (the app's default, else what `<html>`
+   already says), `data-legacy-key` (section 6). It changes only what the person picked or the
+   tag names. Under `trunk serve` the `/aba/` paths need the `[[proxy]]` to the app's server, as
+   the stylesheet does.
+2. At the app's root, once: `let theme = aba_ui::provide_theme(Palette::Ember);` (`AppFrame`
+   does it with its `palette` and `scheme` props). It reads the cookie, puts the look on `<html>`, gives
+   every widget the `ThemeState` (`use_theme()`), and reads the cookie again when the window
+   gets the focus back, so a choice made meanwhile in another app shows.
+3. In the settings: `<ThemePicker/>`. Every prop is optional: `back`, `scheme_label`,
+   `palette_label`, `schemes`, `palettes` (the ones offered, in order), `state` (another
+   `ThemeState`), `on_change`. A tap stores the choice in the cookie, puts it on `<html>` and
+   keeps the focus on the button; nothing reloads.
+
+`ThemeState` offers `look()`, `choice()`, `pick_scheme`, `pick_palette`, `pick`, `set_default`,
+`refresh`; `apply_look(look)` and `document_look()` act on `<html>` directly;
+`read_theme_cookie()` and `write_theme_cookie(choice)` on the cookie.
+
+### A maud app
+
+- `theme::router()` serves `/aba/aba-theme.css`, `/aba/aba-boot.js` and `/aba/theme`; the app's
+  `reject_cross_site_writes` guards the POST like every other write.
+- `Shell::page` and `Shell::page_in` load the boot script (a change of 0.4.0: a 0.3 app shows
+  the person's theme with no change of its own).
+- Better: the server writes the look itself, so the page needs no script for it.
+  `ThemeCookie` is an extractor (it never fails) and `Shell::page_themed` writes `data-palette`,
+  `data-theme`, the browser's `color-scheme` and a `theme-color` that follows a picked scheme:
+
+       const LOOK: Look = Look::palette(Palette::Ember);
+
+       async fn tasks(theme: ThemeCookie) -> Markup {
+           SHELL.page_themed(Language::German, theme.look(LOOK), "Aufgaben", "/aufgaben", html! { ... })
+       }
+
+- The picker is a form (the markup contract's `themes/theme-picker`): each button posts its part
+  to `POST /aba/theme` with the page to come back to in `back`. The endpoint keeps the other part
+  of the cookie, stores the cookie and answers `303 See Other` to `back` (a path of the app; any
+  other value goes to `/`). The twin of `ThemePicker`,
+  `aba_kit::ui::theme_picker(lang, back, scheme, palette)`, renders it; aba-kit's theme page uses
+  the same twin.
+- `GET /aba/theme?back=<path>&lang=de|en&default=<palette>` is a theme page every app gets: the
+  picker, in the person's theme written by the server (no script), and a way back. Without
+  `lang` it follows `Accept-Language`, else German.
+
+### A static app (no server of the kit)
+
+Copy `aba-boot.js` next to `aba-theme.css` (from the tag) and load both as in the Leptos case.
+There is no `/aba/theme` endpoint, so its own script changes the theme through the boot
+script's API: `window.abaTheme.set({ scheme: "dark" })` (stores and applies; `true` when the
+browser kept the cookie), `read()`, `apply(look)`, `domain(host)`.
+
+## 6. From 0.3
+
+0.3's `ThemeSwitch` remembered the scheme in `localStorage` under a key of the app's
+(`"myapp.theme"`). That word is read once, when no cookie exists yet, moved into the cookie (its
+scheme picked, no palette) and the key removed when the browser kept the cookie:
+
+- by `aba-boot.js` when its tag names the key: `data-legacy-key="myapp.theme"`;
+- by `migrate_legacy_theme("myapp.theme")` before `provide_theme`;
+- by 0.3's `ThemeSwitch`, `init_theme` and `store_theme`, which stay and now keep the scheme in
+  the cookie (their key is the memory only when the browser refuses cookies).
+
+The first app a person opens after the move decides the shared choice; a word under another
+app's key is not read once a cookie exists.
+
+## 7. Accessibility
+
+- Contrast: section 2. The `contrast` palette is the high-contrast choice of the picker.
+- Never colour alone: a picked swatch also has a thicker edge and a check mark; the picker's
+  state is `aria-pressed`, read by a screen reader. Both fieldsets are named by their legends
+  ("Scheme", "Colours").
+- Forced colours (`@media (forced-colors: active)`, in each widget's partial and, for what cuts
+  across, in `70-themes.css`): the browser replaces every colour, so the states drawn by a
+  background colour alone get system colours: the focus ring
+  (`Highlight`), the switch's track and knob (`CanvasText`, checked: `Highlight`), pressed
+  buttons, segmented options and swatches, the selected tab and its dot, the current navigation
+  link, checked chips, the progress and meter fill, the spinner's moving part.
+
+## 8. Tests
+
+| Where | What |
+|---|---|
+| `aba-core` (`theme.rs`, `tokens.rs`, `contrast.rs`) | the cookie's value both ways and its leniency, the domain rule, the cookie lines, the 0.3 word; every palette times variant against `CHECKS`; the generated CSS holds each set once per place |
+| `crates/xtask/tests/committed.rs` | the committed `00-tokens.css` and `aba-theme.css` are what the generator writes |
+| `aba-kit` (`src/theme.rs`) | the stylesheet declares every token it uses and uses every token; forced-colors rules exist; the boot script knows the Rust lists; `POST /aba/theme` (host-only and shared cookie, Secure, the kept part, a foreign `back`, the CSRF guard's 403); `ThemeCookie`; `page_themed`; the theme page; the form against the fixture |
+| `crates/aba-ui/tests/contract_themes.rs` | `ThemePicker` against `themes/theme-picker`, its default, German, a subset, no props |
+| `crates/aba-browser-tests/tests/w5_themes.rs` | the theme pages at 320, 390 and 1280 px in light and dark; a pick changes `<html>`, the computed colours and the cookie, keeps the focus, works by keyboard, and is named in the accessibility tree; the choice survives a reload and is on `<html>` in the first frame (gallery app, maud page, theme page), with no change after the first paint on the server-rendered pages; the form without a script; the 0.3 key moved once (aba-ui and the boot script); every palette times scheme measured in the browser, nested and on `<html>`, and the system's dark; forced colours keep every state visible |
+
+The gallery's pages: `/themes/palettes` (every palette times scheme side by side),
+`/themes/picker`, `/themes/app` (an app's frame, bare), `/themes/forced-colors`.

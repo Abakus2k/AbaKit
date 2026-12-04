@@ -25,6 +25,25 @@ impl Rgb {
         }
     }
 
+    /// `rgb(r, g, b)`: how a browser's `getComputedStyle` writes an opaque colour (the browser
+    /// tests compare with it).
+    pub fn css_rgb(self) -> String {
+        format!("rgb({}, {}, {})", self.0, self.1, self.2)
+    }
+
+    /// `rgb(r, g, b)` or `rgba(r, g, b, a)` as `getComputedStyle` writes it (the alpha is
+    /// dropped); `None` for anything else.
+    pub fn parse_css_rgb(text: &str) -> Option<Rgb> {
+        let text = text.trim();
+        let inner = text
+            .strip_prefix("rgba(")
+            .or_else(|| text.strip_prefix("rgb("))?
+            .strip_suffix(')')?;
+        let mut parts = inner.split(',').map(str::trim);
+        let mut channel = || parts.next()?.parse::<u8>().ok();
+        Some(Rgb(channel()?, channel()?, channel()?))
+    }
+
     /// The relative luminance (WCAG 2), 0 for black to 1 for white.
     pub fn luminance(self) -> f64 {
         let linear = |c: u8| {
@@ -62,5 +81,15 @@ mod tests {
         let text = Rgb::parse_hex("#1c1f1b").unwrap();
         let bg = Rgb::parse_hex("#f6f5f0").unwrap();
         assert!(ratio(text, bg) > 4.5);
+    }
+
+    #[test]
+    fn the_browsers_form_round_trips() {
+        let green = Rgb::parse_hex("#2f6b3a").unwrap();
+        assert_eq!(green.css_rgb(), "rgb(47, 107, 58)");
+        assert_eq!(Rgb::parse_css_rgb("rgb(47, 107, 58)"), Some(green));
+        assert_eq!(Rgb::parse_css_rgb("rgba(47, 107, 58, 0.5)"), Some(green));
+        assert_eq!(Rgb::parse_css_rgb("#2f6b3a"), None);
+        assert_eq!(Rgb::parse_css_rgb("rgb(300, 0, 0)"), None);
     }
 }

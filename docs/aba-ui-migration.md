@@ -1,4 +1,22 @@
-# Moving a Leptos app onto aba-ui
+# Moving a Leptos app onto aba-ui (0.3.0)
+
+**For 0.4.0 follow [adopt-v0.4.md](adopt-v0.4.md)**: the one-change recipe for every app (Leptos,
+maud and static), with each app's map onto the widgets and flows of 0.4.0. This page is the
+mapping of 0.3.0 and stays valid for the names it lists, with these changes in 0.4.0:
+
+- Every built-in text comes from the language context in German or English: the label props
+  this page passes (`close_label="Schließen"`, `retry_label=...`, `skip_label=...`) are no longer
+  needed once the app provides its language (`AppFrame` does it); without a provider the widgets
+  speak German.
+- `Select` takes `bind` (was `value`); `Tabs` takes the panel as children.
+- The side navigation has section headings and separators (`NavLink::with_heading`,
+  `with_separator`), so AbaKitchen's own `Nav` goes too.
+- `ThemeSwitch` keeps the scheme in the shared `aba_theme` cookie; `ThemePicker` (in
+  `ThemeSection`) also offers the palettes.
+- Most of the "stays in the app" rows below are in the kit now: the star rating, the heart, the
+  offline note, the image with a fallback, debouncing (`Debounce`, `debounced`), the progress
+  bar, the avatar, the image picker, the language section, the discard bar (`EditorFrame`). Only
+  what names an app's own data stays.
 
 aba-ui (`crates/aba-ui`, from tag `v0.3.0`) was taken out of the hand-built widgets of two Leptos
 apps, AbaKitchen (AbaCooking until 2026-11-30) and a second, private app, and unified into one API. This page says,
@@ -137,10 +155,9 @@ list-of-rows editor and its missing-language panel (one app each), its debounced
 app's debounce has another shape), its form-state module (its own data shapes) and the small
 variant of the segmented bar.
 
-## Not done, for a later version
+## Not done in 0.3.0, done in 0.4.0
 
-- A progress bar: both apps and AbaDay draw one, each its own way (AbaDay's maud goal bars carry
-  their own classes); not part of this extraction.
-- A debounce helper: the two apps' versions differ (a signal that follows after a pause, and
-  request tickets); one shape first.
+- A progress bar: `ProgressBar` and `Meter` (and their maud twins) since 0.4.0.
+- A debounce helper: `debounced` (a signal that follows after a pause) and `Debounce` (request
+  tickets) since 0.4.0.
 - The pwa module (AbaKit T31) comes with a later tag.

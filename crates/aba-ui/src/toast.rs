@@ -1,11 +1,19 @@
 //! Toasts: short messages over the page (a confirmation, the error of an action, "Deleted. Undo").
+//! Markup: docs/markup-contract.md section 1 (`existing/toast-area`); a server-rendered page uses
+//! aba-kit's CSS-only flash toast (`maud/toast-flash`).
 //!
 //! The app provides one [`Toasts`] as context and puts one [`ToastArea`] after its shell. Each
 //! toast goes by itself after its time; its x, its action button and a sideways swipe dismiss it
-//! earlier. While a [`crate::Sheet`] is open, the app-wide area hides and the sheet shows the same
-//! stack inside itself: a modal `<dialog>` covers everything else, so a toast outside it would sit
+//! earlier. The time stands still while the pointer is over a toast or the focus is in it (a
+//! keyboard user on the way to "Undo" never loses it), and runs on afterwards with at least
+//! [`rules::AFTER_HOLD_MS`] left. A toast of 0 ms stays until it is dismissed. An error toast is
+//! an alert (announced at once), the others are polite status messages.
+//!
+//! While a [`crate::Sheet`] is open, the app-wide area hides and the sheet shows the same stack
+//! inside itself: a modal `<dialog>` covers everything else, so a toast outside it would sit
 //! behind the backdrop. No browser dialog anywhere.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -13,7 +21,8 @@ use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
 use crate::icon::{Icon, icon};
-use crate::util::after;
+use crate::lang::text_or;
+use crate::util::{active_element, after_cancellable, now_ms};
 
 /// What a toast's button does. A plain closure, not a `Callback`: a `Callback` belongs to the
 /// component that made it and dies with it (the deleted row that an undo brings back).
@@ -26,7 +35,7 @@ pub struct Toast {
     pub text: String,
     /// Lines under the text (an error's details), often none.
     pub details: Vec<String>,
-    /// Shown in the danger colours.
+    /// Shown in the danger colours and announced as an alert.
     pub error: bool,
     /// The button's label and what it does.
     pub action: Option<(String, ToastAction)>,
@@ -53,13 +62,19 @@ impl Default for ToastConfig {
     }
 }
 
-/// The pure rules of the stack and of the swipe.
+/// The pure rules of the stack, of the swipe and of the timer.
 pub mod rules {
     /// A finger that moved this far sideways (and more sideways than up or down) dismisses a
     /// toast.
     pub const SWIPE_PX: f64 = 48.0;
     /// From this far sideways the toast follows the finger (below it a tap stays a tap).
     pub const DRAG_PX: f64 = 8.0;
+    /// After a hold ends, a toast stays at least this long (time to read it again).
+    pub const AFTER_HOLD_MS: f64 = 1500.0;
+    /// The pointer is over the toast.
+    pub const HOLD_POINTER: u8 = 1;
+    /// The focus is in the toast.
+    pub const HOLD_FOCUS: u8 = 2;
 
     /// Adds `item` at the end; the others keep their place. Over `max`, one that was there goes:
     /// the oldest without an action, or the oldest of all when every one has an action (an undo
@@ -92,6 +107,59 @@ pub mod rules {
     pub fn drags(dx: f64, dy: f64) -> bool {
         dx.abs() >= DRAG_PX && dx.abs() > dy.abs()
     }
+
+    /// A toast's time: what is left, since when it runs (`None` while held) and what holds it.
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    pub struct Countdown {
+        pub left_ms: f64,
+        pub since: Option<f64>,
+        pub holds: u8,
+    }
+
+    impl Countdown {
+        /// `ms` milliseconds, running from `now`.
+        pub fn start(ms: f64, now: f64) -> Countdown {
+            Countdown {
+                left_ms: ms,
+                since: Some(now),
+                holds: 0,
+            }
+        }
+
+        /// Holds it for `reason` ([`HOLD_POINTER`], [`HOLD_FOCUS`]); true when it stopped now
+        /// (its timer must be cancelled).
+        pub fn hold(&mut self, reason: u8, now: f64) -> bool {
+            let was_running = self.holds == 0;
+            self.holds |= reason;
+            if was_running && let Some(since) = self.since.take() {
+                self.left_ms = (self.left_ms - (now - since)).max(0.0);
+                return true;
+            }
+            false
+        }
+
+        /// Lets go of `reason`; when nothing holds it any more it runs again from `now`, and the
+        /// result is the time to wait (at least [`AFTER_HOLD_MS`]).
+        pub fn release(&mut self, reason: u8, now: f64) -> Option<f64> {
+            if self.holds & reason == 0 {
+                return None;
+            }
+            self.holds &= !reason;
+            if self.holds != 0 {
+                return None;
+            }
+            self.left_ms = self.left_ms.max(AFTER_HOLD_MS);
+            self.since = Some(now);
+            Some(self.left_ms)
+        }
+    }
+}
+
+/// A toast's countdown and the browser timer that ends it.
+#[derive(Debug, Clone, Copy)]
+struct Timer {
+    countdown: rules::Countdown,
+    handle: Option<TimeoutHandle>,
 }
 
 /// The app's toasts: provide one as context (`provide_context(Toasts::new())`), read it with
@@ -102,7 +170,9 @@ pub struct Toasts {
     /// Open sheets: while there is one, the app-wide area hides.
     sheets: RwSignal<u32>,
     config: ToastConfig,
-    dismiss_label: Signal<String>,
+    /// The app's name for each toast's x; the built-in `existing.dismiss` without one.
+    dismiss_label: Option<Signal<String>>,
+    timers: StoredValue<BTreeMap<u64, Timer>>,
 }
 
 impl Default for Toasts {
@@ -112,13 +182,15 @@ impl Default for Toasts {
 }
 
 impl Toasts {
-    /// With the [`ToastConfig`] defaults and the English label "Dismiss" on each toast's x.
+    /// With the [`ToastConfig`] defaults; each toast's x is named with the built-in "Dismiss"
+    /// in the app's language.
     pub fn new() -> Self {
         Toasts {
             list: RwSignal::new(Vec::new()),
             sheets: RwSignal::new(0),
             config: ToastConfig::default(),
-            dismiss_label: Signal::stored("Dismiss".to_string()),
+            dismiss_label: None,
+            timers: StoredValue::new(BTreeMap::new()),
         }
     }
 
@@ -128,13 +200,14 @@ impl Toasts {
         self
     }
 
-    /// The accessible name of each toast's x, in the app's language.
+    /// The accessible name of each toast's x, when the built-in one does not fit.
     pub fn with_dismiss_label(mut self, label: impl Into<Signal<String>>) -> Self {
-        self.dismiss_label = label.into();
+        self.dismiss_label = Some(label.into());
         self
     }
 
-    /// Shows a toast for `ms` milliseconds and returns its id. The other methods are shorthands.
+    /// Shows a toast for `ms` milliseconds (0: until it is dismissed) and returns its id. The
+    /// other methods are shorthands.
     pub fn show(
         self,
         text: impl Into<String>,
@@ -153,10 +226,26 @@ impl Toasts {
             action,
         };
         let max = self.config.max_shown;
+        let mut gone = Vec::new();
         self.list.update(|list| {
-            rules::push(list, toast, max, |t| t.action.is_some());
+            gone = rules::push(list, toast, max, |t| t.action.is_some());
         });
-        after(ms, move || self.dismiss(id));
+        for toast in gone {
+            self.forget_timer(toast.id);
+        }
+        if ms > 0 {
+            let ms = ms as f64;
+            let handle = self.arm(id, ms);
+            self.timers.update_value(|timers| {
+                timers.insert(
+                    id,
+                    Timer {
+                        countdown: rules::Countdown::start(ms, now_ms()),
+                        handle,
+                    },
+                );
+            });
+        }
         id
     }
 
@@ -191,6 +280,7 @@ impl Toasts {
     /// Takes the toast away (nothing when it is gone already).
     pub fn dismiss(self, id: u64) {
         self.list.try_update(|list| list.retain(|t| t.id != id));
+        self.forget_timer(id);
     }
 
     /// The toasts that show now, oldest first.
@@ -203,6 +293,57 @@ impl Toasts {
         self.sheets.try_update(|n| {
             *n = if open { *n + 1 } else { n.saturating_sub(1) };
         });
+    }
+
+    /// The browser timer that dismisses `id` after `ms`.
+    fn arm(self, id: u64, ms: f64) -> Option<TimeoutHandle> {
+        after_cancellable(ms, move || self.dismiss(id))
+    }
+
+    fn forget_timer(self, id: u64) {
+        let timer = self
+            .timers
+            .try_update_value(|timers| timers.remove(&id))
+            .flatten();
+        if let Some(handle) = timer.and_then(|t| t.handle) {
+            handle.clear();
+        }
+    }
+
+    /// Stops the time of `id` for `reason` (the pointer is over it, the focus is in it).
+    fn hold(self, id: u64, reason: u8) {
+        let now = now_ms();
+        let cancel = self
+            .timers
+            .try_update_value(|timers| {
+                let timer = timers.get_mut(&id)?;
+                timer
+                    .countdown
+                    .hold(reason, now)
+                    .then(|| timer.handle.take())
+                    .flatten()
+            })
+            .flatten();
+        if let Some(handle) = cancel {
+            handle.clear();
+        }
+    }
+
+    /// Lets go of `reason`; the time runs on when nothing else holds it.
+    fn release(self, id: u64, reason: u8) {
+        let now = now_ms();
+        let wait = self
+            .timers
+            .try_update_value(|timers| timers.get_mut(&id)?.countdown.release(reason, now))
+            .flatten();
+        if let Some(ms) = wait {
+            let handle = self.arm(id, ms);
+            self.timers.try_update_value(|timers| {
+                if let Some(timer) = timers.get_mut(&id) {
+                    timer.handle = handle;
+                }
+            });
+        }
     }
 }
 
@@ -260,10 +401,11 @@ pub fn ToastArea(
 
 /// One toast: text and details, its button, its x; it follows a sideways finger once the move
 /// is clearly sideways (so a tap on its button stays a tap) and goes when the swipe is long
-/// enough.
+/// enough. Its time stands still while the pointer is over it or the focus is in it.
 #[component]
 fn ToastView(toast: Toast, toasts: Toasts) -> impl IntoView {
     let id = toast.id;
+    let node = NodeRef::<leptos::html::Div>::new();
     // Where the finger went down (x, y, pointer id), and whether the toast follows it.
     let start = StoredValue::new(None::<(f64, f64, i32)>);
     let dragging = RwSignal::new(false);
@@ -315,6 +457,34 @@ fn ToastView(toast: Toast, toasts: Toasts) -> impl IntoView {
             toasts.dismiss(id);
         }
     };
+    // A toast that goes while the focus is in it (its x or its action pressed with a key) hands
+    // the focus to the next toast's x, else the one before. A mouse click hands nothing on (the
+    // next toast would hold its time while it has the focus).
+    let hand_off = move |ev: &leptos::ev::MouseEvent| {
+        if ev.detail() != 0 {
+            return;
+        }
+        let Some(el) = node.get_untracked() else {
+            return;
+        };
+        let el: &web_sys::Element = &el;
+        let inside = active_element().is_some_and(|a| {
+            let a: &web_sys::Node = &a;
+            el.contains(Some(a))
+        });
+        if !inside {
+            return;
+        }
+        let neighbour = el
+            .next_element_sibling()
+            .or_else(|| el.previous_element_sibling())
+            .and_then(|n| n.query_selector(".icon-btn").ok().flatten())
+            .and_then(|b| b.dyn_into::<web_sys::HtmlElement>().ok());
+        if let Some(button) = neighbour {
+            let _ = button.focus();
+        }
+    };
+    on_cleanup(move || toasts.release(id, rules::HOLD_POINTER | rules::HOLD_FOCUS));
     let details = (!toast.details.is_empty()).then(|| {
         let lines = toast.details.clone();
         view! { <ul>{lines.into_iter().map(|line| view! { <li>{line}</li> }).collect_view()}</ul> }
@@ -324,7 +494,8 @@ fn ToastView(toast: Toast, toasts: Toasts) -> impl IntoView {
             <button
                 class="toast-action"
                 type="button"
-                on:click=move |_| {
+                on:click=move |ev| {
+                    hand_off(&ev);
                     toasts.dismiss(id);
                     run();
                 }
@@ -333,14 +504,22 @@ fn ToastView(toast: Toast, toasts: Toasts) -> impl IntoView {
             </button>
         }
     });
-    let label = toasts.dismiss_label;
+    let label = text_or(
+        toasts
+            .dismiss_label
+            .map(MaybeProp::from)
+            .unwrap_or_default(),
+        |t| t.existing.dismiss,
+    );
     // The drag moves the toast through CSSOM (style properties), which the apps' CSP allows; a
     // style attribute it would refuse.
     view! {
         <div
+            node_ref=node
             class="toast"
             class:error=toast.error
             class:dragging=move || dragging.get()
+            role=toast.error.then_some("alert")
             style:transform=move || {
                 dragging.get().then(|| format!("translateX({}px)", offset.get().round()))
             }
@@ -353,6 +532,23 @@ fn ToastView(toast: Toast, toasts: Toasts) -> impl IntoView {
             on:pointermove=on_move
             on:pointerup=on_up
             on:pointercancel=move |_| reset()
+            on:pointerenter=move |_| toasts.hold(id, rules::HOLD_POINTER)
+            on:pointerleave=move |_| toasts.release(id, rules::HOLD_POINTER)
+            on:focusin=move |_| toasts.hold(id, rules::HOLD_FOCUS)
+            on:focusout=move |ev: leptos::ev::FocusEvent| {
+                // Only when the focus leaves the toast, not when it moves inside it.
+                let stays = ev
+                    .related_target()
+                    .and_then(|t| t.dyn_into::<web_sys::Node>().ok())
+                    .zip(node.get_untracked())
+                    .is_some_and(|(to, el)| {
+                        let el: &web_sys::Node = &el;
+                        el.contains(Some(&to))
+                    });
+                if !stays {
+                    toasts.release(id, rules::HOLD_FOCUS);
+                }
+            }
         >
             <div class="toast-text">
                 <p>{toast.text.clone()}</p>
@@ -363,7 +559,11 @@ fn ToastView(toast: Toast, toasts: Toasts) -> impl IntoView {
                 class="icon-btn"
                 type="button"
                 aria-label=move || label.get()
-                on:click=move |_| toasts.dismiss(id)
+                title=move || label.get()
+                on:click=move |ev| {
+                    hand_off(&ev);
+                    toasts.dismiss(id);
+                }
             >
                 {icon(Icon::Close)}
             </button>
@@ -416,5 +616,36 @@ mod tests {
         assert!(dismisses(-48.0, 10.0) && dismisses(70.0, 0.0));
         assert!(!dismisses(47.0, 0.0), "too short");
         assert!(!dismisses(60.0, 61.0), "more down than sideways");
+    }
+
+    #[test]
+    fn a_hold_stops_the_time_and_a_release_runs_it_on() {
+        let mut c = Countdown::start(4000.0, 1000.0);
+        // The pointer comes after one second: three are left, the timer is cancelled.
+        assert!(c.hold(HOLD_POINTER, 2000.0));
+        assert_eq!(c.left_ms, 3000.0);
+        assert_eq!(c.since, None);
+        // The focus comes too: nothing more to cancel; the pointer leaves: the focus still holds.
+        assert!(!c.hold(HOLD_FOCUS, 2500.0));
+        assert_eq!(c.release(HOLD_POINTER, 9000.0), None);
+        assert_eq!(c.left_ms, 3000.0, "no time passed while held");
+        // The focus leaves: the three seconds run from now.
+        assert_eq!(c.release(HOLD_FOCUS, 9500.0), Some(3000.0));
+        assert_eq!(c.since, Some(9500.0));
+        // A release of something that did not hold changes nothing.
+        assert_eq!(c.release(HOLD_FOCUS, 9600.0), None);
+    }
+
+    #[test]
+    fn after_a_hold_a_toast_stays_long_enough_to_read_again() {
+        let mut c = Countdown::start(1000.0, 0.0);
+        assert!(c.hold(HOLD_POINTER, 990.0));
+        assert!((c.left_ms - 10.0).abs() < 1e-9);
+        assert_eq!(c.release(HOLD_POINTER, 5000.0), Some(AFTER_HOLD_MS));
+        // Held long after its time ran out: still the minimum.
+        let mut late = Countdown::start(100.0, 0.0);
+        late.hold(HOLD_FOCUS, 500.0);
+        assert_eq!(late.left_ms, 0.0);
+        assert_eq!(late.release(HOLD_FOCUS, 600.0), Some(AFTER_HOLD_MS));
     }
 }

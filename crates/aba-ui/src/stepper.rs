@@ -3,13 +3,26 @@
 use leptos::prelude::*;
 
 use crate::icon::{Icon, icon};
+use crate::lang::text_or;
 use crate::util::uid;
 
-/// The value one tap leads to: `value + delta`, rounded to hundredths (so 0.1 steps do not
-/// drift) and kept within `min..=max`; `None` when that is the value it already has.
+/// The value one tap leads to: `value + delta`, rounded to nine decimals (so 0.1 steps do not
+/// drift and a step of 0.001 still moves) and kept within `min..=max`; `None` when that is the
+/// value it already has.
 pub fn step(value: f64, delta: f64, min: f64, max: f64) -> Option<f64> {
-    let next = (((value + delta) * 100.0).round() / 100.0).clamp(min, max);
-    ((next - value).abs() > 1e-6).then_some(next)
+    let next = (((value + delta) * 1e9).round() / 1e9).clamp(min, max);
+    ((next - value).abs() > 1e-10).then_some(next)
+}
+
+/// How many decimals `step` has (0.5 has one, 0.25 two, 1 none), at most six: what the default
+/// format shows when the app does not say.
+pub fn decimals_of(step: f64) -> usize {
+    (0..=6)
+        .find(|places| {
+            let scaled = step.abs() * 10f64.powi(*places as i32);
+            (scaled - scaled.round()).abs() < 1e-6
+        })
+        .unwrap_or(6)
 }
 
 /// `value` with at most `decimals` decimals and no trailing zeros, a point as the separator
@@ -27,8 +40,9 @@ pub fn number(value: f64, decimals: usize) -> String {
     if text == "-0" { "0".to_string() } else { text }
 }
 
-/// − value + with an accessible name. A tap steps from the current value (2.6 + 1 = 3.6); a
-/// button is disabled at its end of the range.
+/// − value + with an accessible name. A tap steps from the current value (2.6 + 1 = 3.6). At
+/// its end of the range a button says it is unavailable (`aria-disabled`) but keeps the focus,
+/// so a keyboard user who holds Enter on + stays on +.
 #[component]
 pub fn Stepper(
     #[prop(into)] value: Signal<f64>,
@@ -42,16 +56,23 @@ pub fn Stepper(
     /// After the number ("g", "min"), with a space; none by default.
     #[prop(optional, into)]
     unit: Signal<String>,
-    /// Decimals the default format shows at most.
+    /// Decimals the default format shows at most; as many as `step` has by default.
     #[prop(optional)]
-    decimals: usize,
+    decimals: Option<usize>,
     /// The app's own way to write the number (a decimal comma); replaces `decimals`.
     #[prop(optional)]
     format: Option<Callback<f64, String>>,
-    #[prop(into, default = "Decrease".into())] less_label: Signal<String>,
-    #[prop(into, default = "Increase".into())] more_label: Signal<String>,
+    /// The − button's name; the built-in `existing.decrease` by default.
+    #[prop(optional, into)]
+    less_label: MaybeProp<String>,
+    /// The + button's name; the built-in `existing.increase` by default.
+    #[prop(optional, into)]
+    more_label: MaybeProp<String>,
 ) -> impl IntoView {
     let by = step;
+    let decimals = decimals.unwrap_or_else(|| decimals_of(by));
+    let less = text_or(less_label, |t| t.existing.decrease);
+    let more = text_or(more_label, |t| t.existing.increase);
     let set = move |delta: f64| {
         if let Some(next) = self::step(value.get_untracked(), delta, min, max) {
             on_change.run(next);
@@ -68,6 +89,8 @@ pub fn Stepper(
             format!("{text} {unit}")
         }
     };
+    let at_min = move || (value.get() <= min).then_some("true");
+    let at_max = move || (value.get() >= max).then_some("true");
     view! {
         <div class="stepper" role="group" aria-labelledby=id.clone()>
             <span class="stepper-label" id=id.clone()>
@@ -77,8 +100,9 @@ pub fn Stepper(
                 <button
                     type="button"
                     class="icon-btn"
-                    aria-label=move || less_label.get()
-                    disabled=move || { value.get() <= min }
+                    aria-label=move || less.get()
+                    title=move || less.get()
+                    aria-disabled=at_min
                     on:click=move |_| set(-by)
                 >
                     {icon(Icon::Minus)}
@@ -87,8 +111,9 @@ pub fn Stepper(
                 <button
                     type="button"
                     class="icon-btn"
-                    aria-label=move || more_label.get()
-                    disabled=move || { value.get() >= max }
+                    aria-label=move || more.get()
+                    title=move || more.get()
+                    aria-disabled=at_max
                     on:click=move |_| set(by)
                 >
                     {icon(Icon::Plus)}
@@ -110,6 +135,29 @@ mod tests {
         assert_eq!(step(12.0, 1.0, 1.0, 12.0), None, "already at the top");
         assert_eq!(step(1.0, -1.0, 1.0, 12.0), None, "already at the bottom");
         assert_eq!(step(1.4, -1.0, 1.0, 12.0), Some(1.0));
+    }
+
+    #[test]
+    fn a_fine_step_still_moves() {
+        assert_eq!(step(1.0, 0.001, 0.0, 2.0), Some(1.001));
+        assert_eq!(step(0.005, 0.005, 0.0, 1.0), Some(0.01));
+        // Ten steps of 0.1 land on 1 exactly.
+        let mut v = 0.0;
+        for _ in 0..10 {
+            v = step(v, 0.1, 0.0, 5.0).unwrap();
+        }
+        assert_eq!(v, 1.0);
+    }
+
+    #[test]
+    fn the_default_decimals_follow_the_step() {
+        assert_eq!(decimals_of(1.0), 0);
+        assert_eq!(decimals_of(0.5), 1);
+        assert_eq!(decimals_of(0.25), 2);
+        assert_eq!(decimals_of(0.001), 3);
+        assert_eq!(decimals_of(10.0), 0);
+        assert_eq!(decimals_of(1.0 / 3.0), 6, "at most six");
+        assert_eq!(number(2.5, decimals_of(0.5)), "2.5");
     }
 
     #[test]

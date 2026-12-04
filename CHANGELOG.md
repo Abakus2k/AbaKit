@@ -7,34 +7,219 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
 ## 0.4.0 (unreleased)
 
-The widget library (AbaRoot decision 22): every widget and repeating flow the apps need, in the
-kit, with a maud twin for every widget a server-rendered page can use, themes, a gallery and
-browser tests. Breaking changes are allowed in this release; each is listed. The workers' parts
-are in `changelog.d/` until the release folds them in here.
+The widget library (AbaRoot decision 22): every widget and every repeating flow the apps need lives
+in the kit, with a maud twin for every widget a server-rendered page can use, themes a person
+picks once for every app, a gallery of every state and browser tests in headless Chrome under the
+production CSP. An app keeps no widget of its own, so a UI bug fixed here is fixed in every app.
+[docs/adopt-v0.4.md](docs/adopt-v0.4.md) is the recipe that moves one app onto this release in
+one change. Breaking changes were allowed in this release; every one is a **Breaking:** line
+below.
 
-Foundation (2026-12-04):
-- **aba-core**, a new crate (no dependencies, host and wasm32) that aba-kit and aba-ui both depend
-  on: `Lang` (German, the default, and English), the `strings!` macro with `check_entries`,
-  `fill` and `plural`, the built-in German and English texts of every widget
-  (`aba_core::texts(lang)`), the icon drawings (`Icon`, moved from aba-ui), the palettes and
-  schemes, the token table and the contrast ratio.
-- Breaking: `aba_kit::Language` is now `aba_core::Lang` (the same variants `German`, `English`;
-  also exported as `aba_kit::Lang`); its six texts stay as they were.
-- Breaking: `aba_ui::Icon` is `aba_core::icon::Icon` re-exported (same variants and `paths()`);
-  `aba_ui::icon()` is unchanged.
-- aba-ui: a language context (`provide_lang`, `use_lang`, `lang`, `texts`, `text`, `text_or`,
-  `in_lang`); a widget without a provider speaks German. `aba_ui::strings!` (and
-  `aba_kit::strings!`) is the table macro two apps had byte-identical.
-- aba-theme.css is generated from ordered partials in `assets/theme/` (`cargo xtask css`); the
-  served file, its path and every 0.3 class stay. A test fails when the committed file differs
-  from its partials.
-- aba-kit's theme router also serves `/aba/aba-boot.js` (the theme before the first paint; filled
-  in by the themes part).
-- The gallery (`crates/aba-gallery`), the browser-test harness (`crates/aba-browser-tests`:
-  headless Chrome over the DevTools protocol, the production CSP, a free port per run), the markup
-  contract (`docs/markup-contract.md`, fixtures in `tests/contract/`, `crates/aba-contract`),
-  `docs/conventions.md`, `rust-toolchain.toml` (1.97.1), CI jobs for the gallery and the browser
-  tests.
+### The crates
+
+- **aba-core**, a new crate (no dependencies, host and wasm32) that aba-kit and aba-ui both
+  depend on: `Lang` (German, the default, and English), the `strings!` macro with
+  `check_entries`, `fill` and `plural`, the built-in German and English texts of every widget and
+  flow (`aba_core::texts(lang)`), the icon drawings (`Icon`, moved from aba-ui), the palettes and
+  schemes, the token table (`tokens`) and the contrast ratio (`contrast`).
+- **Breaking:** `aba_kit::Language` is now `aba_core::Lang` (the same variants `German` and
+  `English`; also exported as `aba_kit::Lang`); its six texts stay as they were.
+- **Breaking:** `aba_ui::Icon` is `aba_core::icon::Icon` re-exported (the same variants and
+  `paths()`); `aba_ui::icon()` is unchanged. The icon file carries Feather's licence text for the
+  drawings that follow it.
+- The repo also holds `crates/aba-gallery` (every widget and flow in every state),
+  `crates/aba-browser-tests` (headless Chrome over the DevTools protocol, the production CSP and
+  CSRF guard, a free port per run), `crates/aba-contract` (the markup contract's compare) and
+  `crates/xtask` (`cargo xtask css`); `rust-toolchain.toml` pins Rust 1.97.1.
+
+### Language
+
+- aba-ui has a language context: `provide_lang` (a constant or a signal), `use_lang`, `lang`,
+  `texts`, `text`, `text_or`, `in_lang`. Every text a widget writes itself has a built-in German
+  and English version, so an app provides its language once and passes no labels.
+- **Breaking:** without `provide_lang` the built-in texts are German (they were English in 0.3).
+  An English app calls `provide_lang(Lang::English)`; `AppFrame` does it.
+- **Breaking:** the label props that have a built-in text are `MaybeProp<String>` (they were
+  `Signal<String>` with an English default): `Spinner.label`, `ErrorBox.retry_label`,
+  `Sheet.close_label`, `ConfirmSheet.{confirm,cancel,close}_label`, `SearchField.clear_label`,
+  `Stepper.{less,more}_label`, `Shell.{skip,nav}_label`, `ThemeSwitch.{label,system_label,
+  light_label,dark_label}`. A `&str`, a `String` or a `Signal<String>` still converts; an app that
+  built a signal only to pass a German word drops the prop.
+- `aba_ui::strings!` (and `aba_kit::strings!`) is the table macro two apps had byte-identical, for
+  an app's own texts, with `check_entries` for its test.
+- The maud twins read the same tables with the page's `Lang`.
+
+### The widgets of 0.3, reworked (aba-ui)
+
+- **Tabs** are the ARIA tabs pattern: each tab has an id, `aria-controls` and a roving
+  `tabindex`; the panel (`div.tab-panel[role=tabpanel]`) is named by the chosen tab;
+  ArrowLeft and ArrowRight choose and wrap, Home and End go to the ends. The marked dot is a ring
+  that fills and says "(marked)" to a screen reader (`marked_label`). New `on_change`.
+- **Breaking:** `Tabs` takes the panel's content as children (`<Tabs ..>{move || ...}</Tabs>`);
+  the app no longer renders the panel below it.
+- **Segmented** is one Tab stop with a roving `tabindex`; the four arrow keys, Home and End
+  choose. New `option_class` (a class per option), `disabled`, `class`. The chosen segment also
+  has a bar under its text (not colour alone). `Segmented.value` and `Tabs.value` take a
+  `Bind<T>` (an `RwSignal` converts as before).
+- **Fields:** the error line is announced (`p.field-error[role=alert]`), the control is
+  `aria-invalid` and its `aria-describedby` names the unit, help and error lines that show
+  (`form::{help_id, error_id, unit_id, described_by}` are public, `Bind::new` exists). Every field
+  takes `name`, `id`, `disabled` and `class`; text fields and text areas also `readonly` and
+  `maxlength`; TextField, NumberField and SearchField `on_enter` (not while an input method
+  composes). NumberField: `negative` keeps a minus, `unit` puts a unit after the field
+  (`div.input-unit > input + span.unit`). Select: `disabled`, `name`. Checkbox: `error`,
+  `required`. Values, `checked` and `selected` are attributes too, a text area's value is its
+  text, so the maud twins render the same. A disabled switch no longer shows its native checkbox
+  over the track.
+- **Breaking:** `Select` takes `bind: Bind<Option<T>>` (was `value: RwSignal<Option<T>>`), as every
+  other field: `<Select bind=place ..>`.
+- **Breaking:** `TextKind` gained `Email`, `Password`, `NewPassword`, `Url`, `Tel`, `Date` and
+  `Time` (a `match` over it needs the new arms); `TextField.autocomplete` overrides it.
+- **Toasts:** the time stands still while the pointer is over a toast or the focus is in it and
+  runs on with at least 1.5 s left (`toast::rules::Countdown`); a toast of 0 ms stays until it is
+  dismissed; an error toast is `role="alert"`; the x has a `title`; dismissing by key hands the
+  focus to the neighbouring toast. `ToastAction` is exported at the crate root.
+- **Breaking (small):** the toasts' x is named with the built-in "Dismiss" / "Ausblenden" in the
+  app's language; `with_dismiss_label` still overrides it.
+- **Sheet and ConfirmSheet:** ConfirmSheet opens with the focus on Cancel and is described by its
+  question; any `autofocus` element in a sheet gets the focus; the focus goes back to the opener
+  when a sheet closes; a press that starts in the sheet and ends on the backdrop no longer closes
+  it. New `Sheet.described_by`; the confirm button is `aria-busy` while busy.
+- **Shell:** sets `<html lang>` from the language context and, with the new `title` prop,
+  `document.title` as `<title> · <app>`; after a navigation (a change of `path`) the focus goes to
+  `main#main`, and the skip link focuses `main` itself. `NavLink::with_heading(text)` and
+  `NavLink::with_separator()` add a section heading (`li.nav-section > span.nav-heading`) and a
+  separator (`li.nav-sep`) to the side navigation (from 900 px).
+- **Breaking:** the Leptos `NavLink` has two more public fields (`heading`, `separator`): a struct
+  literal needs them (`NavLink::new` and the builders are unchanged).
+- **Stepper:** at the end of its range a button is `aria-disabled` and keeps the focus; the step
+  rounds to nine decimals (steps finer than 0.01 move); the buttons have a `title`.
+- **Breaking (small):** `Stepper.decimals` is an `Option<usize>` prop that defaults to the step's
+  decimals; `decimals=1` still works.
+
+### New widgets (aba-ui, `crates/aba-ui/src/widgets/`)
+
+- `Button`, `IconButton`, `LinkButton` (`ButtonKind::{Default, Primary, Danger, Ghost,
+  DangerText}`, `ButtonSize::{Normal, Big}`, an icon, `busy` with a spinner and `aria-busy`,
+  `pressed` for a toggle, `submit`).
+- `ProgressBar` (native `<progress>`, indeterminate without a value) and `Meter` (native
+  `<meter>` with `low`, `high`, `optimum`).
+- Chips: `Chips` (shown), `CheckChips`, `RadioChips` (native inputs), `LinkChips` (`aria-current`),
+  `RemovableChips` (the x named "Remove <text>"; the focus goes to a neighbour after a removal).
+- `Disclosure` (native `<details>`), `EmptyState`, `Notice` (`NoticeKind::{Info, Ok, Warn,
+  Error}`, `announce` for `role="status"` or `"alert"`).
+- `CardHead`, `RowList` with `Row`, `Tiles` with `Tile` (a link or a planned tile).
+- `Avatar` (initials, or a picture that falls back to them) and `ImageWithFallback` (lazy, a calm
+  named frame after a failure).
+- `Slider` (native range input, `aria-valuetext` with the unit), `RadioGroup` with
+  `RadioOption` (large radio cards).
+- `StarRating` (editable, radio inputs), `Stars` (a shown rating, one image "4 of 5 stars"),
+  `Heart` (a favourite toggle).
+- `Badge` (`BadgeKind::{Default, Ok, Warn, Danger, Info}`) and `Badges`.
+- `DataTable` with `Column` (`Column::text`, `Column::new`, `.numeric()`, `.sortable(..)`,
+  `.sortable_by(..)`): a caption that names the scrolling frame, sortable headers with
+  `aria-sort`, a line for no rows; the theme has table rules for the first time.
+- The new class names an app's own stylesheet may already define, and then wins at equal
+  specificity: `.chips`, `.chip`, `.chip-remove`, `.rows`, `.row`, `.row-*`, `.tiles`, `.tile`,
+  `.card-head`, `.progress*`, `.meter`, `.notice*`, `.disclosure*`, `.avatar`, `.img`,
+  `.img-fallback`, `.slider*`, `.radio-card*`, `.stars`, `.star`, `.heart`, `.table*`, `.th-sort`,
+  `.empty-title`, `.empty-text`. An app that moves to the widget deletes its own rules for them.
+- `.btn[aria-pressed="true"]` also gets an inset ring (not colour alone); a `.spinner` inside a
+  `.btn` takes the button's text colour; the `.badge` kinds are classes of the badge. There is no
+  `.btn.small`: a control is at least 44 px high.
+
+### Flows (aba-ui, `crates/aba-ui/src/flows/`)
+
+- `AppFrame`: provides the app's language (`lang`), its theme (`provide_theme` with the app's
+  default `palette` and `scheme`) and its toasts, draws the `Shell` (which keeps `document.title`
+  and `<html lang>` in step and moves the focus to `main` after a navigation) and the toast area,
+  and installs the page-wide keyboard listeners.
+- Settings sections: `SettingsSection`, `ThemeSection` (`<ThemePicker/>` under "Theme"),
+  `LanguageSection` (`bind: Bind<Lang>`), `DataSection` (`on_export`, `on_import` with an
+  `ImportedFile`), `AboutSection` (`version`, `build_id`) and `download_text`.
+- `DeleteEverything`: two separate confirmations (the first in place with the focus on Cancel,
+  the second a sheet that asks to type a word, "DELETE" / "LÖSCHEN"); with a `SafetyCopy` it
+  offers a safety copy first, and a failed copy stops the wipe. Cancel, Escape, the sheet's x and
+  the back gesture keep the data.
+- `ConfirmInline`: a button that asks "Sure?" in place, disarms itself after 6 s.
+- `EditorFrame`, `DiscardBar` and `LeaveGuard`: the unsaved-changes guard (links, the back gesture
+  of the layer it sits in, Escape, a sheet's close and closing the tab).
+- `LoadView` with the `Failure` trait (loading, error with retry, not found, the content),
+  `MessagePage` (`MessageKind::{NotFound, Fault, NoAccess}`), `OfflineNote` (a retry when the
+  device is back online).
+- `KeyboardShortcuts`, `KeyHint`, `Shortcut`, `Keys` (never in a field, never with Ctrl, Alt or
+  Meta, never under a modal dialog, never on key repeats).
+- `ImagePicker` (a `data:` URL preview, `max_bytes`, refusals with an error line), `Markdown`
+  (pulldown-cmark; raw HTML shown as text; only safe links and pictures; table alignment as
+  classes, because the CSP refuses style attributes), `debounced(signal, ms)` and `Debounce`.
+
+### Themes
+
+- A theme is a palette (`aba`, the green look of 0.3 and the default; `ember`; `ocean`; `plum`;
+  `contrast`) times a scheme (system, light, dark): `data-palette` and `data-theme` on `<html>`,
+  or on any element for a block in another theme. [docs/themes.md](docs/themes.md) is the whole
+  system.
+- One source for the token values: the table in `aba_core::tokens`; `cargo xtask css` generates
+  `assets/theme/00-tokens.css` and then `aba-theme.css` from the ordered partials in
+  `assets/theme/`; a test fails when a committed file differs from the generator. Every palette
+  times scheme passes a contrast test (text 4.5:1, the `contrast` palette 7:1; focus ring and
+  control edges 3:1), on the host and as Chrome draws it.
+- New token `--control-border`, the edge of a control (at least 3:1). The fields, selects,
+  buttons, segmented controls, stepper buttons, switch tracks, chips, radio cards and the heart
+  draw their edge with it now, so their edges are darker than in 0.3; `--border` stays for
+  dividers and card edges.
+- Forced-colours rules (`@media (forced-colors: active)`) for every state drawn by a colour
+  alone: focus ring, switch, pressed buttons and segments, the chosen tab and its dot, the current
+  navigation entry, checked chips, progress and meter fill, spinner, swatches.
+- The person's choice is the `aba_theme` cookie (`scheme=dark&palette=ember`), shared by every app
+  under abaserver.net (`Domain=abaserver.net`; host-only elsewhere; `SameSite=Lax`, `Secure` on
+  https, a year).
+- `assets/aba-boot.js`, served at `/aba/aba-boot.js`: puts the cookie's theme on `<html>` before
+  the first paint (optional `data-palette`, `data-scheme`, `data-legacy-key` on its tag;
+  `window.abaTheme` for a page's own script).
+- aba-kit: `theme::router()` answers `POST /aba/theme` (the theme picker's form without a script:
+  stores the cookie, `303` back to a path of the app; the CSRF guard applies) and `GET /aba/theme`
+  (a theme page every app gets). `theme::ThemeCookie` (an extractor that never fails) and
+  `Shell::page_themed(lang, look, title, path, content)` write the theme onto the page on the
+  server: no script, no flash.
+- **Breaking:** `Shell::page` and `Shell::page_in` load `/aba/aba-boot.js` in `<head>`, so a maud
+  app shows the person's theme with no change of its own. An app that serves the stylesheet
+  without `theme::router()` serves the boot script as well, and an app test that forbids every
+  `<script` allows this external one (or the app moves to `page_themed`).
+- aba-ui: `ThemePicker` (every prop optional), `provide_theme`, `use_theme`, `ThemeState`,
+  `apply_look`, `document_look`, `read_theme_cookie`, `write_theme_cookie`,
+  `migrate_legacy_theme`; `Look`, `Palette`, `Scheme`, `ThemeChoice` at the crate root. `Theme` is
+  a type alias of `Scheme`, so 0.3 code compiles.
+- **Breaking:** `ThemeSwitch`, `init_theme`, `store_theme` and `stored_theme` keep their
+  signatures but keep the scheme in the shared `aba_theme` cookie instead of the app's
+  `localStorage` key, which is read once and moved (and used only when the browser refuses
+  cookies). A 0.3 app that wants its own per-app scheme no longer gets one.
+
+### Maud twins (aba-kit, `aba_kit::ui`)
+
+- The maud twin of every widget a server-rendered page can use, with the same markup and classes
+  as its aba-ui twin (both are compared with the same fixture): `spinner`, `ErrorBox` (the retry
+  is a link), `Notice`, `EmptyState`, `MessagePage`, `Toast` and `toasts` (a CSS-only flash toast
+  after a form post), `Button`, `IconButton`, `button_form` (one POST button in its own form),
+  `ProgressBar`, `Meter`, `card_head`, `rows`, `tiles`, `badge`, `chips`, `disclosure`, `Table`,
+  `stars`, `link_chips`, `check_chips`, `radio_chips`, `RadioGroup`, `Field` (text, number with a
+  unit, textarea, select, checkbox, switch, custom) and `theme_picker` (the form that posts to
+  `/aba/theme`; aba-kit's theme page uses it too). `aba_kit::ui::THEME_PATH` is the same constant
+  as `aba_kit::theme::THEME_PATH`.
+- What needs a script has no twin: sheets, tabs, the stepper, sortable headers, removable chips,
+  the slider's live value, the heart, the image fallback, confirm in place and the settings flows.
+
+### Tests and CI
+
+- The markup contract (`docs/markup-contract.md`, the fixtures in `tests/contract/`): every
+  widget, flow and twin is compared with its fixture on the host, together with a CSP check and a
+  check that every class it renders has a rule.
+- The gallery (`crates/aba-gallery`, `/existing`, `/widgets`, `/flows`, `/themes`) and the maud
+  gallery (`/maud`) show every state in German and English, every palette and scheme.
+- Browser tests (`crates/aba-browser-tests/tests/`): every page at 320, 390 and 1280 px in light
+  and dark (no console error, no CSP violation, no horizontal overflow, a screenshot), the keyboard
+  paths, the focus after each step, names and roles in Chrome's accessibility tree, timers, the
+  history layer, forced colours and reduced motion. CI runs them in their own job.
 
 ## 0.3.0 (2026-11-30)
 

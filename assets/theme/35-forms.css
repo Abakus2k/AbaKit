@@ -1,12 +1,13 @@
 /* Owner: W1 (existing widgets). The form building blocks and the error box: inputs and selects, field labels
-   and groups, fieldsets, the help line (.hint) and .error-box. */
+   and groups, fieldsets, the help line (.hint), a field with its unit, disabled and read-only
+   controls, and .error-box. */
 
 .input,
 select {
   width: 100%;
   min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 10px;
   background: var(--surface);
   color: var(--text);
@@ -19,6 +20,37 @@ textarea.input {
 
 .input.short {
   max-width: 140px;
+}
+
+/* A control that cannot be changed: dimmed and not clickable; a read-only one keeps its text
+   colour (it can be read and copied) on the quieter surface. */
+.input:disabled,
+select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.input[readonly] {
+  background: var(--surface-2);
+}
+
+/* A number with its unit after it ("2,5 kg"): the field takes the room, the unit keeps its
+   width. */
+.input-unit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.input-unit .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.unit {
+  flex-shrink: 0;
+  min-width: 2.5em;
+  color: var(--muted);
 }
 
 label.field {
@@ -76,6 +108,6 @@ legend {
 
 .error-details {
   margin: 0 0 8px;
-  padding-left: 1.2rem;
+  padding-inline-start: 1.2rem;
   font-size: 0.9rem;
 }

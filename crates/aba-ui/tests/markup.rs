@@ -1,10 +1,14 @@
-//! The widgets rendered to HTML on the host: their markup, the classes aba-theme.css styles,
-//! and the shell against aba-kit's maud shell.
+//! Owner: W1 (existing widgets). The widgets of 0.3 rendered to HTML on the host: their markup,
+//! the classes aba-theme.css styles, the shell against aba-kit's maud shell, and the markup
+//! contract (docs/markup-contract.md section 1, fixtures in tests/contract/existing/).
 //!
 //! Two things differ between equal pages without meaning anything, so [`norm`] takes them out
 //! before comparing: Leptos writes `<!>` where an optional part is empty (a hydration marker, a
 //! comment to the browser), and it writes `class` after the other attributes of a tag. The
 //! order of attributes means nothing in HTML; [`norm`] sorts them.
+//!
+//! Without a language provider a widget speaks German (the default); [`html_en`] renders in
+//! English.
 
 use std::collections::BTreeSet;
 
@@ -55,10 +59,20 @@ fn norm(markup: &str) -> String {
     out
 }
 
-/// Renders `view` inside a fresh reactive owner, normalised.
+/// Renders `view` inside a fresh reactive owner (German, the default), normalised.
 fn html<V: IntoView + 'static>(view: impl FnOnce() -> V) -> String {
     let owner = Owner::new();
     owner.with(|| norm(&view().into_view().to_html()))
+}
+
+/// Renders `view` in English, normalised.
+fn html_en<V: IntoView + 'static>(view: impl FnOnce() -> V) -> String {
+    in_lang(Lang::English, || norm(&view().into_view().to_html()))
+}
+
+/// Renders `view` in English as it is (for the contract, which normalises itself).
+fn raw_en<V: IntoView + 'static>(view: impl FnOnce() -> V) -> String {
+    in_lang(Lang::English, || view().into_view().to_html())
 }
 
 /// The classes a piece of markup uses.
@@ -132,7 +146,7 @@ fn leptos_shell(path: &'static str, skip: &'static str, nav_label: &'static str)
 fn the_shell_is_the_maud_shells_body() {
     for path in ["/tasks/42", "/", "/elsewhere"] {
         let content = || maud::html! { h1 { "Tasks" } };
-        // English: the Leptos defaults.
+        // English: the words the app passes.
         let maud_page = MAUD_SHELL
             .page_in(Language::English, "Tasks", path, content())
             .into_string();
@@ -154,6 +168,30 @@ fn the_shell_is_the_maud_shells_body() {
         .into_string();
     let leptos = leptos_shell("/tasks", "Skip to content", "Main navigation");
     assert_ne!(leptos, norm(maud_body(&maud_page)));
+}
+
+#[test]
+fn the_shells_built_in_texts_are_the_maud_shells_in_both_languages() {
+    let view = || {
+        view! {
+            <Shell
+                app="Planner"
+                nav=vec![NavLink::new("/", "Today"), NavLink::new("/tasks", "Tasks")]
+                path="/".to_string()
+            >
+                <Page>
+                    <h1>"Tasks"</h1>
+                </Page>
+            </Shell>
+        }
+    };
+    let content = || maud::html! { h1 { "Tasks" } };
+    let german = MAUD_SHELL.page("Aufgaben", "/", content()).into_string();
+    assert_eq!(html(view), norm(maud_body(&german)));
+    let english = MAUD_SHELL
+        .page_in(Language::English, "Tasks", "/", content())
+        .into_string();
+    assert_eq!(html_en(view), norm(maud_body(&english)));
 }
 
 #[test]
@@ -182,6 +220,7 @@ fn the_shell_takes_icons_an_own_rule_and_more_classes() {
                 current=also_archive
                 brand_icon=Icon::Pot
                 class="wide"
+                title="Archive"
             >
                 <Page>"x"</Page>
             </Shell>
@@ -203,6 +242,47 @@ fn the_shell_takes_icons_an_own_rule_and_more_classes() {
         "{page}"
     );
     assert_eq!(page.matches("aria-current").count(), 1, "{page}");
+    // The title goes to document.title in a browser, never into the markup.
+    assert!(!page.contains("Archive"), "{page}");
+}
+
+#[test]
+fn the_side_navigation_takes_section_headings_and_lines() {
+    let page = html_en(|| {
+        view! {
+            <Shell
+                app="Planner"
+                nav=vec![
+                    NavLink::new("/", "Today"),
+                    NavLink::new("/lists", "Lists").with_heading("Planning"),
+                    NavLink::new("/notes", "Notes"),
+                    NavLink::new("/settings", "Settings").with_separator(),
+                ]
+                path="/notes".to_string()
+            >
+                <Page>"x"</Page>
+            </Shell>
+        }
+    });
+    assert_has(
+        &page,
+        concat!(
+            r#"<ul class="nav-list">"#,
+            r#"<li><a class="nav-link" href="/"><span class="nav-label">Today</span></a></li>"#,
+            r#"<li class="nav-section"><span class="nav-heading">Planning</span></li>"#,
+            r#"<li><a class="nav-link" href="/lists"><span class="nav-label">Lists</span></a></li>"#,
+            r#"<li><a aria-current="page" class="nav-link" href="/notes"><span class="nav-label">Notes</span></a></li>"#,
+            r#"<li class="nav-sep" role="separator" aria-hidden="true"></li>"#,
+            r#"<li><a class="nav-link" href="/settings"><span class="nav-label">Settings</span></a></li>"#,
+            r#"</ul>"#
+        ),
+    );
+    // The built-in texts in English.
+    assert_has(
+        &page,
+        r##"<a class="skip-link" href="#main">Skip to content</a>"##,
+    );
+    assert_has(&page, r#"<nav class="nav" aria-label="Main navigation">"#);
 }
 
 #[test]
@@ -240,13 +320,13 @@ fn a_toast_has_its_text_details_action_and_x() {
     let area = toast_markup();
     let close = html(|| icon(Icon::Close));
     let x = norm(&format!(
-        r#"<button class="icon-btn" type="button" aria-label="Close message">{close}</button>"#
+        r#"<button class="icon-btn" type="button" aria-label="Close message" title="Close message">{close}</button>"#
     ));
     let expected = norm(&format!(
         concat!(
             r#"<div class="toasts top" role="status" aria-live="polite">"#,
             r#"<div class="toast"><div class="toast-text"><p>Saved.</p></div>{x}</div>"#,
-            r#"<div class="toast error"><div class="toast-text"><p>Not saved.</p><ul><li>Name is empty.</li></ul></div>{x}</div>"#,
+            r#"<div class="toast error" role="alert"><div class="toast-text"><p>Not saved.</p><ul><li>Name is empty.</li></ul></div>{x}</div>"#,
             r#"<div class="toast"><div class="toast-text"><p>Deleted.</p></div><button class="toast-action" type="button">Undo</button>{x}</div>"#,
             r#"</div>"#
         ),
@@ -264,6 +344,14 @@ fn a_toast_has_its_text_details_action_and_x() {
         bottom,
         norm(r#"<div class="toasts" role="status" aria-live="polite"></div>"#)
     );
+    // Without a label of the app's the x speaks the app's language.
+    let german = html(|| {
+        let toasts = Toasts::new();
+        provide_context(toasts);
+        toasts.info("Gespeichert.");
+        view! { <ToastArea /> }
+    });
+    assert!(german.contains(r#"aria-label="Ausblenden""#), "{german}");
 }
 
 #[test]
@@ -281,6 +369,9 @@ fn the_stack_keeps_the_newest_and_the_undo() {
         assert_eq!(ids, [undo, last]);
         toasts.dismiss(undo);
         assert_eq!(toasts.current().len(), 1);
+        // A toast of 0 ms stays until it is dismissed.
+        let sticky = toasts.show("Kept.", Vec::new(), false, None, 0);
+        assert!(toasts.current().iter().any(|t| t.id == sticky));
     });
 }
 
@@ -304,7 +395,7 @@ fn a_sheet_is_a_dialog_with_head_body_and_its_own_toasts() {
             concat!(
                 r#"<dialog class="sheet" aria-labelledby="{id}"><div class="sheet-inner">"#,
                 r#"<header class="sheet-head"><h2 id="{id}">Edit</h2>"#,
-                r#"<button class="icon-btn" type="button" aria-label="Schließen">{close}</button></header>"#,
+                r#"<button class="icon-btn" type="button" aria-label="Schließen" title="Schließen">{close}</button></header>"#,
                 r#"<div class="sheet-body"><p>Body</p></div>"#,
                 r#"<div class="toasts in-sheet" role="status" aria-live="polite"></div>"#,
                 r#"</div></dialog>"#
@@ -313,8 +404,8 @@ fn a_sheet_is_a_dialog_with_head_body_and_its_own_toasts() {
             close = close,
         ))
     );
-    // Closed: no content is built and no toast area; the default close label is English.
-    let closed = html(|| {
+    // Closed: no content is built and no toast area; the built-in close label in English.
+    let closed = html_en(|| {
         provide_context(Toasts::new());
         let open = RwSignal::new(false);
         view! { <Sheet open title="Edit"><p>"Body"</p></Sheet> }
@@ -336,8 +427,8 @@ fn a_sheet_is_a_dialog_with_head_body_and_its_own_toasts() {
 }
 
 #[test]
-fn a_confirm_sheet_asks_with_cancel_and_the_danger_button() {
-    let sheet = html(|| {
+fn a_confirm_sheet_asks_with_cancel_first_and_the_danger_button() {
+    let sheet = html_en(|| {
         let open = RwSignal::new(true);
         view! {
             <ConfirmSheet
@@ -349,21 +440,27 @@ fn a_confirm_sheet_asks_with_cancel_and_the_danger_button() {
             />
         }
     });
+    let text_id = attr(&sheet, "aria-describedby");
+    assert!(text_id.starts_with("sheet-text-"), "{sheet}");
     assert_has(
         &sheet,
-        concat!(
-            r#"<div class="sheet-body"><p>It cannot be undone.</p><div class="btn-row">"#,
-            r#"<button class="btn" type="button">Cancel</button>"#,
-            r#"<button class="btn danger" type="button">Delete</button></div></div>"#
+        &format!(
+            concat!(
+                r#"<div class="sheet-body"><p id="{t}">It cannot be undone.</p><div class="btn-row">"#,
+                r#"<button class="btn" type="button" autofocus>Cancel</button>"#,
+                r#"<button class="btn danger" type="button">Delete</button></div></div>"#
+            ),
+            t = text_id
         ),
     );
+    // German built-in texts; busy disables the confirm button and says so.
     let primary = html(|| {
         let open = RwSignal::new(true);
         view! {
             <ConfirmSheet
                 open
-                title="Send?"
-                text="To all."
+                title="Senden?"
+                text="An alle."
                 danger=false
                 busy=true
                 on_confirm=Callback::new(|_| {})
@@ -372,23 +469,29 @@ fn a_confirm_sheet_asks_with_cancel_and_the_danger_button() {
     });
     assert_has(
         &primary,
-        r#"<button class="btn primary" type="button" disabled>Confirm</button>"#,
+        r#"<button class="btn primary" type="button" disabled aria-busy="true">Bestätigen</button>"#,
+    );
+    assert_has(
+        &primary,
+        r#"<button class="btn" type="button" autofocus>Abbrechen</button>"#,
     );
 }
 
 #[test]
 fn spinner_and_error_box() {
     assert_eq!(
-        html(|| view! { <Spinner /> }),
+        html_en(|| view! { <Spinner /> }),
         norm(
             r#"<div class="loading" role="status"><span class="spinner" aria-hidden="true"></span><span>Loading …</span></div>"#
         )
     );
+    // German without a provider; the app's own text wins.
+    assert_has(&html(|| view! { <Spinner /> }), "<span>Lädt …</span>");
     assert_has(
-        &html(|| view! { <Spinner label="Lädt …" /> }),
-        "<span>Lädt …</span>",
+        &html(|| view! { <Spinner label="Holt die Liste …" /> }),
+        "<span>Holt die Liste …</span>",
     );
-    let error = html(|| {
+    let error = html_en(|| {
         view! {
             <ErrorBox
                 message="Could not load."
@@ -417,23 +520,26 @@ fn spinner_and_error_box() {
         ))
     );
     assert_eq!(
-        html(|| view! { <ErrorBox message="Gone." /> }),
+        html(|| view! { <ErrorBox message="Weg." /> }),
         norm(&format!(
-            r#"<div class="error-box" role="alert"><p class="error-title">{warning}<span>Gone.</span></p></div>"#
+            r#"<div class="error-box" role="alert"><p class="error-title">{warning}<span>Weg.</span></p></div>"#
         ))
+    );
+    assert_has(
+        &html(|| view! { <ErrorBox message="Weg." retry=Callback::new(|_| {}) /> }),
+        "<span>Erneut versuchen</span>",
     );
 }
 
 #[test]
-fn a_stepper_disables_the_end_it_reached() {
-    let stepper = html(|| {
+fn a_stepper_marks_the_end_it_reached_and_keeps_its_focus() {
+    let stepper = html_en(|| {
         view! {
             <Stepper
                 value=2.5
                 min=1.0
                 max=2.5
                 step=0.5
-                decimals=1
                 unit="kg"
                 label="Weight"
                 on_change=Callback::new(|_| {})
@@ -443,15 +549,16 @@ fn a_stepper_disables_the_end_it_reached() {
     let id = attr(&stepper, "aria-labelledby");
     let minus = html(|| icon(Icon::Minus));
     let plus = html(|| icon(Icon::Plus));
+    // The decimals follow the step (0.5: one), with no `decimals` given.
     assert_eq!(
         stepper,
         norm(&format!(
             concat!(
                 r#"<div class="stepper" role="group" aria-labelledby="{id}">"#,
                 r#"<span class="stepper-label" id="{id}">Weight</span><div class="stepper-controls">"#,
-                r#"<button type="button" class="icon-btn" aria-label="Decrease">{minus}</button>"#,
+                r#"<button type="button" class="icon-btn" aria-label="Decrease" title="Decrease">{minus}</button>"#,
                 r#"<output aria-live="polite">2.5 kg</output>"#,
-                r#"<button type="button" class="icon-btn" aria-label="Increase" disabled>{plus}</button>"#,
+                r#"<button type="button" class="icon-btn" aria-label="Increase" title="Increase" aria-disabled="true">{plus}</button>"#,
                 r#"</div></div>"#
             ),
             id = id,
@@ -479,11 +586,34 @@ fn a_stepper_disables_the_end_it_reached() {
         comma.contains(r#"aria-label="weniger""#) && comma.contains(r#"aria-label="mehr""#),
         "{comma}"
     );
-    assert!(!comma.contains("disabled"), "{comma}");
+    assert!(
+        !comma.contains("disabled"),
+        "neither end is reached: {comma}"
+    );
+    // German built-in names; an explicit `decimals` still wins.
+    let german = html(|| {
+        view! {
+            <Stepper
+                value=2.0
+                min=2.0
+                max=9.0
+                step=0.25
+                decimals=0
+                label="Portionen"
+                on_change=Callback::new(|_| {})
+            />
+        }
+    });
+    assert!(
+        german.contains(r#"aria-label="Weniger""#) && german.contains(r#"aria-label="Mehr""#),
+        "{german}"
+    );
+    assert_has(&german, r#"<output aria-live="polite">2</output>"#);
+    assert_eq!(german.matches(r#"aria-disabled="true""#).count(), 1);
 }
 
 #[test]
-fn segmented_and_tabs() {
+fn a_segmented_control_is_one_tab_stop_with_classes_per_option() {
     let segmented = html(|| {
         let value = RwSignal::new(2_u8);
         view! {
@@ -499,11 +629,38 @@ fn segmented_and_tabs() {
         segmented,
         norm(concat!(
             r#"<fieldset class="segmented"><legend class="sr-only">Size</legend><div class="segmented-options">"#,
-            r#"<button type="button" aria-pressed="false">Small</button>"#,
-            r#"<button type="button" aria-pressed="true">Large</button></div></fieldset>"#
+            r#"<button type="button" tabindex="-1" aria-pressed="false">Small</button>"#,
+            r#"<button type="button" tabindex="0" aria-pressed="true">Large</button></div></fieldset>"#
         ))
     );
-    let tabs = html(|| {
+    // A class per option (a colour per level), a disabled control, a layout class; a value that
+    // is none of the options leaves the first button as the Tab stop.
+    let levels = html(|| {
+        let value = RwSignal::new(9_u8);
+        view! {
+            <Segmented
+                label="Level"
+                options=vec![(1, "Low".into()), (2, "High".into())]
+                value
+                option_class=Callback::new(|v: u8| if v == 2 { "lvl-2".to_string() } else { String::new() })
+                disabled=true
+                class="wide"
+            />
+        }
+    });
+    assert_eq!(
+        levels,
+        norm(concat!(
+            r#"<fieldset class="segmented wide"><legend>Level</legend><div class="segmented-options">"#,
+            r#"<button type="button" tabindex="0" disabled aria-pressed="false">Low</button>"#,
+            r#"<button type="button" class="lvl-2" tabindex="-1" disabled aria-pressed="false">High</button></div></fieldset>"#
+        ))
+    );
+}
+
+#[test]
+fn tabs_are_the_aria_tabs_pattern_with_one_panel() {
+    let tabs = html_en(|| {
         let value = RwSignal::new('a');
         view! {
             <Tabs
@@ -511,52 +668,64 @@ fn segmented_and_tabs() {
                 options=vec![('a', "First".into()), ('b', "Second".into())]
                 value
                 marked=Callback::new(|tab: char| tab == 'b')
-            />
+            >
+                <p>"Panel"</p>
+            </Tabs>
         }
     });
+    let panel = attr(&tabs, "aria-controls");
+    assert!(panel.starts_with("tabpanel-"), "{tabs}");
+    let ids: Vec<String> = tabs
+        .split(r#" id=""#)
+        .skip(1)
+        .filter_map(|rest| rest.split('"').next())
+        .filter(|id| id.starts_with("tab-"))
+        .map(str::to_string)
+        .collect();
+    assert_eq!(ids.len(), 2, "{tabs}");
     assert_eq!(
         tabs,
-        norm(concat!(
-            r#"<div class="tabs" role="tablist" aria-label="Texts">"#,
-            r#"<button type="button" role="tab" class="tab" aria-selected="true">First<span class="tab-dot" aria-hidden="true"></span></button>"#,
-            r#"<button type="button" role="tab" class="tab" aria-selected="false">Second<span class="tab-dot on" aria-hidden="true"></span></button>"#,
-            r#"</div>"#
+        norm(&format!(
+            concat!(
+                r#"<div class="tabs" role="tablist" aria-label="Texts">"#,
+                r#"<button type="button" role="tab" class="tab" id="{a}" aria-selected="true" aria-controls="{p}" tabindex="0">First<span class="tab-dot" aria-hidden="true"></span></button>"#,
+                r#"<button type="button" role="tab" class="tab" id="{b}" aria-selected="false" aria-controls="{p}" tabindex="-1">Second<span class="tab-dot on" aria-hidden="true"></span><span class="sr-only"> (marked)</span></button>"#,
+                r#"</div>"#,
+                r#"<div class="tab-panel" role="tabpanel" id="{p}" aria-labelledby="{a}" tabindex="0"><p>Panel</p></div>"#
+            ),
+            a = ids[0],
+            b = ids[1],
+            p = panel
         ))
+    );
+    // German: the dot's words.
+    let german = html(|| {
+        let value = RwSignal::new(1_u8);
+        view! {
+            <Tabs
+                label="Texte"
+                options=vec![(1, "Eins".into())]
+                value
+                marked=Callback::new(|_| true)
+            >
+                "x"
+            </Tabs>
+        }
+    });
+    assert!(
+        german.contains(r#"<span class="sr-only"> (markiert)</span>"#),
+        "{german}"
     );
 }
 
 #[test]
-fn the_theme_switch_offers_the_choices_in_order() {
+fn the_theme_switch_is_a_segmented_control() {
+    // The theme's widget on the segmented control: only the structure is checked here.
     let all = html(|| view! { <ThemeSwitch storage_key="planner.theme" /> });
-    assert_eq!(
-        all,
-        norm(concat!(
-            r#"<fieldset class="segmented"><legend>Theme</legend><div class="segmented-options">"#,
-            r#"<button type="button" aria-pressed="true">System</button>"#,
-            r#"<button type="button" aria-pressed="false">Light</button>"#,
-            r#"<button type="button" aria-pressed="false">Dark</button></div></fieldset>"#
-        ))
-    );
-    let dark_first = html(|| {
-        view! {
-            <ThemeSwitch
-                storage_key="planner.theme"
-                fallback=Theme::Dark
-                choices=vec![Theme::Dark, Theme::Light]
-                label="Design"
-                dark_label="Dunkel"
-                light_label="Hell"
-            />
-        }
-    });
-    assert_has(
-        &dark_first,
-        concat!(
-            r#"<legend>Design</legend><div class="segmented-options">"#,
-            r#"<button type="button" aria-pressed="true">Dunkel</button>"#,
-            r#"<button type="button" aria-pressed="false">Hell</button></div>"#
-        ),
-    );
+    assert!(all.starts_with(r#"<fieldset class="segmented">"#), "{all}");
+    assert_eq!(all.matches("aria-pressed=").count(), 3, "{all}");
+    assert_eq!(all.matches(r#"aria-pressed="true""#).count(), 1, "{all}");
+    assert_eq!(all.matches(r#"tabindex="0""#).count(), 1, "{all}");
 }
 
 #[test]
@@ -577,9 +746,9 @@ fn the_search_field_shows_its_clear_button_only_with_text() {
             search = search
         ))
     );
-    let typed = html(|| {
+    let typed = html_en(|| {
         let value = RwSignal::new("milk".to_string());
-        view! { <SearchField value label="Search tasks" /> }
+        view! { <SearchField value label="Search tasks" name="q" /> }
     });
     let clear = html(|| icon(Icon::Clear));
     assert!(
@@ -588,10 +757,16 @@ fn the_search_field_shows_its_clear_button_only_with_text() {
         ))),
         "{typed}"
     );
+    assert!(typed.contains(r#"name="q""#), "{typed}");
     assert!(
         !typed.contains("placeholder") && !typed.contains("<svg class=\"icon\" aria"),
         "{typed}"
     );
+    let german = html(|| {
+        let value = RwSignal::new("Milch".to_string());
+        view! { <SearchField value label="Suche" /> }
+    });
+    assert!(german.contains(r#"aria-label="Suche leeren""#), "{german}");
 }
 
 #[test]
@@ -616,8 +791,8 @@ fn a_field_labels_its_control_and_names_its_lines() {
         norm(&format!(
             concat!(
                 r#"<div class="field-group"><label class="field" for="{id}">Name<span class="req" aria-hidden="true"> *</span></label>"#,
-                r#"<input id="{id}" class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-required="true" aria-invalid="true" aria-describedby="{id}-help {id}-error">"#,
-                r#"<p id="{id}-help" class="hint">As it shows on the list.</p><p id="{id}-error" class="field-error">Too long.</p></div>"#
+                r#"<input id="{id}" class="input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-required="true" aria-invalid="true" aria-describedby="{id}-help {id}-error" value="Ada">"#,
+                r#"<p id="{id}-help" class="hint">As it shows on the list.</p><p id="{id}-error" class="field-error" role="alert">Too long.</p></div>"#
             ),
             id = id
         ))
@@ -648,8 +823,56 @@ fn a_field_labels_its_control_and_names_its_lines() {
     assert_has(
         &number,
         &format!(
-            r#"<input id="{id}" class="input" type="text" inputmode="decimal" autocomplete="off">"#
+            r#"<input id="{id}" class="input" type="text" inputmode="decimal" autocomplete="off" value="1,5">"#
         ),
+    );
+}
+
+#[test]
+fn a_text_field_takes_a_type_a_name_limits_and_an_id() {
+    let email = html(|| {
+        let text = RwSignal::new(String::new());
+        view! {
+            <TextField
+                label="Mail"
+                bind=text
+                kind=TextKind::Email
+                name="mail"
+                id="mail-field"
+                maxlength=80
+                disabled=true
+                readonly=true
+                class="half"
+            />
+        }
+    });
+    assert_eq!(
+        email,
+        norm(concat!(
+            r#"<div class="field-group half"><label class="field" for="mail-field">Mail</label>"#,
+            r#"<input id="mail-field" name="mail" class="input" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="80" disabled readonly value=""></div>"#
+        ))
+    );
+    // A new password: what the browser offers to save; a day: no keyboard changes.
+    let password = html(|| {
+        let text = RwSignal::new(String::new());
+        view! { <TextField label="P" bind=text kind=TextKind::NewPassword /> }
+    });
+    assert!(
+        password.contains(r#"type="password""#)
+            && password.contains(r#"autocomplete="new-password""#),
+        "{password}"
+    );
+    let day = html(|| {
+        let text = RwSignal::new("2026-01-31".to_string());
+        view! { <TextField label="D" bind=text kind=TextKind::Date autocomplete="bday" /> }
+    });
+    assert!(
+        day.contains(r#"type="date""#)
+            && day.contains(r#"autocomplete="bday""#)
+            && day.contains(r#"value="2026-01-31""#)
+            && !day.contains("spellcheck"),
+        "{day}"
     );
 }
 
@@ -661,7 +884,7 @@ fn a_select_lists_none_the_options_and_an_unknown_current_value() {
             <Select
                 label="List"
                 options=vec![(1_i64, "Home".to_string()), (2, "Work".to_string())]
-                value
+                bind=value
                 none="None"
             />
         }
@@ -671,10 +894,30 @@ fn a_select_lists_none_the_options_and_an_unknown_current_value() {
         &select,
         &format!(
             concat!(
-                r#"<select id="{id}" class="input"><option value="">None</option><option value="9">9</option>"#,
+                r#"<select id="{id}" class="input"><option value="">None</option><option value="9" selected>9</option>"#,
                 r#"<option value="1">Home</option><option value="2">Work</option></select>"#
             ),
             id = id
+        ),
+    );
+    let disabled = html(|| {
+        let value = RwSignal::new(None::<i64>);
+        view! {
+            <Select
+                label="List"
+                options=vec![(1_i64, "Home".to_string())]
+                bind=value
+                none="None"
+                disabled=true
+                name="list"
+            />
+        }
+    });
+    assert_has(
+        &disabled,
+        &format!(
+            r#"<select id="{}" name="list" class="input" disabled><option value="" selected>None</option>"#,
+            attr(&disabled, "for")
         ),
     );
 }
@@ -689,7 +932,7 @@ fn a_checkbox_and_a_switch() {
     assert_eq!(
         checkbox,
         norm(&format!(
-            r#"<div class="field-group"><label class="check-line"><input id="{id}" type="checkbox"><span>Remind me</span></label></div>"#
+            r#"<div class="field-group"><label class="check-line"><input id="{id}" type="checkbox" checked><span>Remind me</span></label></div>"#
         ))
     );
     let switch = html(|| {
@@ -709,12 +952,40 @@ fn a_checkbox_and_a_switch() {
             id = id
         ))
     );
+    // A box that must be ticked, with its problem announced.
+    let terms = html(|| {
+        let on = RwSignal::new(false);
+        view! { <Checkbox label="Agree" bind=on required=true error="Tick the box." /> }
+    });
+    let id = attr(&terms, "id");
+    assert_eq!(
+        terms,
+        norm(&format!(
+            concat!(
+                r#"<div class="field-group"><label class="check-line">"#,
+                r#"<input id="{id}" type="checkbox" aria-required="true" aria-invalid="true" aria-describedby="{id}-error"><span>Agree</span></label>"#,
+                r#"<p id="{id}-error" class="field-error" role="alert">Tick the box.</p></div>"#
+            ),
+            id = id
+        ))
+    );
 }
 
 /// Every widget once, in every state that adds a class.
 fn every_widget() -> String {
     let mut all = toast_markup();
     all += &leptos_shell("/", "Skip", "Nav");
+    all += &html(|| {
+        view! {
+            <Shell
+                app="A"
+                nav=vec![NavLink::new("/a", "A").with_heading("H").with_separator()]
+                path="/a".to_string()
+            >
+                "x"
+            </Shell>
+        }
+    });
     all += &html(|| {
         provide_context(Toasts::new());
         let open = RwSignal::new(true);
@@ -728,12 +999,14 @@ fn every_widget() -> String {
             <ErrorBox message="E" details=vec!["d".into()] retry=Callback::new(|_| {}) />
             <Stepper value=1.0 min=0.0 max=2.0 step=1.0 label="S" on_change=Callback::new(|_| {}) />
             <Segmented label="G" options=vec![(1, "A".into())] value=pick hide_label=true />
-            <Tabs label="T" options=vec![(1, "A".into())] value=pick marked=Callback::new(|_| true) />
+            <Tabs label="T" options=vec![(1, "A".into())] value=pick marked=Callback::new(|_| true)>
+                "p"
+            </Tabs>
             <SearchField value=text label="L" icon=Icon::Search />
             <TextField label="L" bind=text error="e" help="h" required=true />
             <TextArea label="L" bind=text grow=true />
-            <NumberField label="L" bind=text />
-            <Select label="L" options=vec![(1_u8, "A".to_string())] value=chosen none="-" />
+            <NumberField label="L" bind=text unit="kg" />
+            <Select label="L" options=vec![(1_u8, "A".to_string())] bind=chosen none="-" />
             <Checkbox label="L" bind=flag switch=true />
         }
     });
@@ -751,45 +1024,161 @@ fn every_class_the_widgets_use_is_styled_by_the_theme() {
         "stepper",
         "segmented",
         "tabs",
+        "tab-panel",
         "check-line",
         "sr-only",
+        "input-unit",
+        "unit",
+        "nav-section",
+        "nav-heading",
+        "nav-sep",
     ] {
         assert!(used.contains(class), "{class} not rendered: {used:?}");
     }
-    for class in &used {
-        if class == "nav-label" {
-            // As in the maud shell: the label needs no rule of its own.
-            continue;
-        }
-        // A selector names it: alone, before a descendant, in a list, joined to another class,
-        // with a state or an attribute.
-        let styled = [" ", ",", ".", ":", "["]
-            .iter()
-            .any(|next| css.contains(&format!(".{class}{next}")));
-        assert!(styled, "no rule for .{class}");
-    }
+    let unstyled: Vec<&str> = used
+        .iter()
+        .map(String::as_str)
+        // As in the maud shell: the label needs no rule of its own.
+        .filter(|class| *class != "nav-label" && !aba_contract::styled(css, class))
+        .collect();
+    assert!(unstyled.is_empty(), "no rule for {unstyled:?}");
 }
 
 #[test]
 fn no_widget_writes_an_inline_style_or_script() {
     let all = every_widget();
+    aba_contract::assert_csp_clean(&all);
     for forbidden in ["style=", "<script", "<style", "onclick", "javascript:"] {
         assert!(!all.contains(forbidden), "{forbidden}");
     }
 }
 
-/// The markup contract (docs/markup-contract.md): the widgets of 0.3 against their fixtures in
-/// tests/contract/existing/, which their maud twins (aba-kit's `ui`) match too. The foundation
-/// put in the two that already match; W1 adds every fixture of the folder once the widget is
-/// changed to it, and `assert_every_fixture_tested` then lists them all.
+// The markup contract (docs/markup-contract.md section 1): the widgets of 0.3 against their
+// fixtures in tests/contract/existing/, which their maud twins (aba-kit's `ui`) match too.
+
+/// Compares `rendered` with the fixture and checks it for the CSP and the stylesheet.
+fn contract(name: &str, rendered: &str) {
+    aba_contract::assert_fixture(name, rendered);
+    aba_contract::assert_csp_clean(rendered);
+    aba_contract::assert_styled(rendered, maud_theme::CSS, &[]);
+}
+
 #[test]
-fn the_existing_widgets_match_the_contract() {
-    let spinner = in_lang(Lang::English, || view! { <Spinner /> }.to_html());
-    aba_contract::assert_fixture("existing/spinner", &spinner);
-    let error = in_lang(Lang::English, || {
-        view! { <ErrorBox message="Not saved." /> }.to_html()
+fn contract_spinner() {
+    contract("existing/spinner", &raw_en(|| view! { <Spinner /> }));
+}
+
+#[test]
+fn contract_error_box() {
+    contract(
+        "existing/error-box",
+        &raw_en(|| view! { <ErrorBox message="Not saved." /> }),
+    );
+    contract(
+        "existing/error-box-details-retry",
+        &raw_en(|| {
+            view! {
+                <ErrorBox
+                    message="The list could not be loaded."
+                    details=vec!["The server did not answer.".to_string()]
+                    retry=Callback::new(|_| {})
+                />
+            }
+        }),
+    );
+}
+
+#[test]
+fn contract_toast_area() {
+    let html = raw_en(|| {
+        let toasts = Toasts::new();
+        provide_context(toasts);
+        toasts.info("Saved.");
+        toasts.error_with_details("Not saved.", vec!["Name is empty.".into()]);
+        toasts.with_action("Deleted.", "Undo", || {}, 10_000);
+        view! { <ToastArea place=ToastPlace::Top /> }
     });
-    aba_contract::assert_fixture("existing/error-box", &error);
-    aba_contract::assert_csp_clean(&spinner);
-    aba_contract::assert_styled(&error, maud_theme::CSS, &[]);
+    contract("existing/toast-area", &html);
+}
+
+#[test]
+fn contract_field_text() {
+    let html = raw_en(|| {
+        let title = RwSignal::new("Soup".to_string());
+        view! {
+            <TextField
+                label="Title"
+                bind=title
+                help="As it shows in the list."
+                error="The title is too long."
+                required=true
+                name="title"
+            />
+        }
+    });
+    contract("existing/field-text", &html);
+}
+
+#[test]
+fn contract_field_number_unit() {
+    let html = raw_en(|| {
+        let change = RwSignal::new("-2,5".to_string());
+        view! {
+            <NumberField label="Change" bind=change decimal=true negative=true unit="kg" name="change" />
+        }
+    });
+    contract("existing/field-number-unit", &html);
+}
+
+#[test]
+fn contract_field_select() {
+    let html = raw_en(|| {
+        let place = RwSignal::new(Some(1_u8));
+        view! {
+            <Select
+                label="Place"
+                options=vec![(1_u8, "Home".to_string()), (2, "Work".to_string())]
+                bind=place
+                none="None"
+                name="place"
+            />
+        }
+    });
+    contract("existing/field-select", &html);
+}
+
+#[test]
+fn contract_field_textarea() {
+    let html = raw_en(|| {
+        let notes = RwSignal::new("First line".to_string());
+        view! { <TextArea label="Notes" bind=notes name="notes" /> }
+    });
+    contract("existing/field-textarea", &html);
+}
+
+#[test]
+fn contract_field_switch() {
+    let html = raw_en(|| {
+        let remind = RwSignal::new(true);
+        view! { <Checkbox label="Remind me" bind=remind switch=true help="On this device." name="remind" /> }
+    });
+    contract("existing/field-switch", &html);
+}
+
+#[test]
+fn every_fixture_of_the_existing_widgets_is_compared() {
+    aba_contract::assert_every_fixture_tested(
+        "existing",
+        &[
+            "existing/error-box",
+            "existing/error-box-details-retry",
+            "existing/field-number-unit",
+            "existing/field-select",
+            "existing/field-switch",
+            "existing/field-text",
+            "existing/field-textarea",
+            "existing/spinner",
+            "existing/toast-area",
+        ],
+    );
 }

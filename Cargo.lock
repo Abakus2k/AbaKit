@@ -6,6 +6,7 @@ version = 4
 name = "aba-browser-tests"
 version = "0.4.0"
 dependencies = [
+ "aba-contract",
  "aba-kit",
  "axum",
  "chromiumoxide",

@@ -1,84 +1,64 @@
-//! Light, dark, or what the system prefers.
+//! The theme: a palette times a scheme, the person's choice for every app.
 //!
 //! aba-theme.css follows `prefers-color-scheme` until `<html>` carries `data-theme="light"` or
-//! `data-theme="dark"`. [`ThemeSwitch`] sets that attribute and remembers the choice on this
-//! device in `localStorage`; [`init_theme`] applies the remembered one when the app starts. To
-//! apply it before the first paint (no flash of the other theme), an app also sets the attribute
-//! from its boot script (README, "aba-ui").
+//! `data-theme="dark"`, and shows the palette `<html>` names in `data-palette` (aba without
+//! one). The person's choice is the `aba_theme` cookie, shared by every app under
+//! abaserver.net (docs/themes.md):
 //!
-//! Storage can be missing or refused (a private window, blocked site data): every read and write
-//! goes through the `Result`s web-sys returns for a throwing call (the try/catch of JavaScript),
-//! and a refusal changes nothing but the memory.
+//! - `aba-boot.js` (aba-kit's `/aba/aba-boot.js`, linked in the app's `index.html` before the
+//!   stylesheet) puts it on `<html>` before the first paint, so nothing flashes;
+//! - [`provide_theme`] (once, at the app's root; `AppFrame` does it) gives the app its
+//!   [`ThemeState`]: the cookie's choice over the app's default look;
+//! - [`ThemePicker`] shows and changes it: the scheme as a segmented control, the palettes as
+//!   swatches, the same form as aba-kit's maud twin;
+//! - [`migrate_legacy_theme`] moves 0.3's `localStorage` word into the cookie once.
 //!
-//! Owner in the 0.4.0 wave: W5 (themes): palettes times schemes, the `aba_theme` cookie, the
-//! [`ThemePicker`] (submodule `picker`, file `src/theme/picker.rs`) and the move from the 0.3
-//! `localStorage` key. Further submodules go into `src/theme/` and are declared here.
+//! The 0.3 pieces stay: [`Theme`] (now the name of `aba_core::theme::Scheme`), [`ThemeSwitch`],
+//! [`init_theme`], [`apply_theme`], [`stored_theme`] and [`store_theme`]. They now read and
+//! write the scheme in the cookie (their `localStorage` key is read once and moved, and is the
+//! memory only when the browser refuses cookies).
+//!
+//! Cookies and storage can be missing or refused (a private window, blocked site data): every
+//! read and write goes through the `Result`s web-sys returns for a throwing call, and a refusal
+//! changes nothing but the memory. Off a browser (the markup tests) nothing is read or written.
+//!
+//! Owner in the 0.4.0 wave: W5 (themes). Submodules live in `src/theme/`.
 
 use leptos::prelude::*;
 
+mod cookie;
 mod picker;
+mod state;
+
+pub use cookie::{migrate_legacy_theme, read_theme_cookie, write_theme_cookie};
 pub use picker::ThemePicker;
+pub use state::{ThemeState, apply_look, document_look, provide_theme, use_theme};
 
 use crate::choice::Segmented;
-use crate::util::{in_browser, root_element};
+use crate::lang::text_or;
+use crate::util::root_element;
+use aba_core::theme::ThemeChoice;
 
-/// A theme choice.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Theme {
-    /// Follow the system (`prefers-color-scheme`): no `data-theme` attribute.
-    #[default]
-    System,
-    Light,
-    Dark,
-}
+/// A scheme choice: system, light or dark. The 0.3 name of `aba_core::theme::Scheme` (the same
+/// type: `ALL`, `as_str`, `parse`, `attribute`).
+pub type Theme = aba_core::theme::Scheme;
 
-impl Theme {
-    pub const ALL: [Theme; 3] = [Theme::System, Theme::Light, Theme::Dark];
-
-    /// The stored word: `system`, `light` or `dark`.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Theme::System => "system",
-            Theme::Light => "light",
-            Theme::Dark => "dark",
-        }
-    }
-
-    /// The stored word back; anything else is `None`.
-    pub fn parse(text: &str) -> Option<Theme> {
-        Theme::ALL.into_iter().find(|t| t.as_str() == text)
-    }
-
-    /// The value of `data-theme` on `<html>`; `None` removes the attribute.
-    pub fn attribute(self) -> Option<&'static str> {
-        match self {
-            Theme::System => None,
-            Theme::Light => Some("light"),
-            Theme::Dark => Some("dark"),
-        }
-    }
-}
-
-fn storage() -> Option<web_sys::Storage> {
-    if !in_browser() {
-        return None;
-    }
-    web_sys::window()?.local_storage().ok()?
-}
-
-/// The theme remembered under `key` on this device, if any.
+/// The scheme this browser remembers: the cookie's, else the 0.3 word under `key`
+/// (`localStorage`), if any.
 pub fn stored_theme(key: &str) -> Option<Theme> {
-    storage()?
-        .get_item(key)
-        .ok()?
-        .as_deref()
-        .and_then(Theme::parse)
+    read_theme_cookie()
+        .and_then(|choice| choice.scheme)
+        .or_else(|| cookie::legacy_theme(key).and_then(|choice| choice.scheme))
 }
 
-/// Remembers `theme` under `key` (nothing when storage is refused).
+/// Remembers `theme` as the person's scheme: in the cookie (for every app; the palette stays),
+/// or under the 0.3 `key` when the browser refuses cookies. Nothing off a browser.
 pub fn store_theme(key: &str, theme: Theme) {
-    if let Some(s) = storage() {
-        let _ = s.set_item(key, theme.as_str());
+    let choice = read_theme_cookie().unwrap_or_default().with_scheme(theme);
+    if write_theme_cookie(choice) {
+        cookie::forget_legacy_theme(key);
+    } else {
+        cookie::store_legacy_theme(key, theme.as_str());
     }
 }
 
@@ -92,18 +72,27 @@ pub fn apply_theme(theme: Theme) {
     }
 }
 
-/// The remembered theme, else `fallback`, applied to the page; call it once when the app starts.
+/// The remembered scheme, else `fallback`, applied to the page (and a remembered palette with
+/// it); call it once when the app starts. The 0.3 word under `key` moves into the cookie first.
 pub fn init_theme(key: &str, fallback: Theme) -> Theme {
+    migrate_legacy_theme(key);
     let theme = stored_theme(key).unwrap_or(fallback);
     apply_theme(theme);
+    if let (Some(palette), Some(root)) = (
+        read_theme_cookie().and_then(|choice: ThemeChoice| choice.palette),
+        root_element(),
+    ) {
+        let _ = root.set_attribute("data-palette", palette.name());
+    }
     theme
 }
 
-/// The theme of this device as a [`Segmented`] control. A tap applies the choice and remembers
-/// it under `storage_key`.
+/// The scheme of this browser as a [`Segmented`] control (0.3). A tap applies the choice and
+/// stores it ([`store_theme`]). New code uses [`ThemePicker`], which also offers the palettes.
 #[component]
 pub fn ThemeSwitch(
-    /// The `localStorage` key, one per app ("myapp.theme").
+    /// The 0.3 `localStorage` key, one per app ("myapp.theme"): read once and moved into the
+    /// cookie.
     #[prop(into)]
     storage_key: String,
     /// What applies while nothing is remembered.
@@ -113,14 +102,27 @@ pub fn ThemeSwitch(
     /// otherwise offers `vec![Theme::Dark, Theme::Light]` with `fallback` Dark.
     #[prop(default = Theme::ALL.to_vec())]
     choices: Vec<Theme>,
-    #[prop(into, default = "Theme".into())] label: Signal<String>,
-    #[prop(into, default = "System".into())] system_label: Signal<String>,
-    #[prop(into, default = "Light".into())] light_label: Signal<String>,
-    #[prop(into, default = "Dark".into())] dark_label: Signal<String>,
+    /// The legend; the built-in `themes.theme` by default.
+    #[prop(optional, into)]
+    label: MaybeProp<String>,
+    /// The built-in `themes.scheme_system` by default.
+    #[prop(optional, into)]
+    system_label: MaybeProp<String>,
+    /// The built-in `themes.scheme_light` by default.
+    #[prop(optional, into)]
+    light_label: MaybeProp<String>,
+    /// The built-in `themes.scheme_dark` by default.
+    #[prop(optional, into)]
+    dark_label: MaybeProp<String>,
     /// The legend is for screen readers only.
     #[prop(optional)]
     hide_label: bool,
 ) -> impl IntoView {
+    let label = text_or(label, |t| t.themes.theme);
+    let system_label = text_or(system_label, |t| t.themes.scheme_system);
+    let light_label = text_or(light_label, |t| t.themes.scheme_light);
+    let dark_label = text_or(dark_label, |t| t.themes.scheme_dark);
+    migrate_legacy_theme(&storage_key);
     let current = stored_theme(&storage_key).unwrap_or(fallback);
     let value = RwSignal::new(current);
     let options = choices

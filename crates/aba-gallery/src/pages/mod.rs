@@ -104,8 +104,3 @@ pub fn state(name: &'static str, body: impl IntoView + 'static) -> impl IntoView
         </section>
     }
 }
-
-/// The line a page shows while its widgets are not built yet.
-pub fn not_built(what: &'static str) -> AnyView {
-    view! { <p class="muted">{format!("Not built yet: {what}.")}</p> }.into_any()
-}

@@ -1,3 +1,880 @@
 /* Owner: W2 (new widgets). The classes of the new widgets: progress and meter, chips, disclosure,
-   empty state, notice, card head, rows, tiles, avatar and image fallback, slider, radio group,
-   star rating and heart, badge kinds, the data table. Foundation: empty. */
+   notice, card head, rows, tiles, avatar and image fallback, slider, radio group, star rating
+   and heart, the data table. The buttons, badges and the empty state are in 30-blocks.css.
+
+   Colours are tokens only. A control drawn by colour alone (a chip that is on, a progress fill,
+   a meter, a star) has an @media (forced-colors: active) rule at the end of its block, and every
+   animation stops under prefers-reduced-motion: reduce. */
+
+/* Progress and meter: a row with the label (which names the bar), the value as text and the
+   native element underneath. */
+
+.progress-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "label value"
+    "bar bar";
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0 0 12px;
+}
+
+.progress-label {
+  grid-area: label;
+  min-width: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.progress-value {
+  grid-area: value;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.progress,
+.meter {
+  grid-area: bar;
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.progress {
+  color: var(--primary);
+}
+
+.progress::-webkit-progress-bar {
+  background: var(--surface-2);
+}
+
+.progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--primary);
+  transition: width 0.2s;
+}
+
+.progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--primary);
+}
+
+/* Without a value the bar runs: a band of the accent colour slides over the track. */
+.progress:indeterminate {
+  background: linear-gradient(90deg, var(--surface-2) 0%, var(--primary) 50%, var(--surface-2) 100%)
+    0 0 / 200% 100%;
+  animation: aba-progress-run 1.4s linear infinite;
+}
+
+.progress:indeterminate::-webkit-progress-bar {
+  background: transparent;
+}
+
+.progress:indeterminate::-moz-progress-bar {
+  background: transparent;
+}
+
+@keyframes aba-progress-run {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.meter::-webkit-meter-bar {
+  height: 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.meter::-webkit-meter-optimum-value {
+  border-radius: 999px;
+  background: var(--primary);
+}
+
+.meter::-webkit-meter-suboptimum-value {
+  border-radius: 999px;
+  background: var(--warn-text);
+}
+
+.meter::-webkit-meter-even-less-good-value {
+  border-radius: 999px;
+  background: var(--danger);
+}
+
+.meter:-moz-meter-optimum::-moz-meter-bar {
+  background: var(--primary);
+}
+
+.meter:-moz-meter-sub-optimum::-moz-meter-bar {
+  background: var(--warn-text);
+}
+
+.meter:-moz-meter-sub-sub-optimum::-moz-meter-bar {
+  background: var(--danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress::-webkit-progress-value {
+    transition: none;
+  }
+
+  .progress:indeterminate {
+    background: var(--primary-soft);
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .progress,
+  .meter {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .progress::-webkit-progress-bar,
+  .meter::-webkit-meter-bar {
+    background: Canvas;
+  }
+
+  .progress::-webkit-progress-value,
+  .meter::-webkit-meter-optimum-value,
+  .meter::-webkit-meter-suboptimum-value,
+  .meter::-webkit-meter-even-less-good-value {
+    background: Highlight;
+  }
+
+  .progress::-moz-progress-bar,
+  .meter::-moz-meter-bar {
+    background: Highlight;
+  }
+
+  .progress:indeterminate {
+    background: repeating-linear-gradient(90deg, Canvas 0 8px, Highlight 8px 16px);
+    animation: none;
+  }
+}
+
+/* Chips: pills that choose (a checkbox or radio inside), link, or are removed; plain ones only
+   show. The input of a choosing chip covers the whole pill, so every tap hits it, and the pill
+   takes its look from the input's state. */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  list-style: none;
+}
+
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 3px 14px;
+  border: 1px solid var(--control-border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+label.chip,
+a.chip {
+  min-height: 44px;
+  cursor: pointer;
+}
+
+label.chip:hover,
+a.chip:hover {
+  background: var(--surface-2);
+}
+
+.chip-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.chip:has(.chip-input:checked),
+a.chip[aria-current="page"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.chip:has(.chip-input:checked)::before,
+a.chip[aria-current="page"]::before {
+  content: "";
+  flex-shrink: 0;
+  width: 0.35em;
+  height: 0.7em;
+  margin-top: -0.2em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.chip:has(.chip-input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.chip:has(.chip-input:disabled),
+.chips:disabled .chip {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.chip:has(.chip-input:disabled) .chip-input,
+.chips:disabled .chip-input {
+  cursor: not-allowed;
+}
+
+/* A removable chip: the text and an x that is a 44 px button. */
+.chip.removable {
+  min-height: 44px;
+  padding: 0 0 0 14px;
+  gap: 2px;
+}
+
+.chip-remove {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.chip-remove:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.chip-remove .icon {
+  width: 16px;
+  height: 16px;
+}
+
+@media (forced-colors: active) {
+  .chip:has(.chip-input:checked),
+  a.chip[aria-current="page"] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+/* Disclosure: a native details in a bordered box; the chevron turns when it is open. */
+
+.disclosure {
+  margin: 0 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure > summary::after {
+  content: "";
+  flex-shrink: 0;
+  width: 0.5em;
+  height: 0.5em;
+  margin: -0.2em 4px 0 auto;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  transition: transform 0.15s;
+}
+
+.disclosure[open] > summary {
+  border-bottom: 1px solid var(--border);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.disclosure[open] > summary::after {
+  margin-top: 0.2em;
+  transform: rotate(-135deg);
+}
+
+.disclosure-body {
+  padding: 12px 14px;
+}
+
+.disclosure-body > :last-child {
+  margin-bottom: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disclosure > summary::after {
+    transition: none;
+  }
+}
+
+/* Notice: an inline note with a kind (the icon says it as well as the colour), a title, text
+   and actions; it wraps its actions under the text on a narrow screen. */
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 10px;
+  margin: 12px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.notice > .icon {
+  margin-top: 2px;
+  color: var(--primary);
+}
+
+.notice-body {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.notice-body p {
+  margin: 0 0 4px;
+}
+
+.notice-body > :last-child {
+  margin-bottom: 0;
+}
+
+.notice-title {
+  font-weight: 700;
+}
+
+.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.notice a {
+  color: inherit;
+  font-weight: 600;
+}
+
+.notice.ok {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.notice.ok > .icon {
+  color: var(--primary-strong);
+}
+
+.notice.warn {
+  border-color: var(--warn-text);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.notice.warn > .icon {
+  color: inherit;
+}
+
+.notice.error {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.notice.error > .icon {
+  color: var(--danger);
+}
+
+/* Card head: the heading wraps, the aside keeps its width. */
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0 0 8px;
+}
+
+.card-head > h2,
+.card-head > h3 {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+
+.card-head > :not(h2):not(h3) {
+  flex: 0 0 auto;
+  max-width: 55%;
+  overflow-wrap: anywhere;
+}
+
+/* Rows: the name (and a quieter second line) on the left, the number on the right. */
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 44px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.row-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.row-title {
+  font-weight: 600;
+}
+
+.row-title a {
+  color: inherit;
+}
+
+.row-meta {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.row-value {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Tiles: a grid of links; a tile that is not there yet has a dashed border and is not a link. */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.tiles > li {
+  display: flex;
+}
+
+.tile {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  text-decoration: none;
+}
+
+a.tile:hover {
+  background: var(--surface-2);
+}
+
+.tile-name {
+  font-weight: 700;
+}
+
+.tile-about {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.tile.planned {
+  border-style: dashed;
+  box-shadow: none;
+  color: var(--muted);
+}
+
+/* Avatar: initials in a circle, or a round picture; the image with a calm frame when it fails. */
+
+.avatar {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1;
+  overflow: hidden;
+  user-select: none;
+  object-fit: cover;
+}
+
+.avatar.small {
+  width: 28px;
+  height: 28px;
+  font-size: 0.7rem;
+}
+
+.avatar.large {
+  width: 64px;
+  height: 64px;
+  font-size: 1.3rem;
+}
+
+.img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+
+.img-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 96px;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.img-fallback .icon {
+  width: 32px;
+  height: 32px;
+}
+
+/* Slider: the native range input with the accent colour, 44 px high, and its value beside it. */
+
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.slider {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.slider:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.slider-value {
+  flex: 0 0 auto;
+  min-width: 4.5em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Radio group: large choices, a card each; the whole card is the tap target. */
+
+.radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.radio-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  padding: 12px 14px;
+  border: 1px solid var(--control-border);
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.radio-card:hover {
+  background: var(--surface-2);
+}
+
+.radio-card input {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--primary);
+}
+
+.radio-card:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.radio-card:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.radio-card:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.radio-card-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.radio-card-title {
+  font-weight: 600;
+}
+
+.radio-card-hint {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+@media (forced-colors: active) {
+  .radio-card:has(input:checked) {
+    border-width: 3px;
+  }
+}
+
+/* Stars: a rating of stars that are outlined or filled (filled = on); editable ones are radio
+   buttons 44 px wide, shown ones are small. The heart is an icon button that fills when on. */
+
+.stars {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.star {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.star .icon {
+  width: 28px;
+  height: 28px;
+  stroke-width: 1.6;
+}
+
+.star.on {
+  color: var(--warn-text);
+}
+
+.star.on .icon {
+  fill: currentColor;
+}
+
+.star:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.stars:disabled .star {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.stars.readonly {
+  display: inline-flex;
+  gap: 1px;
+  vertical-align: middle;
+}
+
+.stars.readonly .star {
+  width: auto;
+  height: auto;
+  cursor: default;
+}
+
+.stars.readonly .star .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.heart {
+  border: 1px solid var(--control-border);
+  background: var(--surface);
+}
+
+.heart[aria-pressed="true"] {
+  color: var(--danger);
+}
+
+.heart[aria-pressed="true"] .icon {
+  fill: currentColor;
+}
+
+/* Data table: a frame that scrolls sideways and takes the focus, a caption, tabular figures,
+   numeric columns on the right and sortable headers (a button with an arrow). */
+
+.table-wrap {
+  max-width: 100%;
+  margin: 0 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table caption {
+  padding: 10px 12px;
+  font-weight: 700;
+  text-align: start;
+}
+
+.table th,
+.table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  overflow-wrap: break-word;
+  text-align: start;
+  vertical-align: top;
+}
+
+.table th {
+  background: var(--surface-2);
+  font-weight: 600;
+}
+
+.table .num {
+  text-align: end;
+}
+
+.table tbody th {
+  background: transparent;
+}
+
+.table-empty {
+  color: var(--muted);
+  text-align: center;
+}
+
+.th-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin: -8px -12px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.th-sort:hover {
+  background: var(--border);
+}
+
+.th-sort .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* A column that is not sorted shows the two arrows, quietly: up and down, not left and right. */
+.table th:not([aria-sort]) .th-sort .icon {
+  opacity: 0.55;
+  transform: rotate(90deg);
+}
+
+.table th[aria-sort] {
+  color: var(--primary-strong);
+}

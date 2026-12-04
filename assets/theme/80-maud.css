@@ -1,2 +1,71 @@
-/* Owner: W4 (maud twins). Rules only a server-rendered page needs: the CSS-only toast (flash), the
-   one-button form. Foundation: empty. */
+/* Owner: W4 (maud twins). Rules only a server-rendered page needs: the CSS-only toast (flash) and the
+   one-button form. Everything else a maud twin renders is styled by the partial of the widget it
+   twins (20 to 70), so one fix there fixes both sides. */
+
+/* The flash toast (aba_kit::ui::Toast): the page is sent with the toast in it and nothing can
+   remove it, so the stylesheet hides it: after 6 s (12 s for an error, which is read slower and
+   matters more) it fades and goes (visibility: hidden also takes it out of the accessibility
+   tree and of the tab order). The timers stop while the pointer is over the toast or the focus is
+   in it (a link inside it), and run on from there. Under reduced motion it does not fade or slide:
+   it is simply gone at the same time. The 150 ms slide in matches the toast of the Leptos side. */
+
+@keyframes aba-flash-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes aba-flash-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.toasts .toast.flash {
+  animation:
+    aba-flash-in 150ms ease-out,
+    aba-flash-out 300ms ease 6s forwards;
+}
+
+.toasts .toast.error.flash {
+  animation-delay: 0s, 12s;
+}
+
+.toasts .toast.flash:hover,
+.toasts .toast.flash:focus-within {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toasts .toast.flash {
+    animation: aba-flash-out 1ms linear 6s forwards;
+  }
+
+  .toasts .toast.error.flash {
+    animation-delay: 12s;
+  }
+}
+
+/* A link in a toast ("Undo") takes the toast's own colours: the inverted background would make the
+   page's link colour unreadable in one of the two themes. */
+.toasts .toast.flash a {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* No background in forced-colors mode: the toast needs an edge to be seen. */
+@media (forced-colors: active) {
+  .toasts .toast.flash {
+    border: 1px solid currentColor;
+  }
+}
+
+/* One POST button in its own form (aba_kit::ui::button_form): inline, so it sits in a row of
+   buttons and links, and takes no space of its own. */
+.btn-form {
+  display: inline-flex;
+  margin: 0;
+}

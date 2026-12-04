@@ -1,3 +1,376 @@
-/* Owner: W3 (flows). The classes of the flows: app frame, settings sections, confirm inline,
-   editor frame and discard bar, load view, message page, offline note, key hints, image picker,
-   Markdown block. Foundation: empty. */
+/* Owner: W3 (flows). The classes of the flows: settings sections, the file button, confirm
+   inline, editor frame and discard bar, message page, offline note, keyboard shortcuts and the
+   key hint, image picker, Markdown block. The load view uses the classes of the spinner, the
+   error box and the empty state; the app frame those of the shell and the toasts. */
+
+/* Settings: one section per subject, the one that deletes marked as such. */
+
+.settings-section {
+  margin: 0 0 16px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.settings-section > h2 {
+  margin-bottom: 0.5rem;
+}
+
+.settings-section > .btn-row:last-child {
+  margin-bottom: 0;
+}
+
+.settings-section .notice {
+  margin-block: 12px 0;
+}
+
+.danger-zone {
+  border-color: var(--danger);
+}
+
+.danger-zone > h2 {
+  color: var(--danger);
+}
+
+/* A file input inside a label that looks like a button (import, a picture): the input is only
+   for screen readers and the keyboard, so the label shows its focus. */
+
+.file-btn {
+  position: relative;
+}
+
+.file-btn:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.file-btn:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ConfirmInline: the button, then "Sure?" with the action and Cancel in its place. */
+
+.confirm-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.confirm-inline.armed {
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--danger);
+  border-radius: 12px;
+  background: var(--danger-soft);
+}
+
+.confirm-inline-q {
+  font-weight: 700;
+  color: var(--danger);
+}
+
+/* EditorFrame and DiscardBar: the bar stays in sight at the end of the form (above the tab bar
+   on a phone) while there are unsaved changes. */
+
+.editor {
+  margin: 0;
+}
+
+.discard-bar {
+  position: sticky;
+  bottom: calc(var(--nav-h) + var(--safe-b) + 8px);
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-block: 16px 0;
+  padding: 8px 8px 8px 16px;
+  background: var(--surface);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.discard-bar > p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.discard-bar .discard-ask {
+  flex-basis: 100%;
+  order: 1;
+  color: var(--danger);
+}
+
+.discard-bar .btn-row {
+  margin: 0;
+  order: 2;
+}
+
+@media (min-width: 900px) {
+  .discard-bar {
+    bottom: 16px;
+  }
+}
+
+/* MessagePage: one message in the middle of the page. */
+
+.message-page {
+  max-width: 34rem;
+  margin: 8vh auto 0;
+  padding: 0 8px;
+  text-align: center;
+}
+
+.message-page > .icon {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 12px;
+  color: var(--muted);
+}
+
+.message-page.not-found > .icon {
+  color: var(--primary);
+}
+
+.message-page.fault > .icon {
+  color: var(--danger);
+}
+
+.message-page.no-access > .icon {
+  color: var(--warn-text);
+}
+
+.message-page > p {
+  color: var(--muted);
+}
+
+.message-page .btn-row {
+  justify-content: center;
+}
+
+/* OfflineNote: a status region that stays in the page; empty, it takes no room. The
+   transparent border shows in forced colours, where the background does not. */
+
+.offline-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.offline-note:not(:has(*)) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.offline-note > span {
+  flex: 1 1 12rem;
+}
+
+/* Keyboard shortcuts: the list of keys and the one-line hint. */
+
+.shortcuts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.shortcuts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.shortcuts dt {
+  flex-shrink: 0;
+  min-width: 6rem;
+}
+
+.shortcuts dd {
+  margin: 0;
+}
+
+.shortcuts kbd,
+.key-hint kbd {
+  display: inline-block;
+  min-width: 1.75em;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85em;
+  font-weight: 600;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.key-hint {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+/* No keyboard to press them on: a touch screen without a fine pointer. */
+@media (hover: none) and (pointer: coarse) {
+  .key-hint {
+    display: none;
+  }
+}
+
+/* ImagePicker: the preview (a picture or an empty frame), then its buttons. */
+
+.image-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+  margin: 0 0 12px;
+}
+
+.image-picker-preview {
+  display: block;
+  width: 160px;
+  max-width: 100%;
+  height: 160px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  object-fit: cover;
+}
+
+.image-picker-preview.empty {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.image-picker-preview.empty .icon {
+  width: 40px;
+  height: 40px;
+}
+
+.image-picker .btn-row {
+  margin: 0;
+}
+
+.image-picker .field-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* Markdown: the content of a person's text. */
+
+.md {
+  line-height: 1.6;
+}
+
+.md > :first-child {
+  margin-top: 0;
+}
+
+.md > :last-child {
+  margin-bottom: 0;
+}
+
+.md h1,
+.md h2,
+.md h3,
+.md h4 {
+  margin: 1.25em 0 0.5em;
+}
+
+.md ul,
+.md ol {
+  margin: 0 0 0.75rem;
+  padding-inline-start: 1.4rem;
+}
+
+.md li + li {
+  margin-top: 0.25rem;
+}
+
+.md code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  font-size: 0.9em;
+}
+
+.md pre {
+  margin: 0 0 0.75rem;
+  padding: 12px;
+  overflow-x: auto;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.md pre code {
+  padding: 0;
+  background: none;
+}
+
+.md blockquote {
+  margin: 0 0 0.75rem;
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--border);
+  color: var(--muted);
+}
+
+.md table {
+  display: block;
+  max-width: 100%;
+  margin: 0 0 0.75rem;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.md th,
+.md td {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  text-align: start;
+}
+
+/* A column's alignment from the Markdown (a class: the CSP refuses a style attribute). */
+.md .md-left {
+  text-align: start;
+}
+
+.md .md-center {
+  text-align: center;
+}
+
+.md .md-right {
+  text-align: end;
+}
+
+.md img {
+  max-width: 100%;
+  height: auto;
+}
+
+.md hr {
+  margin: 1rem 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+/* Motion: none of the flows animates; the armed confirm and the bar appear at once. */

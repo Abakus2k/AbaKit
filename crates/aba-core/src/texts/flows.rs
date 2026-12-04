@@ -22,7 +22,13 @@ crate::strings! {
         unsaved: "Unsaved changes", "Ungespeicherte Änderungen";
         discard: "Discard", "Verwerfen";
         save: "Save", "Speichern";
+        /// The discard bar after a way out (a link, the back gesture) was held back.
+        leave_first: "Leave without saving? Discard the changes or save them first.", "Ohne Speichern verlassen? Verwirf die Änderungen oder speichere sie vorher.";
         keys: "Keys:", "Tasten:";
+        /// The name of the Space bar on a key cap.
+        key_space: "Space", "Leertaste";
+        /// The name of the Enter key on a key cap.
+        key_enter: "Enter", "Eingabe";
         language: "Language", "Sprache";
         about: "About", "Über";
         version: "Version", "Version";
@@ -31,15 +37,27 @@ crate::strings! {
         data_text: "A file with everything, to keep or to move to another device.", "Eine Datei mit allem, zum Aufheben oder für ein anderes Gerät.";
         export: "Export", "Exportieren";
         import: "Import", "Importieren";
+        /// An import file that the browser could not read.
+        import_failed: "The file could not be read.", "Die Datei ließ sich nicht lesen.";
         delete_all: "Delete everything", "Alles löschen";
         delete_all_text: "Deletes every entry on this device. This cannot be undone.", "Löscht jeden Eintrag auf diesem Gerät. Das lässt sich nicht rückgängig machen.";
         safety_copy: "Download a safety copy first", "Vorher eine Sicherungskopie herunterladen";
         really_delete_all: "Really delete everything?", "Wirklich alles löschen?";
         continue_: "Continue", "Weiter";
+        /// The second confirmation's heading (a sheet).
+        delete_all_final: "Delete everything for good", "Endgültig alles löschen";
+        /// The word the second confirmation asks to type.
+        delete_all_word: "DELETE", "LÖSCHEN";
+        delete_all_type: "Type {word} to delete every entry. There is no way back.", "Gib {word} ein, um jeden Eintrag zu löschen. Es gibt keinen Weg zurück.";
+        delete_all_type_label: "Type {word}", "{word} eingeben";
+        /// The safety copy failed: nothing was deleted.
+        safety_copy_failed: "The safety copy could not be made, so nothing was deleted: {reason}", "Die Sicherungskopie ließ sich nicht erstellen, darum wurde nichts gelöscht: {reason}";
         choose_picture: "Choose a picture", "Bild auswählen";
         choose_another: "Choose another", "Anderes Bild wählen";
         remove: "Remove", "Entfernen";
         preview: "Preview", "Vorschau";
+        picture_too_large: "The picture is larger than {size}.", "Das Bild ist größer als {size}.";
+        not_a_picture: "This file is not a picture.", "Diese Datei ist kein Bild.";
     }
 }
 

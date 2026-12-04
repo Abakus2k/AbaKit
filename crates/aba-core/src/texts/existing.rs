@@ -1,7 +1,8 @@
 //! Owner: W1 (existing widgets). The built-in texts of the widgets aba-ui had in 0.3: toasts,
-//! sheet, confirm sheet, spinner, error box, search field, stepper, fields and the shell. The
-//! English words are the 0.3 defaults; the widgets read them through the language context
-//! once W1 switches them over (their English-only props become optional overrides).
+//! sheet, confirm sheet, spinner, error box, search field, stepper, tabs, fields and the shell.
+//! The English words are the 0.3 defaults. Every widget reads them through the language context
+//! (`aba_ui::text_or`); a text prop the app passes overrides the built-in one. aba-kit's maud
+//! shell reads `skip_to_content` and `main_navigation` too (its language test compares them).
 
 crate::strings! {
     /// The texts of the existing widgets.
@@ -17,6 +18,7 @@ crate::strings! {
         increase: "Increase", "Mehr";
         skip_to_content: "Skip to content", "Zum Inhalt springen";
         main_navigation: "Main navigation", "Hauptnavigation";
+        tab_marked: "(marked)", "(markiert)";
     }
 }
 
@@ -25,5 +27,12 @@ mod tests {
     #[test]
     fn complete() {
         crate::check_entries("existing", super::ENTRIES);
+    }
+
+    #[test]
+    fn the_shell_keys_stay() {
+        // aba-kit's maud shell reads these two (src/language.rs); they never go.
+        assert_eq!(super::EN.skip_to_content, "Skip to content");
+        assert_eq!(super::DE.main_navigation, "Hauptnavigation");
     }
 }

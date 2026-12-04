@@ -3,6 +3,19 @@
 //! widget writes itself (`key: "English", "Deutsch";`). The foundation put in the keys the
 //! markup contract's fixtures use; the maud twins (W4) read them too, so a key stays (its words
 //! may change).
+//!
+//! Where each key is read:
+//!
+//! | Key | Widget |
+//! |---|---|
+//! | `remove_item` | `RemovableChips`: the name and tooltip of a chip's x |
+//! | `rating`, `star_one`, `star_other` | `StarRating`: the legend and the name of each star |
+//! | `stars_of` | `Stars`: the name of a shown rating |
+//! | `favourite` | `Heart`: the name and tooltip |
+//! | `percent` | `ProgressBar`: the value text when the app gives none |
+//! | `no_rows` | `DataTable`: the line of a table without rows |
+//!
+//! `remove` is the bare word, for an app's own use next to a widget.
 
 crate::strings! {
     /// The texts of the new widgets.
@@ -14,6 +27,8 @@ crate::strings! {
         star_other: "{n} stars", "{n} Sterne";
         stars_of: "{n} of {max} stars", "{n} von {max} Sternen";
         favourite: "Favourite", "Favorit";
+        percent: "{n}\u{a0}%", "{n}\u{a0}%";
+        no_rows: "Nothing to show", "Nichts zu zeigen";
     }
 }
 
@@ -22,5 +37,22 @@ mod tests {
     #[test]
     fn complete() {
         crate::check_entries("widgets", super::ENTRIES);
+    }
+
+    #[test]
+    fn a_percentage_keeps_its_number_and_sign_together() {
+        for table in [&super::EN, &super::DE] {
+            assert_eq!(crate::fill(table.percent, &[("n", "30")]), "30\u{a0}%");
+        }
+    }
+
+    #[test]
+    fn the_rating_texts_count() {
+        let en = &super::EN;
+        assert_eq!(crate::plural(1, en.star_one, en.star_other), "1 star");
+        assert_eq!(crate::plural(3, en.star_one, en.star_other), "3 stars");
+        let de = &super::DE;
+        assert_eq!(crate::plural(1, de.star_one, de.star_other), "1 Stern");
+        assert_eq!(crate::plural(2, de.star_one, de.star_other), "2 Sterne");
     }
 }

@@ -1,33 +1,935 @@
 //! Owner: W1 (existing widgets). The gallery pages of the widgets of 0.3: one page per group
-//! (feedback, toasts, sheets, choice, stepper, search, fields, shell, icons), every state in a
-//! `state` section. The foundation put in the feedback page to prove the pipeline.
+//! (feedback, toasts, sheets, choice, stepper, search, fields, shell, icons, layers), every state
+//! in a `state` section. The texts the pages pass are English; the widgets' built-in texts follow
+//! the gallery's language switch. crates/aba-browser-tests/tests/w1_existing.rs drives them.
 
-use aba_ui::{ErrorBox, Spinner};
+use aba_ui::form::described_by;
+use aba_ui::*;
 use leptos::prelude::*;
+use leptos_router::hooks::use_query_map;
 
 use super::{Frame, PageDef, state};
 
 pub fn pages() -> Vec<PageDef> {
-    vec![PageDef {
-        slug: "feedback",
-        title: "Spinner and error box",
-        about: "What a screen shows while it loads and when loading failed.",
-        frame: Frame::Gallery,
-        view: || {
+    vec![
+        PageDef {
+            slug: "feedback",
+            title: "Spinner and error box",
+            about: "What a screen shows while it loads and when loading failed.",
+            frame: Frame::Gallery,
+            view: feedback,
+        },
+        PageDef {
+            slug: "toasts",
+            title: "Toasts",
+            about: "Short messages over the page: a confirmation, an error, an undo.",
+            frame: Frame::Gallery,
+            view: toasts,
+        },
+        PageDef {
+            slug: "sheets",
+            title: "Sheet and confirm sheet",
+            about: "The modal sheet on a native dialog and the question built on it.",
+            frame: Frame::Gallery,
+            view: sheets,
+        },
+        PageDef {
+            slug: "choice",
+            title: "Segmented control and tabs",
+            about: "One of a few: a setting, or which panel shows.",
+            frame: Frame::Gallery,
+            view: choice,
+        },
+        PageDef {
+            slug: "stepper",
+            title: "Stepper",
+            about: "A number with minus and plus buttons.",
+            frame: Frame::Gallery,
+            view: stepper,
+        },
+        PageDef {
+            slug: "search",
+            title: "Search field",
+            about: "A search input with its clear button.",
+            frame: Frame::Gallery,
+            view: search,
+        },
+        PageDef {
+            slug: "fields",
+            title: "Form fields",
+            about: "Text, number, text area, select, checkbox and switch in their frame.",
+            frame: Frame::Gallery,
+            view: fields,
+        },
+        PageDef {
+            slug: "shell",
+            title: "Shell",
+            about: "The page shell: skip link, navigation with sections, main.",
+            frame: Frame::Bare,
+            view: shell,
+        },
+        PageDef {
+            slug: "icons",
+            title: "Icons",
+            about: "Every icon of the set.",
+            frame: Frame::Gallery,
+            view: icons,
+        },
+        PageDef {
+            slug: "layers",
+            title: "Back gesture layers",
+            about: "The back gesture closes what is open on top of the page.",
+            frame: Frame::Gallery,
+            view: layers,
+        },
+    ]
+}
+
+fn feedback() -> AnyView {
+    let retries = RwSignal::new(0_u32);
+    view! {
+        {state("spinner", view! { <Spinner /> })}
+        {state("spinner-label", view! { <Spinner label="Fetching the list …" /> })}
+        {state("error-box", view! { <ErrorBox message="Not saved." /> })}
+        {state(
+            "error-box-details-retry",
             view! {
-                {state("spinner", view! { <Spinner /> })}
+                <ErrorBox
+                    message="The list could not be loaded."
+                    details=vec!["The server did not answer.".to_string()]
+                    retry=Callback::new(move |_| retries.update(|n| *n += 1))
+                />
+                <p class="muted">{move || format!("Retried {} times.", retries.get())}</p>
+            },
+        )}
+        {state(
+            "error-box-link",
+            view! {
+                <ErrorBox message="This page is gone.">
+                    <a class="btn primary" href="/existing">
+                        "To the existing widgets"
+                    </a>
+                </ErrorBox>
+            },
+        )}
+    }
+    .into_any()
+}
+
+fn toasts() -> AnyView {
+    let toasts = Toasts::new().with_config(ToastConfig {
+        info_ms: 3000,
+        error_ms: 5000,
+        max_shown: 4,
+    });
+    provide_context(toasts);
+    let restored = RwSignal::new(false);
+    view! {
+        {state(
+            "trigger",
+            view! {
+                <div class="btn-row">
+                    <button
+                        class="btn"
+                        type="button"
+                        data-show="info"
+                        on:click=move |_| {
+                            toasts.info("Saved.");
+                        }
+                    >
+                        "Show a confirmation"
+                    </button>
+                    <button
+                        class="btn"
+                        type="button"
+                        data-show="error"
+                        on:click=move |_| {
+                            toasts.error_with_details("Not saved.", vec!["Name is empty.".into()]);
+                        }
+                    >
+                        "Show an error"
+                    </button>
+                    <button
+                        class="btn"
+                        type="button"
+                        data-show="undo"
+                        on:click=move |_| {
+                            toasts.with_action("Deleted.", "Undo", move || restored.set(true), 6000);
+                        }
+                    >
+                        "Delete with undo"
+                    </button>
+                    <button
+                        class="btn"
+                        type="button"
+                        data-show="short"
+                        on:click=move |_| {
+                            toasts.show("A short message.", Vec::new(), false, None, 1500);
+                        }
+                    >
+                        "Show a short one"
+                    </button>
+                    <button
+                        class="btn"
+                        type="button"
+                        data-show="sticky"
+                        on:click=move |_| {
+                            toasts.show("Stays until dismissed.", Vec::new(), false, None, 0);
+                        }
+                    >
+                        "Show one that stays"
+                    </button>
+                </div>
+                <p class="muted">
+                    {move || if restored.get() { "Restored." } else { "Nothing restored yet." }}
+                </p>
+            },
+        )}
+        {state(
+            "area",
+            view! {
+                <p class="muted">
+                    "The toasts show at the bottom, above a tab bar, and bottom right from 900 px. The time stands still while the pointer is over one or the focus is in it."
+                </p>
+                <ToastArea />
+            },
+        )}
+    }
+    .into_any()
+}
+
+fn sheets() -> AnyView {
+    let toasts = Toasts::new();
+    provide_context(toasts);
+    let plain = RwSignal::new(false);
+    let note = RwSignal::new(String::new());
+    let confirm = RwSignal::new(false);
+    let deleted = RwSignal::new(false);
+    let sending = RwSignal::new(false);
+    let busy = RwSignal::new(false);
+    let back = RwSignal::new(false);
+    let long = RwSignal::new(false);
+    view! {
+        {state(
+            "sheet",
+            view! {
+                <button class="btn" type="button" data-open="sheet" on:click=move |_| plain.set(true)>
+                    "Open the sheet"
+                </button>
+                <Sheet open=plain title="Edit the list">
+                    <p>"A sheet holds one short task."</p>
+                    <TextField label="Name" bind=note />
+                    <div class="btn-row">
+                        <button
+                            class="btn"
+                            type="button"
+                            on:click=move |_| {
+                                toasts.info("Saved in the sheet.");
+                            }
+                        >
+                            "Show a toast here"
+                        </button>
+                    </div>
+                </Sheet>
+            },
+        )}
+        {state(
+            "confirm-sheet",
+            view! {
+                <button class="btn danger" type="button" data-open="confirm" on:click=move |_| confirm.set(true)>
+                    "Delete the list"
+                </button>
+                <p class="muted">
+                    {move || if deleted.get() { "The list was deleted." } else { "The list is there." }}
+                </p>
+                <ConfirmSheet
+                    open=confirm
+                    title="Delete the list?"
+                    text="Its entries go too. This cannot be undone."
+                    confirm_label="Delete"
+                    on_confirm=Callback::new(move |_| {
+                        deleted.set(true);
+                        confirm.set(false);
+                    })
+                />
+            },
+        )}
+        {state(
+            "confirm-busy",
+            view! {
+                <button
+                    class="btn"
+                    type="button"
+                    data-open="busy"
+                    on:click=move |_| {
+                        busy.set(false);
+                        sending.set(true);
+                    }
+                >
+                    "Send to everyone"
+                </button>
+                <ConfirmSheet
+                    open=sending
+                    title="Send it?"
+                    text="Everyone on the list gets it."
+                    danger=false
+                    confirm_label="Send"
+                    busy=busy
+                    on_confirm=Callback::new(move |_| busy.set(true))
+                />
+            },
+        )}
+        {state(
+            "back-closes",
+            view! {
+                <button class="btn" type="button" data-open="back" on:click=move |_| back.set(true)>
+                    "Open a sheet the back gesture closes"
+                </button>
+                <Sheet open=back title="Back closes this" back_closes=true>
+                    <p>"Go back: the sheet closes and the page stays."</p>
+                </Sheet>
+            },
+        )}
+        {state(
+            "long",
+            view! {
+                <button class="btn" type="button" data-open="long" on:click=move |_| long.set(true)>
+                    "Open a long sheet"
+                </button>
+                <Sheet open=long title="A long sheet whose title wraps on a small phone">
+                    {(1..=30)
+                        .map(|n| view! { <p>{format!("Line {n} of the long body.")}</p> })
+                        .collect_view()}
+                </Sheet>
+            },
+        )}
+        // The app's own toast area (after its shell in an app): it hides while a sheet is open.
+        <ToastArea />
+    }
+    .into_any()
+}
+
+fn choice() -> AnyView {
+    let size = RwSignal::new(2_u8);
+    let changes = RwSignal::new(0_u32);
+    let view_mode = RwSignal::new('l');
+    let level = RwSignal::new(3_u8);
+    let locked = RwSignal::new(1_u8);
+    let part = RwSignal::new(1_u8);
+    let month = RwSignal::new(0_u8);
+    let months: Vec<(u8, Signal<String>)> = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, name)| (i as u8, Signal::from(name.to_string())))
+    .collect();
+    let levels: Vec<(u8, Signal<String>)> = (1..=5_u8)
+        .map(|n| (n, Signal::from(n.to_string())))
+        .collect();
+    view! {
+        {state(
+            "segmented",
+            view! {
+                <Segmented
+                    label="Size"
+                    options=vec![(1, "Small".into()), (2, "Medium".into()), (3, "Large".into())]
+                    value=size
+                    on_change=Callback::new(move |_| changes.update(|n| *n += 1))
+                />
+                <p class="muted">
+                    {move || format!("Size {} (changed {} times).", size.get(), changes.get())}
+                </p>
+            },
+        )}
+        {state(
+            "segmented-hidden-label",
+            view! {
+                <Segmented
+                    label="View"
+                    options=vec![('l', "List".into()), ('g', "Grid".into())]
+                    value=view_mode
+                    hide_label=true
+                />
+            },
+        )}
+        {state(
+            "segmented-classes",
+            view! {
+                <Segmented
+                    label="Level"
+                    options=levels
+                    value=level
+                    option_class=Callback::new(|v: u8| format!("level-{v}"))
+                />
+            },
+        )}
+        {state(
+            "segmented-disabled",
+            view! {
+                <Segmented
+                    label="Locked"
+                    options=vec![(1, "On".into()), (2, "Off".into())]
+                    value=locked
+                    disabled=true
+                />
+            },
+        )}
+        {state(
+            "tabs",
+            view! {
+                <Tabs
+                    label="Recipe parts"
+                    options=vec![(1, "Ingredients".into()), (2, "Steps".into()), (3, "Notes".into())]
+                    value=part
+                    marked=Callback::new(|t: u8| t == 3)
+                >
+                    {move || match part.get() {
+                        1 => view! { <p>"Flour, water, salt."</p> }.into_any(),
+                        2 => view! { <p>"Mix, rest, bake."</p> }.into_any(),
+                        _ => view! { <p>"A note about the oven."</p> }.into_any(),
+                    }}
+                </Tabs>
+            },
+        )}
+        {state(
+            "tabs-many",
+            view! {
+                <Tabs label="Months" options=months value=month>
+                    <p>{move || format!("Month {} is open.", month.get() + 1)}</p>
+                </Tabs>
+            },
+        )}
+    }
+    .into_any()
+}
+
+fn stepper() -> AnyView {
+    let servings = RwSignal::new(4.0);
+    let weight = RwSignal::new(2.5);
+    let full = RwSignal::new(12.0);
+    let dough = RwSignal::new(1.5);
+    view! {
+        {state(
+            "stepper",
+            view! {
+                <Stepper
+                    value=servings
+                    min=1.0
+                    max=12.0
+                    step=1.0
+                    label="Servings"
+                    on_change=Callback::new(move |v| servings.set(v))
+                />
+            },
+        )}
+        {state(
+            "stepper-half-unit",
+            view! {
+                <Stepper
+                    value=weight
+                    min=0.0
+                    max=5.0
+                    step=0.5
+                    unit="kg"
+                    label="Weight"
+                    on_change=Callback::new(move |v| weight.set(v))
+                />
+            },
+        )}
+        {state(
+            "stepper-at-max",
+            view! {
+                <Stepper
+                    value=full
+                    min=1.0
+                    max=12.0
+                    step=1.0
+                    label="Seats"
+                    on_change=Callback::new(move |v| full.set(v))
+                />
+            },
+        )}
+        {state(
+            "stepper-comma",
+            view! {
+                <Stepper
+                    value=dough
+                    min=0.5
+                    max=3.0
+                    step=0.25
+                    label="Dough"
+                    unit="kg"
+                    format=Callback::new(|v: f64| format!("{v:.2}").replace('.', ","))
+                    on_change=Callback::new(move |v| dough.set(v))
+                />
+            },
+        )}
+    }
+    .into_any()
+}
+
+fn search() -> AnyView {
+    let empty = RwSignal::new(String::new());
+    let typed = RwSignal::new("milk".to_string());
+    let query = RwSignal::new(String::new());
+    let searched = RwSignal::new(String::new());
+    view! {
+        {state(
+            "empty",
+            view! {
+                <SearchField
+                    value=empty
+                    label="Search the lists"
+                    placeholder="Search"
+                    icon=Icon::Search
+                />
+            },
+        )}
+        {state("with-text", view! { <SearchField value=typed label="Search the shop" /> })}
+        {state(
+            "on-enter",
+            view! {
+                <SearchField
+                    value=query
+                    label="Find a recipe"
+                    icon=Icon::Search
+                    on_enter=Callback::new(move |text: String| searched.set(text))
+                />
+                <p class="muted">{move || format!("Searched for: {}", searched.get())}</p>
+            },
+        )}
+    }
+    .into_any()
+}
+
+fn fields() -> AnyView {
+    let name = RwSignal::new(String::new());
+    let title = RwSignal::new("Soup".to_string());
+    let shop = RwSignal::new(String::new());
+    let shop_error = RwSignal::new(None::<String>);
+    let mail = RwSignal::new(String::new());
+    let password = RwSignal::new(String::new());
+    let url = RwSignal::new(String::new());
+    let tel = RwSignal::new(String::new());
+    let day = RwSignal::new("2026-03-14".to_string());
+    let time = RwSignal::new("07:30".to_string());
+    let locked = RwSignal::new("Cannot be changed".to_string());
+    let filled = RwSignal::new("Set by the app".to_string());
+    let quick = RwSignal::new(String::new());
+    let added = RwSignal::new(Vec::<String>::new());
+    let amount = RwSignal::new("1,5".to_string());
+    let change = RwSignal::new("-2,5".to_string());
+    let notes = RwSignal::new("First line".to_string());
+    let grow = RwSignal::new(String::new());
+    let place = RwSignal::new(Some(1_u8));
+    let fixed = RwSignal::new(Some(2_u8));
+    let remind = RwSignal::new(true);
+    let dark = RwSignal::new(false);
+    let agree = RwSignal::new(false);
+    let agree_error = RwSignal::new(None::<String>);
+    let locked_switch = RwSignal::new(true);
+    let places = || {
+        vec![
+            (1_u8, "Home".to_string()),
+            (2, "Work".to_string()),
+            (3, "Elsewhere".to_string()),
+        ]
+    };
+    view! {
+        {state(
+            "text",
+            view! {
+                <TextField label="Name" bind=name kind=TextKind::Plain placeholder="A short name" />
+            },
+        )}
+        {state(
+            "text-help-error",
+            view! {
+                <TextField
+                    label="Title"
+                    bind=title
+                    required=true
+                    help="As it shows in the list."
+                    error="The title is too long."
+                />
+            },
+        )}
+        {state(
+            "text-check",
+            view! {
+                <TextField label="Shop" bind=shop required=true error=shop_error id="shop-field" />
+                <div class="btn-row">
+                    <button
+                        class="btn"
+                        type="button"
+                        on:click=move |_| {
+                            let empty = shop.get_untracked().trim().is_empty();
+                            shop_error.set(empty.then(|| "Name the shop.".to_string()));
+                        }
+                    >
+                        "Check"
+                    </button>
+                </div>
+            },
+        )}
+        {state(
+            "text-kinds",
+            view! {
+                <TextField label="E-mail" bind=mail kind=TextKind::Email />
+                <TextField label="Password" bind=password kind=TextKind::Password />
+                <TextField label="Web address" bind=url kind=TextKind::Url />
+                <TextField label="Phone" bind=tel kind=TextKind::Tel />
+                <TextField label="Day" bind=day kind=TextKind::Date />
+                <TextField label="Time" bind=time kind=TextKind::Time />
+            },
+        )}
+        {state(
+            "text-disabled-readonly",
+            view! {
+                <TextField label="Locked" bind=locked disabled=true />
+                <TextField label="Filled in" bind=filled readonly=true help="The app sets it." />
+            },
+        )}
+        {state(
+            "text-limit-enter",
+            view! {
+                <TextField
+                    label="Quick add"
+                    bind=quick
+                    maxlength=12
+                    id="quick-add"
+                    help="Enter adds it; at most 12 characters."
+                    on_enter=Callback::new(move |text: String| {
+                        if !text.trim().is_empty() {
+                            added.update(|list| list.push(text));
+                            quick.set(String::new());
+                        }
+                    })
+                />
+                <p class="muted">{move || format!("Added: {}", added.get().join(", "))}</p>
+            },
+        )}
+        {state(
+            "number",
+            view! { <NumberField label="Amount" bind=amount decimal=true placeholder="0,0" /> },
+        )}
+        {state(
+            "number-unit-negative",
+            view! {
+                <NumberField
+                    label="Change"
+                    bind=change
+                    decimal=true
+                    negative=true
+                    unit="kg"
+                    id="change-field"
+                    help="A loss is negative."
+                />
+            },
+        )}
+        {state("textarea", view! { <TextArea label="Notes" bind=notes /> })}
+        {state(
+            "textarea-grow",
+            view! { <TextArea label="A line that grows" bind=grow grow=true /> },
+        )}
+        {state(
+            "select",
+            view! { <Select label="Place" options=places() bind=place none="None" /> },
+        )}
+        {state(
+            "select-disabled",
+            view! { <Select label="Fixed place" options=places() bind=fixed disabled=true /> },
+        )}
+        {state("checkbox", view! { <Checkbox label="Remind me" bind=remind /> })}
+        {state(
+            "switch",
+            view! {
+                <Checkbox
+                    label="Dark mode on this device"
+                    bind=dark
+                    switch=true
+                    help="Only here."
+                />
+            },
+        )}
+        {state(
+            "checkbox-required",
+            view! {
+                <Checkbox label="I read the rules" bind=agree required=true error=agree_error />
+                <div class="btn-row">
+                    <button
+                        class="btn"
+                        type="button"
+                        on:click=move |_| {
+                            agree_error
+                                .set((!agree.get_untracked()).then(|| "Tick the box first.".to_string()));
+                        }
+                    >
+                        "Go on"
+                    </button>
+                </div>
+            },
+        )}
+        {state(
+            "switch-disabled",
+            view! { <Checkbox label="Locked switch" bind=locked_switch switch=true disabled=true /> },
+        )}
+        {state(
+            "own-control",
+            view! {
+                <Field
+                    label="Colour"
+                    id="colour-field"
+                    help="A control of the app's own in the field's frame."
+                >
+                    <input
+                        id="colour-field"
+                        class="input"
+                        type="color"
+                        value="#2f6b3a"
+                        aria-describedby=described_by("colour-field", true, false)
+                    />
+                </Field>
+            },
+        )}
+    }
+    .into_any()
+}
+
+/// The page a shell link leads to: its `p` query value.
+fn page_of(href: &str) -> Option<&str> {
+    href.split("?p=")
+        .nth(1)
+        .and_then(|rest| rest.split('&').next())
+}
+
+/// The shell page's rule for the current entry: the link's `p` is the path.
+fn on_page(href: &str, path: &str) -> bool {
+    page_of(href).is_some_and(|p| path.strip_prefix('/') == Some(p))
+}
+
+fn shell() -> AnyView {
+    let query = use_query_map();
+    let page = Memo::new(move |_| {
+        query
+            .read()
+            .get("p")
+            .filter(|p| !p.is_empty())
+            .unwrap_or_else(|| "today".to_string())
+    });
+    // The links keep the gallery's switches.
+    let keep: String = {
+        let q = query.read_untracked();
+        ["scheme", "palette", "lang"]
+            .into_iter()
+            .filter_map(|key| q.get(key).map(|value| format!("&{key}={value}")))
+            .collect()
+    };
+    let href = move |p: &str| format!("/existing/shell?p={p}{keep}");
+    let nav = vec![
+        NavLink::new(href("today"), "Today").with_icon(Icon::Calendar),
+        NavLink::new(href("lists"), "Lists")
+            .with_icon(Icon::Check)
+            .with_heading("Planning"),
+        NavLink::new(href("notes"), "Notes").with_icon(Icon::Edit),
+        NavLink::new(href("people"), "People").with_icon(Icon::People),
+        NavLink::new(href("settings"), "Settings")
+            .with_icon(Icon::Sliders)
+            .with_separator(),
+    ];
+    let title = Signal::derive(move || {
+        match page.get().as_str() {
+            "lists" => "Lists",
+            "notes" => "Notes",
+            "people" => "People",
+            "settings" => "Settings",
+            _ => "Today",
+        }
+        .to_string()
+    });
+    let notes_link = href("notes");
+    view! {
+        <Shell
+            app="Planner"
+            nav=nav
+            path=Signal::derive(move || format!("/{}", page.get()))
+            current=on_page
+            brand_icon=Icon::Book
+            title=title
+        >
+            <Page>
+                <h1>{move || title.get()}</h1>
                 {state(
-                    "error-box",
+                    "content",
                     view! {
-                        <ErrorBox
-                            message="The list could not be loaded."
-                            details=vec!["The server did not answer.".to_string()]
-                            retry=Callback::new(|_| {})
-                        />
+                        <p>
+                            "The shell of an app: the skip link, the navigation (a tab bar on a phone, a side navigation with a section heading and a line from 900 px) and main. A link moves the focus to main and sets the document's title."
+                        </p>
+                        <p>
+                            <a href=notes_link data-go="notes">
+                                "Go to the notes"
+                            </a>
+                        </p>
                     },
                 )}
-            }
-            .into_any()
-        },
-    }]
+            </Page>
+        </Shell>
+    }
+    .into_any()
+}
+
+fn icons() -> AnyView {
+    view! {
+        {state(
+            "all",
+            view! {
+                <dl class="kv">
+                    {Icon::ALL
+                        .into_iter()
+                        .map(|which| {
+                            view! {
+                                <div>
+                                    <dt>{format!("{which:?}")}</dt>
+                                    <dd>{icon(which)}</dd>
+                                </div>
+                            }
+                        })
+                        .collect_view()}
+                </dl>
+            },
+        )}
+    }
+    .into_any()
+}
+
+/// A form in a sheet that holds the sheet open while it has unsaved changes.
+#[component]
+fn GuardedForm(unsaved: RwSignal<bool>, told: RwSignal<bool>) -> impl IntoView {
+    if let Some(guard) = use_context::<BackGuard>() {
+        guard.set(move || unsaved.get_untracked(), move || told.set(true));
+        on_cleanup(move || guard.clear());
+    }
+    view! {
+        <Checkbox label="Unsaved changes" bind=unsaved />
+        <Show when=move || told.get()>
+            <p class="note" role="status">
+                "Save or discard the changes first."
+            </p>
+        </Show>
+    }
+}
+
+fn layers() -> AnyView {
+    let panel = RwSignal::new(false);
+    let picker = RwSignal::new(false);
+    back_closes(panel);
+    back_closes(picker);
+    let form = RwSignal::new(false);
+    let unsaved = RwSignal::new(false);
+    let told = RwSignal::new(false);
+    let then_open = RwSignal::new(false);
+    back_closes(then_open);
+    let after = RwSignal::new("Not yet.".to_string());
+    view! {
+        {state(
+            "nested",
+            view! {
+                <button class="btn" type="button" data-open="panel" on:click=move |_| panel.set(true)>
+                    "Open the panel"
+                </button>
+                <Show when=move || panel.get()>
+                    <div class="card" data-layer="panel">
+                        <p>"The panel. The back gesture closes what is on top first."</p>
+                        <button
+                            class="btn"
+                            type="button"
+                            data-open="picker"
+                            on:click=move |_| picker.set(true)
+                        >
+                            "Open the picker"
+                        </button>
+                        <Show when=move || picker.get()>
+                            <div class="card" data-layer="picker">
+                                <p>"The picker, above the panel."</p>
+                                <button
+                                    class="btn"
+                                    type="button"
+                                    data-close="picker"
+                                    on:click=move |_| picker.set(false)
+                                >
+                                    "Close the picker"
+                                </button>
+                            </div>
+                        </Show>
+                        <button
+                            class="btn"
+                            type="button"
+                            data-close="panel"
+                            on:click=move |_| panel.set(false)
+                        >
+                            "Close the panel"
+                        </button>
+                    </div>
+                </Show>
+            },
+        )}
+        {state(
+            "guarded",
+            view! {
+                <button
+                    class="btn"
+                    type="button"
+                    data-open="form"
+                    on:click=move |_| {
+                        told.set(false);
+                        form.set(true);
+                    }
+                >
+                    "Open a form"
+                </button>
+                <Sheet open=form title="A form" back_closes=true>
+                    <GuardedForm unsaved told />
+                </Sheet>
+            },
+        )}
+        {state(
+            "close-then",
+            view! {
+                <button class="btn" type="button" data-open="then" on:click=move |_| then_open.set(true)>
+                    "Open a layer"
+                </button>
+                <Show when=move || then_open.get()>
+                    <div class="card" data-layer="then">
+                        <button
+                            class="btn"
+                            type="button"
+                            data-close="then"
+                            on:click=move |_| {
+                                close_then(
+                                    then_open,
+                                    move || after.set("Ran after the step back.".to_string()),
+                                )
+                            }
+                        >
+                            "Close and go on"
+                        </button>
+                    </div>
+                </Show>
+                <p class="muted">{move || after.get()}</p>
+            },
+        )}
+    }
+    .into_any()
 }

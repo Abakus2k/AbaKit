@@ -1,17 +1,25 @@
-//! The shared look: `aba-theme.css` and the page shell for maud.
+//! The shared look: `aba-theme.css`, the theme boot script, the person's theme and the page
+//! shell for maud.
 //!
-//! - [`router`] serves the stylesheet at [`CSS_PATH`]. A Leptos app links it from its
-//!   `index.html` in front of its own stylesheet; a maud app gets the link from [`Shell::page`].
+//! - [`router`] serves the stylesheet at [`CSS_PATH`] and the boot script at [`BOOT_PATH`], and
+//!   answers [`THEME_PATH`]: `POST` stores the person's theme (the form of the theme picker, with
+//!   no script) and `GET` is a theme page every app gets. A Leptos app links the stylesheet and
+//!   the boot script from its `index.html`; a maud app gets both from [`Shell::page`].
+//! - A theme is a palette times a scheme ([`Palette`], [`Scheme`], [`Look`]); the person's
+//!   choice is the `aba_theme` cookie, shared by every app under abaserver.net
+//!   ([`ThemeChoice`], docs/themes.md). [`ThemeCookie`] reads it from a request.
 //! - [`Shell::page`] is the page every maud view is wrapped in: the head and the markup (skip
 //!   link, navigation, main) a Leptos client of the same look renders, so a maud app and a
 //!   Leptos app look and behave the same. The three texts the shell writes itself
 //!   (the `lang` attribute, the skip link and the label of the navigation) are German by
-//!   default; [`Shell::page_in`] writes them in another [`Language`].
+//!   default; [`Shell::page_in`] writes them in another [`Language`]. Both load the boot script,
+//!   which applies the person's theme before the first paint; [`Shell::page_themed`] writes the
+//!   theme onto `<html>` on the server instead (no script, no flash).
 //!
 //! ```
 //! use aba_kit::{
 //!     Language,
-//!     theme::{NavLink, Shell},
+//!     theme::{Look, NavLink, Palette, Shell, ThemeChoice, ThemeCookie},
 //! };
 //! use maud::{PreEscaped, html};
 //!
@@ -34,13 +42,19 @@
 //! let page = page.into_string();
 //! assert!(page.contains(r#"<html lang="en">"#));
 //! assert!(page.contains("Skip to content") && page.contains(r#"aria-label="Main navigation""#));
+//!
+//! // The person's theme, written by the server: in a handler, `theme: ThemeCookie` is an
+//! // extractor; an app whose default palette is ember passes it.
+//! const LOOK: Look = Look::palette(Palette::Ember);
+//! let theme = ThemeCookie(ThemeChoice::parse("scheme=dark"));
+//! let page = SHELL.page_themed(Language::English, theme.look(LOOK), "Tasks", "/", html! {});
+//! assert!(page.into_string().contains(r#"<html lang="en" data-palette="ember" data-theme="dark">"#));
 //! ```
 //!
-//! The stylesheet holds the design tokens (custom properties on `:root`, light and dark by
-//! `prefers-color-scheme`, or as `data-theme="light"` or `"dark"` on `<html>` says), the base
+//! The stylesheet holds the design tokens of every palette (custom properties, light and dark by
+//! `prefers-color-scheme`, or as `data-theme` and `data-palette` on `<html>` say), the base
 //! rules, the shell and navigation, the generic building blocks (`.card`, `.page-head`, `.btn`,
-//! `.input`, `.badge`, `.note`, `.error-box`, `.kv`) and the classes of the aba-ui crate's
-//! widgets (toasts, sheet, spinner, segmented control, tabs, stepper, search field, fields).
+//! `.input`, `.badge`, `.note`, `.error-box`, `.kv`) and the classes of every widget and flow.
 //! It needs nothing from another origin and no inline style, so it works under
 //! [`crate::http::CONTENT_SECURITY_POLICY`].
 //!
@@ -51,17 +65,30 @@
 //! flex row of an app's own that does not wrap squeeze a short label or button apart, so such a
 //! row needs `flex-wrap: wrap`, or `flex-shrink: 0` on its label or button (README, "Long words").
 
+use std::convert::Infallible;
 use std::sync::LazyLock;
 
 use axum::{
-    Router,
-    http::{HeaderMap, StatusCode, header},
+    Form, Router,
+    extract::{FromRequestParts, Query},
+    http::{HeaderMap, HeaderValue, StatusCode, Uri, header, request::Parts},
     response::{IntoResponse, Response},
     routing::get,
 };
 use maud::{DOCTYPE, Markup, PreEscaped, html};
+use serde::Deserialize;
 
 use crate::{Language, language::KitTexts};
+
+// The theme's data (aba-core), for a maud app: the palettes, schemes and looks, the cookie's
+// rules, `THEME_PATH` (where [`router`] stores the person's theme with `POST`, a form with
+// `scheme`, `palette` and `back`, and shows the theme page with `GET`, `?back=`, `?lang=` and
+// `?default=<palette>`), and the token table.
+pub use aba_core::theme::{
+    COOKIE_MAX_AGE, COOKIE_NAME, Look, Palette, SHARED_DOMAIN, Scheme, THEME_PATH, ThemeChoice,
+    cookie_domain, set_cookie_headers,
+};
+pub use aba_core::{contrast, tokens};
 
 /// The stylesheet.
 pub const CSS: &str = include_str!("../assets/aba-theme.css");
@@ -69,9 +96,10 @@ pub const CSS: &str = include_str!("../assets/aba-theme.css");
 /// Where [`router`] serves [`CSS`].
 pub const CSS_PATH: &str = "/aba/aba-theme.css";
 
-/// The boot script: sets the theme on `<html>` before the first paint (an external file, so the
-/// CSP needs no inline script). A static app copies it next to the stylesheet. Owner in the
-/// 0.4.0 wave: W5 (themes), who fills it in; the foundation serves a script that does nothing.
+/// The boot script: puts the person's theme (the `aba_theme` cookie) on `<html>` before the first
+/// paint (an external file, so the CSP needs no inline script). A static app copies it next to
+/// the stylesheet. Its optional `data-palette`, `data-scheme` and `data-legacy-key` attributes
+/// are in docs/themes.md.
 pub const BOOT_JS: &str = include_str!("../assets/aba-boot.js");
 
 /// Where [`router`] serves [`BOOT_JS`].
@@ -93,7 +121,10 @@ fn fnv1a(bytes: &[u8]) -> u64 {
 
 /// `GET /aba/aba-theme.css` (the stylesheet) and `GET /aba/aba-boot.js` (the boot script), each
 /// `Cache-Control: no-cache` with an ETag (the browser asks every time and gets a 304 while the
-/// file is the same).
+/// file is the same), and [`THEME_PATH`]: `POST` stores the person's theme in the `aba_theme`
+/// cookie and answers `303 See Other` back to the form's `back` (a path of this app); `GET` is a
+/// page with the theme picker. The POST is a write, so the app's
+/// [`reject_cross_site_writes`](crate::http::reject_cross_site_writes) guards it like any other.
 pub fn router<S>() -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
@@ -101,6 +132,7 @@ where
     Router::new()
         .route(CSS_PATH, get(css))
         .route(BOOT_PATH, get(boot_js))
+        .route(THEME_PATH, get(theme_page).post(store_theme))
 }
 
 async fn css(headers: HeaderMap) -> Response {
@@ -141,6 +173,217 @@ fn revalidated(
     }
 }
 
+/// The person's theme choice from a request's `aba_theme` cookie ([`ThemeChoice::NONE`] without
+/// one). An extractor that never fails; [`ThemeCookie::look`] gives the look a page shows.
+///
+/// ```
+/// use aba_kit::{Language, theme::{Look, Palette, Shell, ThemeCookie}};
+/// use maud::{Markup, html};
+///
+/// const LOOK: Look = Look::palette(Palette::Ocean);
+///
+/// async fn settings(theme: ThemeCookie) -> Markup {
+///     let shell = Shell { app: "Planner", nav: &[], head: maud::PreEscaped("") };
+///     shell.page_themed(Language::German, theme.look(LOOK), "Einstellungen", "/settings", html! {})
+/// }
+/// # let _: axum::Router = axum::Router::new().route("/settings", axum::routing::get(settings));
+/// ```
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ThemeCookie(pub ThemeChoice);
+
+impl ThemeCookie {
+    /// The choice in `headers` (every `Cookie` header; HTTP/2 may split them).
+    pub fn from_headers(headers: &HeaderMap) -> ThemeCookie {
+        let cookies: Vec<&str> = headers
+            .get_all(header::COOKIE)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .collect();
+        ThemeCookie(aba_core::theme::choice_from_cookies(&cookies.join("; ")))
+    }
+
+    /// The look of a page in an app whose default is `default` (`Look::default()` for aba and
+    /// the system's scheme, `Look::palette(Palette::Ember)` for another palette).
+    pub fn look(self, default: impl Into<Look>) -> Look {
+        self.0.look(default)
+    }
+}
+
+impl<S> FromRequestParts<S> for ThemeCookie
+where
+    S: Send + Sync,
+{
+    type Rejection = Infallible;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        Ok(ThemeCookie::from_headers(&parts.headers))
+    }
+}
+
+/// The host the browser asked for (`Host`, without anything else in it); empty when unknown.
+fn request_host(headers: &HeaderMap) -> String {
+    headers
+        .get(header::HOST)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("")
+        .trim()
+        .to_string()
+}
+
+/// Whether the browser's page came over https: the proxy's `X-Forwarded-Proto` or `Forwarded`
+/// says so, or the host is under the shared domain (served over https only).
+fn came_over_https(headers: &HeaderMap, host: &str) -> bool {
+    let forwarded_proto = headers
+        .get("x-forwarded-proto")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(',').next())
+        .is_some_and(|proto| proto.trim().eq_ignore_ascii_case("https"));
+    let forwarded = headers
+        .get(header::FORWARDED)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| {
+            value
+                .split([';', ','])
+                .any(|part| part.trim().eq_ignore_ascii_case("proto=https"))
+        });
+    forwarded_proto || forwarded || cookie_domain(host).is_some()
+}
+
+/// `back` when it is a path of this app (`/x`, `/x?y=1#z`), else `/`: no other site, no scheme,
+/// no `//host`, nothing a header cannot carry.
+fn safe_back(back: Option<&str>) -> &str {
+    match back {
+        Some(path)
+            if path.starts_with('/')
+                && !path.starts_with("//")
+                && !path.starts_with("/\\")
+                && path.len() <= 2048
+                && path
+                    .bytes()
+                    .all(|b| (0x21..=0x7e).contains(&b) && b != b'\\') =>
+        {
+            path
+        }
+        _ => "/",
+    }
+}
+
+/// The form of the theme picker (docs/markup-contract.md, "Themes"): the button that was
+/// pressed sends `scheme` or `palette`; `back` is the page to go back to.
+#[derive(Debug, Default, Deserialize)]
+struct ThemeForm {
+    scheme: Option<String>,
+    palette: Option<String>,
+    back: Option<String>,
+}
+
+/// `POST /aba/theme`: the picked part over the cookie's choice, stored for a year, then back.
+async fn store_theme(headers: HeaderMap, Form(form): Form<ThemeForm>) -> Response {
+    let picked = ThemeChoice {
+        scheme: form.scheme.as_deref().and_then(Scheme::parse),
+        palette: form.palette.as_deref().and_then(Palette::parse),
+    };
+    let choice = ThemeCookie::from_headers(&headers).0.merged(picked);
+    let host = request_host(&headers);
+    let secure = came_over_https(&headers, &host);
+    let back = safe_back(form.back.as_deref()).to_string();
+    let mut response = (
+        StatusCode::SEE_OTHER,
+        [
+            (header::LOCATION, back),
+            (header::CACHE_CONTROL, "no-store".to_string()),
+        ],
+    )
+        .into_response();
+    for line in set_cookie_headers(choice, &host, secure) {
+        if let Ok(value) = HeaderValue::from_str(&line) {
+            response.headers_mut().append(header::SET_COOKIE, value);
+        }
+    }
+    response
+}
+
+/// The query of the theme page.
+#[derive(Debug, Default, Deserialize)]
+struct ThemePageQuery {
+    back: Option<String>,
+    lang: Option<String>,
+    /// The app's default palette (what shows while the person picked none).
+    default: Option<String>,
+}
+
+/// The first language of `Accept-Language` the kit speaks.
+fn accepted_language(headers: &HeaderMap) -> Option<Language> {
+    headers
+        .get(header::ACCEPT_LANGUAGE)?
+        .to_str()
+        .ok()?
+        .split(',')
+        .filter_map(|tag| Language::parse(tag.split(';').next().unwrap_or("")))
+        .next()
+}
+
+/// `GET /aba/theme`: the theme page, in the person's theme, rendered by the server. Its picker
+/// comes back to the page itself (to pick the other part); its link goes `back`.
+async fn theme_page(
+    headers: HeaderMap,
+    theme: ThemeCookie,
+    uri: Uri,
+    Query(query): Query<ThemePageQuery>,
+) -> Response {
+    let here = safe_back(uri.path_and_query().map(|pq| pq.as_str()));
+    let language = query
+        .lang
+        .as_deref()
+        .and_then(Language::parse)
+        .or_else(|| accepted_language(&headers))
+        .unwrap_or_default();
+    let default = query
+        .default
+        .as_deref()
+        .and_then(Palette::parse)
+        .unwrap_or_default();
+    let back = safe_back(query.back.as_deref());
+    let look = theme.look(default);
+    let texts = aba_core::texts(language).themes;
+    let page = html! {
+        (DOCTYPE)
+        html lang=(language.html_lang()) data-palette=(look.palette.name())
+            data-theme=[look.scheme.attribute()] {
+            head {
+                (themed_head(look, texts.theme))
+            }
+            body {
+                main id="main" class="main" tabindex="-1" {
+                    div class="page" {
+                        h1 { (texts.theme) }
+                        p class="muted" { (texts.applies_everywhere) }
+                        (crate::ui::theme_picker(language, here, look.scheme, look.palette))
+                        p { a class="btn" href=(back) { (texts.back) } }
+                    }
+                }
+            }
+        }
+    };
+    ([(header::CACHE_CONTROL, "no-store")], page).into_response()
+}
+
+/// The head of a page whose look the server knows: no boot script, the browser's colour scheme
+/// and bar colour as the look says.
+fn themed_head(look: Look, title: &str) -> Markup {
+    let color_scheme = look.scheme.attribute().unwrap_or("light dark");
+    html! {
+        meta charset="utf-8";
+        meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover";
+        meta name="color-scheme" content=(color_scheme);
+        @for (color, media) in tokens::theme_color_metas(look) {
+            meta name="theme-color" content=(color) media=[media];
+        }
+        title { (title) }
+        link rel="stylesheet" href=(CSS_PATH);
+    }
+}
+
 /// One entry of the navigation: the bottom tab bar on phones, the side navigation on wide
 /// screens (same markup, the stylesheet decides).
 #[derive(Debug, Clone, Copy)]
@@ -176,7 +419,8 @@ fn nav_active(href: &str, path: &str) -> bool {
 impl Shell<'_> {
     /// The whole HTML page: `content` inside the shell, titled `<title> · <app>`. `path` is the
     /// path of the request; it marks the current navigation entry. The three texts the shell
-    /// writes itself are German; [`Shell::page_in`] changes that.
+    /// writes itself are German; [`Shell::page_in`] changes that. The boot script puts the
+    /// person's theme on `<html>` before the first paint.
     pub fn page(&self, title: &str, path: &str, content: Markup) -> Markup {
         self.page_in(Language::default(), title, path, content)
     }
@@ -185,17 +429,53 @@ impl Shell<'_> {
     /// attribute of `<html>`, the skip link and the `aria-label` of the navigation. The app's
     /// own texts (`app`, the labels, `content`) are written as they are given.
     pub fn page_in(&self, language: Language, title: &str, path: &str, content: Markup) -> Markup {
+        self.document(language, None, title, path, content)
+    }
+
+    /// [`Shell::page_in`] in `look`, written by the server: `data-palette` and `data-theme` on
+    /// `<html>`, the browser's colour scheme and bar colour, and no boot script, so the page
+    /// shows the person's theme from its first paint without a script. The look is the
+    /// request's [`ThemeCookie`] over the app's default ([`ThemeCookie::look`]).
+    pub fn page_themed(
+        &self,
+        language: Language,
+        look: Look,
+        title: &str,
+        path: &str,
+        content: Markup,
+    ) -> Markup {
+        self.document(language, Some(look), title, path, content)
+    }
+
+    fn document(
+        &self,
+        language: Language,
+        look: Option<Look>,
+        title: &str,
+        path: &str,
+        content: Markup,
+    ) -> Markup {
+        let full_title = format!("{title} · {}", self.app);
+        let head = match look {
+            Some(look) => themed_head(look, &full_title),
+            None => html! {
+                meta charset="utf-8";
+                meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover";
+                meta name="color-scheme" content="light dark";
+                @for (color, media) in tokens::theme_color_metas(Look::default()) {
+                    meta name="theme-color" content=(color) media=[media];
+                }
+                title { (full_title) }
+                script src=(BOOT_PATH) {}
+                link rel="stylesheet" href=(CSS_PATH);
+            },
+        };
         html! {
             (DOCTYPE)
-            html lang=(language.html_lang()) {
+            html lang=(language.html_lang()) data-palette=[look.map(|l| l.palette.name())]
+                data-theme=[look.and_then(|l| l.scheme.attribute())] {
                 head {
-                    meta charset="utf-8";
-                    meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover";
-                    meta name="color-scheme" content="light dark";
-                    meta name="theme-color" content="#2f6b3a" media="(prefers-color-scheme: light)";
-                    meta name="theme-color" content="#141713" media="(prefers-color-scheme: dark)";
-                    title { (title) " · " (self.app) }
-                    link rel="stylesheet" href=(CSS_PATH);
+                    (head)
                     (self.head)
                 }
                 body {
@@ -230,7 +510,7 @@ impl Shell<'_> {
 mod tests {
     use std::collections::BTreeSet;
 
-    use axum::{body::Body, http::Request};
+    use axum::{body::Body, http::Request, middleware};
     use tower::ServiceExt;
 
     use super::*;
@@ -251,37 +531,17 @@ mod tests {
         head: PreEscaped(r#"<link rel="manifest" href="/manifest.webmanifest">"#),
     };
 
-    /// The custom properties a block of CSS declares (`--name: value;`).
-    fn declared(css: &str) -> BTreeSet<&str> {
-        css.lines()
-            .map(str::trim)
-            .filter(|line| line.starts_with("--"))
-            .filter_map(|line| line.split_once(':'))
-            .map(|(name, _)| name)
-            .collect()
-    }
-
-    /// The stylesheet split into the dark `:root` block and everything else.
-    fn light_and_dark() -> (String, String) {
-        let (mut light, mut dark, mut in_dark) = (String::new(), String::new(), false);
-        for line in CSS.lines() {
-            if line.starts_with("@media (prefers-color-scheme: dark)") {
-                in_dark = true;
-            }
-            let part = if in_dark { &mut dark } else { &mut light };
-            part.push_str(line);
-            part.push('\n');
-            if in_dark && line == "}" {
-                in_dark = false;
-            }
-        }
-        (light, dark)
+    /// The custom properties the token table declares, and the three that are the same in every
+    /// palette.
+    fn declared() -> BTreeSet<&'static str> {
+        let mut names: BTreeSet<&str> = tokens::ABA_LIGHT.entries().iter().map(|e| e.0).collect();
+        names.extend(["--radius", "--nav-h", "--safe-b"]);
+        names
     }
 
     #[test]
     fn every_token_the_stylesheet_uses_is_declared() {
-        let (light, dark) = light_and_dark();
-        let tokens = declared(&light);
+        let tokens = declared();
         assert!(tokens.contains("--primary") && tokens.contains("--bg"));
         let used: BTreeSet<&str> = CSS
             .split("var(")
@@ -294,50 +554,17 @@ mod tests {
         assert!(missing.is_empty(), "used but not declared: {missing:?}");
         let unused: Vec<_> = tokens.difference(&used).collect();
         assert!(unused.is_empty(), "declared but never used: {unused:?}");
-        // Dark changes colours only: every token it sets exists in light.
-        let dark_tokens = declared(&dark);
-        assert!(dark_tokens.len() > 10, "{dark_tokens:?}");
-        let unknown: Vec<_> = dark_tokens.difference(&tokens).collect();
-        assert!(unknown.is_empty(), "dark-only tokens: {unknown:?}");
-    }
-
-    /// The declarations (`name`, `value`) of the first block whose opening line, trimmed, is
-    /// `opening`, up to its closing brace.
-    fn declarations(opening: &str) -> Vec<(String, String)> {
-        let mut lines = CSS.lines().skip_while(|line| line.trim() != opening);
-        assert!(lines.next().is_some(), "no block {opening}");
-        lines
-            .take_while(|line| line.trim() != "}")
-            .filter_map(|line| line.trim().strip_suffix(';'))
-            .filter_map(|line| line.split_once(": "))
-            .map(|(name, value)| (name.to_string(), value.to_string()))
-            .collect()
+        // Every one is declared in the stylesheet, as the table generates it.
+        for name in &tokens {
+            assert!(CSS.contains(&format!("  {name}: ")), "{name}");
+        }
     }
 
     #[test]
-    fn a_picked_theme_repeats_the_systems_values_exactly() {
-        let light = declarations(":root {");
-        // The media block's `:root {` line carries no declaration; its closing brace ends it.
-        let dark = declarations("@media (prefers-color-scheme: dark) {");
-        assert!(dark.len() > 10, "{dark:?}");
-        // data-theme="dark": the dark set, then its color-scheme.
-        let mut expected = dark.clone();
-        expected.push(("color-scheme".into(), "dark".into()));
-        assert_eq!(declarations(r#":root[data-theme="dark"] {"#), expected);
-        // data-theme="light": the light values of the same tokens (the dark set changes colours
-        // and the shadow only), then its color-scheme.
-        let mut expected: Vec<_> = dark
-            .iter()
-            .map(|(name, _)| {
-                let value = light
-                    .iter()
-                    .find(|(n, _)| n == name)
-                    .unwrap_or_else(|| panic!("{name} not in light"));
-                value.clone()
-            })
-            .collect();
-        expected.push(("color-scheme".into(), "light".into()));
-        assert_eq!(declarations(r#":root[data-theme="light"] {"#), expected);
+    fn the_stylesheet_holds_the_generated_tokens() {
+        let generated = tokens::generated_css().expect("the table generates the tokens");
+        assert!(CSS.contains(generated.trim_end()), "run `cargo xtask css`");
+        assert!(tokens::contrast_failures().is_empty());
     }
 
     #[test]
@@ -346,9 +573,8 @@ mod tests {
             assert!(!CSS.contains(forbidden), "{forbidden}");
         }
         // The page's theme-color metas are the light primary and the dark background.
-        let (light, dark) = light_and_dark();
-        assert!(light.contains("--primary: #2f6b3a;"));
-        assert!(dark.contains("--bg: #141713;"));
+        assert!(CSS.contains("--primary: #2f6b3a;"));
+        assert!(CSS.contains("--bg: #141713;"));
     }
 
     /// The body of the top-level rule `selector { ... }` (one that starts a line).
@@ -370,6 +596,31 @@ mod tests {
         assert!(rule(".kv dd").contains("min-width: 0;"));
         // The navigation is outside <main>: its labels are not affected.
         assert!(!rule(".nav-link").contains("overflow-wrap"));
+    }
+
+    #[test]
+    fn controls_drawn_by_colour_alone_have_forced_colors_rules() {
+        let start = CSS
+            .find("@media (forced-colors: active)")
+            .expect("forced-colors rules");
+        let forced = &CSS[start..];
+        for selector in [
+            ":focus-visible",
+            ".check-line.toggle input:checked + .toggle-track",
+            ".toggle-track::after",
+            ".segmented-options button[aria-pressed=\"true\"]",
+            ".swatch[aria-pressed=\"true\"]",
+            ".tab-dot.on",
+            ".chip:has(.chip-input:checked)",
+            ".chip:has(:focus-visible)",
+            ".progress::-webkit-progress-value",
+            ".meter::-webkit-meter-optimum-value",
+            ".spinner",
+        ] {
+            assert!(forced.contains(selector), "{selector}");
+        }
+        // System colours, which a forced-colors page keeps.
+        assert!(forced.contains("Highlight;") && forced.contains("CanvasText;"));
     }
 
     async fn get_css(if_none_match: Option<&str>) -> Response {
@@ -431,10 +682,45 @@ mod tests {
     }
 
     #[test]
+    fn the_boot_script_knows_what_the_rust_side_knows() {
+        // aba-boot.js repeats aba_core::theme's rules in JavaScript; these must agree.
+        assert!(BOOT_JS.contains(&format!("var NAME = \"{COOKIE_NAME}\";")));
+        assert!(BOOT_JS.contains(&format!("var MAX_AGE = {COOKIE_MAX_AGE};")));
+        assert!(BOOT_JS.contains(&format!("var SHARED = \"{SHARED_DOMAIN}\";")));
+        let schemes: Vec<String> = Scheme::ALL
+            .iter()
+            .map(|s| format!("\"{}\"", s.as_str()))
+            .collect();
+        assert!(BOOT_JS.contains(&format!("var SCHEMES = [{}];", schemes.join(", "))));
+        let palettes: Vec<String> = Palette::ALL
+            .iter()
+            .map(|p| format!("\"{}\"", p.name()))
+            .collect();
+        assert!(BOOT_JS.contains(&format!("var PALETTES = [{}];", palettes.join(", "))));
+        // It reads its own tag's data attributes, and it never writes HTML.
+        assert!(BOOT_JS.contains("document.currentScript"));
+        assert!(!BOOT_JS.contains("innerHTML") && !BOOT_JS.contains("document.write"));
+    }
+
+    #[test]
     fn the_etag_follows_the_content() {
         assert_eq!(fnv1a(b""), 0xcbf2_9ce4_8422_2325);
         assert_eq!(fnv1a(b"a"), 0xaf63_dc4c_8601_ec8c);
         assert_ne!(fnv1a(b"--bg: #fff"), fnv1a(b"--bg: #000"));
+    }
+
+    /// No inline script or style: what the Content-Security-Policy refuses.
+    #[track_caller]
+    fn assert_no_inline_code(page: &str) {
+        for forbidden in ["<script>", "<style", "style=", "onclick", "javascript:"] {
+            assert!(!page.contains(forbidden), "{forbidden}");
+        }
+        for script in page.split("<script").skip(1) {
+            assert!(
+                script.starts_with(" src=\"/aba/aba-boot.js\"></script>"),
+                "{script}"
+            );
+        }
     }
 
     #[test]
@@ -452,8 +738,9 @@ mod tests {
             r#"<meta name="color-scheme" content="light dark">"#,
             r##"<meta name="theme-color" content="#2f6b3a" media="(prefers-color-scheme: light)">"##,
             r##"<meta name="theme-color" content="#141713" media="(prefers-color-scheme: dark)">"##,
-            "<title>Aufgaben · Planner</title>",
-            r#"<link rel="stylesheet" href="/aba/aba-theme.css">"#,
+            // The boot script before the stylesheet: the theme is on <html> before the first
+            // paint, and the script does not wait for the stylesheet.
+            r#"<title>Aufgaben · Planner</title><script src="/aba/aba-boot.js"></script><link rel="stylesheet" href="/aba/aba-theme.css">"#,
             r#"<link rel="manifest" href="/manifest.webmanifest"></head>"#,
             r##"<body><a class="skip-link" href="#main">Zum Inhalt springen</a>"##,
             r#"<nav class="nav" aria-label="Hauptnavigation"><a class="brand" href="/"><span>Planner</span></a>"#,
@@ -464,10 +751,7 @@ mod tests {
             assert!(page.contains(part), "missing {part}\nin {page}");
         }
         assert!(page.ends_with("</div></body></html>"), "{page}");
-        // No inline script or style: the page must pass the Content-Security-Policy.
-        for forbidden in ["<script", "<style", "style=", "onclick"] {
-            assert!(!page.contains(forbidden), "{forbidden}");
-        }
+        assert_no_inline_code(&page);
     }
 
     #[test]
@@ -505,9 +789,53 @@ mod tests {
         assert_eq!(swapped, english);
 
         // The English shell is as free of inline script and style as the German one.
-        for forbidden in ["<script", "<style", "style=", "onclick"] {
-            assert!(!english.contains(forbidden), "{forbidden}");
+        assert_no_inline_code(&english);
+    }
+
+    #[test]
+    fn a_themed_page_carries_the_look_and_needs_no_script() {
+        let content = || html! { h1 { "Aufgaben" } };
+        let look = Look::new(Scheme::Dark, Palette::Ember);
+        let page = SHELL
+            .page_themed(Language::German, look, "Aufgaben", "/aufgaben", content())
+            .into_string();
+        assert!(
+            page.starts_with(
+                r#"<!DOCTYPE html><html lang="de" data-palette="ember" data-theme="dark"><head>"#
+            ),
+            "{page}"
+        );
+        for part in [
+            r#"<meta name="color-scheme" content="dark">"#,
+            // The bar follows the picked scheme, not the system's.
+            r##"<meta name="theme-color" content="#0b0f14">"##,
+            r#"<title>Aufgaben · Planner</title><link rel="stylesheet" href="/aba/aba-theme.css">"#,
+        ] {
+            assert!(page.contains(part), "missing {part}\nin {page}");
         }
+        assert!(!page.contains("<script") && !page.contains("media=\"(prefers"));
+        assert_no_inline_code(&page);
+        // The system's scheme: no data-theme, both bar colours by media query.
+        let page = SHELL
+            .page_themed(
+                Language::English,
+                Look::palette(Palette::Ocean),
+                "Tasks",
+                "/",
+                content(),
+            )
+            .into_string();
+        assert!(page.starts_with(r#"<!DOCTYPE html><html lang="en" data-palette="ocean"><head>"#));
+        assert!(page.contains(r#"<meta name="color-scheme" content="light dark">"#));
+        assert!(page.contains(
+            r##"<meta name="theme-color" content="#1d5fa8" media="(prefers-color-scheme: light)">"##
+        ));
+        // The body is the same as page_in's: only the head and <html> differ.
+        let body = |page: &str| page[page.find("<body>").unwrap()..].to_string();
+        let plain = SHELL
+            .page_in(Language::English, "Tasks", "/", content())
+            .into_string();
+        assert_eq!(body(&page), body(&plain));
     }
 
     #[test]
@@ -600,6 +928,250 @@ mod tests {
                     "{class}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn the_picker_form_is_the_contracts() {
+        let html =
+            crate::ui::theme_picker(Language::English, "/settings", Scheme::Dark, Palette::Ember)
+                .into_string();
+        aba_contract::assert_fixture("themes/theme-picker", &html);
+        aba_contract::assert_csp_clean(&html);
+        aba_contract::assert_styled(&html, CSS, &[]);
+    }
+
+    #[test]
+    fn only_a_path_of_this_app_is_a_way_back() {
+        for good in ["/", "/settings", "/a/b?c=1&d=2#e", "/%C3%BCber"] {
+            assert_eq!(safe_back(Some(good)), good);
+        }
+        for bad in [
+            None,
+            Some(""),
+            Some("settings"),
+            Some("//evil.example/x"),
+            Some("/\\evil.example"),
+            Some("https://evil.example/"),
+            Some("/a b"),
+            Some("/über"),
+            Some("/a\r\nSet-Cookie: x=1"),
+        ] {
+            assert_eq!(safe_back(bad), "/", "{bad:?}");
+        }
+    }
+
+    /// The theme router behind the app's two layers, as an app has it.
+    fn app() -> Router {
+        router()
+            .layer(middleware::from_fn(crate::http::reject_cross_site_writes))
+            .layer(middleware::from_fn(crate::http::security_headers))
+    }
+
+    async fn post_theme(body: &str, headers: &[(&str, &str)]) -> Response {
+        let mut request = Request::builder()
+            .method("POST")
+            .uri(THEME_PATH)
+            .header("content-type", "application/x-www-form-urlencoded")
+            .header("sec-fetch-site", "same-origin");
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
+        app()
+            .oneshot(request.body(Body::from(body.to_string())).unwrap())
+            .await
+            .unwrap()
+    }
+
+    fn set_cookies(response: &Response) -> Vec<String> {
+        response
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .map(|v| v.to_str().unwrap().to_string())
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn a_posted_choice_is_stored_and_the_page_comes_back() {
+        let response = post_theme(
+            "back=%2Fsettings%3Ftab%3D2&palette=ocean",
+            &[("host", "127.0.0.1:8080")],
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER);
+        assert_eq!(header_of(&response, "location"), "/settings?tab=2");
+        assert_eq!(header_of(&response, "cache-control"), "no-store");
+        // A local run: a host-only cookie, no Secure.
+        assert_eq!(
+            set_cookies(&response),
+            ["aba_theme=palette=ocean; Path=/; Max-Age=31536000; SameSite=Lax"]
+        );
+
+        // The other part is kept from the cookie the browser sent.
+        let response = post_theme(
+            "back=/&scheme=dark",
+            &[
+                ("host", "127.0.0.1:8080"),
+                ("cookie", "a=1; aba_theme=palette=ocean; b=2"),
+            ],
+        )
+        .await;
+        assert_eq!(
+            set_cookies(&response),
+            ["aba_theme=scheme=dark&palette=ocean; Path=/; Max-Age=31536000; SameSite=Lax"]
+        );
+
+        // A word the kit does not know changes nothing; a foreign way back goes home.
+        let response = post_theme(
+            "back=https%3A%2F%2Fevil.example%2F&palette=neon",
+            &[("host", "127.0.0.1"), ("cookie", "aba_theme=scheme=light")],
+        )
+        .await;
+        assert_eq!(header_of(&response, "location"), "/");
+        assert_eq!(
+            set_cookies(&response),
+            ["aba_theme=scheme=light; Path=/; Max-Age=31536000; SameSite=Lax"]
+        );
+    }
+
+    #[tokio::test]
+    async fn under_the_shared_domain_the_cookie_is_for_every_app() {
+        let response = post_theme(
+            "back=/&scheme=light&palette=plum",
+            &[("host", "day.abaserver.net")],
+        )
+        .await;
+        assert_eq!(
+            set_cookies(&response),
+            [
+                "aba_theme=; Path=/; Max-Age=0; SameSite=Lax; Secure",
+                "aba_theme=scheme=light&palette=plum; Path=/; Max-Age=31536000; SameSite=Lax; Secure; Domain=abaserver.net",
+            ]
+        );
+        // https behind a proxy on another host: Secure, host-only.
+        let response = post_theme(
+            "back=/&scheme=light",
+            &[("host", "pc.example"), ("x-forwarded-proto", "https")],
+        )
+        .await;
+        assert_eq!(
+            set_cookies(&response),
+            ["aba_theme=scheme=light; Path=/; Max-Age=31536000; SameSite=Lax; Secure"]
+        );
+        assert!(came_over_https(
+            &HeaderMap::from_iter([(
+                header::FORWARDED,
+                "for=1.2.3.4;proto=https".parse().unwrap()
+            )]),
+            "pc.example"
+        ));
+        assert!(!came_over_https(&HeaderMap::new(), "127.0.0.1"));
+    }
+
+    #[tokio::test]
+    async fn a_post_from_another_site_is_refused_and_stores_nothing() {
+        let request = Request::builder()
+            .method("POST")
+            .uri(THEME_PATH)
+            .header("content-type", "application/x-www-form-urlencoded")
+            .header("host", "day.abaserver.net")
+            .header("origin", "https://evil.example")
+            .header("sec-fetch-site", "cross-site")
+            .body(Body::from("back=/&scheme=dark"))
+            .unwrap();
+        let response = app().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        assert!(set_cookies(&response).is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_cookie_is_read_from_every_cookie_header() {
+        let mut headers = HeaderMap::new();
+        headers.append(header::COOKIE, "a=1".parse().unwrap());
+        headers.append(
+            header::COOKIE,
+            "aba_theme=scheme=dark&palette=plum".parse().unwrap(),
+        );
+        let theme = ThemeCookie::from_headers(&headers);
+        assert_eq!(theme.0, ThemeChoice::new(Scheme::Dark, Palette::Plum));
+        assert_eq!(
+            ThemeCookie::from_headers(&HeaderMap::new()).look(Palette::Ember),
+            Look::palette(Palette::Ember)
+        );
+        // As an extractor.
+        let (mut parts, ()) = Request::builder()
+            .header("cookie", "aba_theme=palette=ocean")
+            .body(())
+            .unwrap()
+            .into_parts();
+        let theme = ThemeCookie::from_request_parts(&mut parts, &())
+            .await
+            .unwrap();
+        assert_eq!(
+            theme.look(Scheme::Dark),
+            Look::new(Scheme::Dark, Palette::Ocean)
+        );
+    }
+
+    async fn get_theme_page(uri: &str, headers: &[(&str, &str)]) -> String {
+        let mut request = Request::builder().uri(uri);
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
+        let response = app()
+            .oneshot(request.body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(header_of(&response, "cache-control"), "no-store");
+        body_string(response).await
+    }
+
+    #[tokio::test]
+    async fn the_theme_page_shows_the_picker_in_the_persons_theme() {
+        let page = get_theme_page(
+            "/aba/theme?back=/settings&lang=en",
+            &[("cookie", "aba_theme=scheme=dark&palette=ember")],
+        )
+        .await;
+        assert!(
+            page.starts_with(
+                r#"<!DOCTYPE html><html lang="en" data-palette="ember" data-theme="dark"><head>"#
+            ),
+            "{page}"
+        );
+        assert!(page.contains("<title>Theme</title>"));
+        assert!(page.contains(r#"<a class="btn" href="/settings">Back</a>"#));
+        // The picker comes back to the page itself (to pick the other part); otherwise it is
+        // the contract's form.
+        let here =
+            r#"<input type="hidden" name="back" value="/aba/theme?back=/settings&amp;lang=en">"#;
+        assert!(page.contains(here), "{page}");
+        let form = &page[page.find("<form").unwrap()..page.find("</form>").unwrap() + 7];
+        let form = form.replace(
+            here,
+            r#"<input type="hidden" name="back" value="/settings">"#,
+        );
+        aba_contract::assert_fixture("themes/theme-picker", &form);
+        assert_no_inline_code(&page);
+        assert!(!page.contains("<script"));
+
+        // German from Accept-Language; the app's default palette while none is picked.
+        let page = get_theme_page(
+            "/aba/theme?default=plum&back=//evil.example",
+            &[("accept-language", "fr-FR, de-DE;q=0.9, en;q=0.8")],
+        )
+        .await;
+        assert!(page.starts_with(r#"<!DOCTYPE html><html lang="de" data-palette="plum"><head>"#));
+        assert!(page.contains("<h1>Darstellung</h1>"));
+        assert!(page.contains(r#"<a class="btn" href="/">Zurück</a>"#));
+        assert!(page.contains(
+            r#"value="plum" data-palette="plum" aria-pressed="true"><span class="swatch-colors" aria-hidden="true"></span><span>Pflaume</span>"#
+        ));
+        let classes = aba_contract::classes(&page);
+        for class in &classes {
+            assert!(aba_contract::styled(CSS, class), "{class}");
         }
     }
 }

@@ -1,8 +1,9 @@
 /* Owner: W1 (existing widgets). The classes of aba-ui's widgets of 0.3: spinner, toasts, sheet, segmented
-   control, tabs, stepper, search field, fields and the switch. */
+   control, tabs and their panel, stepper, search field, fields and the switch, and their rules
+   for forced colours. */
 
 /* Nothing here changes a class above; a maud page may use the same markup. Each block names its
-   widget (README, "aba-ui"). */
+   widget (docs/markup-contract.md, section 1). */
 
 /* Spinner: a status line with a turning ring; .spinner.small fits into a button. */
 
@@ -39,13 +40,13 @@
 
 /* Toasts: the app-wide stack above the tab bar (bottom right from 900 px; .top for an app whose
    bottom holds its controls), or in the flow under an open sheet's body (.in-sheet). The area
-   takes no taps, its toasts do. Inverted colours stand out on any page in both themes. */
+   takes no taps, its toasts do. Inverted colours stand out on any page in both themes; the
+   transparent border shows in forced colours, where the background goes. */
 
 .toasts {
   position: fixed;
   z-index: 40;
-  left: 12px;
-  right: 12px;
+  inset-inline: 12px;
   bottom: calc(var(--nav-h) + var(--safe-b) + 12px);
   display: flex;
   flex-direction: column;
@@ -61,8 +62,7 @@
 
 @media (min-width: 900px) {
   .toasts {
-    left: auto;
-    right: 24px;
+    inset-inline: auto 24px;
     bottom: 24px;
     width: 400px;
   }
@@ -90,6 +90,7 @@
   gap: 8px;
   width: min(560px, 100%);
   padding: 8px 6px 8px 16px;
+  border: 1px solid transparent;
   border-radius: 12px;
   background: var(--text);
   color: var(--bg);
@@ -128,7 +129,7 @@
 
 .toast-text ul {
   margin: 4px 0 0;
-  padding-left: 1.1rem;
+  padding-inline-start: 1.1rem;
   font-size: 0.875rem;
 }
 
@@ -150,6 +151,12 @@
   color: inherit;
 }
 
+/* The focus ring on the inverted toast: the toast's own text colour, so it shows on both the
+   dark and the red background. */
+.toasts .toast :focus-visible {
+  outline-color: currentColor;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .spinner,
   .toasts .toast {
@@ -169,7 +176,7 @@ dialog.sheet {
   margin: auto auto 0;
   padding: 0;
   overflow: hidden;
-  border: none;
+  border: 1px solid transparent;
   border-radius: 20px 20px 0 0;
   background: var(--surface);
   color: var(--text);
@@ -198,7 +205,8 @@ dialog.sheet::backdrop {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 8px 8px 20px;
+  padding-block: 8px;
+  padding-inline: 20px 8px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -224,7 +232,8 @@ dialog.sheet::backdrop {
 }
 
 /* Segmented control: a few exclusive choices as one joined bar (aria-pressed); it wraps when
-   it does not fit. */
+   it does not fit. The chosen one has a bar under its text as well as its colour (never colour
+   alone). */
 
 .segmented {
   margin: 0 0 12px;
@@ -234,7 +243,7 @@ dialog.sheet::backdrop {
   display: inline-flex;
   flex-wrap: wrap;
   max-width: 100%;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 10px;
   overflow: hidden;
   background: var(--surface);
@@ -245,7 +254,7 @@ dialog.sheet::backdrop {
   min-height: 44px;
   padding: 0 14px;
   border: 0;
-  border-right: 1px solid var(--border);
+  border-inline-end: 1px solid var(--control-border);
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -254,7 +263,7 @@ dialog.sheet::backdrop {
 }
 
 .segmented-options button:last-child {
-  border-right: 0;
+  border-inline-end: 0;
 }
 
 .segmented-options button:hover {
@@ -264,6 +273,12 @@ dialog.sheet::backdrop {
 .segmented-options button[aria-pressed="true"] {
   background: var(--primary-soft);
   color: var(--primary-strong);
+  box-shadow: inset 0 -3px 0 var(--primary);
+}
+
+.segmented-options button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 /* The bar clips: the focus ring goes inside the button. */
@@ -271,7 +286,9 @@ dialog.sheet::backdrop {
   outline-offset: -3px;
 }
 
-/* Tabs: which panel shows (aria-selected); .tab-dot marks a tab, .on fills it. */
+/* Tabs: which panel shows (aria-selected, a bar under the chosen tab); .tab-dot marks a tab:
+   a ring, filled (.on) when the tab is marked. The panel below takes the focus once (Tab from
+   the list). */
 
 .tabs {
   display: flex;
@@ -298,24 +315,39 @@ dialog.sheet::backdrop {
   cursor: pointer;
 }
 
+.tab:hover {
+  color: var(--text);
+}
+
 .tab[aria-selected="true"] {
   border-bottom-color: var(--primary);
   color: var(--primary-strong);
 }
 
+.tab:focus-visible {
+  outline-offset: -3px;
+}
+
 .tab-dot {
   width: 8px;
   height: 8px;
+  border: 2px solid var(--border);
   border-radius: 50%;
-  background: var(--border);
+  background: transparent;
 }
 
 .tab-dot.on {
+  border-color: var(--primary);
   background: var(--primary);
 }
 
+.tab-panel {
+  border-radius: 4px;
+}
+
 /* Stepper: a label, then - value + (the controls keep their width; the label gives way and the
-   two go onto two lines when they do not fit). */
+   two go onto two lines when they do not fit). A button at its end of the range says so with
+   aria-disabled and keeps the focus. */
 
 .stepper {
   display: flex;
@@ -340,8 +372,13 @@ dialog.sheet::backdrop {
 }
 
 .stepper-controls .icon-btn {
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   color: var(--text);
+}
+
+.stepper-controls .icon-btn[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .stepper output {
@@ -351,7 +388,7 @@ dialog.sheet::backdrop {
   font-variant-numeric: tabular-nums;
 }
 
-/* Search field: the input with room for a sign on the left and the clear button on the right. */
+/* Search field: the input with room for a sign at its start and the clear button at its end. */
 
 .search-field {
   position: relative;
@@ -362,17 +399,17 @@ dialog.sheet::backdrop {
 
 .search-field > .icon {
   position: absolute;
-  left: 12px;
+  inset-inline-start: 12px;
   color: var(--muted);
   pointer-events: none;
 }
 
 .search-field .input.search {
-  padding-right: 48px;
+  padding-inline-end: 48px;
 }
 
 .search-field > .icon ~ .input.search {
-  padding-left: 40px;
+  padding-inline-start: 40px;
 }
 
 /* The browser's own clear button: the field has its own. */
@@ -384,7 +421,7 @@ dialog.sheet::backdrop {
 .search-clear {
   position: absolute;
   top: 50%;
-  right: 0;
+  inset-inline-end: 0;
   transform: translateY(-50%);
 }
 
@@ -432,7 +469,7 @@ textarea.input.grow {
 /* The switch: the checkbox stays (keyboard, screen reader), invisible over its track. */
 .check-line.toggle input {
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   width: 44px;
   height: 26px;
   opacity: 0;
@@ -444,7 +481,7 @@ textarea.input.grow {
   flex-shrink: 0;
   width: 44px;
   height: 26px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 999px;
   background: var(--surface-2);
   transition: background 0.15s;
@@ -483,9 +520,77 @@ textarea.input.grow {
   cursor: not-allowed;
 }
 
+/* A disabled switch: its checkbox stays invisible over the dimmed track. */
+.check-line.toggle input:disabled {
+  opacity: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .toggle-track,
   .toggle-track::after {
     transition: none;
+  }
+}
+
+/* Forced colours (Windows high contrast): backgrounds and box shadows go, borders take the
+   text colour. Every state drawn by a background alone gets a system colour here: the switch's
+   track and knob, the chosen segment, the marked dot, the chosen tab's bar (the others' clear
+   bars would show), the spinner's turning part. */
+@media (forced-colors: active) {
+  .spinner {
+    border-color: GrayText;
+    border-top-color: Highlight;
+  }
+
+  /* System colours only, so the browser's own adjustment (a text backplate in the canvas
+     colour, which would hide the light text) is not needed here. */
+  .segmented-options button[aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    box-shadow: none;
+  }
+
+  /* A clear border would take the text colour here: the other tabs have none at all. */
+  .tab {
+    border-bottom-style: none;
+    padding-bottom: 3px;
+  }
+
+  .tab[aria-selected="true"] {
+    border-bottom-style: solid;
+    border-bottom-color: Highlight;
+    padding-bottom: 0;
+  }
+
+  .tab-dot {
+    border-color: CanvasText;
+  }
+
+  .tab-dot.on {
+    background: CanvasText;
+  }
+
+  .toggle-track {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .toggle-track::after {
+    background: CanvasText;
+  }
+
+  .check-line.toggle input:checked + .toggle-track {
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  .check-line.toggle input:checked + .toggle-track::after {
+    background: HighlightText;
+  }
+
+  .stepper-controls .icon-btn[aria-disabled="true"] {
+    color: GrayText;
+    border-color: GrayText;
   }
 }
