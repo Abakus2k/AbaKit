@@ -738,7 +738,18 @@ fn forced_colors_keep_every_state_visible() {
         "(() => { const e = document.activeElement; const c = getComputedStyle(e); \
          return e.matches(':focus-visible') + ' ' + c.outlineStyle + ' ' + c.outlineWidth + ' ' + c.outlineColor; })()",
     );
-    assert_eq!(ring, format!("true solid 3px {}", mark.css_rgb()));
+    // Chrome on Linux draws the forced ring with the highlight at 0.8 alpha
+    // (`rgba(5, 0, 73, 0.8)`), on Windows opaque: the colour's channels are what counts.
+    let opaque = ring
+        .replacen("rgba(", "rgb(", 1)
+        .rsplit_once(", ")
+        .filter(|_| ring.contains("rgba("))
+        .map_or(ring.clone(), |(head, _alpha)| format!("{head})"));
+    assert_eq!(
+        opaque,
+        format!("true solid 3px {}", mark.css_rgb()),
+        "{ring}"
+    );
     s.screenshot("forced-colors-on");
     s.assert_clean();
     // Back to the palette's colours (after the switch's short transition).
