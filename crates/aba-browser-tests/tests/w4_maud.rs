@@ -665,10 +665,13 @@ fn field_rows_have_names_descriptions_and_states_a_screen_reader_reads() {
 fn a_form_round_trip_shows_the_servers_error_and_then_what_was_sent() {
     let mut s = Session::new();
     s.open_page("/maud/forms", View::phone().lang("en"));
-    // Nothing typed: the server answers with the error at the field.
+    // Nothing typed: the server answers with the error at the field. The answer is read once
+    // it is parsed to the end: the "posted" rows come after the form in the page, so the error
+    // can be there while they are not yet (a failure on the Linux CI, 2026-12-04).
     click_centered(&s, "[data-state='form'] button[type='submit']");
     s.wait_until(
-        "document.querySelector(\"[data-state='form'] .field-error\") !== null",
+        "document.querySelector(\"[data-state='form'] .field-error\") !== null \
+         && document.readyState === 'complete'",
         5_000,
     );
     s.assert_clean();
@@ -694,7 +697,8 @@ fn a_form_round_trip_shows_the_servers_error_and_then_what_was_sent() {
     assert_eq!(typed, "Soup", "the text reached the field");
     s.press("Enter");
     s.wait_until(
-        "document.querySelector(\"[data-state='form'] .field-error\") === null",
+        "document.querySelector(\"[data-state='form'] .field-error\") === null \
+         && document.readyState === 'complete'",
         5_000,
     );
     s.assert_clean();
