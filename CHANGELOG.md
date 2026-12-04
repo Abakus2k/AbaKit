@@ -5,7 +5,7 @@ Each release is a tag (`vX.Y.Z`) that is never moved. An app moves to a new one 
 client), then its own tests. From 0.3.0 the repo holds two crates with one version and one tag:
 aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
-## 0.4.0 (unreleased)
+## 0.4.0 (2026-12-04)
 
 The widget library (AbaRoot decision 22): every widget and every repeating flow the apps need lives
 in the kit, with a maud twin for every widget a server-rendered page can use, themes a person
