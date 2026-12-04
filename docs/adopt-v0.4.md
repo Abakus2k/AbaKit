@@ -28,30 +28,44 @@ the gap.
 
 An app that was on 0.1.0 or 0.2.0 reads the 0.2.0 and 0.3.0 entries of the CHANGELOG too
 (stricter user ids, two `X-Aba-Name` headers a 400, CORP and COOP headers). The CI's and the
-image build's `--locked` need the new `Cargo.lock` in the same commit.
+image build's `--locked` need the new `Cargo.lock` in the same commit. A later `v0.4.x` patch tag
+changes no API (only fixes): an app moves to it with the tag line and the same `cargo update`.
+
+**One look.** Every app shows the kit's default palette, `aba` (AbaRoot decision 23: one look,
+default aba): `Palette::Aba` (`Look::default()`), and `data-palette="aba"` on the boot script. The
+person's own pick in the theme picker still wins over it.
 
 ## 2. A Leptos app
 
 1. **`index.html`**, in `<head>`, before the app's own stylesheet, without `async` or `defer`:
 
-       <script src="/aba/aba-boot.js" data-palette="<the app's palette>" data-legacy-key="<its 0.3 ThemeSwitch key, if it had one>"></script>
+       <script src="/aba/aba-boot.js" data-palette="aba" data-legacy-key="<its 0.3 ThemeSwitch key, if it had one>"></script>
        <link rel="stylesheet" href="/aba/aba-theme.css" />
 
    Drop any `data-theme` written into `<html>` and any own boot code that set the theme. Under
    `trunk serve` the `/aba/` paths need a `[[proxy]]` to the app's server; a service worker that
    keeps the app shell lists `/aba/aba-theme.css` and `/aba/aba-boot.js`. A static app serves the
    two copied files at the same paths.
+
+   **A static app whose service worker answers `/aba/` from its cache first** links the two
+   files with the kit's tag as a version: `/aba/aba-theme.css?v=v0.4.1` and
+   `/aba/aba-boot.js?v=v0.4.1` in `index.html` and in the worker's list, written (and checked)
+   by the app's tool that copies the files. Without it the first visit after a new kit tag draws
+   the new page with the previous tag's stylesheet: the address stays the same, so the worker
+   answers from its old store (listing the files in the worker does not prevent this).
 2. **The root is `AppFrame`.** It replaces the app's own shell and navigation, skip link,
    `provide_context(Toasts::new())`, `ToastArea`, title and `<html lang>` code, focus handling
    after a navigation, theme init and keyboard listeners:
 
        <AppFrame app="…" nav=links path=location.pathname lang=lang_signal title=page_title
-                 palette=Palette::Ocean scheme=Scheme::System toasts=own_toasts_if_other_times>
+                 scheme=Scheme::System toasts=own_toasts_if_other_times>
            <Routes fallback=|| view! { <MessagePage /> }>…</Routes>
        </AppFrame>
 
    Side-navigation section headings and separators are `NavLink::with_heading(..)` and
    `NavLink::with_separator()`. The app's rule for the current entry goes into `current`.
+   `palette` stays out (the default, `aba`: one look). Without `title` the frame leaves the
+   document's title alone (since 0.4.1), so a page that names the document itself keeps its name.
 3. **Language.** `lang` is the app's language signal (its settings) or a constant. Every
    built-in widget text then follows it: delete every label prop the app passed only to say the
    kit's words ("Schließen", "Erneut versuchen", "Lädt …"). The app's own texts use
@@ -72,6 +86,12 @@ image build's `--locked` need the new `Cargo.lock` in the same commit.
    `RadioGroup` or `RadioChips`; `.chip` markup becomes `CheckChips`, `RadioChips`, `LinkChips` or
    `RemovableChips`; `<details>` becomes `Disclosure`; a progress bar `ProgressBar` or `Meter`; a
    table `DataTable`; Markdown `Markdown`; a debounce helper `debounced` or `Debounce`.
+
+   **Every screen that can show a stored copy** (the app's offline data) has an `OfflineNote`
+   and passes its `offline` prop: true while the screen shows the stored copy because the server
+   did not answer. Without the prop the note follows only the browser's online flag, so a stored
+   copy shown while the device is online but the server is out of reach (the tailnet is down)
+   gets no note.
 7. **Delete** every own widget file, every own component the kit has, every CSS rule for a kit
    class (the list is the kit's `aba-theme.css`: every class in it) and every token the kit
    defines. The app's stylesheet keeps its own tokens (names of its own, not the kit's) and its
@@ -85,7 +105,7 @@ image build's `--locked` need the new `Cargo.lock` in the same commit.
 
 1. **Pages** render with the person's theme written by the server:
 
-       const LOOK: Look = Look::palette(Palette::Ember); // the app's default look
+       const LOOK: Look = Look::palette(Palette::Aba); // the default look of every app
        async fn page(theme: ThemeCookie, …) -> Markup {
            SHELL.page_themed(LANG, theme.look(LOOK), "Title", "/path", html! { … })
        }
@@ -100,7 +120,7 @@ image build's `--locked` need the new `Cargo.lock` in the same commit.
    `Table`, `stars`, `link_chips`, `check_chips`, `radio_chips`, `RadioGroup`, `Field`. Their
    built-in words come from the page's `Lang`.
 3. **Theme picker.** The settings page shows `theme_picker(lang, path, look.scheme,
-   look.palette)`, or links to `/aba/theme?back=<path>&lang=<de|en>&default=<palette>` (the theme
+   look.palette)`, or links to `/aba/theme?back=<path>&lang=<de|en>&default=aba` (the theme
    page every app gets).
 4. **Delete** the app's own CSS for kit classes and the theme's rules it repeats (`.main {
    overflow-wrap: anywhere }`, `.kv` rules), and every own builder of a twin. An app test that
@@ -112,10 +132,18 @@ image build's `--locked` need the new `Cargo.lock` in the same commit.
 
 Add this test to the crate that depends on aba-kit (the server crate; a static app reads its
 vendored `aba-theme.css` instead of `aba_kit::theme::CSS`). It needs no new dependency. Adapt
-the two globs to the app's layout and set `MAUD_APP`; `ALLOWED` holds the classes the app names
-itself for a kit hook (`option_class`), `OWN_FNS` the app's own functions that only share a
+the two folders to the app's layout (`STYLES`: where its stylesheets are, `style` or `assets`;
+`SOURCES`: its Rust sources) and set `MAUD_APP`; `ALLOWED` holds the classes the app names
+itself for a kit hook (`option_class`), `OWN_FNS` the app's own free functions that only share a
 twin's name, each with a comment. Comments in a stylesheet do not count (a comment that names
 `main.css` is no rule for a class `.css`).
+
+Two things are not flagged: a generic word of aba-theme.css (`GENERIC`: `.on`, `.ok`, `.warn`,
+`.info`, `.num`, `.small`, `.short`, `.big`, `.planned`, `.icon`, `.hint`) in a selector that also
+names a class of the app's own (`.budget.ok`, `.shop-hint.short`, `.ptable .num`: a modifier of
+the app's own block), and a method that shares a twin's name (`fn tiles(&self)`): only free
+functions count. A selector that names only kit classes (`.ok`, `.card .icon`) is still a rule
+for the kit's class.
 
 ```rust
 //! The kit owns every widget (AbaKit docs/adopt-v0.4.md, section 4): the app's stylesheets hold
@@ -127,11 +155,21 @@ use std::{collections::BTreeSet, fs, path::Path};
 /// A maud app (its pages are built with aba_kit::ui); false for a Leptos client.
 const MAUD_APP: bool = true;
 
+/// The folder of the app's own stylesheets (`style`, `assets`, ...) and of its Rust sources.
+const STYLES: &str = "style";
+const SOURCES: &str = "src";
+
 /// Classes the app names itself for a kit hook (none by default).
 const ALLOWED: &[&str] = &[];
 
-/// The app's own functions that only share a maud twin's name (none by default).
+/// The app's own free functions that only share a maud twin's name (none by default).
 const OWN_FNS: &[&str] = &[];
+
+/// Generic words of aba-theme.css that an app may use as modifiers of its own blocks: a
+/// selector that also names a class of the app's own may use them.
+const GENERIC: &[&str] = &[
+    "big", "hint", "icon", "info", "num", "ok", "on", "planned", "short", "small", "warn",
+];
 
 /// The maud twins that are functions (aba_kit::ui 0.4.0).
 const KIT_TWINS: &[&str] = &[
@@ -193,6 +231,26 @@ fn classes(css: &str) -> BTreeSet<String> {
     out
 }
 
+/// The selectors of a stylesheet's rules (outside its comments and at-rule preludes), one each.
+fn selectors(css: &str) -> Vec<String> {
+    let css = without_comments(css);
+    let (mut out, mut prelude) = (Vec::new(), String::new());
+    for c in css.chars() {
+        match c {
+            '{' => {
+                let text = prelude.trim();
+                if !text.starts_with('@') {
+                    out.extend(text.split(',').map(|s| s.trim().to_string()));
+                }
+                prelude.clear();
+            }
+            '}' | ';' => prelude.clear(),
+            _ => prelude.push(c),
+        }
+    }
+    out
+}
+
 /// `--token:` definitions in a stylesheet (outside its comments).
 fn tokens(css: &str) -> BTreeSet<String> {
     let css = without_comments(css);
@@ -207,39 +265,61 @@ fn tokens(css: &str) -> BTreeSet<String> {
         .collect()
 }
 
+/// Whether `code` defines a free function `name` (`fn name(`, `fn name<`); a method
+/// (`fn name(&self`, `fn name(self`) does not count.
+fn defines_fn(code: &str, name: &str) -> bool {
+    let head = format!("fn {name}");
+    code.match_indices(&head).any(|(at, _)| {
+        let rest = &code[at + head.len()..];
+        if !rest.starts_with('(') && !rest.starts_with('<') {
+            return false;
+        }
+        let params = rest.find('(').map_or("", |open| rest[open + 1..].trim_start());
+        !["self", "mut self", "&self", "&mut self", "&'"]
+            .iter()
+            .any(|receiver| params.starts_with(receiver))
+    })
+}
+
 #[test]
 fn the_kit_owns_every_widget() {
     let kit = aba_kit::theme::CSS;
     let (kit_classes, kit_tokens) = (classes(kit), tokens(kit));
-    let mut problems = Vec::new();
+    let mut problems = BTreeSet::new();
     let mut sheets = Vec::new();
-    files(Path::new("style"), "css", &mut sheets); // the app's own stylesheets
+    files(Path::new(STYLES), "css", &mut sheets);
     for sheet in sheets {
         let css = fs::read_to_string(&sheet).unwrap();
-        for class in classes(&css).intersection(&kit_classes) {
-            if !ALLOWED.contains(&class.as_str()) {
-                problems.push(format!("{}: a rule for the kit's class .{class}", sheet.display()));
+        for selector in selectors(&css) {
+            let named = classes(&selector);
+            let own_block = named.iter().any(|class| !kit_classes.contains(class));
+            for class in named.intersection(&kit_classes) {
+                let modifier = own_block && GENERIC.contains(&class.as_str());
+                if !modifier && !ALLOWED.contains(&class.as_str()) {
+                    problems.insert(format!("{}: a rule for the kit's class .{class}", sheet.display()));
+                }
             }
         }
         for token in tokens(&css).intersection(&kit_tokens) {
-            problems.push(format!("{}: defines the kit's token {token}", sheet.display()));
+            problems.insert(format!("{}: defines the kit's token {token}", sheet.display()));
         }
     }
     let mut sources = Vec::new();
-    files(Path::new("src"), "rs", &mut sources); // the app's Rust sources
+    files(Path::new(SOURCES), "rs", &mut sources);
     for source in sources {
         let code = fs::read_to_string(&source).unwrap();
         for name in KIT_COMPONENTS {
-            if code.contains(&format!("fn {name}(")) || code.contains(&format!("fn {name}<")) {
-                problems.push(format!("{}: defines {name}, a kit widget", source.display()));
+            if defines_fn(&code, name) {
+                problems.insert(format!("{}: defines {name}, a kit widget", source.display()));
             }
         }
         for name in KIT_TWINS.iter().filter(|n| MAUD_APP && !OWN_FNS.contains(*n)) {
-            if code.contains(&format!("fn {name}(")) || code.contains(&format!("fn {name}<")) {
-                problems.push(format!("{}: defines {name}, a maud twin", source.display()));
+            if defines_fn(&code, name) {
+                problems.insert(format!("{}: defines {name}, a maud twin", source.display()));
             }
         }
     }
+    let problems: Vec<String> = problems.into_iter().collect();
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 ```
@@ -282,7 +362,9 @@ data or screens; it keeps using kit widgets inside.
 
 | The app's piece | Kit |
 |---|---|
-| `Shell` + `ThemeSwitch` + `init_theme` | `AppFrame` with its palette; `ThemeSection`; `aba-boot.js` with `data-legacy-key` (re-vendor `aba-theme.css` 0.4.0 and add `aba-boot.js` with its theme tool) |
+| `Shell` + `ThemeSwitch` + `init_theme` | `AppFrame` (the default palette aba); `ThemeSection`; `aba-boot.js` with `data-legacy-key` (re-vendor `aba-theme.css` and add `aba-boot.js` with its theme tool, both linked with `?v=<tag>`: its service worker answers `/aba/` from its cache, section 2 step 1) |
+| hand-written `.btn` buttons and links, `div.page` | `Button`, `LinkButton`, `Page` |
+| its progress tables | `DataTable` (a `Meter` or `ProgressBar` in a cell through `Column::new`) |
 | `Md` / `md_html` | `Markdown` |
 | `keys.rs` and `KeyHint` | `KeyboardShortcuts`, `Shortcut`, `KeyHint` (the kit also resets the keyboard flag on a pointer press); its keys are single letters and digits, so its settings page gets a switch that turns them off, passed as `enabled` (docs/conventions.md section 5, WCAG 2.1.4) |
 | `Share` (a `<meter>` with percent) | `Meter` |
@@ -300,7 +382,7 @@ data or screens; it keeps using kit widgets inside.
 
 | The app's piece | Kit |
 |---|---|
-| `Shell::page_in` | `Shell::page_themed` with its `LOOK` and `ThemeCookie` |
+| `Shell::page_in` | `Shell::page_themed` with `LOOK = Look::palette(Palette::Aba)` and `ThemeCookie` |
 | goal bars (`<progress>`, four colour steps, pace word) | `Meter` (`low`, `high`, `optimum` give the colour steps) or `ProgressBar` |
 | choice (a fieldset of large radio buttons) | `RadioGroup` |
 | tiles, rows, card heads | `tiles`, `rows`, `card_head` |
@@ -317,7 +399,7 @@ data or screens; it keeps using kit widgets inside.
 
 | The app's piece | Kit |
 |---|---|
-| `SHELL_EN`, `SHELL_DE`, `SHELL_OFF` with `page_in` | the same shells with `page_themed`, `LOOK = Look::palette(Palette::Ember)` |
+| `SHELL_EN`, `SHELL_DE`, `SHELL_OFF` with `page_in` | the same shells with `page_themed`, `LOOK = Look::palette(Palette::Aba)` (the default look of every app) |
 | `.card-head`, entries, days and sessions rows | `card_head`, `rows` |
 | summary rows in `<details>` | `disclosure` |
 | `fault()`, `personal_off()`, upload notices | `MessagePage` (`Fault`, `NoAccess`), `Notice` |
@@ -328,7 +410,8 @@ Stepper → `Stepper`, Sheet → `Sheet`, Tabs → `Tabs`, Dialog → `ConfirmSh
 Disclosure → `Disclosure`, Toggle → `Checkbox switch`, Button → `Button`, Chip → the chips, Icon →
 `Icon`, TopBar → `.page-head` in `Page`, Select → `Select`, IconButton → `IconButton`, Card →
 `.card` with `CardHead`, EmptyState → `EmptyState`, ProgressBar → `ProgressBar`, Toast →
-`Toasts`, SectionTitle → `CardHead`, Screen → `Page`. Its own palette is the kit's `ember`.
+`Toasts`, SectionTitle → `CardHead`, Screen → `Page`. It takes the default palette `aba`, as every
+app does (one look); its former look is close to the kit's `ember`, which a person can still pick.
 
 **abaserver.net (www)** keeps its own ink-and-paper brand (a deliberate look); **aba-gate's
 refusal page** becomes the `MessagePage` twin (`NoAccess`) once the gate serves the kit's
@@ -341,7 +424,7 @@ stylesheet (a later task of its own).
    `cargo build --target wasm32-unknown-unknown` of its web crate and its `trunk build`.
 2. Layout: start the app and run AbaKit's `scripts/measure-layout.ps1 -NoFixture` on its main
    pages at 320, 390, 900 and 1280 px (exit 0), and look at the screenshots in light and dark and
-   in two palettes (the app's own and `contrast`).
+   in two palettes (`aba`, the look of every app, and `contrast`).
 3. In a browser run of the app (headless): no console error, no CSP violation; the theme picker
    changes the look and the choice shows in another app under the same domain after a reload; the
    0.3 theme key moved once; the back gesture closes a sheet; the language switch changes the

@@ -14,7 +14,7 @@ use crate::lang::text_or;
 use crate::util::{focus_id, roving_target};
 
 /// The index of the element `ev` was sent to among its parent's element children.
-fn index_in_parent(ev: &leptos::ev::KeyboardEvent) -> Option<usize> {
+pub(crate) fn index_in_parent(ev: &leptos::ev::KeyboardEvent) -> Option<usize> {
     let target = ev.target()?.dyn_into::<web_sys::Element>().ok()?;
     let parent = target.parent_element()?;
     let children = parent.children();
@@ -26,7 +26,7 @@ fn index_in_parent(ev: &leptos::ev::KeyboardEvent) -> Option<usize> {
 }
 
 /// Focuses the `index`th element child of the element `ev` was sent to's parent.
-fn focus_sibling(ev: &leptos::ev::KeyboardEvent, index: usize) {
+pub(crate) fn focus_sibling(ev: &leptos::ev::KeyboardEvent, index: usize) {
     let sibling = ev
         .target()
         .and_then(|t| t.dyn_into::<web_sys::Element>().ok())

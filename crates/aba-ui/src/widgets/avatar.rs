@@ -8,7 +8,8 @@
 //!   `aria-hidden` instead. A picture that fails shows the initials.
 //! - [`ImageWithFallback`]: `img.img[alt][loading=lazy]`; after an error
 //!   `span.img-fallback[role=img][aria-label=<alt>]` with the Image icon, so a missing picture
-//!   leaves a calm frame and the name is still read.
+//!   leaves a calm frame and the name is still read; with an empty `alt` (a decorative picture)
+//!   the frame is `span.img-fallback[aria-hidden=true]`, no unnamed image.
 
 use leptos::prelude::*;
 
@@ -159,13 +160,17 @@ pub fn ImageWithFallback(
         }
         now
     });
+    // A decorative picture (an empty alt) leaves a decorative frame: hidden from screen
+    // readers, never an image without a name.
+    let named = move || !alt.with(String::is_empty);
     move || {
         if failed.get() {
             view! {
                 <span
                     class=class_attr("img-fallback", class)
-                    role="img"
-                    aria-label=move || alt.get()
+                    role=move || named().then_some("img")
+                    aria-label=move || named().then(|| alt.get())
+                    aria-hidden=move || (!named()).then_some("true")
                 >
                     {icon(Icon::Image)}
                 </span>

@@ -480,6 +480,9 @@ a {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+  /* Words only a screen reader hears are not copied along with the visible text. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .muted {
@@ -555,9 +558,11 @@ a {
   margin: 0;
   padding: 0;
   display: grid;
-  /* One column per tab, whatever their number (six tabs are 65 px each at 390 px). */
+  /* One column per tab, whatever their number (six tabs are 65 px each at 390 px), all of the
+     same width: minmax(0, 1fr), not 1fr, so a long label cannot widen its column and push the
+     bar past the screen. */
   grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  grid-auto-columns: minmax(0, 1fr);
 }
 
 .nav-link {
@@ -566,11 +571,21 @@ a {
   align-items: center;
   justify-content: center;
   gap: 2px;
+  min-width: 0;
   min-height: var(--nav-h);
+  padding-inline: 2px;
   color: var(--muted);
   text-decoration: none;
   font-size: 0.75rem;
   font-weight: 600;
+}
+
+/* A label longer than its tab wraps inside it, and a word longer than the tab breaks. */
+.nav-label {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  text-align: center;
 }
 
 .nav-link .icon {
@@ -682,6 +697,10 @@ a {
     font-size: 0.95rem;
   }
 
+  .nav-label {
+    text-align: start;
+  }
+
   .nav-link .icon {
     padding: 0;
     background: none;
@@ -772,6 +791,8 @@ a {
   color: var(--text);
   font: inherit;
   font-weight: 600;
+  /* A label that wraps (a wide button on a phone) keeps every line centred, on a link too. */
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
 }
@@ -957,6 +978,15 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
+/* A heading after the list (the next part of a card or a page) keeps its distance: headings
+   have no top margin and the list no bottom margin. */
+.kv + h2,
+.kv + h3,
+.kv + h4,
+.kv + .card-head {
+  margin-top: 1.25rem;
+}
+
 /* The empty state: an icon, a title, a line and an action, centred. */
 
 .empty {
@@ -1082,6 +1112,11 @@ label.field {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+/* Fields one under the other: the next label keeps its distance from the control above. */
+.field-group + .field-group {
+  margin-top: 12px;
 }
 
 fieldset {
@@ -1363,17 +1398,20 @@ dialog.sheet::backdrop {
   overflow-wrap: anywhere;
 }
 
-/* Segmented control: a few exclusive choices as one joined bar (aria-pressed); it wraps when
-   it does not fit. The chosen one has a bar under its text as well as its colour (never colour
-   alone). */
+/* Segmented control: a few exclusive choices as one joined bar (aria-pressed), in columns of one
+   width: as wide as the longest choice needs, never wider than its place. Where the bar does
+   not fit (a phone), the columns share the width and a long choice wraps inside its column, so
+   the bar never breaks into a second row of buttons. The chosen one has a check mark and a bar
+   under its text as well as its colour (never colour alone). */
 
 .segmented {
   margin: 0 0 12px;
 }
 
 .segmented-options {
-  display: inline-flex;
-  flex-wrap: wrap;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   max-width: 100%;
   border: 1px solid var(--control-border);
   border-radius: 10px;
@@ -1382,16 +1420,40 @@ dialog.sheet::backdrop {
 }
 
 .segmented-options button {
-  flex: 1 0 auto;
+  min-width: 0;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 4px 14px;
   border: 0;
   border-inline-end: 1px solid var(--control-border);
   background: transparent;
   color: var(--text);
   font: inherit;
   font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  hyphens: auto;
   cursor: pointer;
+}
+
+/* On a phone, four choices or more share the width: less room beside each word. */
+@media (max-width: 699px) {
+  .segmented-options:has(> button:nth-child(4)) button {
+    padding-inline: 6px;
+  }
+}
+
+/* Small phones: room for five choices in one row. */
+@media (max-width: 359px) {
+  .segmented-options button {
+    padding-inline: 6px;
+    font-size: 0.875rem;
+  }
+}
+
+/* The check mark is drawn, not read: the button's aria-pressed says it. */
+.segmented-options button[aria-pressed="true"]::before {
+  content: "\2713" / "";
+  margin-inline-end: 0.3em;
 }
 
 .segmented-options button:last-child {
@@ -1736,22 +1798,25 @@ textarea.input.grow {
    animation stops under prefers-reduced-motion: reduce. */
 
 /* Progress and meter: a row with the label (which names the bar), the value as text and the
-   native element underneath. */
+   native element underneath. The label's column is at least as wide as the label's longest
+   word where words stay whole (a table cell), so a row in an auto-sized place (a cell of a
+   data table) does not collapse and break its label letter by letter; .main breaks long words
+   anyway, so elsewhere the column still shrinks. */
 
 .progress-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(min-content, 1fr) auto;
   grid-template-areas:
     "label value"
     "bar bar";
   align-items: baseline;
   gap: 4px 12px;
+  min-width: 6rem;
   margin: 0 0 12px;
 }
 
 .progress-label {
   grid-area: label;
-  min-width: 0;
   font-weight: 600;
   font-size: 0.9rem;
 }
@@ -2189,7 +2254,22 @@ a.chip[aria-current="page"]::before {
   overflow-wrap: anywhere;
 }
 
-/* Rows: the name (and a quieter second line) on the left, the number on the right. */
+/* A text link beside the heading ("All") is a 44 px target; its negative margins keep the
+   line as high as the text and its right edge where the text ended. */
+.card-head > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin-block: -10px;
+  margin-inline-end: -8px;
+  padding-inline: 8px;
+}
+
+/* Rows: the name (and a quieter second line) on the left, the number on the right. A value too
+   long to stand beside the name goes onto a line of its own (and wraps there), so it never
+   squeezes the name apart letter by letter; the value is meant to be short (a number). */
 
 .rows {
   margin: 0;
@@ -2197,8 +2277,18 @@ a.chip[aria-current="page"]::before {
   list-style: none;
 }
 
+/* A heading after the list (the next part of a card or a page) keeps its distance: headings
+   have no top margin and the list no bottom margin. */
+.rows + h2,
+.rows + h3,
+.rows + h4,
+.rows + .card-head {
+  margin-top: 1.25rem;
+}
+
 .row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 4px 12px;
@@ -2213,7 +2303,7 @@ a.chip[aria-current="page"]::before {
 
 .row-main {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 10rem;
   flex-direction: column;
   min-width: 0;
 }
@@ -2232,7 +2322,8 @@ a.chip[aria-current="page"]::before {
 }
 
 .row-value {
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-width: 0;
   margin-inline-start: auto;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -2952,10 +3043,14 @@ a.tile:hover {
   border-collapse: collapse;
 }
 
+/* Words in a cell stay whole (the table scrolls in its frame instead of squeezing a column to a
+   letter per line), and a one-letter column (T, F, X) keeps a readable width. */
 .md th,
 .md td {
+  min-width: 2.5em;
   padding: 6px 10px;
   border: 1px solid var(--border);
+  overflow-wrap: break-word;
   text-align: start;
 }
 

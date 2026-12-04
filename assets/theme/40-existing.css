@@ -231,17 +231,20 @@ dialog.sheet::backdrop {
   overflow-wrap: anywhere;
 }
 
-/* Segmented control: a few exclusive choices as one joined bar (aria-pressed); it wraps when
-   it does not fit. The chosen one has a bar under its text as well as its colour (never colour
-   alone). */
+/* Segmented control: a few exclusive choices as one joined bar (aria-pressed), in columns of one
+   width: as wide as the longest choice needs, never wider than its place. Where the bar does
+   not fit (a phone), the columns share the width and a long choice wraps inside its column, so
+   the bar never breaks into a second row of buttons. The chosen one has a check mark and a bar
+   under its text as well as its colour (never colour alone). */
 
 .segmented {
   margin: 0 0 12px;
 }
 
 .segmented-options {
-  display: inline-flex;
-  flex-wrap: wrap;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   max-width: 100%;
   border: 1px solid var(--control-border);
   border-radius: 10px;
@@ -250,16 +253,40 @@ dialog.sheet::backdrop {
 }
 
 .segmented-options button {
-  flex: 1 0 auto;
+  min-width: 0;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 4px 14px;
   border: 0;
   border-inline-end: 1px solid var(--control-border);
   background: transparent;
   color: var(--text);
   font: inherit;
   font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  hyphens: auto;
   cursor: pointer;
+}
+
+/* On a phone, four choices or more share the width: less room beside each word. */
+@media (max-width: 699px) {
+  .segmented-options:has(> button:nth-child(4)) button {
+    padding-inline: 6px;
+  }
+}
+
+/* Small phones: room for five choices in one row. */
+@media (max-width: 359px) {
+  .segmented-options button {
+    padding-inline: 6px;
+    font-size: 0.875rem;
+  }
+}
+
+/* The check mark is drawn, not read: the button's aria-pressed says it. */
+.segmented-options button[aria-pressed="true"]::before {
+  content: "\2713" / "";
+  margin-inline-end: 0.3em;
 }
 
 .segmented-options button:last-child {

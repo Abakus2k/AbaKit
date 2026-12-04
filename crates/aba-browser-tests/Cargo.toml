@@ -1,7 +1,7 @@
 [package]
 name = "aba-browser-tests"
 description = "AbaKit's browser tests: serves the gallery (and the maud twins' pages) under the production CSP on 127.0.0.1 and drives headless Chrome over the DevTools protocol"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false

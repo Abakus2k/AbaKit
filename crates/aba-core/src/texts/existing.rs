@@ -1,5 +1,6 @@
 //! Owner: W1 (existing widgets). The built-in texts of the widgets aba-ui had in 0.3: toasts,
-//! sheet, confirm sheet, spinner, error box, search field, stepper, tabs, fields and the shell.
+//! sheet, confirm sheet, spinner, error box, search field, stepper, tabs, fields (the number
+//! field's whole-number error, 0.4.1) and the shell.
 //! The English words are the 0.3 defaults. Every widget reads them through the language context
 //! (`aba_ui::text_or`); a text prop the app passes overrides the built-in one. aba-kit's maud
 //! shell reads `skip_to_content` and `main_navigation` too (its language test compares them).
@@ -19,6 +20,7 @@ crate::strings! {
         skip_to_content: "Skip to content", "Zum Inhalt springen";
         main_navigation: "Main navigation", "Hauptnavigation";
         tab_marked: "(marked)", "(markiert)";
+        whole_number: "Enter a whole number, without a comma or point.", "Bitte eine ganze Zahl eingeben, ohne Komma oder Punkt.";
     }
 }
 

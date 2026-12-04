@@ -8,8 +8,9 @@ use aba_core::theme::{Look, Palette, Scheme, THEME_PATH};
 use leptos::prelude::*;
 
 use super::state::{ThemeState, use_theme};
+use crate::choice::{focus_sibling, index_in_parent};
 use crate::lang::{text_or, use_lang};
-use crate::util::in_browser;
+use crate::util::{in_browser, roving_target};
 
 /// The page the browser shows (path and query): where a post without a script comes back to.
 fn current_page() -> String {
@@ -31,7 +32,8 @@ fn current_page() -> String {
 ///
 /// The markup is a form that posts to `/aba/theme` (aba-kit's endpoint sets the cookie and comes
 /// back), so the server-rendered twin works without a script; here every button handles its tap
-/// itself.
+/// itself, and the schemes are one Tab stop with the arrow keys (a roving `tabindex`, written in
+/// the browser only, so the no-script markup stays the twin's).
 #[component]
 pub fn ThemePicker(
     /// The page a post without a script comes back to (the form's `back`): the current page by
@@ -67,14 +69,41 @@ pub fn ThemePicker(
             callback.run(state.look_untracked());
         }
     };
+    // The schemes are one Tab stop where a script runs (the chosen one, else the first; the
+    // arrow keys, Home and End choose, as in a segmented control); the form without a script
+    // (the markup's fixture, and the maud twin) keeps a Tab stop per button.
+    let offered = schemes.clone();
+    let chosen_index = move || {
+        let now = state.look().scheme;
+        offered.iter().position(|s| *s == now).unwrap_or(0)
+    };
+    let keyed = schemes.clone();
+    let on_key = move |ev: leptos::ev::KeyboardEvent| {
+        let Some(current) = index_in_parent(&ev) else {
+            return;
+        };
+        if let Some(next) = roving_target(&ev.key(), current, keyed.len(), true) {
+            ev.prevent_default();
+            if state.look_untracked().scheme != keyed[next] {
+                state.pick_scheme(keyed[next]);
+                changed();
+            }
+            focus_sibling(&ev, next);
+        }
+    };
     let scheme_buttons = schemes
         .into_iter()
-        .map(|scheme| {
+        .enumerate()
+        .map(|(index, scheme)| {
+            let chosen_index = chosen_index.clone();
+            let tab_stop =
+                move || in_browser().then(|| if chosen_index() == index { "0" } else { "-1" });
             view! {
                 <button
                     type="submit"
                     name="scheme"
                     value=scheme.as_str()
+                    tabindex=tab_stop
                     aria-pressed=move || (state.look().scheme == scheme).to_string()
                     on:click=move |ev| {
                         ev.prevent_default();
@@ -120,7 +149,9 @@ pub fn ThemePicker(
             <input type="hidden" name="back" value=move || back.get() />
             <fieldset class="segmented">
                 <legend>{move || scheme_label.get()}</legend>
-                <div class="segmented-options">{scheme_buttons}</div>
+                <div class="segmented-options" on:keydown=on_key>
+                    {scheme_buttons}
+                </div>
             </fieldset>
             <fieldset class="swatches">
                 <legend>{move || palette_label.get()}</legend>

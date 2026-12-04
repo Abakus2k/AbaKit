@@ -22,6 +22,7 @@ use std::str::FromStr;
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
+use crate::lang::text;
 use crate::util::uid;
 
 /// A value a field shows and the way to change it.
@@ -344,6 +345,11 @@ pub fn clean_number(text: &str, decimal: bool) -> String {
     clean_signed(text, decimal, false)
 }
 
+/// Whether a number's text holds a decimal separator (a point or a comma).
+fn has_separator(text: &str) -> bool {
+    text.contains(['.', ','])
+}
+
 /// [`clean_number`] that keeps a minus in front when `negative` allows one ("-2,5"): a minus
 /// before anything else that is kept.
 pub fn clean_signed(text: &str, decimal: bool, negative: bool) -> String {
@@ -368,6 +374,10 @@ pub fn clean_signed(text: &str, decimal: bool, negative: bool) -> String {
 /// A number as text with the number keyboard: digits only, with `decimal` one separator, with
 /// `negative` a minus in front. The text stays as typed (a half-typed "3," is kept); the app
 /// parses it. A `unit` ("kg", "min") stands after the field and is part of its description.
+///
+/// Without `decimal` a typed separator is kept as well ("7,5" never silently becomes "75"):
+/// the field shows itself invalid with the built-in `existing.whole_number` error (the app's
+/// `error` wins when it passes one), and the app's parse of the text fails as it should.
 ///
 /// A phone's decimal keyboard may have no minus key (iOS): a field that takes negative numbers
 /// often is better a [`TextField`] the app parses, or a [`crate::Stepper`].
@@ -395,6 +405,14 @@ pub fn NumberField(
 ) -> impl IntoView {
     let id = control_id(id);
     let has_unit = unit.get_untracked().is_some();
+    // A whole-number field keeps a typed separator and says what is wrong with it.
+    let whole_number = text(|t| t.existing.whole_number);
+    let error: MaybeProp<String> = Signal::derive(move || {
+        error.get().or_else(|| {
+            (!decimal && bind.value.with(|v| has_separator(v))).then(|| whole_number.get())
+        })
+    })
+    .into();
     let control_id = id.clone();
     let described = move || {
         describe(
@@ -422,7 +440,9 @@ pub fn NumberField(
             prop:value=move || bind.value.get()
             on:input=move |ev| {
                 let typed = event_target_value(&ev);
-                let cleaned = clean_signed(&typed, decimal, negative);
+                // One separator is always kept: a whole-number field shows it as an error
+                // instead of changing the number.
+                let cleaned = clean_signed(&typed, true, negative);
                 if cleaned != typed
                     && let Some(input) = ev
                         .target()

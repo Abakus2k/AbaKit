@@ -209,6 +209,17 @@ fn buttons() -> AnyView {
             },
         )}
         {state(
+            "big-link-long-label",
+            view! {
+                <LinkButton
+                    href="/widgets/buttons"
+                    label="Go on with the next question of the practice exam"
+                    kind=ButtonKind::Primary
+                    size=ButtonSize::Big
+                />
+            },
+        )}
+        {state(
             "icon-button",
             view! {
                 <div class="btn-row">
@@ -238,6 +249,54 @@ fn buttons() -> AnyView {
 }
 
 // ---- progress and meter ----------------------------------------------------------------------
+
+/// A topic of the progress table: its name and how far it is.
+#[derive(Clone)]
+struct Topic {
+    name: &'static str,
+    answered: f64,
+    done: f64,
+}
+
+fn topics() -> Vec<Topic> {
+    vec![
+        Topic {
+            name: "Statements and decisions",
+            answered: 62.0,
+            done: 40.0,
+        },
+        Topic {
+            name: "Boundaries",
+            answered: 15.0,
+            done: 90.0,
+        },
+    ]
+}
+
+/// A meter and a progress bar in cells of a data table, beside a text column.
+fn progress_columns() -> Vec<Column<Topic>> {
+    vec![
+        Column::text("Topic", |t: &Topic| t.name.to_string()),
+        Column::new("Share", |t: &Topic| {
+            let answered = t.answered;
+            view! {
+                <Meter
+                    label="Answered"
+                    value=answered
+                    low=30.0
+                    high=80.0
+                    optimum=100.0
+                    value_text=format!("{answered} %")
+                />
+            }
+            .into_any()
+        }),
+        Column::new("Progress", |t: &Topic| {
+            let done = t.done;
+            view! { <ProgressBar label="Done" value=done /> }.into_any()
+        }),
+    ]
+}
 
 fn progress() -> AnyView {
     let done = RwSignal::new(30.0_f64);
@@ -293,6 +352,12 @@ fn progress() -> AnyView {
                     optimum=80.0
                     value_text="62 g"
                 />
+            },
+        )}
+        {state(
+            "progress-in-table",
+            view! {
+                <DataTable caption="Progress per topic" columns=progress_columns() rows=topics() />
             },
         )}
         {state(
@@ -637,6 +702,40 @@ fn card_rows_tiles() -> AnyView {
                         <IconButton icon=Icon::Trash label="Delete the row" />
                     </Row>
                 </RowList>
+            },
+        )}
+        {state(
+            "row-long-value",
+            view! {
+                <RowList label="Rows with long values">
+                    <Row title="Warm-up" value="10 minutes of easy cycling, then mobility" />
+                    <Row title="Squats" meta="Main lift" value="5 x 5 at 80 kg, rest 3 minutes" />
+                </RowList>
+            },
+        )}
+        {state(
+            "card-rows-heading",
+            view! {
+                <div class="card">
+                    <CardHead title="Today" />
+                    <RowList label="Warm-up">
+                        <Row title="Rowing" value="5 min" />
+                        <Row title="Stretching" value="5 min" />
+                    </RowList>
+                    <h3>"Exercises"</h3>
+                    <dl class="kv">
+                        <div>
+                            <dt>"Sets"</dt>
+                            <dd>"12"</dd>
+                        </div>
+                        <div>
+                            <dt>"Time"</dt>
+                            <dd>"45 min"</dd>
+                        </div>
+                    </dl>
+                    <h3>"Notes"</h3>
+                    <p>"A heading after a list keeps its distance from the last row."</p>
+                </div>
             },
         )}
         {state(

@@ -56,9 +56,11 @@
   margin: 0;
   padding: 0;
   display: grid;
-  /* One column per tab, whatever their number (six tabs are 65 px each at 390 px). */
+  /* One column per tab, whatever their number (six tabs are 65 px each at 390 px), all of the
+     same width: minmax(0, 1fr), not 1fr, so a long label cannot widen its column and push the
+     bar past the screen. */
   grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  grid-auto-columns: minmax(0, 1fr);
 }
 
 .nav-link {
@@ -67,11 +69,21 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
+  min-width: 0;
   min-height: var(--nav-h);
+  padding-inline: 2px;
   color: var(--muted);
   text-decoration: none;
   font-size: 0.75rem;
   font-weight: 600;
+}
+
+/* A label longer than its tab wraps inside it, and a word longer than the tab breaks. */
+.nav-label {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  text-align: center;
 }
 
 .nav-link .icon {
@@ -181,6 +193,10 @@
     padding: 0 12px;
     border-radius: 12px;
     font-size: 0.95rem;
+  }
+
+  .nav-label {
+    text-align: start;
   }
 
   .nav-link .icon {

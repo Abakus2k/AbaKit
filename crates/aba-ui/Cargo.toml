@@ -1,7 +1,7 @@
 [package]
 name = "aba-ui"
 description = "Shared Leptos widgets and flows of the Aba apps: toasts, sheets, icons, form fields, buttons, chips, settings, message pages and the app frame, styled by aba-kit's aba-theme.css"
-version = "0.4.0"
+version = "0.4.1"
 repository = "https://github.com/Abakus2k/AbaKit"
 edition = "2024"
 license = "MIT OR Apache-2.0"
@@ -16,7 +16,7 @@ publish = false
 # online state, event listeners, storage) are a few lines of web-sys each, and its tree is large.
 [dependencies]
 # The language, the built-in texts, the icon drawings and the palettes, shared with aba-kit.
-aba-core = { path = "../aba-core", version = "0.4.0" }
+aba-core = { path = "../aba-core", version = "0.4.1" }
 js-sys = "0.3.107"
 leptos = "0.8.23"
 # The Markdown block (flows): CommonMark to HTML; raw HTML in the source is shown as text. The

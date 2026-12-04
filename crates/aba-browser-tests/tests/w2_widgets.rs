@@ -1055,3 +1055,151 @@ fn every_page_in_every_palette_and_scheme() {
         }
     }
 }
+
+// ---- 0.4.1 fixes -----------------------------------------------------------------------------
+
+/// The box of the first element at `selector`: `[left, top, width, height]` in px.
+fn rect(s: &Session, selector: &str) -> [f64; 4] {
+    s.eval(&format!(
+        "(() => {{ const r = document.querySelector({}).getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }})()",
+        aba_browser_tests::js_string(selector)
+    ))
+}
+
+/// How many lines the text of every element at `selector` takes (one number per element).
+fn lines(s: &Session, selector: &str) -> Vec<usize> {
+    s.eval(&format!(
+        "[...document.querySelectorAll({})].map(e => {{ const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top))).size; }})",
+        aba_browser_tests::js_string(selector)
+    ))
+}
+
+#[test]
+fn a_meter_and_a_progress_bar_keep_their_width_in_a_table_cell() {
+    let mut s = Session::new();
+    for view in [View::small_phone().lang("en"), EN.dark()] {
+        s.open("/widgets/progress", view);
+        s.assert_no_overflow();
+        let table = at("progress-in-table", "table");
+        let labels = lines(&s, &format!("{table} .progress-label"));
+        assert_eq!(labels.len(), 4);
+        assert!(
+            labels.iter().all(|n| *n == 1),
+            "a label broke apart in its cell at {}: {labels:?}",
+            view.slug()
+        );
+        for bar in ["meter", "progress"] {
+            let widths: Vec<f64> = s.eval(&format!(
+                "[...document.querySelectorAll({})].map(e => e.getBoundingClientRect().width)",
+                aba_browser_tests::js_string(&format!("{table} .{bar}"))
+            ));
+            assert!(
+                widths.iter().all(|w| *w >= 90.0),
+                "the {bar} collapsed at {}: {widths:?}",
+                view.slug()
+            );
+        }
+        s.screenshot(&format!("progress-in-table-{}", view.slug()));
+    }
+    s.assert_clean();
+}
+
+#[test]
+fn a_long_row_value_goes_under_the_title_instead_of_squeezing_it() {
+    let mut s = Session::new();
+    for view in [View::small_phone().lang("en"), EN.dark()] {
+        s.open("/widgets/card-rows-tiles", view);
+        s.assert_no_overflow();
+        let titles = lines(&s, &at("row-long-value", ".row-title"));
+        assert_eq!(
+            titles,
+            vec![1, 1],
+            "a title was squeezed at {}",
+            view.slug()
+        );
+        let title = rect(&s, &at("row-long-value", ".row-title"));
+        let value = rect(&s, &at("row-long-value", ".row-value"));
+        assert!(title[2] >= 50.0, "the title is {title:?}");
+        assert!(
+            value[1] >= title[1] + title[3] - 1.0,
+            "the long value stands beside the title: {value:?} {title:?}"
+        );
+        // A short value still stands beside its title, at the right edge.
+        let short = rect(&s, &at("row-list", ".row-value"));
+        let first = rect(&s, &at("row-list", ".row-title"));
+        assert!((short[1] - first[1]).abs() < 16.0, "{short:?} {first:?}");
+        s.screenshot(&format!("rows-long-value-{}", view.slug()));
+    }
+    s.assert_clean();
+}
+
+#[test]
+fn a_heading_after_rows_or_pairs_keeps_its_distance() {
+    let mut s = Session::new();
+    for view in [
+        View::small_phone().lang("en"),
+        View::desktop().lang("en").dark(),
+    ] {
+        s.open("/widgets/card-rows-tiles", view);
+        let card = at("card-rows-heading", ".card");
+        let rows = rect(&s, &format!("{card} .rows"));
+        let pairs = rect(&s, &format!("{card} .kv"));
+        let headings: Vec<[f64; 4]> = s.eval(&format!(
+            "[...document.querySelectorAll({})].map(e => {{ const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }})",
+            aba_browser_tests::js_string(&format!("{card} > h3"))
+        ));
+        assert_eq!(headings.len(), 2);
+        let after_rows = headings[0][1] - (rows[1] + rows[3]);
+        let after_pairs = headings[1][1] - (pairs[1] + pairs[3]);
+        assert!(
+            after_rows >= 16.0 && after_pairs >= 16.0,
+            "the headings sit {after_rows} and {after_pairs} px under the lists at {}",
+            view.slug()
+        );
+        s.screenshot(&format!("card-rows-heading-{}", view.slug()));
+    }
+    s.assert_clean();
+}
+
+#[test]
+fn a_card_head_link_is_a_44_px_target_on_the_heading_line() {
+    let mut s = Session::new();
+    for view in [View::small_phone().lang("en"), View::desktop().lang("en")] {
+        s.open("/widgets/card-rows-tiles", view);
+        assert_tap_size(&s, &at("card-head", ".card-head > a"));
+        let head = rect(&s, &at("card-head", ".card-head"));
+        let heading = rect(&s, &at("card-head", ".card-head h2"));
+        let link = rect(&s, &at("card-head", ".card-head > a"));
+        assert!(
+            head[3] < 30.0,
+            "the line grew to {} px at {}",
+            head[3],
+            view.slug()
+        );
+        // The link's text ends where the head ends, give or take its padding.
+        assert!(
+            link[0] + link[2] <= head[0] + head[2] + 8.5,
+            "{link:?} {head:?}"
+        );
+        assert!((heading[1] + heading[3] / 2.0 - (link[1] + link[3] / 2.0)).abs() < 3.0);
+    }
+    s.assert_clean();
+}
+
+#[test]
+fn a_wrapped_label_of_a_big_link_button_stays_centred() {
+    let mut s = Session::new();
+    s.open("/widgets/buttons", View::small_phone().lang("en"));
+    let label = at("big-link-long-label", "a.btn.big > span");
+    assert!(
+        lines(&s, &label)[0] >= 2,
+        "the label must wrap for this check"
+    );
+    assert_eq!(style(&s, &label, "text-align"), "center");
+    assert_eq!(
+        style(&s, &at("big-link-long-label", "a.btn.big"), "text-align"),
+        "center"
+    );
+    s.screenshot("big-link-long-label-320");
+    s.assert_clean();
+}

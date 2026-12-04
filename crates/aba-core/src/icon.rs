@@ -11,10 +11,13 @@
 //! say what is drawn; [`Icon::Back`] is the long chevron of a "back" link (kept under its 0.3 name),
 //! [`Icon::ChevronLeft`] the short one of a pager.
 //!
-//! Feather's licence (the MIT licence; its copyright line names the Feather Icons author, see
-//! <https://github.com/feathericons/feather/blob/main/LICENSE>), as it asks to be kept with copies
-//! of its drawings:
+//! Feather's licence (<https://github.com/feathericons/feather/blob/main/LICENSE>), as it asks to
+//! be kept with copies of its drawings, its copyright line as it states it:
 //!
+//! > The MIT License (MIT)
+//! >
+//! > Copyright (c) 2013-2023 Cole Bemis
+//! >
 //! > Permission is hereby granted, free of charge, to any person obtaining a copy of this software
 //! > and associated documentation files (the "Software"), to deal in the Software without
 //! > restriction, including without limitation the rights to use, copy, modify, merge, publish,
@@ -316,6 +319,20 @@ mod tests {
                 drawings.insert(paths.join(" ")),
                 "{icon:?} repeats a drawing"
             );
+        }
+    }
+
+    #[test]
+    fn feathers_notice_keeps_its_copyright_line() {
+        // The MIT licence: the copyright notice and the permission notice go with every copy of
+        // Feather's drawings.
+        let source = include_str!("icon.rs");
+        for line in [
+            "//! > The MIT License (MIT)",
+            "//! > Copyright (c) 2013-2023 ",
+            "//! > The above copyright notice and this permission notice shall be included in all",
+        ] {
+            assert!(source.contains(line), "the module doc lost {line:?}");
         }
     }
 }

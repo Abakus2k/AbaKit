@@ -28,7 +28,7 @@ members = [
 [package]
 name = "aba-kit"
 description = "Shared pieces of small Rust web apps behind a sign-on proxy: identity, security headers, CSRF guard, health, theme, maud widgets, tracing, SQLite"
-version = "0.4.0"
+version = "0.4.1"
 repository = "https://github.com/Abakus2k/AbaKit"
 edition = "2024"
 license = "MIT OR Apache-2.0"
@@ -39,7 +39,7 @@ publish = false
 [dependencies]
 # The language, the built-in texts, the icon drawings and the palettes the maud twins share
 # with aba-ui (no dependencies of its own).
-aba-core = { path = "crates/aba-core", version = "0.4.0" }
+aba-core = { path = "crates/aba-core", version = "0.4.1" }
 anyhow = "1"
 axum = "0.8.9"
 # `time`: instants and calendar days. The version and features the apps already use (AbaKitchen,

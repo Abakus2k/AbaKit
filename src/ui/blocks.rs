@@ -52,7 +52,8 @@ pub struct Row {
 }
 
 impl Row {
-    /// A row with a `title` and a `value` (shown right, in tabular numbers).
+    /// A row with a `title` and a `value` (shown right, in tabular numbers; a value too long to
+    /// stand beside the title goes onto a line of its own under it).
     pub fn new(title: impl Render, value: impl Render) -> Row {
         Row {
             title: rendered(title),

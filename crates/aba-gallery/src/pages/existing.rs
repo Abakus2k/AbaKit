@@ -315,6 +315,7 @@ fn choice() -> AnyView {
     let view_mode = RwSignal::new('l');
     let level = RwSignal::new(3_u8);
     let locked = RwSignal::new(1_u8);
+    let liking = RwSignal::new(5_u8);
     let part = RwSignal::new(1_u8);
     let month = RwSignal::new(0_u8);
     let months: Vec<(u8, Signal<String>)> = [
@@ -372,6 +373,22 @@ fn choice() -> AnyView {
                     options=levels
                     value=level
                     option_class=Callback::new(|v: u8| format!("level-{v}"))
+                />
+            },
+        )}
+        {state(
+            "segmented-many",
+            view! {
+                <Segmented
+                    label="How much do you like it"
+                    options=vec![
+                        (1_u8, "Not at all".into()),
+                        (2, "A little".into()),
+                        (3, "Fine".into()),
+                        (4, "Gladly".into()),
+                        (5, "Very gladly".into()),
+                    ]
+                    value=liking
                 />
             },
         )}
@@ -485,6 +502,9 @@ fn search() -> AnyView {
     let typed = RwSignal::new("milk".to_string());
     let query = RwSignal::new(String::new());
     let searched = RwSignal::new(String::new());
+    let filter = RwSignal::new(String::new());
+    let entry = RwSignal::new(String::new());
+    let submits = RwSignal::new(0_u32);
     view! {
         {state(
             "empty",
@@ -510,6 +530,27 @@ fn search() -> AnyView {
                 <p class="muted">{move || format!("Searched for: {}", searched.get())}</p>
             },
         )}
+        {state(
+            "in-a-form",
+            view! {
+                <form
+                    id="search-form"
+                    on:submit=move |ev| {
+                        ev.prevent_default();
+                        submits.update(|n| *n += 1);
+                    }
+                >
+                    <SearchField value=filter label="Filter the entries" />
+                    <TextField label="Name of the entry" bind=entry />
+                    <button class="btn" type="submit">
+                        "Save"
+                    </button>
+                </form>
+                <p class="muted" id="search-form-submits">
+                    {move || submits.get()}
+                </p>
+            },
+        )}
     }
     .into_any()
 }
@@ -531,6 +572,7 @@ fn fields() -> AnyView {
     let added = RwSignal::new(Vec::<String>::new());
     let amount = RwSignal::new("1,5".to_string());
     let change = RwSignal::new("-2,5".to_string());
+    let servings = RwSignal::new(String::new());
     let notes = RwSignal::new("First line".to_string());
     let grow = RwSignal::new(String::new());
     let place = RwSignal::new(Some(1_u8));
@@ -639,6 +681,13 @@ fn fields() -> AnyView {
                 />
             },
         )}
+        {state(
+            "number-whole",
+            view! {
+                <NumberField label="Servings" bind=servings id="servings-field" />
+                <p class="muted" id="servings-value">{move || servings.get()}</p>
+            },
+        )}
         {state("textarea", view! { <TextArea label="Notes" bind=notes /> })}
         {state(
             "textarea-grow",
@@ -738,14 +787,21 @@ fn shell() -> AnyView {
             .collect()
     };
     let href = move |p: &str| format!("/existing/shell?p={p}{keep}");
+    // `?long=1`: two labels longer than a tab of a small phone is wide.
+    let long = query.read_untracked().get("long").is_some();
+    let (people, settings) = if long {
+        ("Notifications", "Achievements")
+    } else {
+        ("People", "Settings")
+    };
     let nav = vec![
         NavLink::new(href("today"), "Today").with_icon(Icon::Calendar),
         NavLink::new(href("lists"), "Lists")
             .with_icon(Icon::Check)
             .with_heading("Planning"),
         NavLink::new(href("notes"), "Notes").with_icon(Icon::Edit),
-        NavLink::new(href("people"), "People").with_icon(Icon::People),
-        NavLink::new(href("settings"), "Settings")
+        NavLink::new(href("people"), people).with_icon(Icon::People),
+        NavLink::new(href("settings"), settings)
             .with_icon(Icon::Sliders)
             .with_separator(),
     ];

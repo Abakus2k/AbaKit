@@ -929,3 +929,44 @@ fn a_theme_choice_posts_to_the_endpoint_and_comes_back() {
     assert_eq!(s.attr("html", "data-theme").as_deref(), Some("dark"));
     s.assert_clean();
 }
+
+// ---- 0.4.1 fixes -----------------------------------------------------------------------------
+
+/// A maud page names an empty icon, so the browser asks for no `/favicon.ico` (no route of a
+/// maud app; Chrome logs the 404 as a console error). The theme page too.
+#[test]
+fn a_maud_page_and_the_theme_page_name_an_empty_icon() {
+    let mut s = Session::new();
+    s.open_page("/maud/blocks", View::phone().lang("en"));
+    assert_eq!(s.count("link[rel~='icon']"), 1);
+    assert_eq!(
+        s.attr("link[rel~='icon']", "href").as_deref(),
+        Some("data:,")
+    );
+    s.assert_clean();
+    s.open_raw("/aba/theme?lang=en&back=/maud");
+    assert_eq!(s.count("link[rel~='icon']"), 1);
+    assert_eq!(
+        s.attr("link[rel~='icon']", "href").as_deref(),
+        Some("data:,")
+    );
+    s.assert_clean();
+}
+
+/// The maud picker has no script: each scheme stays a submit button and a Tab stop of its own.
+#[test]
+fn the_maud_scheme_buttons_stay_submit_buttons_and_tab_stops() {
+    let mut s = Session::new();
+    s.open_page("/maud/theme", View::phone().lang("en"));
+    let schemes = "[data-state='theme-picker'] button[name='scheme']";
+    assert_eq!(s.count(schemes), 3);
+    assert_eq!(s.count(&format!("{schemes}[type='submit']")), 3);
+    assert_eq!(s.count(&format!("{schemes}[tabindex]")), 0);
+    let stops = tab_stops(
+        &s,
+        "[data-state='theme-picker'] button[name='scheme'][value='system']",
+        3,
+    );
+    assert_eq!(stops, vec!["scheme", "scheme", "scheme"]);
+    s.assert_clean();
+}

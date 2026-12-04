@@ -342,10 +342,14 @@
   border-collapse: collapse;
 }
 
+/* Words in a cell stay whole (the table scrolls in its frame instead of squeezing a column to a
+   letter per line), and a one-letter column (T, F, X) keeps a readable width. */
 .md th,
 .md td {
+  min-width: 2.5em;
   padding: 6px 10px;
   border: 1px solid var(--border);
+  overflow-wrap: break-word;
   text-align: start;
 }
 

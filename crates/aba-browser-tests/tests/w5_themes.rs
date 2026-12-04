@@ -763,3 +763,73 @@ fn forced_colors_keep_every_state_visible() {
         2_000,
     );
 }
+
+// ---- 0.4.1 fixes -----------------------------------------------------------------------------
+
+/// The value of the focused element (`""` when it has none).
+fn focused_value(s: &Session) -> String {
+    s.eval("(document.activeElement && document.activeElement.value) || ''")
+}
+
+#[test]
+fn the_scheme_buttons_are_one_tab_stop_with_the_arrow_keys() {
+    let mut s = Session::new();
+    s.open("/themes/picker", View::desktop().light().lang("en"));
+    let schemes = "[data-state='live'] .segmented-options button";
+    let stops = |s: &Session| -> Vec<String> {
+        s.eval(&format!(
+            "[...document.querySelectorAll({})].map(b => b.getAttribute('tabindex') || '')",
+            js_string(schemes)
+        ))
+    };
+    // One Tab stop: the chosen scheme.
+    let first = stops(&s);
+    assert_eq!(first.len(), 3);
+    assert_eq!(first.iter().filter(|t| *t == "0").count(), 1, "{first:?}");
+    assert_eq!(first.iter().filter(|t| *t == "-1").count(), 2, "{first:?}");
+    let chosen = format!("{schemes}[tabindex='0']");
+    assert_eq!(s.attr(&chosen, "aria-pressed").as_deref(), Some("true"));
+    assert_eq!(s.attr(&chosen, "value").as_deref(), Some("light"));
+
+    // The arrows choose and move the focus (wrapping), Home and End go to the ends.
+    s.focus(&chosen);
+    s.press("ArrowRight");
+    s.wait_until(
+        "document.documentElement.getAttribute('data-theme') === 'dark'",
+        5_000,
+    );
+    assert_eq!(focused_value(&s), "dark");
+    assert_eq!(
+        s.attr(&format!("{schemes}[value='dark']"), "tabindex")
+            .as_deref(),
+        Some("0")
+    );
+    assert_eq!(
+        s.attr(&format!("{schemes}[value='light']"), "tabindex")
+            .as_deref(),
+        Some("-1")
+    );
+    s.press("ArrowRight");
+    s.wait_until(
+        "!document.documentElement.hasAttribute('data-theme')",
+        5_000,
+    );
+    assert_eq!(focused_value(&s), "system");
+    s.press("End");
+    s.wait_until(
+        "document.documentElement.getAttribute('data-theme') === 'dark'",
+        5_000,
+    );
+    assert_eq!(focused_value(&s), "dark");
+    s.press("Home");
+    assert_eq!(focused_value(&s), "system");
+    assert_eq!(theme_cookie(&s).as_deref(), Some("scheme=system"));
+
+    // Tab leaves the schemes for the first swatch; Shift+Tab comes back to the chosen scheme.
+    s.press("Tab");
+    let swatch = s.focused();
+    assert!(swatch.class.contains("swatch"), "{swatch:?}");
+    s.press("Shift+Tab");
+    assert_eq!(focused_value(&s), "system");
+    s.assert_clean();
+}

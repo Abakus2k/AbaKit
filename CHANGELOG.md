@@ -5,6 +5,90 @@ Each release is a tag (`vX.Y.Z`) that is never moved. An app moves to a new one 
 client), then its own tests. From 0.3.0 the repo holds two crates with one version and one tag:
 aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
+## 0.4.1 (2026-12-04)
+
+Fixes the first app rewrites onto 0.4.0 found in the kit. **No public Rust API changed:** no prop,
+function, type or variant was added, removed or changed. The changes are CSS rules, markup,
+behaviour, accessibility and docs; the only new item is one built-in text
+(`texts.existing.whole_number`, German and English) that the number field shows. An app moves
+with the tag line and `cargo update -p aba-kit -p aba-ui -p aba-core`; a static app copies the
+two `/aba/` files again.
+
+### Layout (aba-theme.css)
+
+- A `Meter` or `ProgressBar` in a `DataTable` cell no longer collapses and breaks its label
+  letter by letter: the label's column is at least as wide as its longest word
+  (`minmax(min-content, 1fr)`), and a `.progress-row` is at least 6rem wide.
+- `.row` wraps: a value too long to stand beside the title goes onto a line of its own (and may
+  wrap there) instead of squeezing the title apart letter by letter (`.row-main` takes
+  `flex: 1 1 10rem`, `.row-value` may shrink).
+- A heading (`h2` to `h4`, or a `.card-head`) right after `.rows` or `.kv` keeps 1.25rem from the
+  row above instead of touching it.
+- Markdown tables (`.md th`, `.md td`): words stay whole (`overflow-wrap: break-word`; the table
+  scrolls in its frame instead of squeezing a column to a letter per line), and every cell is at
+  least 2.5em wide, so a one-letter column (T, F, X) stays readable.
+- The tab bar: `grid-auto-columns: minmax(0, 1fr)`, and a long label wraps (or breaks a long
+  word) inside its tab (`.nav-label`), so one long label can no longer widen the bar past the
+  screen at 320 px or make the tabs uneven.
+- Fields one under the other (`.field-group + .field-group`) are 12 px apart instead of about
+  4. A form that already spaces its fields with a `gap` gets the 12 px on top and can drop its gap.
+- `.btn` centres every line of a wrapped label (`text-align: center`; a `LinkButton`, which is
+  a link, kept its lines left-aligned).
+- `.sr-only` text is not selectable, so words only a screen reader hears are not copied along
+  with the visible text.
+- A text link in a `.card-head` (`.card-head > a`, its "All") is a 44 px tap target; negative
+  margins keep the heading's line as high as before.
+- `Segmented` stays one row: equal columns, as wide as the longest choice needs and never wider
+  than their place; on a small phone the columns share the width and a long choice wraps inside
+  its column (smaller padding and text below 360 px). Before, five choices broke into two rows
+  without a line between them.
+- `Segmented`'s chosen option shows a check mark (drawn, not read: `content: "✓" / ""`) besides
+  its tint and bar, so the choice never rests on colour alone. The theme picker's schemes get
+  it too.
+
+### Behaviour and accessibility (aba-ui)
+
+- `ImageWithFallback` with an empty `alt` (a decorative picture): the fallback frame is
+  `aria-hidden="true"` with no role and no name, instead of an unnamed `role="img"` (fixture
+  `widgets/image-fallback-decorative`). The maud side has no image fallback (it needs a script).
+- `AppFrame` without `title` passes no title to its `Shell`, which then leaves `document.title`
+  alone; before, it passed an empty title and overwrote the title a page had set with the app's
+  name. With a `title` nothing changed.
+- `SearchField`: Enter never submits a form around the field (with or without `on_enter`).
+- `Stepper` (`stepper::step`) rounds to the decimals of the value and the step, at most nine, so
+  an `f32` handed over as `f64` loses its binary noise (2.6 - 1 is 1.6, not 1.5999999).
+- `NumberField` without `decimal` keeps a typed separator ("7,5" no longer becomes "75") and
+  shows itself invalid (`aria-invalid`, the error line) with the built-in text "Enter a whole
+  number, without a comma or point." / "Bitte eine ganze Zahl eingeben, ohne Komma oder Punkt.";
+  the app's own `error` wins. The app's value is the text as typed, so its parse fails as it
+  should instead of reading 75.
+- `ThemePicker`: the scheme buttons are one Tab stop with a roving `tabindex` (the chosen
+  scheme), and the arrow keys, Home and End choose, as in `Segmented`. The `tabindex` is written
+  in the browser only, so the no-script markup (fixture `themes/theme-picker`) and the maud twin,
+  whose scheme buttons stay submit buttons and Tab stops of their own, are unchanged.
+
+### aba-kit (maud)
+
+- `Shell::page`, `page_in` and `page_themed` write `<link rel="icon" href="data:,">` when the
+  app's `head` names no icon (`rel` with the token `icon`), and the `/aba/theme` page always
+  does: Chrome no longer asks for `/favicon.ico` (no route of a maud app) and logs no 404 as a
+  console error.
+
+### Docs and licence
+
+- docs/adopt-v0.4.md: one look for every app, the default palette `aba` (the AbaWorkout row, the
+  section 3 example, the AppFrame example and the boot script tag no longer name another
+  palette); every screen that shows a stored copy passes `OfflineNote`'s `offline` prop; a
+  static app whose service worker answers `/aba/` from its cache links the two files with
+  `?v=<tag>`; the section 4 check no longer flags a generic word of aba-theme.css (`.on`, `.ok`,
+  `.warn`, `.info`, `.num`, `.small`, `.short`, `.big`, `.planned`, `.icon`, `.hint`) in a
+  selector that also names a class of the app's own, nor a method that shares a twin's name
+  (`fn tiles(&self)`), and names the stylesheet folder as a setting (`STYLES`); the AbaLearn row
+  lists `Button`, `LinkButton`, `Page` and `DataTable`.
+- The Feather icons' MIT notice in crates/aba-core/src/icon.rs now carries the copyright line
+  that the licence requires, exactly as Feather's LICENSE states it; the README's licence
+  paragraph points to it.
+
 ## 0.4.0 (2026-12-04)
 
 The widget library (AbaRoot decision 22): every widget and every repeating flow the apps need lives

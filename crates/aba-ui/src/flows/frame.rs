@@ -48,7 +48,8 @@ pub fn AppFrame(
     #[prop(optional, into)]
     lang: Signal<Lang>,
     /// The current page's title; the document's title is `<title> · <app>`, the app's name
-    /// alone without one.
+    /// alone for an empty one. Without the prop the frame leaves the document's title alone
+    /// (the page's own `<title>`, or what a page sets itself).
     #[prop(optional, into)]
     title: MaybeProp<String>,
     /// The app's palette while the person has chosen none.
@@ -81,8 +82,8 @@ pub fn AppFrame(
     if in_browser() {
         crate::flows::keys::install();
     }
-    // The shell writes `<title> · <app>`, the app's name alone for an empty title.
-    let title: MaybeProp<String> = Signal::derive(move || title.get().unwrap_or_default()).into();
+    // The shell writes `<title> · <app>`, the app's name alone for an empty title; without a
+    // title (None) it leaves the document's title alone, so it is passed on as it is.
     let current = current.unwrap_or(nav_active);
     let shell = match brand_icon {
         Some(brand_icon) => view! {

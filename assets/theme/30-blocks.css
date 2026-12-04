@@ -48,6 +48,8 @@
   color: var(--text);
   font: inherit;
   font-weight: 600;
+  /* A label that wraps (a wide button on a phone) keeps every line centred, on a link too. */
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
 }
@@ -231,6 +233,15 @@
   font-weight: 600;
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+/* A heading after the list (the next part of a card or a page) keeps its distance: headings
+   have no top margin and the list no bottom margin. */
+.kv + h2,
+.kv + h3,
+.kv + h4,
+.kv + .card-head {
+  margin-top: 1.25rem;
 }
 
 /* The empty state: an icon, a title, a line and an action, centred. */

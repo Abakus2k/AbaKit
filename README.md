@@ -47,7 +47,10 @@ trunk 0.22.1.
 **Licence:** `MIT OR Apache-2.0`: either [LICENSE-MIT](LICENSE-MIT) or [LICENSE-APACHE](LICENSE-APACHE),
 at your option. Unless you explicitly state otherwise, any contribution intentionally submitted for
 inclusion in this crate, as defined in the Apache-2.0 license, is dual licensed as above, without
-any additional terms or conditions.
+any additional terms or conditions. The eight icon drawings that follow Feather Icons (heart,
+star, check, close, warning, external, refresh, image) are under Feather's MIT licence; its
+copyright line and permission notice are in
+[crates/aba-core/src/icon.rs](crates/aba-core/src/icon.rs).
 
 ## Add it to an app
 
@@ -308,7 +311,8 @@ use maud::{PreEscaped, html};
 const SHELL: Shell = Shell {
     app: "Hello",
     nav: &[NavLink { href: "/", label: "Start" }],
-    // More for <head>, written as it is: manifest, icons, the app's own stylesheet.
+    // More for <head>, written as it is: manifest, icons, the app's own stylesheet. Without a
+    // <link rel="icon"> here the page gets an empty one (data:,), so no /favicon.ico request.
     head: PreEscaped(""),
 };
 
@@ -718,7 +722,7 @@ server):
 | `/healthz`, `/api/version` | `no-store` from the cache middleware | They set `no-store` themselves. Give `health_router` the app's `method_not_allowed_fallback` and merge it outside the request log, so a wrong method keeps its JSON 405 and `/healthz` is not logged (under http, `health_router`) |
 | The version body | `VersionInfo` only | `health_router` takes any `Serialize + Clone` body, so an app with more to say (`personal_data`) flattens `VersionInfo` into its own struct instead of copying the router |
 | Cross-origin headers | None | `Cross-Origin-Resource-Policy: same-origin` and `Cross-Origin-Opener-Policy: same-origin` on every response: another site's page cannot load an answer as a subresource or share a window with a page |
-| Navigation columns | Six, fixed | One per tab |
+| Navigation columns | Six, fixed | One per tab, all of one width (`minmax(0, 1fr)`, since 0.4.1); a label longer than its tab wraps inside it instead of widening the bar |
 | Long words | A long unbroken word widens the page unless the class has its own `overflow-wrap` (a few do); a `.kv` value like `12,34 €` is squeezed onto two lines at 320 px | `.main` breaks anywhere, and a `.kv` label and value go onto two lines when they do not fit on one (`flex-wrap`, `min-width: 0` on the value). Drop the original's copies of `.kv > div` and `.kv dd` when switching: they would come after the theme and override its `gap` and margin. **Check its other flex rows:** many of them do not wrap and have no `flex-shrink: 0` on the short side, and `.main`'s `overflow-wrap: anywhere` squeezes a short label or button in such a row apart next to an ordinary sentence. After the switch run `scripts/measure-layout.ps1 -NoFixture` on its pages and give each row that breaks `flex-wrap: wrap` or `flex-shrink: 0` on the label or button (see "Long words" under theme) |
 | Language of the shell texts and the three JSON error messages | German only | German by default, the same; `Language::English` is a setting (`Shell::page_in`, `Identity::with_language`, `http::reject_cross_site_writes_in`) |
 | Upgrade copies | Named with chrono; `VACUUM INTO`, made one file | Same names; `backup_to` (online backup, one file, `quick_check`, written as `.part` first): a damaged database is not upgraded |
@@ -814,7 +818,8 @@ fn Frame() -> impl IntoView {
 `AppFrame` provides the language (`provide_lang`), the theme (`provide_theme`: the person's
 choice over the app's default `palette` and `scheme`), the toasts (`Toasts` in context and the
 `ToastArea`), draws the `Shell` (skip link, navigation, `main`; it keeps `document.title` as
-`<title> · <app>` and `<html lang>` in step and moves the focus to `main` after a navigation)
+`<title> · <app>` and `<html lang>` in step and moves the focus to `main` after a navigation;
+without a `title` it leaves `document.title` to the page)
 and installs the page-wide keyboard listeners. Its props: `app`, `nav`, `path`, `lang`, `title`,
 `palette`, `scheme`, `toasts` (own times), `toast_place`, `brand_icon`, `current` (the app's own
 rule for the current entry), `class`.
@@ -859,13 +864,13 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `ToastArea` | (`place`: `ToastPlace::Bottom` or `Top`; `in_sheet`) | `.toasts`, `.toast` (`.error`), `.toast-text`, `.toast-action` |
 | `Sheet` | `open: RwSignal<bool>`, `title`, children (built while open), (`back_closes`, `close_label` built-in, `described_by`) | `dialog.sheet`, `.sheet-inner`, `.sheet-head`, `.sheet-body` |
 | `ConfirmSheet` | `open`, `title`, `text`, `on_confirm`, (`confirm_label`, `cancel_label`, `close_label` built-in, `danger` true, `busy`, `back_closes`); opens on Cancel | the sheet's, `.btn-row` |
-| `Segmented<T>` | `label`, `options: Vec<(T, Signal<String>)>`, `value: Bind<T>`, (`on_change`, `hide_label`, `option_class`, `disabled`) | `fieldset.segmented`, `.segmented-options`, `button[aria-pressed]` |
+| `Segmented<T>` | `label`, `options: Vec<(T, Signal<String>)>`, `value: Bind<T>`, (`on_change`, `hide_label`, `option_class`, `disabled`); one row of equal columns (a long choice wraps inside its column), the chosen one with a check mark | `fieldset.segmented`, `.segmented-options`, `button[aria-pressed]` |
 | `Tabs<T>` | `label`, `options`, `value: Bind<T>`, children (the panel), (`marked: Callback<T, bool>`, `marked_label` built-in, `on_change`); the ARIA tabs pattern | `.tabs`, `.tab[aria-selected]`, `.tab-dot`, `.tab-panel` |
-| `Stepper` | `value: Signal<f64>`, `min`, `max`, `step`, `on_change`, `label`, (`unit`, `decimals`, `format`, `less_label`, `more_label` built-in) | `.stepper`, `.stepper-label`, `.stepper-controls` |
-| `SearchField` | `value: Bind<String>`, `label`, (`placeholder`, `clear_label` built-in, `icon`, `on_enter`, `name`) | `.search-field`, `.input.search`, `.search-clear` |
+| `Stepper` | `value: Signal<f64>`, `min`, `max`, `step`, `on_change`, `label`, (`unit`, `decimals`, `format`, `less_label`, `more_label` built-in); a step rounds to the decimals of the value and the step (an `f32` value has no binary noise) | `.stepper`, `.stepper-label`, `.stepper-controls` |
+| `SearchField` | `value: Bind<String>`, `label`, (`placeholder`, `clear_label` built-in, `icon`, `on_enter`, `name`); Enter never submits a form around it | `.search-field`, `.input.search`, `.search-clear` |
 | `Field` | `label`, `id`, children (the control), (`help`, `error`, `required`) | `.field-group`, `label.field`, `.req`, `.hint`, `.field-error` |
 | `TextField` | `label`, `bind`, (`help`, `error`, `placeholder`, `kind: TextKind` Prose, Plain, Email, Password, NewPassword, Url, Tel, Date, Time; `required`, `disabled`, `readonly`, `maxlength`, `name`, `id`, `autocomplete`, `on_enter`) | the field's, `.input` |
-| `NumberField` | as TextField without `kind`, plus (`decimal`, `negative`, `unit`) | `.input`, `.input-unit`, `.unit` |
+| `NumberField` | as TextField without `kind`, plus (`decimal`, `negative`, `unit`); without `decimal` a typed separator stays and the field is invalid with the built-in `existing.whole_number` error | `.input`, `.input-unit`, `.unit` |
 | `TextArea` | as TextField, plus (`rows` 4, `grow`) | `textarea.input` (`.grow`) |
 | `Select<T>` | `label`, `options: Signal<Vec<(T, String)>>`, `bind: Bind<Option<T>>`, (`none`, `help`, `error`, `required`, `disabled`, `name`, `id`) | `select.input` |
 | `Checkbox` | `label`, `bind: Bind<bool>`, (`switch`, `help`, `error`, `required`, `disabled`, `name`, `id`) | `.check-line` (`.toggle`), `.toggle-track` |
@@ -885,7 +890,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `RowList`, `Row` | `RowList` (`label`), children; `Row` `title`, (`meta`, `value`, `href`, children: an action) | `.rows`, `.row`, `.row-main`, `.row-title`, `.row-meta`, `.row-value` |
 | `Tiles`, `Tile` | `Tiles` (`label`), children; `Tile` `name`, (`about`, `href`, `planned`) | `.tiles`, `.tile`, `.tile-name`, `.tile-about` |
 | `Avatar` | `name`, (`src`, `size: AvatarSize`, `decorative`) | `.avatar` |
-| `ImageWithFallback` | `src`, `alt`, (`srcset`, `sizes`, `width`, `height`, `eager`, `failed`) | `.img`, `.img-fallback` |
+| `ImageWithFallback` | `src`, `alt`, (`srcset`, `sizes`, `width`, `height`, `eager`, `failed`); with an empty `alt` the fallback frame is hidden from screen readers | `.img`, `.img-fallback` |
 | `Slider` | `label`, `bind: Bind<f64>`, (`min`, `max` 100, `step` 1, `unit`, `format`, `name`, `help`, `disabled`) | `.slider-row`, `.slider`, `.slider-value` |
 | `RadioGroup<T>` | `label`, `options: Signal<Vec<RadioOption<T>>>` (`RadioOption::new(value, title).hint(..)`), `bind`, (`name`, `hide_label`, `disabled`) | `.radio-group`, `.radio-card`, `.radio-card-title`, `.radio-card-hint` |
 | `StarRating` | `bind: Bind<u8>`, (`max` 5, `label` built-in, `name`, `disabled`) | `fieldset.stars`, `.star` (`.on`) |
@@ -893,7 +898,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `Heart` | `bind: Bind<bool>`, (`label` built-in, `disabled`) | `.icon-btn.heart[aria-pressed]` |
 | `Badge`, `Badges` | `Badge` (`kind: BadgeKind` Default, Ok, Warn, Danger, Info; `icon`), children; `Badges` children | `.badge` (+ kind), `.badges` |
 | `DataTable<R>` | `caption`, `columns: Vec<Column<R>>` (`Column::text(title, cell)`, `Column::new(title, view)`, `.numeric()`, `.sortable(compare)`, `.sortable_by(key)`), `rows: Signal<Vec<R>>`, (`sort`, `hide_caption`, `empty` built-in) | `.table-wrap`, `.table`, `.num`, `.th-sort` |
-| `ThemePicker` | (`back`, `scheme_label`, `palette_label` built-in, `schemes`, `palettes`, `state`, `on_change`): the scheme as a segmented control, the palettes as swatches; a tap stores the cookie and changes `<html>` in place | `.theme-picker`, `.swatches`, `.swatch` |
+| `ThemePicker` | (`back`, `scheme_label`, `palette_label` built-in, `schemes`, `palettes`, `state`, `on_change`): the scheme as a segmented control (one Tab stop, the arrow keys choose), the palettes as swatches; a tap stores the cookie and changes `<html>` in place | `.theme-picker`, `.swatches`, `.swatch` |
 | `ThemeSwitch` | `storage_key` (0.3's key, moved into the cookie once), (`fallback`, `choices`, `label`, `system_label`, `light_label`, `dark_label` built-in, `hide_label`): 0.3's scheme switch | the segmented control's |
 | `Shell`, `Page` | see above; `NavLink::new(href, label)` with `.with_icon(icon)`, `.with_heading(text)` (a section heading before it), `.with_separator()` | `.skip-link`, `.shell`, `.nav`, `.brand`, `.nav-list`, `.nav-link`, `.nav-label`, `.nav-section`, `.nav-heading`, `.nav-sep`, `.main`, `.page` |
 

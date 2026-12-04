@@ -6,12 +6,34 @@ use crate::icon::{Icon, icon};
 use crate::lang::text_or;
 use crate::util::uid;
 
-/// The value one tap leads to: `value + delta`, rounded to nine decimals (so 0.1 steps do not
-/// drift and a step of 0.001 still moves) and kept within `min..=max`; `None` when that is the
-/// value it already has.
+/// The value one tap leads to: `value + delta`, rounded to the decimals the value and the step
+/// have (so 0.1 steps do not drift, a step of 0.001 still moves, and an `f32` handed over as
+/// `f64` loses its binary noise: 2.6 - 1 is 1.6, not 1.5999999), at most nine, and kept within
+/// `min..=max`; `None` when that is the value it already has.
 pub fn step(value: f64, delta: f64, min: f64, max: f64) -> Option<f64> {
-    let next = (((value + delta) * 1e9).round() / 1e9).clamp(min, max);
+    let places = written_decimals(value).max(written_decimals(delta));
+    let scale = 10f64.powi(places as i32);
+    let next = (((value + delta) * scale).round() / scale).clamp(min, max);
     ((next - value).abs() > 1e-10).then_some(next)
+}
+
+/// How many decimals `x` has as a person wrote it (2.6 has one), at most nine: the fewest that
+/// give `x` back, as an `f64` (up to its rounding noise, 0.1 + 0.2) or, for a value that is an
+/// `f32` widened to `f64` (2.6_f32 is 2.5999999046…), as that `f32`. Nine for a value with more
+/// (1/3), as `step` always rounded.
+fn written_decimals(x: f64) -> usize {
+    if !x.is_finite() {
+        return 9;
+    }
+    let from_f32 = f64::from(x as f32) == x;
+    (0..=9)
+        .find(|&places| {
+            let scale = 10f64.powi(places);
+            let rounded = (x * scale).round() / scale;
+            (rounded - x).abs() <= x.abs().max(1.0) * 1e-12
+                || (from_f32 && rounded as f32 == x as f32)
+        })
+        .unwrap_or(9) as usize
 }
 
 /// How many decimals `step` has (0.5 has one, 0.25 two, 1 none), at most six: what the default
@@ -147,6 +169,28 @@ mod tests {
             v = step(v, 0.1, 0.0, 5.0).unwrap();
         }
         assert_eq!(v, 1.0);
+    }
+
+    #[test]
+    fn an_f32_value_loses_its_binary_noise() {
+        // An app that stores f32 hands 2.6_f32 over as 2.5999999046325684.
+        let value = f64::from(2.6_f32);
+        assert_eq!(step(value, -1.0, 0.0, 12.0), Some(1.6));
+        assert_eq!(step(value, 1.0, 0.0, 12.0), Some(3.6));
+        assert_eq!(step(f64::from(0.3_f32), 0.1, 0.0, 1.0), Some(0.4));
+        assert_eq!(
+            step(f64::from(1234.6_f32), 0.5, 0.0, 5000.0),
+            Some(1235.1),
+            "a larger f32 too"
+        );
+        // A step that is an f32 as well.
+        assert_eq!(step(2.0, f64::from(0.1_f32), 0.0, 5.0), Some(2.1));
+        // A value with more decimals than nine keeps the old rounding.
+        assert_eq!(step(1.0 / 3.0, 1.0, 0.0, 5.0), Some(1.333333333));
+        assert_eq!(written_decimals(0.1 + 0.2), 1);
+        assert_eq!(written_decimals(2.5), 1);
+        assert_eq!(written_decimals(120.0), 0);
+        assert_eq!(written_decimals(0.001), 3);
     }
 
     #[test]

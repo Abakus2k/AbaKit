@@ -12,8 +12,9 @@ use aba_browser_tests::{Session, View, js_string};
 use chromiumoxide::cdp::browser_protocol::network::EmulateNetworkConditionsParams;
 
 /// Every page of the flows area.
-const PAGES: [&str; 11] = [
+const PAGES: [&str; 12] = [
     "app-frame",
+    "app-frame-own-title",
     "settings",
     "confirm-inline",
     "editor",
@@ -463,7 +464,10 @@ fn settings_data_language_and_about() {
         Some("true")
     );
     // About: the version.
-    assert_eq!(s.text(&format!("{} dd", st("about"))), "0.4.0");
+    assert_eq!(
+        s.text(&format!("{} dd", st("about"))),
+        env!("CARGO_PKG_VERSION")
+    );
     s.assert_clean();
 }
 
@@ -987,4 +991,68 @@ fn the_base64_helper_is_right() {
     assert_eq!(b64("{\"entries\":[]}"), "eyJlbnRyaWVzIjpbXX0=");
     assert_eq!(b64("ab"), "YWI=");
     assert_eq!(b64("abc"), "YWJj");
+}
+
+// ---- 0.4.1 fixes -----------------------------------------------------------------------------
+
+#[test]
+fn the_app_frame_without_a_title_leaves_the_pages_title_alone() {
+    let mut s = Session::new();
+    for view in [View::phone().lang("en"), View::desktop().lang("de")] {
+        s.open("/flows/app-frame-own-title", view);
+        // The frame's effects have run (the language is on <html>); the page's own title stays.
+        s.wait_until(
+            &format!(
+                "document.documentElement.getAttribute('lang') === {}",
+                js_string(view.lang)
+            ),
+            5_000,
+        );
+        s.sleep_ms(300);
+        assert_eq!(
+            s.eval::<String>("document.title"),
+            "A title of the page's own",
+            "the frame overwrote the page's title ({})",
+            view.slug()
+        );
+        s.assert_clean();
+    }
+}
+
+#[test]
+fn a_markdown_table_keeps_words_whole_and_letter_columns_readable() {
+    let mut s = Session::new();
+    for view in [
+        View::small_phone().lang("en"),
+        View::phone().lang("en").dark(),
+    ] {
+        s.open("/flows/markdown", view);
+        s.assert_no_overflow();
+        let table = format!("{} .md table", st("decision-table"));
+        // The header "Condition" is one line, not "Co nd iti on".
+        let header_lines: usize = s.eval(&format!(
+            "(() => {{ const th = document.querySelector({}); const r = document.createRange(); r.selectNodeContents(th); return new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top))).size; }})()",
+            js_string(&format!("{table} th"))
+        ));
+        assert_eq!(header_lines, 1, "the header broke apart at {}", view.slug());
+        // Every one-letter column is at least 2.5em (40 px) wide.
+        let narrow: Vec<f64> = s.eval(&format!(
+            "[...document.querySelectorAll({})].filter(c => c.textContent.trim().length === 1).map(c => c.getBoundingClientRect().width)",
+            js_string(&format!("{table} td"))
+        ));
+        assert!(!narrow.is_empty());
+        assert!(
+            narrow.iter().all(|w| *w >= 39.5),
+            "a one-letter cell is narrower than 2.5em at {}: {narrow:?}",
+            view.slug()
+        );
+        // The table is wider than the phone: it scrolls in its frame, the page does not.
+        let (scroll, client): (f64, f64) = s.eval(&format!(
+            "(() => {{ const t = document.querySelector({}); return [t.scrollWidth, t.clientWidth]; }})()",
+            js_string(&table)
+        ));
+        assert!(scroll > client, "{scroll} {client}");
+        s.screenshot(&format!("markdown-decision-table-{}", view.slug()));
+    }
+    s.assert_clean();
 }

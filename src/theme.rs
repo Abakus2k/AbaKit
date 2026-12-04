@@ -352,6 +352,7 @@ async fn theme_page(
             data-theme=[look.scheme.attribute()] {
             head {
                 (themed_head(look, texts.theme))
+                (NO_ICON)
             }
             body {
                 main id="main" class="main" tabindex="-1" {
@@ -384,6 +385,27 @@ fn themed_head(look: Look, title: &str) -> Markup {
     }
 }
 
+/// The icon of a page whose app names none: an empty one, so the browser does not ask for
+/// `/favicon.ico` (no route of a maud app: Chrome logs the 404 as a console error).
+const NO_ICON: PreEscaped<&str> = PreEscaped(r#"<link rel="icon" href="data:,">"#);
+
+/// Whether `head` (the app's own head elements) has a `<link>` whose `rel` names `icon`
+/// (`icon`, `shortcut icon`, `alternate icon`).
+fn names_an_icon(head: &str) -> bool {
+    let lower = head.to_ascii_lowercase();
+    lower.match_indices("rel=").any(|(at, _)| {
+        let value = &lower[at + 4..];
+        let value = match value.chars().next() {
+            Some(quote @ ('"' | '\'')) => value[1..].split(quote).next().unwrap_or(""),
+            _ => value
+                .split(|c: char| c.is_ascii_whitespace() || c == '>' || c == '/')
+                .next()
+                .unwrap_or(""),
+        };
+        value.split_ascii_whitespace().any(|token| token == "icon")
+    })
+}
+
 /// One entry of the navigation: the bottom tab bar on phones, the side navigation on wide
 /// screens (same markup, the stylesheet decides).
 #[derive(Debug, Clone, Copy)]
@@ -403,7 +425,8 @@ pub struct Shell<'a> {
     /// The navigation entries, at least one.
     pub nav: &'a [NavLink<'a>],
     /// More elements for `<head>`, written as they are: the app's manifest, icons and its own
-    /// stylesheet. `PreEscaped("")` for none.
+    /// stylesheet. `PreEscaped("")` for none. Without a `<link rel="icon">` here the page gets
+    /// an empty icon (`data:,`), so the browser does not ask for `/favicon.ico`.
     pub head: PreEscaped<&'a str>,
 }
 
@@ -477,6 +500,9 @@ impl Shell<'_> {
                 head {
                     (head)
                     (self.head)
+                    @if !names_an_icon(self.head.0) {
+                        (NO_ICON)
+                    }
                 }
                 body {
                     a class="skip-link" href="#main" { (language.skip_link()) }
@@ -741,7 +767,8 @@ mod tests {
             // The boot script before the stylesheet: the theme is on <html> before the first
             // paint, and the script does not wait for the stylesheet.
             r#"<title>Aufgaben · Planner</title><script src="/aba/aba-boot.js"></script><link rel="stylesheet" href="/aba/aba-theme.css">"#,
-            r#"<link rel="manifest" href="/manifest.webmanifest"></head>"#,
+            // The app names no icon: an empty one, so the browser asks for no /favicon.ico.
+            r#"<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="data:,"></head>"#,
             r##"<body><a class="skip-link" href="#main">Zum Inhalt springen</a>"##,
             r#"<nav class="nav" aria-label="Hauptnavigation"><a class="brand" href="/"><span>Planner</span></a>"#,
             r#"<li><a class="nav-link" href="/"><span class="nav-label">Heute</span></a></li>"#,
@@ -836,6 +863,41 @@ mod tests {
             .page_in(Language::English, "Tasks", "/", content())
             .into_string();
         assert_eq!(body(&page), body(&plain));
+    }
+
+    #[test]
+    fn a_page_gets_an_empty_icon_unless_the_app_names_one() {
+        let content = || html! { h1 { "Aufgaben" } };
+        let empty = r#"<link rel="icon" href="data:,">"#;
+        // No icon in the app's head: the empty one, in both kinds of page.
+        let page = SHELL.page("Aufgaben", "/aufgaben", content()).into_string();
+        assert_eq!(page.matches(empty).count(), 1, "{page}");
+        let themed = SHELL
+            .page_themed(Language::English, Look::default(), "Tasks", "/", content())
+            .into_string();
+        assert_eq!(themed.matches(empty).count(), 1, "{themed}");
+        // The app's own icon, in any spelling of rel: no second one.
+        for head in [
+            r#"<link rel="icon" href="/icon.svg" type="image/svg+xml">"#,
+            r#"<link rel="shortcut icon" href="/favicon.png">"#,
+            r#"<link href="/i.png" REL='Icon'>"#,
+            r#"<link rel=icon href="/i.png">"#,
+        ] {
+            let shell = Shell {
+                head: PreEscaped(head),
+                ..SHELL
+            };
+            let page = shell.page("Aufgaben", "/aufgaben", content()).into_string();
+            assert!(!page.contains(empty), "{head}: {page}");
+            assert!(page.contains(head), "{page}");
+        }
+        // An apple-touch-icon or a manifest is no page icon.
+        assert!(!names_an_icon(
+            r#"<link rel="apple-touch-icon" href="/a.png"><link rel="manifest" href="/m">"#
+        ));
+        assert!(names_an_icon(
+            r#"<link rel="alternate icon" href="/i.ico">"#
+        ));
     }
 
     #[test]
@@ -1142,6 +1204,11 @@ mod tests {
             "{page}"
         );
         assert!(page.contains("<title>Theme</title>"));
+        // An empty icon: no request for /favicon.ico, which is no route of a maud app.
+        assert!(
+            page.contains(r#"<link rel="icon" href="data:,"></head>"#),
+            "{page}"
+        );
         assert!(page.contains(r#"<a class="btn" href="/settings">Back</a>"#));
         // The picker comes back to the page itself (to pick the other part); otherwise it is
         // the contract's form.

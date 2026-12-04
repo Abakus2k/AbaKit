@@ -81,7 +81,8 @@ pub fn Row(
     /// A second, quieter line under the title.
     #[prop(optional, into)]
     meta: MaybeProp<String>,
-    /// The number (or short text) on the right.
+    /// The number (or short text) on the right; one too long to stand beside the title goes
+    /// onto a line of its own under it.
     #[prop(optional, into)]
     value: MaybeProp<String>,
     /// Makes the title a link.

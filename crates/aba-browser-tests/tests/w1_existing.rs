@@ -844,3 +844,208 @@ fn forced_colours_keep_every_state_visible_and_motion_can_stop() {
     assert_eq!(style(&s, ".spinner", "animation-name"), "none");
     s.assert_clean();
 }
+
+// ---- 0.4.1 fixes -----------------------------------------------------------------------------
+
+/// The box of the first element matching `selector`: `[left, top, width, height]` in px.
+fn rect(s: &Session, selector: &str) -> [f64; 4] {
+    s.eval(&format!(
+        "(() => {{ const r = document.querySelector({}).getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }})()",
+        js_string(selector)
+    ))
+}
+
+/// The boxes of every element matching `selector`.
+fn rects(s: &Session, selector: &str) -> Vec<[f64; 4]> {
+    s.eval(&format!(
+        "[...document.querySelectorAll({})].map(e => {{ const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }})",
+        js_string(selector)
+    ))
+}
+
+#[test]
+fn a_whole_number_field_keeps_a_typed_separator_and_says_it_is_wrong() {
+    let mut s = Session::new();
+    s.open("/existing/fields", View::phone().lang("en"));
+    let field = "#servings-field";
+    let error = "[data-state='number-whole'] .field-error";
+    assert!(!s.exists(error));
+    s.focus(field);
+    s.type_text("7,5");
+    // The text stays as typed (never "75"), the app's value too, and the field says why.
+    assert_eq!(value(&s, field), "7,5");
+    assert_eq!(s.text("#servings-value"), "7,5");
+    s.wait_for(error, 2_000);
+    assert_eq!(s.attr(field, "aria-invalid").as_deref(), Some("true"));
+    assert_eq!(
+        s.text(error),
+        "Enter a whole number, without a comma or point."
+    );
+    let described = s.attr(field, "aria-describedby").unwrap_or_default();
+    assert!(described.contains("servings-field-error"), "{described}");
+    s.screenshot("number-whole-invalid");
+    // A whole number: fine again.
+    s.press("Control+a");
+    s.type_text("8");
+    assert_eq!(value(&s, field), "8");
+    s.wait_until(
+        "!document.querySelector(\"[data-state='number-whole'] .field-error\")",
+        2_000,
+    );
+    assert_eq!(s.attr(field, "aria-invalid"), None);
+    // A letter is still dropped.
+    s.type_text("x");
+    assert_eq!(value(&s, field), "8");
+    s.assert_clean();
+}
+
+#[test]
+fn enter_in_a_search_field_never_submits_its_form() {
+    let mut s = Session::new();
+    s.open("/existing/search", View::phone().lang("en"));
+    let count = "#search-form-submits";
+    assert_eq!(s.text(count), "0");
+    s.focus("#search-form input.search");
+    s.type_text("milk");
+    s.press("Enter");
+    s.sleep_ms(300);
+    assert_eq!(
+        s.text(count),
+        "0",
+        "Enter in the search field submitted the form"
+    );
+    assert_eq!(value(&s, "#search-form input.search"), "milk");
+    // The form itself still submits from its other field: the count does see a submit.
+    s.focus("#search-form input.input:not(.search)");
+    s.press("Enter");
+    s.wait_until(
+        "document.querySelector('#search-form-submits').textContent.trim() === '1'",
+        2_000,
+    );
+    s.assert_clean();
+}
+
+#[test]
+fn fields_one_under_the_other_keep_their_distance() {
+    let mut s = Session::new();
+    for view in [View::small_phone().lang("en"), View::desktop().lang("en")] {
+        s.open("/existing/fields", view);
+        let groups = rects(&s, "[data-state='text-kinds'] .field-group");
+        assert!(groups.len() >= 2);
+        for pair in groups.windows(2) {
+            let gap = pair[1][1] - (pair[0][1] + pair[0][3]);
+            assert!(
+                gap >= 11.5,
+                "the next field's label sits {gap} px under the control above ({})",
+                view.slug()
+            );
+        }
+    }
+    s.assert_clean();
+}
+
+#[test]
+fn a_segmented_control_with_many_choices_stays_one_row_with_a_marked_choice() {
+    let mut s = Session::new();
+    let bar = "[data-state='segmented-many'] .segmented-options";
+    let buttons = format!("{bar} button");
+    for view in [
+        View::small_phone().lang("en"),
+        View::phone().lang("en").dark(),
+        View::desktop().lang("en"),
+    ] {
+        s.open("/existing/choice", view);
+        s.assert_no_overflow();
+        let boxes = rects(&s, &buttons);
+        assert_eq!(boxes.len(), 5);
+        let (top, width) = (boxes[0][1], boxes[0][2]);
+        for b in &boxes {
+            assert!(
+                (b[1] - top).abs() < 0.5,
+                "a second row at {}: {boxes:?}",
+                view.slug()
+            );
+            assert!(
+                (b[2] - width).abs() < 1.0,
+                "columns of other widths at {}: {boxes:?}",
+                view.slug()
+            );
+        }
+        let place = rect(&s, "[data-state='segmented-many'] .segmented");
+        let whole = rect(&s, bar);
+        assert!(
+            whole[2] <= place[2] + 0.5,
+            "wider than its place: {whole:?} in {place:?}"
+        );
+        if view.width == 1280 {
+            assert!(
+                whole[2] < place[2] - 20.0,
+                "stretched over the page: {whole:?} in {place:?}"
+            );
+        }
+        s.screenshot(&format!("segmented-many-{}", view.slug()));
+    }
+    // The chosen one carries a check mark that is drawn, not read.
+    let pressed = format!("{bar} button[aria-pressed=true]");
+    let mark: String = s.eval(&format!(
+        "getComputedStyle(document.querySelector({}), '::before').content",
+        js_string(&pressed)
+    ));
+    assert!(mark.contains('\u{2713}'), "no check mark: {mark}");
+    let other: String = s.eval(&format!(
+        "getComputedStyle(document.querySelector({}), '::before').content",
+        js_string(&format!("{bar} button[aria-pressed=false]"))
+    ));
+    assert_eq!(other, "none");
+    assert_eq!(s.ax_of(&pressed).name, "Very gladly");
+    s.assert_clean();
+}
+
+#[test]
+fn a_long_tab_label_never_widens_the_tab_bar() {
+    let mut s = Session::new();
+    for view in [View::small_phone().lang("en"), View::phone().lang("en")] {
+        s.open("/existing/shell?long=1", view);
+        s.assert_no_overflow();
+        let tabs = rects(&s, ".nav-list .nav-link");
+        assert_eq!(tabs.len(), 5);
+        let width = tabs[0][2];
+        for t in &tabs {
+            assert!(
+                (t[2] - width).abs() < 1.0,
+                "tabs of other widths at {}: {tabs:?}",
+                view.slug()
+            );
+            assert!(t[0] + t[2] <= f64::from(view.width) + 0.5, "{tabs:?}");
+        }
+        // The long label stays inside its tab.
+        let label = rect(&s, ".nav-link[href*='p=people'] .nav-label");
+        let tab = rect(&s, ".nav-link[href*='p=people']");
+        assert!(
+            label[0] >= tab[0] - 0.5 && label[0] + label[2] <= tab[0] + tab[2] + 0.5,
+            "{label:?} out of {tab:?}"
+        );
+        s.screenshot(&format!("shell-long-labels-{}", view.slug()));
+    }
+    s.assert_clean();
+}
+
+#[test]
+fn screen_reader_words_are_not_copied_with_the_text() {
+    let mut s = Session::new();
+    s.open("/existing/choice", View::phone().lang("en"));
+    let hidden = "[data-state='segmented-hidden-label'] legend.sr-only";
+    assert_eq!(style(&s, hidden, "user-select"), "none");
+    let copied: String = s.eval(
+        "(() => { const section = document.querySelector(\"[data-state='segmented-hidden-label']\"); const sel = getSelection(); sel.selectAllChildren(section); const text = sel.toString(); sel.removeAllRanges(); return text; })()",
+    );
+    assert!(
+        copied.contains("List"),
+        "the visible words are copied: {copied:?}"
+    );
+    assert!(
+        !copied.contains("View"),
+        "the legend for screen readers is copied: {copied:?}"
+    );
+    s.assert_clean();
+}

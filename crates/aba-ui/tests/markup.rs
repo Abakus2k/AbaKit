@@ -829,6 +829,54 @@ fn a_field_labels_its_control_and_names_its_lines() {
 }
 
 #[test]
+fn a_whole_number_field_keeps_a_separator_and_says_it_is_wrong() {
+    // The text stays as typed ("7,5" is never "75"); the field is invalid with the built-in
+    // error, in the page's language.
+    let english = html_en(|| {
+        let count = RwSignal::new("7,5".to_string());
+        view! { <NumberField label="Servings" bind=count /> }
+    });
+    let id = attr(&english, "for");
+    assert_has(
+        &english,
+        &format!(
+            r#"<input id="{id}" class="input" type="text" inputmode="numeric" autocomplete="off" aria-invalid="true" aria-describedby="{id}-error" value="7,5">"#
+        ),
+    );
+    assert_has(
+        &english,
+        &format!(
+            r#"<p id="{id}-error" class="field-error" role="alert">Enter a whole number, without a comma or point.</p>"#
+        ),
+    );
+    let german = html(|| {
+        let count = RwSignal::new("7.5".to_string());
+        view! { <NumberField label="Portionen" bind=count /> }
+    });
+    assert!(
+        german.contains("Bitte eine ganze Zahl eingeben, ohne Komma oder Punkt."),
+        "{german}"
+    );
+    // The app's own error wins; a whole number and a decimal field show none.
+    let own = html_en(|| {
+        let count = RwSignal::new("7,5".to_string());
+        view! { <NumberField label="Servings" bind=count error="Only whole servings." /> }
+    });
+    assert!(own.contains("Only whole servings."), "{own}");
+    assert!(!own.contains("Enter a whole number"), "{own}");
+    for (value, decimal) in [("75", false), ("7,5", true)] {
+        let fine = html_en(|| {
+            let count = RwSignal::new(value.to_string());
+            view! { <NumberField label="Servings" bind=count decimal=decimal /> }
+        });
+        assert!(
+            !fine.contains("aria-invalid") && !fine.contains("field-error"),
+            "{value} (decimal {decimal}): {fine}"
+        );
+    }
+}
+
+#[test]
 fn a_text_field_takes_a_type_a_name_limits_and_an_id() {
     let email = html(|| {
         let text = RwSignal::new(String::new());

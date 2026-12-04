@@ -9,7 +9,8 @@ use crate::lang::text_or;
 /// A search input (`type="search"`, the search key on a phone keyboard, no suggestions, no
 /// autocorrect) with a clear button, an x of 44 px that shows while there is text: it empties
 /// the field and keeps the focus there. Escape empties it too; in an empty field Escape is left
-/// to whatever is around it (a sheet closes). The page empties `value` when a result is picked.
+/// to whatever is around it (a sheet closes). Enter runs `on_enter` and never submits a form
+/// the field sits in. The page empties `value` when a result is picked.
 #[component]
 pub fn SearchField(
     /// The search text (an `RwSignal` or a [`Bind`]).
@@ -25,7 +26,8 @@ pub fn SearchField(
     /// A sign in front of the text (usually [`Icon::Search`]); none by default.
     #[prop(optional)]
     icon: Option<Icon>,
-    /// Runs with the text when Enter (the phone's search key) is pressed.
+    /// Runs with the text when Enter (the phone's search key) is pressed. With or without it,
+    /// Enter never submits a form around the field.
     #[prop(optional)]
     on_enter: Option<Callback<String>>,
     /// The field's name in a form post.
@@ -70,11 +72,12 @@ pub fn SearchField(
                         ev.prevent_default();
                         ev.stop_propagation();
                         clear();
-                    } else if ev.key() == "Enter" && !ev.is_composing()
-                        && let Some(callback) = on_enter
-                    {
+                    } else if ev.key() == "Enter" && !ev.is_composing() {
+                        // Enter searches; it never submits a form around the field.
                         ev.prevent_default();
-                        callback.run(event_target_value(&ev));
+                        if let Some(callback) = on_enter {
+                            callback.run(event_target_value(&ev));
+                        }
                     }
                 }
             />

@@ -440,6 +440,14 @@ fn a_failed_image_shows_a_frame_named_like_the_picture() {
 }
 
 #[test]
+fn a_failed_decorative_image_leaves_a_hidden_frame() {
+    check("widgets/image-fallback-decorative", || {
+        let failed = RwSignal::new(true);
+        view! { <ImageWithFallback src="/img/soup.jpg" alt="" failed=failed /> }
+    });
+}
+
+#[test]
 fn an_image_may_have_a_size_a_srcset_and_load_at_once() {
     let html = render(Lang::English, || {
         view! {
@@ -867,6 +875,7 @@ fn every_fixture_is_compared() {
             "widgets/icon-button",
             "widgets/image",
             "widgets/image-fallback",
+            "widgets/image-fallback-decorative",
             "widgets/link-button",
             "widgets/meter",
             "widgets/notice-error-announced",

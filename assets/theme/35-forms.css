@@ -66,6 +66,11 @@ label.field {
   gap: 4px;
 }
 
+/* Fields one under the other: the next label keeps its distance from the control above. */
+.field-group + .field-group {
+  margin-top: 12px;
+}
+
 fieldset {
   border: none;
   margin: 0;

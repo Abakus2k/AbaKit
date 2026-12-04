@@ -84,6 +84,9 @@ const MD_BASIC: &str = "## Steps\n\nMix **well**.\n\n<b>raw</b>";
 /// Markdown with every block the theme styles, raw HTML and an unsafe link.
 const MD_RICH: &str = "# A heading\n\nA paragraph with *emphasis*, `code` and a [link](https://example.org). A [bad link](javascript:alert(1)) stays text.\n\n- one\n- two\n  - two and a half\n\n1. first\n2. second\n\n> A quote of a few words.\n\n```\nfn main() {\n    println!(\"hello\");\n}\n```\n\n| Item | Count |\n|---|---:|\n| Flour | 500 |\n| Eggs | 3 |\n\n<script>alert(1)</script>\n\n---\n\n~~old~~ new, and a VeryLongWordWithoutAnyBreakThatMustNotWidenThePageAtAllOnAPhone.";
 
+/// A decision table: a column of conditions and eight one-letter columns, wider than a phone.
+const MD_DECISION: &str = "| Condition | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |\n|---|---|---|---|---|---|---|---|---|\n| The reader is signed in | T | T | T | T | F | F | F | F |\n| The page is public | T | T | F | F | T | T | F | F |\n| Result | X | X | X | - | X | X | - | - |";
+
 pub fn pages() -> Vec<PageDef> {
     vec![
         PageDef {
@@ -92,6 +95,13 @@ pub fn pages() -> Vec<PageDef> {
             about: "Language, toasts, shell, title, html lang, focus after a navigation.",
             frame: Frame::Bare,
             view: app_frame,
+        },
+        PageDef {
+            slug: "app-frame-own-title",
+            title: "App frame without a title",
+            about: "The page names the document itself; the frame leaves its title alone.",
+            frame: Frame::Bare,
+            view: app_frame_own_title,
         },
         PageDef {
             slug: "settings",
@@ -239,6 +249,34 @@ fn app_frame() -> AnyView {
             palette=Palette::Ocean
         >
             <FrameContent tab title />
+        </AppFrame>
+    }
+    .into_any()
+}
+
+/// The title the page without a frame title gives the document itself.
+const OWN_TITLE: &str = "A title of the page's own";
+
+/// The app frame without `title`: the page names the document itself (here while it is built,
+/// as a page that sets its title in its body does), and the frame must leave that alone.
+fn app_frame_own_title() -> AnyView {
+    if let Some(document) = web_sys::window().and_then(|w| w.document()) {
+        document.set_title(OWN_TITLE);
+    }
+    let location = use_location();
+    let nav = vec![NavLink::new("/flows/app-frame-own-title", say(|d| d.start))];
+    view! {
+        <AppFrame
+            app=say(|d| d.app)
+            nav=nav
+            path=Signal::derive(move || location.pathname.get())
+            lang=use_lang()
+            palette=Palette::Ocean
+        >
+            <Page>
+                <h1>{OWN_TITLE}</h1>
+                <p>{say(|d| d.frame_text)}</p>
+            </Page>
         </AppFrame>
     }
     .into_any()
@@ -822,6 +860,7 @@ fn markdown() -> AnyView {
         {state("basic", view! { <Markdown text=MD_BASIC /> })}
         {state("rich", view! { <Markdown text=MD_RICH /> })}
         {state("other-language", view! { <Markdown text="Mehl **sieben**." lang="de" /> })}
+        {state("decision-table", view! { <Markdown text=MD_DECISION /> })}
     }
     .into_any()
 }
