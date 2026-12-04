@@ -30,8 +30,8 @@
   The fixture (0.5.1) also holds a segmented bar of four choices with one long German word
   (Leicht, Mittel, Schwer, Wahnsinnig) on the page and inside a card, a radio row of six choices
   with a hint at each end inside a card, and it gives the bottom tab bar five German labels
-  (Heute, Workouts, Uebungen, Verlauf, Einstellungen): each of them broke a word in two before
-  0.5.1.
+  (Heute, Workouts, Uebungen, Verlauf, Einstellungen), each with an icon: each of them broke a
+  word in two before 0.5.1.
 
   Chrome runs headless (no window) and is stopped at the end. It is driven over the DevTools
   protocol with Emulation.setDeviceMetricsOverride: a plain --window-size would only crop a
@@ -168,11 +168,14 @@ $probe = @'
     SEGMENTED + '<div class="card">' + SEGMENTED + RADIO_ROW + '</div>';
   if (useFixture) {
     document.querySelector('.page').innerHTML = fixture;
-    // An app's German tab bar of five ("Einstellungen" broke at 320 and 360 px before 0.5.1).
+    // An app's German tab bar of five ("Einstellungen" broke at 320 and 360 px before 0.5.1),
+    // each tab with an icon as a Leptos app's AppFrame draws it (the icon's pill must not set a
+    // tab's minimum width).
     var list = document.querySelector('.nav-list');
     if (list) {
       list.innerHTML = ['Heute', 'Workouts', 'Uebungen', 'Verlauf', 'Einstellungen'].map(function (label, i) {
         return '<li><a class="nav-link" href="#"' + (i === 0 ? ' aria-current="page"' : '') + '>' +
+          '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle></svg>' +
           '<span class="nav-label">' + label + '</span></a></li>';
       }).join('');
     }

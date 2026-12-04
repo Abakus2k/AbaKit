@@ -554,12 +554,10 @@ fn markdown_with_heading_ids_outside_links_task_lists_and_a_text_hook() {
     }
     let all = at("markdown-everything", ".md");
 
-    // A link to a heading as GitHub writes it (`#method`) leads to it; the ids are namespaced
-    // (0.5.1: `md-`), and the second heading of the same name is numbered.
-    assert!(s.exists("#md-method") && s.exists("#md-method-1"));
-    assert!(!s.exists("#method"));
-    s.click(&format!("{all} a[href='#md-method']"));
-    s.wait_until("location.hash === '#md-method'", 2_000);
+    // A link to a heading's id leads to it; the second heading of the same name is numbered.
+    assert!(s.exists("#method") && s.exists("#method-1"));
+    s.click(&format!("{all} a[href='#method']"));
+    s.wait_until("location.hash === '#method'", 2_000);
     let target: String = s.eval("document.getElementById(location.hash.slice(1)).textContent");
     assert_eq!(target, "Method");
 

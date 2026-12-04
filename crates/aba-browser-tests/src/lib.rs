@@ -437,9 +437,12 @@ const OVERFLOW_JS: &str = r##"(() => {
 /// Where [`Session::click`] clicks: `[x, y]`, the middle of the element's first box, or a text that
 /// says why it cannot (no element, not shown, covered by another element). `__SEL__` is the
 /// selector as a JavaScript string; `__SCROLL__` scrolls the element to the middle of the window
-/// first. A hit on the element, on something inside it, on something it sits in (an icon in a
-/// button) or on the control of the label it is part of (a radio card's input covers its text) is
-/// a click on it, as a mouse makes it.
+/// first. A hit on the element, on something inside it, on the nearest control it sits in (an
+/// icon in a button, a hidden input in its label) or on the control of the label it is part of (a
+/// radio card's input covers its text) is a click on it, as a mouse makes it. Any other element
+/// it sits in is no hit: the page, main or a scrolling frame there means that the element is
+/// clipped (a frame scrolled away from it) or takes no pointer, and the click would go to that
+/// element instead.
 const CLICK_POINT_JS: &str = r##"(() => {
   const e = document.querySelector(__SEL__);
   if (!e) return "no element " + __SEL__;
@@ -452,7 +455,11 @@ const CLICK_POINT_JS: &str = r##"(() => {
   }
   const top = document.elementFromPoint(x, y);
   const label = e.closest("label");
-  if (top && (top === e || e.contains(top) || top.contains(e) || (label && label.control === top))) {
+  const control = e.closest("a, button, label, summary, select, [role=button], [role=tab], " +
+    "[role=option], [role=switch], [role=checkbox], [role=radio], [role=menuitem], " +
+    "[tabindex]:not([tabindex='-1'])");
+  if (top && (top === e || e.contains(top) || (top !== e && top === control) ||
+      (label && label.control === top))) {
     return [x, y];
   }
   const name = (n) => !n ? "nothing" : n.tagName.toLowerCase() + (n.id ? "#" + n.id : "") +

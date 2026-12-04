@@ -227,6 +227,23 @@ fn six_long() -> Vec<RadioOption<u8>> {
     ]
 }
 
+/// Six choices, each with a long hint: together wider than a phone's card (0.5.1's last resort,
+/// the row wraps onto a second line, every word whole).
+fn six_wrap() -> Vec<RadioOption<u8>> {
+    [
+        "furchtbar",
+        "schlecht",
+        "mittelmäßig",
+        "ordentlich",
+        "großartig",
+        "fantastisch",
+    ]
+    .into_iter()
+    .zip(1_u8..)
+    .map(|(hint, n)| RadioOption::new(n, n.to_string()).hint(hint))
+    .collect()
+}
+
 fn rating_radio() -> AnyView {
     let dish = RwSignal::new(2_u8);
     let mood = RwSignal::new(3_u8);
@@ -234,6 +251,7 @@ fn rating_radio() -> AnyView {
     let sleep_card = RwSignal::new(text("1"));
     let done = RwSignal::new(text("yes"));
     let day = RwSignal::new(6_u8);
+    let week = RwSignal::new(3_u8);
     view! {
         {state(
             "star-rating-clearable",
@@ -278,6 +296,14 @@ fn rating_radio() -> AnyView {
             view! {
                 <div class="card">
                     <RadioGroup label="Day" name="day" bind=day row=true options=six_long() />
+                </div>
+            },
+        )}
+        {state(
+            "radio-group-row-wrap",
+            view! {
+                <div class="card">
+                    <RadioGroup label="Week" name="week" bind=week row=true options=six_wrap() />
                 </div>
             },
         )}

@@ -10,7 +10,7 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 Fixes from the app rewrites onto 0.4.1 and 0.5.0 (the batch-4 reports): no public Rust API
 changes, so an app moves with the tag line and `cargo update -p aba-kit -p aba-ui -p aba-core`
 (a static app copies the two `/aba/` files again). Each fix has a test that fails without it
-(crates/aba-browser-tests/tests/v051.rs, aba-core's Markdown tests).
+(crates/aba-browser-tests/tests/v051.rs).
 
 ### Layout (aba-theme.css)
 
@@ -24,38 +24,37 @@ changes, so an app moves with the tag line and `cargo update -p aba-kit -p aba-u
   320 px also in Linux's wider fonts. Its chosen one's check mark is followed by a space where the
   line may break, so it goes on a line of its own above a label that has no room for both;
   choosing never widens a column. Only when the words of all choices together are wider than the
-  place does the bar scroll sideways (`overflow-x: auto`) rather than cut a choice off.
+  place does the bar scroll sideways (`overflow-x: auto`) rather than cut a choice off (a gallery
+  state of six long words checks it).
 - **The bottom tab bar keeps every word whole.** A tab is at least as wide as its label's longest
   word (`minmax(min-content, 1fr)`, `.nav-label` `overflow-wrap: normal`, no automatic hyphens);
   "Einstellungen" broke as "Einstellung" / "en" at 320 and 360 px in a German bar of five. The
   labels of all tabs together must fit the phone (five tabs with one word of 13 letters fit at
-  320 px); measure-layout.ps1 fails a bar whose tabs do not. The side navigation from 900 px
-  still breaks a word longer than its 232 px.
+  320 px); measure-layout.ps1 fails a bar whose tabs do not. A tab's icon does not set its
+  minimum: the pill beside the 24 px drawing (12 px a side, 8 px below 360 px) narrows first in
+  a narrow tab (`padding-inline: min(12px, calc((100% - 24px) / 2))`), so seven tabs with icons
+  and short words fit from 320 px (a fixed pill made every tab at least 52 px wide from 360 px,
+  and seven of them ran off a 360 px phone). The side navigation from 900 px still breaks a word
+  longer than its 232 px.
 - **The radio row keeps every word whole.** A card is at least as wide as its longest word (the
   flex item's automatic minimum; `.radio-card-text` `overflow-wrap: normal`), so a hint longer
   than a sixth of a phone's card ("großartig" with six choices) or a seven-letter hint in
   Linux's wider fonts takes the room it needs; the row wraps onto a second line only when the
-  words of all choices do not fit side by side.
+  words of all choices do not fit side by side (a gallery state of six long hints, in both
+  twins, checks it).
 - `.table-wrap` is `position: relative`: a `.sr-only` text in a cell (a sort state in a header)
   is placed in the scrolling frame, no longer on the page, so a cell scrolled out of view does
   not make the page wider than the phone (seen at 390 px: a 434 px page).
-
-### Markdown (aba-core, both twins)
-
-- **Heading ids have a namespace:** `md-` and GitHub's id (`## Next time (B2)` is
-  `md-next-time-b2`, a second `## Steps` is `md-steps-1`), so a heading never takes an id of the
-  page around it (in 0.5.0 a heading "Title" was `title`, a field's id; only the shell's `main`
-  was reserved). A link inside the document to a heading as GitHub writes it (`#steps`, also
-  percent-encoded) is pointed at its id (`#md-steps`); a link from another page names the prefix.
-  No app used `heading_ids` yet (checked read-only 2026-12-04); `heading_id` and `RESERVED_IDS`
-  are unchanged. Fixture `flows/markdown-heading-ids` updated.
 
 ### The browser-test harness (aba-browser-tests)
 
 - `Session::click` clicks only the topmost element: one that something else covers (a phone's
   fixed tab bar) is scrolled to the middle of the window first, and when it is still covered the
   test fails naming the cover (it clicked whatever was on top, and a tile above the tab bar
-  navigated away).
+  navigated away). A hit on an element around it counts only when that is the nearest control
+  it sits in (an icon's button, a hidden input's label): a hit on the page, `main` or a scrolling
+  frame means the element is clipped (a frame scrolled away from it) or takes no pointer, so it
+  is scrolled into view first as well.
 - A page's service worker starts: the harness no longer lets the page's new targets wait for a
   debugger that never resumed them (`register()` stayed pending for ever). `offline(on)` takes the
   page off the network (the worker still answers).
@@ -76,14 +75,13 @@ changes, so an app moves with the tag line and `cargo update -p aba-kit -p aba-u
   a broken word (it made a page of ordinary prose fail at every width); the breaks are counted in
   an `AtHyphen` column. It also checks the bottom tab bar's labels, measures at 360 px by default,
   and its fixture has the four-choice segmented bar, a six-choice radio row and a German tab bar
-  of five.
+  of five with icons.
 
 ### Docs
 
 - docs/adopt-v0.4.md: the pins are v0.5.1; `index.html` gets `<link rel="icon" href="data:,">`
   (without an icon link Chrome asks for `/favicon.ico` and its 404 fails a clean-page check); a
-  static app copies the two `/aba/` files from the tag, never from a kit working tree; the
-  logbook row names the heading ids' prefix.
+  static app copies the two `/aba/` files from the tag, never from a kit working tree.
 - docs/conventions.md: aba-core's `markdown` feature (it said "no dependencies"); the harness's
   new helpers.
 

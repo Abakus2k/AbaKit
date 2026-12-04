@@ -355,6 +355,22 @@ fn choice() -> AnyView {
         .collect();
     let tier = RwSignal::new(2_u8);
     let tier_card = RwSignal::new(2_u8);
+    let rank = RwSignal::new(1_u8);
+    // Six choices with a long word each: together wider than a phone (0.5.1's last resort).
+    let ranks = || -> Vec<(u8, Signal<String>)> {
+        [
+            "Anfänger",
+            "Fortgeschritten",
+            "Erfahren",
+            "Wahnsinnig",
+            "Übermenschlich",
+            "Legendär",
+        ]
+        .into_iter()
+        .zip(1_u8..)
+        .map(|(word, n)| (n, Signal::from(word.to_string())))
+        .collect()
+    };
     let tiers = || -> Vec<(u8, Signal<String>)> {
         [
             ("Easy", "Leicht"),
@@ -438,6 +454,12 @@ fn choice() -> AnyView {
                     <Segmented label="Tier" options=tiers() value=tier_card />
                 </div>
             },
+        )}
+        // 0.5.1's last resort: six long words do not fit side by side on a phone; the bar scrolls
+        // sideways inside its place, every word whole, and the page stays as wide as the phone.
+        {state(
+            "segmented-six-long",
+            view! { <Segmented label="Rank" options=ranks() value=rank /> },
         )}
         {state(
             "segmented-disabled",
@@ -1245,13 +1267,25 @@ fn shell() -> AnyView {
     let href = move |p: &str| format!("/existing/shell?p={p}{keep}");
     // `?long=1`: two labels longer than a tab of a small phone is wide. `?long=de` (0.5.1): an
     // app's German tab bar, whose "Einstellungen" broke as "Einstellung" / "en" at 320 and 360 px.
+    // `?long=seven` (0.5.1): seven tabs with icons and short German words; the icon's pill made
+    // every tab at least 52 px wide from 360 px up, so 7 x 52 px ran off a 360 px phone.
     let long = query.read_untracked().get("long");
+    let seven = long.as_deref() == Some("seven");
     let [today, lists, notes, people, settings] = match long.as_deref() {
         Some("de") => ["Heute", "Workouts", "Übungen", "Verlauf", "Einstellungen"],
+        Some("seven") => ["Woche", "Kauf", "Koch", "Plan", "Profil"],
         Some(_) => ["Today", "Lists", "Notes", "Notifications", "Achievements"],
         None => ["Today", "Lists", "Notes", "People", "Settings"],
     };
-    let nav = vec![
+    let more = if seven {
+        vec![
+            NavLink::new(href("shake"), "Shake").with_icon(Icon::Bottle),
+            NavLink::new(href("info"), "Infos").with_icon(Icon::Info),
+        ]
+    } else {
+        Vec::new()
+    };
+    let mut nav = vec![
         NavLink::new(href("today"), today).with_icon(Icon::Calendar),
         NavLink::new(href("lists"), lists)
             .with_icon(Icon::Check)
@@ -1262,6 +1296,7 @@ fn shell() -> AnyView {
             .with_icon(Icon::Sliders)
             .with_separator(),
     ];
+    nav.extend(more);
     let title = Signal::derive(move || {
         match page.get().as_str() {
             "lists" => "Lists",

@@ -8,7 +8,7 @@
 //! | `/maud...` | `maud_pages::router()` (W4): the maud twins' gallery |
 //! | `/look/refused` | a refusal built in `IntoResponse` with `Shell::page_current`: the person's look from the `theme::with_look` layer (0.5.0, fields) |
 //! | `/__harness/csp-violation` | a page that breaks the CSP on purpose: the harness's own check |
-//! | `/__harness/covered` | the click check's page: a free link, a covered one, one under a fixed bar (0.5.1) |
+//! | `/__harness/covered` | the click check's page: a free link, a covered one, one in a frame scrolled away from it, one under a fixed bar (0.5.1) |
 //! | `/__harness/sw`, `/__harness/sw.js` | a page that registers a service worker, which answers `/__harness/sw-page` itself (0.5.1) |
 //! | `/__harness/slow` | a page sent in two parts 800 ms apart (0.5.1) |
 //! | `/__harness/hyphens` | prose whose hyphenated words break after their hyphens (0.5.1) |
@@ -82,16 +82,21 @@ p { margin: 0; padding: 12px; }
 .harness-tall { height: 250vh; }
 .harness-bar { position: fixed; inset: auto 0 0 0; height: 72px; background: #eee; }
 .harness-bar a { display: block; height: 100%; }
+.harness-frame { width: 150px; margin: 12px; overflow-x: auto; }
+.harness-wide { width: 600px; padding-left: 300px; white-space: nowrap; }
 ";
 
-/// A page for the click check: a link that is free, one covered by another element, and one
-/// just above the bottom edge under a fixed bar (a phone's tab bar), with room below to scroll.
+/// A page for the click check: a link that is free, one covered by another element, one in a
+/// narrow scrolling frame that is scrolled away from it (its middle is in the window, but on the
+/// page beside the frame), and one just above the bottom edge under a fixed bar (a phone's tab
+/// bar), with room below to scroll.
 const COVERED_PAGE: &str = r##"<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Click check</title>
 <link rel="stylesheet" href="/__harness/harness.css"></head>
 <body>
 <p><a id="free" href="#free-hit">Free</a></p>
 <div class="harness-box"><p><a id="covered" href="#covered-hit">Covered</a></p><div class="harness-cover" id="cover"></div></div>
+<div class="harness-frame" id="frame"><p class="harness-wide"><a id="clipped" href="#clipped-hit">Clipped</a></p></div>
 <p class="harness-low"><a id="low" href="#low-hit">Low</a></p>
 <div class="harness-tall"></div>
 <nav class="harness-bar" id="bar"><a href="#bar-hit">Bar</a></nav>

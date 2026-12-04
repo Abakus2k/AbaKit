@@ -63,7 +63,7 @@
      word (minmax(min-content, 1fr)), so a tab with a long word takes the room it needs and the
      others share the rest. The labels of all tabs together must fit the phone's width (five tabs
      with one word of 13 letters fit at 320 px); scripts/measure-layout.ps1 fails a bar whose tabs
-     do not. */
+     do not. The icon's pill does not set a tab's minimum: only its 24 px drawing does (below). */
   grid-auto-flow: column;
   grid-auto-columns: minmax(min-content, 1fr);
 }
@@ -92,10 +92,16 @@
   text-align: center;
 }
 
+/* The icon's pill (12 px beside the drawing, 8 px below 360 px) gives way first in a narrow tab:
+   its side padding is at most half of what the tab has left beside the 24 px drawing. A
+   percentage padding counts as zero in a tab's minimum, so the minimum is the longest word or the
+   drawing, never the pill: with a fixed 12 px the pill made every tab at least 52 px wide from
+   360 px up, and a bar of seven tabs with icons (7 x 52 = 364 px) ran off a 360 px phone (0.5.1
+   review). */
 .nav-link .icon {
   width: 24px;
   height: 24px;
-  padding: 2px 12px;
+  padding: 2px min(12px, calc((100% - 24px) / 2));
   box-sizing: content-box;
   border-radius: 999px;
 }
@@ -107,7 +113,7 @@
   }
 
   .nav-link .icon {
-    padding: 2px 8px;
+    padding: 2px min(8px, calc((100% - 24px) / 2));
   }
 }
 

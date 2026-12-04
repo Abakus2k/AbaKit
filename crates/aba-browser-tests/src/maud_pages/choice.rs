@@ -178,6 +178,21 @@ fn radio_row_page(ctx: &Ctx) -> Markup {
                     .value("6"))
             }
         }))
+        // 0.5.1's last resort: six long hints together wider than a phone's card; the row wraps
+        // onto a second line, every word whole.
+        (state("radio-row-wrap", html! {
+            div class="card" {
+                (RadioGroup::new("Week", "week")
+                    .row()
+                    .option("1", "1", Some("furchtbar"))
+                    .option("2", "2", Some("schlecht"))
+                    .option("3", "3", Some("mittelmäßig"))
+                    .option("4", "4", Some("ordentlich"))
+                    .option("5", "5", Some("großartig"))
+                    .option("6", "6", Some("fantastisch"))
+                    .value("3"))
+            }
+        }))
     }
 }
 

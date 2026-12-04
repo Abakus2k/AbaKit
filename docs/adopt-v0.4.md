@@ -380,7 +380,7 @@ data or screens; it keeps using kit widgets inside.
 | `HealthBadge` and its tooltip | `Badge` with a `BadgeKind` per range and `title` |
 | its tables (`.nutr`, `.ptable`, `.nt`, ...); the powder tables | `DataTable`; the powder tables with `footer`, `row_class` and `stacked` |
 | the pill-bar tabs of the dish picker | `Tabs` (the kit's look) |
-| Markdown shown as server HTML in `.md`; the logbook (`infused_log.rs`) | `Markdown` when the source is Markdown (`heading_ids`, `external_links`, `task_lists` for the logbook); otherwise the kit's `.md` rules. The kit's heading ids are `md-` and GitHub's id (0.5.1): a link inside a page to `#chocolate` keeps working (the renderer points it at `#md-chocolate`), a link from another page names the prefix (`/infused/logbuch/B001#md-chocolate`), so the logbook's stored links to another page's heading get the prefix in the same change |
+| Markdown shown as server HTML in `.md`; the logbook (`infused_log.rs`) | `Markdown` when the source is Markdown (`heading_ids`, `external_links`, `task_lists` for the logbook); otherwise the kit's `.md` rules |
 | `FilterChips` on the powder page, the hand-written `chips-label` lines, per-chip descriptions | `CheckChips` with `show_label`, `option_disabled`, `option_class` (its `pf-off` mark, the allowed kind of rule) and `option_title` |
 | the replace sheet's raw "Ersetzen" buttons; the hand-typed `.btn` links to the plan and the recipe | `Button` with `aria_label`; `LinkButton` with `on_click` |
 | `<div class="page <screen>">` by hand | `Page class` |

@@ -425,7 +425,11 @@ short label is never squeezed apart. Put your own markup in the shell and it fol
 Three bars of the kit keep every word whole instead (0.5.1): the bottom tab bar, the segmented bar
 and the radio row's cards are each at least as wide as their longest word, so a long word
 ("Einstellungen", "Wahnsinnig") takes the room it needs and the others share the rest. Their words
-together must fit the phone: five tabs with one word of 13 letters fit at 320 px.
+together must fit the phone: five tabs with one word of 13 letters fit at 320 px. A tab's icon
+sets no minimum beyond its 24 px drawing: the pill beside it (12 px a side, 8 px below 360 px)
+narrows first, so seven tabs with icons and short words fit from 320 px. When the words do not
+fit, the segmented bar scrolls sideways inside its place and the radio row wraps onto a second
+line; the tab bar has no such way out, so keep its labels short.
 
 **Your own flex rows need one of two remedies.** `overflow-wrap: anywhere` lowers the minimum width
 of every flex item in `.main` to one letter, not only of the items that hold a long word. In a row
@@ -988,7 +992,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `KeyboardShortcuts` | `shortcuts: Vec<Shortcut>` (`Shortcut::key(key, label, action)`, `::digits(from, to, label, action)`, `::go(label, action)`), (`help`, `enabled`) | page shortcuts, never in a field, with Ctrl, Alt or Meta, under a dialog or on a repeat; `enabled` is the app's setting that switches one-key shortcuts off (WCAG 2.1.4) |
 | `KeyHint` | `keys: Vec<(Keys, Signal<String>)>`, (`lead`) | the one-line hint, hidden on touch screens |
 | `ImagePicker` | `bind: Bind<Option<String>>` (a `data:` URL), (`max_bytes` 10 MB, `on_file`, `alt`, labels, `disabled`, `capture: Option<CameraSide>` (a second button, "Take a photo", that opens the camera), `capture_label` built-in, `busy`, `preview` true: false hands the file to `on_file` without reading it, for an app that uploads and shows the server's copy) | choose, preview, choose another, remove; refuses a file too large or not a picture |
-| `Markdown` | `text`, (`lang`, `heading_ids` (`md-` and GitHub's id, made unique: `md-next-time`, so never an id of the page; a link in the text to `#next-time` is pointed at it; 0.5.1), `external_links` (a new tab, `rel="noopener noreferrer"`, and a screen-reader hint), `task_lists` (a drawn checkbox, its state a word for a screen reader), `text_hook: Callback<String, Option<String>>`) | pulldown-cmark through `aba_core::markdown`, the one renderer of both twins; raw HTML as text, only safe links and pictures. The hook gets each run of text outside code, alt text and raw HTML, unescaped, and returns HTML it escaped itself (or `None` to keep the text); everything new is off by default, so the HTML of 0.4 stays byte for byte |
+| `Markdown` | `text`, (`lang`, `heading_ids` (GitHub's ids, made unique, never the shell's `main`), `external_links` (a new tab, `rel="noopener noreferrer"`, and a screen-reader hint), `task_lists` (a drawn checkbox, its state a word for a screen reader), `text_hook: Callback<String, Option<String>>`) | pulldown-cmark through `aba_core::markdown`, the one renderer of both twins; raw HTML as text, only safe links and pictures. The hook gets each run of text outside code, alt text and raw HTML, unescaped, and returns HTML it escaped itself (or `None` to keep the text); everything new is off by default, so the HTML of 0.4 stays byte for byte |
 | `debounced(signal, ms)`, `Debounce` | | a signal that follows after a quiet time; tickets for the newest answer |
 
 ### The theme in a Leptos app
@@ -1116,8 +1120,8 @@ bar is off screen, or a word of 16 characters or less is broken across two lines
 (below 900 px) in the tab bar's labels. A break right after a hyphen ("line-up", "Wochen-Ende", a
 soft hyphen) is where a word may break in prose: it is counted in the `AtHyphen` column, not as a
 fault (0.5.1). The fixture also has a segmented bar of four choices with one long German word on
-the page and in a card, a radio row of six with a hint at each end in a card, and five German tab
-labels with "Einstellungen" (each broke a word before 0.5.1). The fixture also
+the page and in a card, a radio row of six with a hint at each end in a card, and five German tabs
+with icons and "Einstellungen" (each broke a word before 0.5.1). The fixture also
 holds five flex rows of an app's own, a short label or button next to an ordinary sentence: three
 with a remedy (`flex-wrap: wrap`, `flex-shrink: 0` on a label, `flex-shrink: 0` on a button),
 which must pass, and two without (none, and `min-width: 0` on the text side), which must squeeze

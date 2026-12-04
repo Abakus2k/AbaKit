@@ -67,6 +67,20 @@ fn a_click_lands_on_the_element_or_names_what_covers_it() {
     // Free: clicked where it is.
     s.click("#free");
     assert_eq!(hash(&s), "#free-hit");
+    // In a narrow scrolling frame scrolled away from it: its middle is in the window, but there
+    // the page lies beside the frame. A hit on the page is no hit on the link, so the link is
+    // scrolled into the frame's view first and the click reaches it (it went to the page before:
+    // any element the link sits in counted as a hit).
+    let (left, frame_right): (f64, f64) = s.eval(
+        "[document.querySelector('#clipped').getBoundingClientRect().left, \
+         document.querySelector('#frame').getBoundingClientRect().right]",
+    );
+    assert!(
+        left > frame_right,
+        "the link starts outside the frame's view: {left} {frame_right}"
+    );
+    s.click("#clipped");
+    assert_eq!(hash(&s), "#clipped-hit", "the click went to the page");
     // Just above the bottom edge under the fixed bar: scrolled to the middle first, so the click
     // reaches the link and not the bar (it landed on the bar before 0.5.1).
     let low_top: f64 = s.eval("document.querySelector('#low').getBoundingClientRect().top");
@@ -298,6 +312,38 @@ fn four_segmented_choices_keep_their_words_whole_whichever_is_chosen() {
     s.assert_clean();
 }
 
+/// The gallery's shell with `?long=<query>` in `view`: `count` tabs in one row inside the screen,
+/// every label whole and inside its tab, and every icon inside its tab.
+fn assert_tab_bar_fits(s: &mut Session, query: &str, view: View, count: usize) {
+    s.open(&format!("/existing/shell?long={query}"), view);
+    let at = format!("long={query} at {}", view.slug());
+    let broken = s.broken_words(".nav");
+    assert!(broken.is_empty(), "tab labels broken at {at}: {broken:?}");
+    let tabs = rects(s, ".nav-list .nav-link");
+    assert_eq!(tabs.len(), count);
+    for t in &tabs {
+        assert!(
+            t[0] >= -0.5 && t[0] + t[2] <= f64::from(view.width) + 0.5,
+            "a tab outside the screen at {at}: {tabs:?}"
+        );
+    }
+    assert_one_row(s, ".nav-list .nav-link", count, &at);
+    assert_not_scrolled(s, ".nav-list", &at);
+    // Every label and every icon stays inside its tab.
+    for part in [".nav-label", ".icon"] {
+        let inner = rects(s, &format!(".nav-list .nav-link {part}"));
+        assert_eq!(inner.len(), count, "{part} at {at}");
+        for (r, tab) in inner.iter().zip(&tabs) {
+            assert!(
+                r[0] >= tab[0] - 0.5 && r[0] + r[2] <= tab[0] + tab[2] + 0.5,
+                "{part} out of its tab at {at}: {r:?} in {tab:?}"
+            );
+        }
+    }
+    s.assert_no_overflow();
+    s.screenshot(&format!("tab-bar-long-{query}-{}", view.slug()));
+}
+
 #[test]
 fn german_tab_labels_stay_whole_at_320_and_360_px() {
     let mut s = Session::new();
@@ -307,31 +353,28 @@ fn german_tab_labels_stay_whole_at_320_and_360_px() {
         ("de", View::new(390).dark()),
         ("1", View::new(320).lang("en")),
     ] {
-        s.open(&format!("/existing/shell?long={query}"), view);
-        let at = format!("long={query} at {}", view.slug());
         // "Einstellungen" broke as "Einstellung" / "en" before 0.5.1.
-        let broken = s.broken_words(".nav");
-        assert!(broken.is_empty(), "tab labels broken at {at}: {broken:?}");
-        let tabs = rects(&s, ".nav-list .nav-link");
-        assert_eq!(tabs.len(), 5);
-        for t in &tabs {
+        assert_tab_bar_fits(&mut s, query, view, 5);
+    }
+    s.assert_clean();
+}
+
+#[test]
+fn seven_tabs_with_icons_fit_a_phone_from_320_px() {
+    let mut s = Session::new();
+    for view in [View::new(320), View::new(360), View::new(390).dark()] {
+        // Short words: the icon's pill set every tab's minimum (52 px from 360 px up), and a bar
+        // of seven ran off a 360 px phone with its last tab cut (the 0.5.1 review). The drawing
+        // stays 24 px wide.
+        assert_tab_bar_fits(&mut s, "seven", view, 7);
+        let drawn = rects(&s, ".nav-list .nav-link .icon");
+        for r in &drawn {
             assert!(
-                t[0] >= -0.5 && t[0] + t[2] <= f64::from(view.width) + 0.5,
-                "a tab outside the screen at {at}: {tabs:?}"
+                r[2] >= 24.0 - 0.5,
+                "an icon squeezed at {}: {drawn:?}",
+                view.slug()
             );
         }
-        assert_one_row(&s, ".nav-list .nav-link", 5, &at);
-        assert_not_scrolled(&s, ".nav-list", &at);
-        // Every label stays inside its tab.
-        let labels = rects(&s, ".nav-list .nav-label");
-        for (label, tab) in labels.iter().zip(&tabs) {
-            assert!(
-                label[0] >= tab[0] - 0.5 && label[0] + label[2] <= tab[0] + tab[2] + 0.5,
-                "a label out of its tab at {at}: {label:?} in {tab:?}"
-            );
-        }
-        s.assert_no_overflow();
-        s.screenshot(&format!("tab-bar-long-{query}-{}", view.slug()));
     }
     s.assert_clean();
 }
@@ -357,6 +400,88 @@ fn a_long_hint_in_the_radio_row_stays_whole_in_both_twins() {
         assert_one_row(&s, &format!("{row} .radio-card"), 6, &at);
         s.assert_no_overflow();
         s.screenshot(&format!("maud-radio-row-long-{at}"));
+    }
+    s.assert_clean();
+}
+
+/// The radio row matching `row` has its six cards on more than one line, every word whole.
+fn assert_wrapped(s: &Session, row: &str, at: &str) {
+    let broken = s.broken_words(row);
+    assert!(
+        broken.is_empty(),
+        "words broken in {row} at {at}: {broken:?}"
+    );
+    let cards = rects(s, &format!("{row} .radio-card"));
+    assert_eq!(cards.len(), 6, "{row} at {at}");
+    assert!(
+        cards.iter().any(|c| c[1] > cards[0][1] + 0.5),
+        "{row}: no second line at {at}: {cards:?}"
+    );
+    let row_box = rects(s, row)[0];
+    for c in &cards {
+        assert!(
+            c[0] >= row_box[0] - 0.5 && c[0] + c[2] <= row_box[0] + row_box[2] + 0.5,
+            "{row}: a card sticks out at {at}: {c:?} in {row_box:?}"
+        );
+    }
+}
+
+#[test]
+fn when_the_words_do_not_fit_the_segmented_bar_scrolls_and_the_radio_row_wraps() {
+    let mut s = Session::new();
+    for view in [View::small_phone(), View::phone().dark()] {
+        let at = view.slug();
+        // Six long words: the bar keeps them whole in one row and scrolls sideways inside its
+        // place (its last resort), the page stays as wide as the phone.
+        s.open("/existing/choice", view);
+        let bar = "[data-state='segmented-six-long'] .segmented-options";
+        let broken = s.broken_words(bar);
+        assert!(broken.is_empty(), "words broken at {at}: {broken:?}");
+        assert_one_row(&s, &format!("{bar} button"), 6, &at);
+        let (scroll, client, overflow): (f64, f64, String) = s.eval(&format!(
+            "(() => {{ const e = document.querySelector({}); \
+             return [e.scrollWidth, e.clientWidth, getComputedStyle(e).overflowX]; }})()",
+            js_string(bar)
+        ));
+        assert!(
+            scroll > client + 0.5,
+            "the words fit at {at}, nothing to scroll"
+        );
+        assert!(
+            overflow == "auto" || overflow == "scroll",
+            "the bar cannot be scrolled at {at}: overflow-x {overflow}"
+        );
+        let place = rects(&s, "[data-state='segmented-six-long'] .segmented")[0];
+        let whole = rects(&s, bar)[0];
+        assert!(
+            whole[2] <= place[2] + 0.5,
+            "wider than its place at {at}: {whole:?} in {place:?}"
+        );
+        // The last choice can be scrolled into view and chosen.
+        s.click(&format!("{bar} button:nth-child(6)"));
+        s.wait_until(
+            &format!(
+                "document.querySelector({}).getAttribute('aria-pressed') === 'true'",
+                js_string(&format!("{bar} button:nth-child(6)"))
+            ),
+            2_000,
+        );
+        s.assert_no_overflow();
+        s.screenshot(&format!("segmented-six-long-{at}"));
+
+        // Six long hints: the row wraps onto a second line inside its card, in both twins.
+        s.open("/widgets/choice-rating-radio", view);
+        assert_wrapped(
+            &s,
+            "[data-state='radio-group-row-wrap'] .radio-group.inline",
+            &at,
+        );
+        s.assert_no_overflow();
+        s.screenshot(&format!("radio-row-wrap-{at}"));
+        s.open_page("/maud/choice-radio-row", view);
+        assert_wrapped(&s, "[data-state='radio-row-wrap'] .radio-group.inline", &at);
+        s.assert_no_overflow();
+        s.screenshot(&format!("maud-radio-row-wrap-{at}"));
     }
     s.assert_clean();
 }
