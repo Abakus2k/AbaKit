@@ -218,10 +218,11 @@ pub const ABA_DARK: Tokens = Tokens {
 /// ember, light (0.5.3): the workout app's former light look, orange on cool grey. Its values
 /// token by token (text-dim is `muted`, surface-alt `surface_2`, its accent the focus ring as
 /// in that app; a tint is its colour at 12 to 14 % on white, the warning's at 14 % like the
-/// others); where a check failed, only that token is darker in HSL lightness, as far as the
-/// check needs: `control_border` (border-strong #c5ced9), `primary` (#e8632f),
-/// `primary_strong` (#c94f1f), `danger` (#dc2626), `warn_text` (#d97706), `ok` and `ok_text`
-/// (#16a34a), `info_text` (#2563eb). CHANGELOG 0.5.3 lists the steps.
+/// others); where a check failed, only that token is darker in HSL lightness, in steps of 0.5 %
+/// as far as the check needs: `control_border` (border-strong #c5ced9), `primary` (#e8632f),
+/// `primary_strong` (#c94f1f), `focus` (the accent #e8632f, below 3:1 on `surface_2` and the
+/// tints), `danger` (#dc2626), `warn_text` (#d97706), `ok` and `ok_text` (#16a34a),
+/// `info_text` (#2563eb). CHANGELOG 0.5.3 lists the steps.
 pub const EMBER_LIGHT: Tokens = Tokens {
     bg: "#f6f7f9",
     surface: "#ffffff",
@@ -234,7 +235,7 @@ pub const EMBER_LIGHT: Tokens = Tokens {
     primary_strong: "#b7481c",
     on_primary: "#ffffff",
     primary_soft: "#fce9e2",
-    focus: "#e8632f",
+    focus: "#e6571f",
     danger: "#cd2121",
     on_danger: "#ffffff",
     danger_soft: "#fbe5e5",
@@ -251,9 +252,11 @@ pub const EMBER_LIGHT: Tokens = Tokens {
 
 /// ember, dark (0.5.3): the workout app's former dark look, orange on deep blue. Its values
 /// token by token; `control_border` is its text-faint (its border-strong #3b4756 is 2.03:1 on
-/// the page, below the 3:1 a control's edge needs), the focus ring its accent (as in that app),
-/// `on_danger` its text on the accent, a tint its colour at 16 % (the rest's 18 %) on
-/// `surface`, the warning's tint made the same way.
+/// the page, below the 3:1 a control's edge needs), the nearest old value on purpose and not a
+/// stepped one (border-strong lightened in 0.5 % steps would stop at #56677d: 3.03:1 on
+/// `surface`, but 2.15:1 on the warning tint where text-faint has 2.32:1); the focus ring its
+/// accent (as in that app), `on_danger` its text on the accent, a tint its colour at 16 % (the
+/// rest's 18 %) on `surface`, the warning's tint made the same way.
 pub const EMBER_DARK: Tokens = Tokens {
     bg: "#0b0f14",
     surface: "#141a22",
@@ -574,6 +577,25 @@ pub const CHECKS: &[Check] = &[
     ),
     check("--focus", "--bg", 3.0, "the focus ring"),
     check("--focus", "--surface", 3.0, "the focus ring on a card"),
+    check(
+        "--focus",
+        "--surface-2",
+        3.0,
+        "the focus ring on the second surface",
+    ),
+    check(
+        "--focus",
+        "--primary-soft",
+        3.0,
+        "the focus ring on a pressed option or the current tab",
+    ),
+    check("--focus", "--warn-bg", 3.0, "the focus ring in a warning"),
+    check(
+        "--focus",
+        "--danger-soft",
+        3.0,
+        "the focus ring in the error box or an armed confirmation",
+    ),
     check("--control-border", "--bg", 3.0, "the edge of a control"),
     check(
         "--control-border",
@@ -809,8 +831,8 @@ mod tests {
             )
         );
         assert_eq!(EMBER_DARK.primary_soft, "#3a2928");
-        // Light: the cool grey and white of the old look; the accent and the status colours
-        // only as much darker as their checks need.
+        // Light: the cool grey and white of the old look; the accent, the focus ring and the
+        // status colours only as much darker as their checks need.
         assert_eq!(
             (
                 EMBER_LIGHT.bg,
@@ -822,7 +844,7 @@ mod tests {
                 EMBER_LIGHT.focus,
             ),
             (
-                "#f6f7f9", "#ffffff", "#eef1f5", "#dfe4ea", "#111827", "#5b6776", "#e8632f"
+                "#f6f7f9", "#ffffff", "#eef1f5", "#dfe4ea", "#111827", "#5b6776", "#e6571f"
             )
         );
         assert_eq!(
@@ -851,6 +873,12 @@ mod tests {
         assert!(ratio(EMBER_LIGHT.primary, EMBER_LIGHT.bg) >= 4.5);
         assert!(ratio("#c5ced9", EMBER_LIGHT.surface) < 3.0);
         assert!(ratio("#3b4756", EMBER_DARK.bg) < 3.0);
+        // The old accent as the focus ring is below 3:1 on the tints the kit puts focusable
+        // controls on; seven steps darker passes there, six do not.
+        assert!(ratio("#e8632f", EMBER_LIGHT.danger_soft) < 3.0);
+        assert!(ratio("#e8632f", EMBER_LIGHT.surface_2) < 3.0);
+        assert!(ratio("#e65921", EMBER_LIGHT.danger_soft) < 3.0);
+        assert!(ratio(EMBER_LIGHT.focus, EMBER_LIGHT.danger_soft) >= 3.0);
     }
 
     #[test]

@@ -90,6 +90,7 @@ mod demo {
             field_n: "Field {n}", "Feld {n}";
             on_server: "Your entries live on the server, which keeps a copy every night. A new device loads them from there.", "Deine Einträge liegen auf dem Server, der jede Nacht eine Kopie behält. Ein neues Gerät lädt sie von dort.";
             server_warning: "Delete everything below also deletes the server's copy.", "Alles löschen weiter unten löscht auch die Kopie auf dem Server.";
+            server_wipe: "Deletes every entry on the server and on every device. This cannot be undone.", "Löscht jeden Eintrag auf dem Server und auf jedem Gerät. Das lässt sich nicht rückgängig machen.";
         }
     }
 }
@@ -655,7 +656,7 @@ fn settings() -> AnyView {
                 <DataSection text=say(|d| d.on_server)>
                     <p class="note">{say(|d| d.server_warning)}</p>
                 </DataSection>
-                <DeleteEverything on_delete=Callback::new(|()| ()) />
+                <DeleteEverything on_delete=Callback::new(|()| ()) text=say(|d| d.server_wipe) />
             },
         )}
         {state(

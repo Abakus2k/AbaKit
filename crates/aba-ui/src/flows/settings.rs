@@ -176,7 +176,9 @@ pub fn try_download_text(file_name: &str, mime: &str, text: &str) -> bool {
 /// Both are optional (0.5.3): an app whose data lives on its own server gives neither and the
 /// section keeps its heading, its line and the children (what the server keeps, and the app's
 /// own warning), with no buttons; one of them alone shows its button only. Such an app gives its
-/// [`DeleteEverything`] no `safety_copy`, so the wipe asks twice and takes no copy.
+/// [`DeleteEverything`] no `safety_copy`, so the wipe asks twice and takes no copy. It also gives
+/// both its own `text`: the section's default line speaks of a file to keep or move, and the
+/// wipe's default says "on this device", where the server's copy goes as well.
 #[component]
 pub fn DataSection(
     /// Makes the export file; without it no export button (0.5.3).

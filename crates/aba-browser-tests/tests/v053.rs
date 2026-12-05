@@ -202,6 +202,13 @@ fn a_data_section_without_export_and_import_shows_the_apps_words_only() {
         assert_eq!(s.count(&wipe), 1);
         assert_eq!(s.count(&format!("{wipe} input[type='checkbox']")), 0);
         assert!(s.exists(&format!("{wipe} .btn-row .btn.danger")));
+        // Its line is the app's own and names the server's copy, not "on this device".
+        let line = s.text(&format!("{wipe} > p"));
+        assert!(line.contains("Server") || line.contains("server"), "{line}");
+        assert!(
+            !line.contains("this device") && !line.contains("diesem Gerät"),
+            "{line}"
+        );
         s.assert_clean();
         s.assert_no_overflow();
     }

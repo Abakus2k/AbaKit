@@ -47,7 +47,7 @@ writes. Never edit `00-tokens.css` by hand.
 | `--primary-strong` | accent text on `--primary-soft` (pressed, current), hover | 4.5:1 on `--surface` and `--primary-soft` |
 | `--on-primary` | text on `--primary` | 4.5:1 on `--primary` and `--primary-strong` |
 | `--primary-soft` | pressed and current backgrounds | |
-| `--focus` | the focus ring | 3:1 on `--bg` and `--surface` |
+| `--focus` | the focus ring | 3:1 on `--bg` and `--surface`; from 0.5.3 also on `--surface-2`, `--primary-soft`, `--warn-bg` and `--danger-soft`, where the kit puts focusable controls (a pressed option, the current tab, a warning, the error box, an armed confirmation, the first confirmation of delete everything) |
 | `--danger`, `--on-danger`, `--danger-soft` | errors, destructive buttons, the error box, a danger badge | `--danger` 4.5:1 on `--bg`, `--surface`, `--surface-2` (a danger-text button, hovered) and `--danger-soft` (a danger badge's text, the error icon); `--on-danger` 4.5:1 on `--danger` |
 | `--warn-bg`, `--warn-text` | a warning (`.note`) | 4.5:1 |
 | `--ok`, `--ok-bg`, `--ok-text` (0.5.3) | an app's own good state: `--ok` a word, a number or an icon on the page or a card (a correct answer, a gain), `--ok-bg` a good note's or box's background, `--ok-text` its text | `--ok` 4.5:1 on `--bg` and `--surface`; `--ok-text` and `--text` 4.5:1 on `--ok-bg` |
@@ -95,11 +95,14 @@ A page that draws a `.discard-bar` of its own may set it the same way.
 
 **Ember (0.5.3)** is the workout app's former look in both schemes (the name stays, so a saved
 `palette=ember` keeps working). Dark takes its values token by token: its text-faint is the edge
-of a control (its border-strong is 2.03:1 on the page, below 3:1), its accent the focus ring (as
-in that app), its text on the accent `--on-danger`, and each tint its colour at 16 % (the rest's
-18 %) on `--surface`. Light takes its cool grey and white and its values token by token (tints at
-12 to 14 % on white); where a check failed, only that token is darker in HSL lightness, in steps
-of 0.5 %, until its checks pass (CHANGELOG 0.5.3 lists each one). **A new palette:** a `Palette`
+of a control (its border-strong is 2.03:1 on the page, below 3:1; text-faint is the nearest old
+value, taken on purpose instead of a stepped border-strong, which would stop at `#56677d` with
+3.03:1 on cards but 2.15:1 on the warning tint), its accent the focus ring (as in that app), its
+text on the accent `--on-danger`, and each tint its colour at 16 % (the rest's 18 %) on
+`--surface`. Light takes its cool grey and white and its values token by token (tints at 12 to
+14 % on white); where a check failed, only that token is darker in HSL lightness, in steps of
+0.5 %, until its checks pass (CHANGELOG 0.5.3 lists each one; the focus ring, the old accent, is
+seven steps darker so it reaches 3:1 on the second surface and the tints). **A new palette:** a `Palette`
 variant, its two sets in `tokens()`, its names in `texts/themes.rs` (`palette_<name>`), its name
 in the `PALETTES` list of `assets/aba-boot.js` (a host test compares the lists), then
 `cargo xtask css`.

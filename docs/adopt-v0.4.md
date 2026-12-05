@@ -93,7 +93,9 @@ person's own pick in the theme picker still wins over it.
    whose data lives on its own server (nightly backups there, a new device loads the server's
    copy) gives `DataSection` neither `on_export` nor `on_import`: the section keeps its heading,
    the app's `text` and the app's own warning as children, and its `DeleteEverything` takes no
-   `safety_copy`.
+   `safety_copy`. Give both their own `text`: the section's default line speaks of a file to
+   keep or move, and the wipe's default says "on this device"; the wipe's line names the
+   server's copy.
 6. **Widgets.** Replace each of the app's widgets with the kit's (section 5 has the map per app,
    the README's tables the props). Typical moves: hand-built confirm-twice blocks become
    `ConfirmInline` (in place) or `ConfirmSheet`; an unsaved-changes guard becomes `EditorFrame`;

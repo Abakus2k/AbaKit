@@ -26,17 +26,23 @@ again). What a person sees changes only where they picked Ember.
     old warning `#fbbf24` (was `#fbd58a`), and each tint the old colour at 16 % on `--surface`:
     `--primary-soft` `#3a2928` (was `#3a2219`), `--danger-soft` `#38282f` (was `#3a1a1d`),
     `--warn-bg` `#393422` (the old look had no warning tint; the warning at 16 % the same way, was
-    `#3a2c10`).
+    `#3a2c10`). The control edge is the one value here taken on purpose as the nearest old value
+    rather than stepped as in light: border-strong lightened in 0.5 % steps would stop at
+    `#56677d` (3.03:1 on `--surface`), which is 2.15:1 on the warning tint where text-faint has
+    2.32:1.
   - **Light** changes from warm paper to the old cool grey with the orange accent, token by
     token: page `#f6f7f9`, cards `#ffffff`, `--surface-2` `#eef1f5`, dividers `#dfe4ea`, text
-    `#111827`, muted `#5b6776`, the focus ring the old accent `#e8632f` (3.13:1 on the page), the
-    tints the old colours at 14 % on white (`--primary-soft` `#fce9e2`, `--danger-soft` at 12 %
-    `#fbe5e5`, `--warn-bg` `#faecdc` made the same way). Where a kit check failed, only that token
-    is darker, in HSL lightness steps of 0.5 % until its checks pass: `--control-border`
-    `#c5ced9` to `#7d91aa` (23.5 %; 1.48:1 on the page, needs 3:1), `--primary` `#e8632f` to
-    `#c64816` (11.5 %; 3.13:1 as a link on the page and 3.36:1 under white text, need 4.5:1),
-    `--primary-strong` `#c94f1f` to `#b7481c` (4 %; 3.87:1 on `--primary-soft`), `--danger`
-    `#dc2626` to `#cd2121` (4 %; 4.01:1 on `--danger-soft`, 4.26:1 on `--surface-2`),
+    `#111827`, muted `#5b6776`, the focus ring the old accent (stepped, below), the tints the old
+    colours at 14 % on white (`--primary-soft` `#fce9e2`, `--danger-soft` at 12 % `#fbe5e5`,
+    `--warn-bg` `#faecdc` made the same way). Where a kit check failed, only that token is
+    darker, in HSL lightness steps of 0.5 % until its checks pass: `--control-border` `#c5ced9`
+    to `#7d91aa` (23.5 %; 1.48:1 on the page, needs 3:1), `--primary` `#e8632f` to `#c64816`
+    (11.5 %; 3.13:1 as a link on the page and 3.36:1 under white text, need 4.5:1),
+    `--primary-strong` `#c94f1f` to `#b7481c` (4 %; 3.87:1 on `--primary-soft`), `--focus`
+    `#e8632f` to `#e6571f` (3.5 %; 2.79:1 on `--danger-soft`, 2.86:1 on `--primary-soft`, 2.89:1
+    on `--warn-bg`, 2.96:1 on `--surface-2`, needs 3:1 where the kit puts a focusable control;
+    now 3.03:1 at the least), `--danger` `#dc2626` to `#cd2121` (4 %; 4.01:1 on `--danger-soft`,
+    4.26:1 on `--surface-2`),
     `--warn-text` `#d97706` to `#a25904` (11 %; 2.75:1 on `--warn-bg`), `--ok` `#16a34a` to
     `#11813b` (7.5 %; 3.07:1 on the page), `--ok-text` `#16a34a` to `#117b38` (9 %; 2.82:1 on
     `--ok-bg`), `--info-text` `#2563eb` to `#1c5cea` (2 %; 4.24:1 on `--info-bg`). The browser
@@ -51,9 +57,18 @@ again). What a person sees changes only where they picked Ember.
   person's palette instead of literals of its own. The kit's own `ok` and `info` badges and
   notices keep their 0.5.2 colours. In Rust: six new fields of `aba_core::tokens::Tokens`
   (`ok`, `ok_bg`, `ok_text`, `info`, `info_bg`, `info_text`), `TOKEN_COUNT` (24) and
-  `FOR_THE_APP` (the six names); `Tokens::entries()` returns 24 pairs instead of 18 and `CHECKS`
-  has eight more. An app that built a `Tokens` itself or named the array's length would change
-  that line; no app uses the token table (checked read-only 2026-12-04).
+  `FOR_THE_APP` (the six names); `Tokens::entries()` returns 24 pairs instead of 18. An app that
+  built a `Tokens` itself or named the array's length would change that line; no app builds a
+  `Tokens` or names the array's length, and an app's test that reads the table's fields builds
+  unchanged (checked read-only). New fields on a public struct are kept out of a patch
+  otherwise; they are here because no app constructs the struct.
+- **The focus ring on the second surface and the tints**: `CHECKS` has four more rows, `--focus`
+  3:1 on `--surface-2`, `--primary-soft`, `--warn-bg` and `--danger-soft` (4.5:1 in `contrast`),
+  where the kit puts focusable controls (a pressed segmented option and the current tab, a
+  warning, the error box's retry, an armed `ConfirmInline`, the first confirmation of delete
+  everything). Every set but Ember light passed them already (4.8:1 at the least); Ember light's
+  focus ring is stepped for them (above). With the eight status checks, `CHECKS` has twelve
+  more rows than in 0.5.2.
 - The gallery's palettes page shows a good and an information word and note in every palette
   times scheme, and the browser test measures them (`w5_themes.rs`).
 
@@ -64,10 +79,13 @@ again). What a person sees changes only where they picked Ember.
   `on_import` are optional props. Without both the section keeps its heading, its line (`text`)
   and its children (what the server keeps, and the app's own warning), with no button row and no
   file input; with one of them the row holds that one button. Such an app gives its
-  `DeleteEverything` no `safety_copy`, so the wipe asks twice and takes no copy. Every existing
-  call compiles unchanged and renders the same markup (`flows/settings-data` and
-  `settings-data-options` unchanged). Fixture `flows/settings-data-server`, a gallery state
-  `data-on-server` on `/flows/settings`, a contract test for it and for each button alone.
+  `DeleteEverything` no `safety_copy`, so the wipe asks twice and takes no copy, and it gives both
+  its own `text`: the section's default line speaks of a file to keep or move, and the wipe's
+  default says "on this device", where the server's copy goes as well (the gallery state's wipe
+  says so). Every existing call compiles unchanged and renders the same markup
+  (`flows/settings-data` and `settings-data-options` unchanged). Fixture
+  `flows/settings-data-server`, a gallery state `data-on-server` on `/flows/settings`, a contract
+  test for it and for each button alone.
 
 ### Browser tests
 
@@ -75,19 +93,22 @@ again). What a person sees changes only where they picked Ember.
   390 and 1280 px (clean, no horizontal overflow, Ember on `<html>`), every Ember token drawn as
   the table says and every check as the browser draws it at each width, the picker's Ember
   swatch, and the data section without export and import (no buttons, no file input, its region
-  named, its delete without a copy). It opens one browser per view: in a single tab with the
-  theme cookie set, the 51st page load (a tab keeps 50 history entries) never finished on Windows,
-  twice at the same count on different pages (docs/conventions.md, section 10).
+  named, its delete without a copy and with a line that names the server). It opens one browser
+  per view: in a single tab with the theme cookie set, the 51st page load (a tab keeps 50 history
+  entries) never finished on Windows, twice at the same count on different pages
+  (docs/conventions.md, section 10).
 
 ### Docs
 
 - docs/themes.md: the Ember line, the status tokens' rows and what they are for, how Ember was
   taken from the old look, a new token's steps (`NAMES`, `TOKEN_COUNT`), the control edge on a
-  tint now 2.32:1 at the least (Ember dark on its warning tint). docs/markup-contract.md:
-  `flows/settings-data-server`. docs/conventions.md: a `Session` under 50 page loads (section
-  10). docs/adopt-v0.4.md: the pins are v0.5.3, a server-data app's settings, the status tokens
-  for an app's own colours. README: the Ember line, the status tokens, `DataSection`'s optional
-  props, `v053.rs`.
+  tint now 2.32:1 at the least (Ember dark on its warning tint), the focus ring's rule on the
+  second surface and the tints, why Ember dark's control edge is not stepped.
+  docs/markup-contract.md: `flows/settings-data-server` and the 0.5.0 settings fixtures in the
+  fixture column. docs/conventions.md: a `Session` under 50 page loads (section 10).
+  docs/adopt-v0.4.md: the pins are v0.5.3, a server-data app's settings and its own texts, the
+  status tokens for an app's own colours. README: the Ember line, the status tokens,
+  `DataSection`'s optional props and a server-data app's own texts, `v053.rs`.
 
 ## 0.5.2 (2026-12-04)
 
