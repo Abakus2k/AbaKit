@@ -4779,7 +4779,6 @@ label.chip > .icon {
   max-width: 100%;
   padding: 2px 4px;
   border-radius: 8px;
-  color: var(--text);
   font-size: 0.875rem;
   cursor: default;
 }
@@ -5060,6 +5059,92 @@ label.chart-key {
   flex-shrink: 0;
   color: var(--text);
   font-variant-numeric: tabular-nums;
+}
+
+/* Tips on the dot pair, the ranked bars and the heat tiles (0.8.0): the tip box is a child of the
+   figure (or of the heat tiles' wrapper) and sits where the script or the Leptos twin puts it
+   (--tip-x and --tip-y in px from the figure's padding box). It takes the pointer, so it stays
+   while the pointer is on it. The hit element the tip belongs to is marked `.on`. */
+
+.has-tips {
+  position: relative;
+}
+
+.heat-wrap:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.has-tips > .chart-tip {
+  width: max-content;
+  pointer-events: auto;
+}
+
+.has-tips [data-i] {
+  cursor: default;
+}
+
+.chart-tip-extra {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.chart-tip-extra > :first-child {
+  margin-top: 0;
+}
+
+.chart-tip-extra > :last-child {
+  margin-bottom: 0;
+}
+
+.dot-row.on,
+.chart-name.on {
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+
+.dot-row.on {
+  margin-inline: -6px;
+  padding-inline: 6px;
+}
+
+.chart-bars.ranked .chart-series.on .chart-bar {
+  stroke: var(--text);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.heat-tile.on {
+  border-color: var(--text);
+}
+
+/* Who is ahead on a dot pair: the link between the two dots, the keys that explain it and the
+   tip's last row. Never colour alone: the row's accessible name and the tip say it in words, and
+   with forced colours the first-ahead link is dashed. */
+
+.dot-row.lead-second .dot-link {
+  stroke: var(--ok);
+}
+
+.dot-row.lead-first .dot-link {
+  stroke: var(--danger);
+}
+
+.dot-row.lead-even .dot-link {
+  stroke: var(--border);
+}
+
+.lead-key.lead-second .chart-swatch line,
+.lead-row.lead-second .chart-swatch line {
+  stroke: var(--ok);
+}
+
+.lead-key.lead-first .chart-swatch line,
+.lead-row.lead-first .chart-swatch line {
+  stroke: var(--danger);
 }
 
 /* Bars: a bar is a path with a rounded data end and a square base. */
@@ -5391,6 +5476,32 @@ label.chart-key {
   .heat-tile {
     border-color: CanvasText;
     background: Canvas;
+  }
+
+  .heat-tile.on,
+  .dot-row.on,
+  .chart-name.on {
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .chart-bars.ranked .chart-series.on .chart-bar {
+    stroke: Highlight;
+  }
+
+  .dot-row.lead-second .dot-link,
+  .dot-row.lead-first .dot-link,
+  .lead-key.lead-second .chart-swatch line,
+  .lead-row.lead-second .chart-swatch line,
+  .lead-key.lead-first .chart-swatch line,
+  .lead-row.lead-first .chart-swatch line {
+    stroke: CanvasText;
+  }
+
+  .dot-row.lead-first .dot-link,
+  .lead-key.lead-first .chart-swatch line,
+  .lead-row.lead-first .chart-swatch line {
+    stroke-dasharray: 6 4;
   }
 }
 

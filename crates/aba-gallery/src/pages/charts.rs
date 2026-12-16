@@ -13,7 +13,7 @@
 //! `/charts/line#state-line-gaps-break` leads to one state.
 
 use aba_core::chart::{
-    BarLayout, BarRow, BarSpec, Dash, Day, Gaps, LineSpec, Series, Size, Slot, Unit, XAxis,
+    BarLayout, BarRow, BarSpec, Better, Dash, Day, Gaps, LineSpec, Series, Size, Slot, Unit, XAxis,
     moving_average,
 };
 use aba_core::format;
@@ -592,6 +592,21 @@ fn bars_page() -> AnyView {
             },
         )}
         {state(
+            "bars-ranked-tips",
+            view! {
+                <BarChart
+                    title="Leaderboard with tips"
+                    spec=bar_spec(ranked_spec)
+                    keys=vec![(Slot(1), "Team A".to_string()), (Slot(2), "Team B".to_string())]
+                    tip=Callback::new(|id: String| {
+                        (id == "alpha")
+                            .then(|| view! { <p>"Since " <b>"March"</b></p> }.into_any())
+                    })
+                    id="bars-tips"
+                />
+            },
+        )}
+        {state(
             "bars-ranked-twelve",
             view! {
                 <BarChart
@@ -822,6 +837,56 @@ fn small_page() -> AnyView {
             }),
         )}
         {state(
+            "dot-pair-lead",
+            by_lang(|lang| {
+                view! {
+                    <DotPair
+                        title="Team A against Team B"
+                        a_name="Team A"
+                        b_name="Team B"
+                        unit=pct_unit(lang)
+                        lead=Better::Higher
+                        row_tip=Callback::new(|i: usize| {
+                            (i == 4)
+                                .then(|| {
+                                    view! { <p>"Seen in " <b>"3"</b> " places"</p> }.into_any()
+                                })
+                        })
+                        id="dots-lead"
+                        rows=vec![
+                            DotPairRow::new("Item 1", Some(1.0), Some(3.5)),
+                            DotPairRow::new("Item 2", Some(4.0), Some(2.0)),
+                            DotPairRow::new("Item 3", Some(2.0), Some(2.0)),
+                            DotPairRow::new("Item 4", Some(2.0), None),
+                            DotPairRow::new("Item 5", Some(0.5), Some(1.5)),
+                        ]
+                    />
+                }
+                .into_any()
+            }),
+        )}
+        {state(
+            "dot-pair-lead-lower",
+            by_lang(|lang| {
+                view! {
+                    <DotPair
+                        title="Lower is better"
+                        a_name="Team A"
+                        b_name="Team B"
+                        unit=pct_unit(lang)
+                        lead=Better::Lower
+                        tips=true
+                        id="dots-lower"
+                        rows=vec![
+                            DotPairRow::new("Item 1", Some(1.0), Some(3.5)),
+                            DotPairRow::new("Item 2", Some(4.0), Some(2.0)),
+                        ]
+                    />
+                }
+                .into_any()
+            }),
+        )}
+        {state(
             "dot-pair-domain",
             by_lang(|lang| {
                 view! {
@@ -901,6 +966,28 @@ fn small_page() -> AnyView {
             },
         )}
         {state("heat-signed", view! { <HeatTiles tiles=signed_tiles mode=Heat::Signed /> })}
+        {state(
+            "heat-tips",
+            view! {
+                <HeatTiles
+                    tiles=vec![
+                        HeatTile::new("Item 1", "+3.2 %", 3).href("/charts/small#state-heat-tips"),
+                        HeatTile::new("Item 2", "+0.6 %", 1),
+                        HeatTile::new("Item 3", "0.0 %", 0),
+                        HeatTile::new("Item 4", "\u{2212}1.4 %", -2),
+                        HeatTile::new("Item 5", "\u{2212}4.0 %", -3),
+                    ]
+                    tile_tip=Callback::new(|i: usize| {
+                        (i != 2)
+                            .then(|| {
+                                view! { <p>{format!("Item {}, a made-up name", i + 1)}</p> }
+                                    .into_any()
+                            })
+                    })
+                    id="heat-tips"
+                />
+            },
+        )}
         {state("heat-level", view! { <HeatTiles tiles=level_tiles mode=Heat::Level /> })}
     }
     .into_any()

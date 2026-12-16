@@ -237,6 +237,20 @@ Builder methods (maud twin):
 | `BarChart::key(slot, label)` | ranked chart: a static legend `ul.chart-legend` above the board, written like the grouped chart's (`li.chart-key.s-N[data-s]` with a box swatch and `span.chart-key-name`); each call adds a key |
 | `HeatTiles::tile_with_tip(label, text, step, href, tip)` | a tile with the app's markup in its tip; `HeatTiles::id(..)` names the wrapper |
 
+Leptos twin (`aba_ui`): the same markup, byte for byte (the same fixtures), through props: `BarChart`
+`tips: bool`, `tip: Option<Callback<String, Option<AnyView>>>` (row id to the app's extra, `None` for
+a row without one; turns tips on) and `keys: Vec<(Slot, String)>`; `DotPair` `lead: Option<Better>`,
+`tips: bool` and `row_tip: Option<Callback<usize, Option<AnyView>>>`; `HeatTiles` `tile_tip:
+Option<Callback<usize, Option<AnyView>>>` (a tile whose callback gives `None` has no tip) and `id`. The
+behaviour is Rust, not a script: pointer, tap, focus and keys copy the hit's `<template>` into
+`.chart-tip` as `aba-chart.js` does for the maud twin.
+
+Behaviour of both: the tip sits above the hit element (below it where there is no room above), held
+8 px inside the viewport, placed through `--tip-x` and `--tip-y` (px from the figure's padding box).
+It takes the pointer, so it stays while the pointer is on it. Up and Down step the rows (Left and
+Right too in the tiles), Home and End jump, Escape hides, a tap elsewhere puts a touch's tip away. A
+tap on a tile that is a link follows the link; hover and focus show its tip.
+
 The texts are `texts.charts.ahead` ("{name} ahead", "{name} vorn"), `ahead_by` ("{name} ahead by
 {delta}", "{name} vorn um {delta}") and `even` ("even", "gleichauf").
 

@@ -45,19 +45,6 @@ pub(super) const TESTED: &[&str] = &[
 
 const ID: &str = "chartid";
 
-/// Classes of the 0.8.0 tips and lead colours that the stylesheet gets with the charts' behaviour
-/// package; until then they have no rule (and the markup is still the contract).
-const NOT_STYLED_YET: &[&str] = &[
-    "has-tips",
-    "heat-wrap",
-    "lead-even",
-    "lead-first",
-    "lead-key",
-    "lead-row",
-    "lead-second",
-    "chart-tip-extra",
-];
-
 /// Like `check`, and for a chart also: no style attribute and no script (the CSP), whatever
 /// the fixture says. `_note` is what the fixture's first line says (the fixtures are the contract;
 /// the note is here so a reader of the test sees what each one holds).
@@ -66,7 +53,7 @@ fn chart(name: &str, _note: &str, markup: Markup) {
     let html = markup.into_string();
     assert_fixture(name, &html);
     assert_csp_clean(&html);
-    assert_styled(&html, CSS, NOT_STYLED_YET);
+    assert_styled(&html, CSS, &[]);
     assert!(!html.contains("style="), "a style attribute in {name}");
     assert!(!html.contains("<script"), "a script in {name}");
 }

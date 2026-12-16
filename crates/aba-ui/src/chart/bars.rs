@@ -7,12 +7,13 @@
 
 use leptos::prelude::*;
 
-use aba_core::chart::{BarGeom, BarLayout, BarSpec, ValueTick, bars, coord};
+use aba_core::chart::{BarGeom, BarLayout, BarSpec, Dash, Slot, ValueTick, bars, coord};
 use aba_core::texts;
 
 use super::{
-    Swatch, cell_text, chart_id, class_of, empty_figure, pct, slot_class, swatch, tick_anchor,
-    values_disclosure,
+    Swatch, cell_text, chart_id, class_of, empty_figure, listen_for_touch_outside, on_tip_focus_in,
+    on_tip_focus_out, on_tip_key, on_tip_leave, on_tip_pointer, pct, slot_class, swatch,
+    tick_anchor, values_disclosure,
 };
 
 /// The value axis' labels under a ranked chart: one per tick, a phone keeps the ends only
@@ -40,6 +41,11 @@ fn value_labels(ticks: &[ValueTick]) -> impl IntoView + use<> {
 /// vertical bars grouped per category, with a legend for two series or more and every value as a
 /// table.
 ///
+/// A ranked chart can have tips (`tips`, or a `tip` callback): hovering, tapping or focusing a row
+/// shows its label and value, and the app's extra markup, in a tip; the focused chart takes Up,
+/// Down, Home, End and Escape (docs/charts.md, "Tips and lead colours"). `keys` is a static legend
+/// above the board for a chart whose rows share a few colours.
+///
 /// ```ignore
 /// let spec = Signal::derive(move || {
 ///     BarSpec::new(Lang::English, BarLayout::Ranked { rows: rows.get() })
@@ -65,19 +71,39 @@ pub fn BarChart(
     /// that holds them. Without it the table has no marker column.
     #[prop(optional, into)]
     marker_heading: MaybeProp<String>,
+    /// Tips on a ranked chart: a default tip per row (its label and value). A grouped chart has
+    /// its band titles and ignores this.
+    #[prop(optional)]
+    tips: bool,
+    /// The app's markup in the tip of a ranked row: called with the row's `BarRow::id`, `None` for
+    /// a row without extra. Turns the tips on.
+    #[prop(optional)]
+    tip: Option<Callback<String, Option<AnyView>>>,
+    /// A static legend above a ranked chart, one key per entry (a swatch in the slot's colour and
+    /// the label), for a chart whose rows share a few colours.
+    #[prop(optional)]
+    keys: Vec<(Slot, String)>,
     #[prop(optional, into)] id: MaybeProp<String>,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     let id = chart_id(id);
     let geom = Memo::new(move |_| bars(&spec.get()));
     let title_id = format!("{id}-title");
+    let tips = tips || tip.is_some();
+    let tipped = move || tips && geom.with(|g| g.ranked);
     let base = move || {
-        if geom.with(|g| g.ranked) {
+        if tipped() {
+            "chart chart-bars ranked has-tips"
+        } else if geom.with(|g| g.ranked) {
             "chart chart-bars ranked"
         } else {
             "chart chart-bars grouped"
         }
     };
+    {
+        let id = id.clone();
+        listen_for_touch_outside(id);
+    }
     let own_class = move || {
         let class = class_of(base(), class);
         class()
@@ -117,7 +143,7 @@ pub fn BarChart(
                         })
                         .collect();
                     let table = table_of(head, table_rows);
-                    (sum, ranked(&plot_label, &geom), table).into_any()
+                    (sum, ranked(&plot_label, &geom, &keys, tips, tip), table).into_any()
                 }
                 BarLayout::Grouped { categories, series } => {
                     let head: Vec<String> = std::iter::once(first)
@@ -148,7 +174,18 @@ pub fn BarChart(
         let (id, title_id) = (id.clone(), title_id.clone());
         move || {
             view! {
-                <figure class=own_class id=id.clone() aria-labelledby=title_id.clone()>
+                <figure
+                    class=own_class
+                    id=id.clone()
+                    tabindex=move || tipped().then_some("0")
+                    aria-labelledby=title_id.clone()
+                    on:pointermove=move |ev| on_tip_pointer(&ev)
+                    on:pointerdown=move |ev| on_tip_pointer(&ev)
+                    on:pointerleave=move |ev| on_tip_leave(&ev)
+                    on:keydown=move |ev| on_tip_key(&ev)
+                    on:focusin=move |ev| on_tip_focus_in(&ev)
+                    on:focusout=move |ev| on_tip_focus_out(&ev)
+                >
                     <figcaption class="chart-title" id=title_id.clone()>
                         {move || title.get()}
                     </figcaption>
@@ -172,8 +209,69 @@ pub fn BarChart(
     }
 }
 
-fn ranked(plot_label: &str, geom: &BarGeom) -> impl IntoView + use<> {
+/// The tip of a ranked row: its label, its value (none for a row without a value) and the app's
+/// markup. The `<template data-i>` the script of the maud twin copies and this twin copies alike.
+fn tip_template(
+    bar: &aba_core::chart::BarItem,
+    tip: Option<Callback<String, Option<AnyView>>>,
+) -> impl IntoView + use<> {
+    let row = (!bar.text.is_empty()).then(|| {
+        view! {
+            <ul class="chart-tip-rows">
+                <li class=slot_class("chart-tip-row", bar.slot) data-s=bar.series.to_string()>
+                    {swatch(Swatch::Box, bar.dash)}
+                    <span class="chart-tip-value">{bar.text.clone()}</span>
+                </li>
+            </ul>
+        }
+    });
+    let extra = tip
+        .and_then(|tip| tip.run(bar.id.clone()))
+        .map(|extra| view! { <div class="chart-tip-extra">{extra}</div> });
+    view! {
+        <template data-i=bar.group.to_string()>
+            <p class="chart-tip-head">{bar.label.clone()}</p>
+            {row}
+            {extra}
+        </template>
+    }
+}
+
+fn ranked(
+    plot_label: &str,
+    geom: &BarGeom,
+    keys: &[(Slot, String)],
+    tips: bool,
+    tip: Option<Callback<String, Option<AnyView>>>,
+) -> impl IntoView + use<> {
     let height = coord(geom.height);
+    let legend = (!keys.is_empty()).then(|| {
+        let keys = keys
+            .iter()
+            .enumerate()
+            .map(|(index, (slot, label))| {
+                view! {
+                    <li class=slot_class("chart-key", *slot) data-s=index.to_string()>
+                        {swatch(Swatch::Box, Dash::Solid)}
+                        <span class="chart-key-name">{label.clone()}</span>
+                    </li>
+                }
+            })
+            .collect_view();
+        view! { <ul class="chart-legend">{keys}</ul> }
+    });
+    let tip_parts = tips.then(|| {
+        let templates = geom
+            .bars
+            .iter()
+            .map(|bar| tip_template(bar, tip))
+            .collect_view();
+        view! {
+            <div class="chart-tip" aria-hidden="true" hidden></div>
+            <div class="chart-live sr-only" role="status" aria-live="polite"></div>
+            {templates}
+        }
+    });
     let names = geom
         .bars
         .iter()
@@ -238,6 +336,7 @@ fn ranked(plot_label: &str, geom: &BarGeom) -> impl IntoView + use<> {
         })
         .collect_view();
     view! {
+        {legend}
         <div class="chart-board">
             <ol class="chart-names">{names}</ol>
             <div class="chart-plot">
@@ -256,6 +355,7 @@ fn ranked(plot_label: &str, geom: &BarGeom) -> impl IntoView + use<> {
                 {value_labels(&geom.ticks)}
             </div>
         </div>
+        {tip_parts}
     }
 }
 

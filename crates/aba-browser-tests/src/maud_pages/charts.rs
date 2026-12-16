@@ -453,6 +453,9 @@ fn bars_page(ctx: &Ctx) -> Markup {
     html! {
         (state("bars-ranked", BarChart::new("Leaderboard", &ranked)
             .id("bars-ranked").heading("Name").marker_heading("Last month").render()))
+        (state("bars-ranked-tips", BarChart::new("Leaderboard with tips", &ranked)
+            .id("bars-tips").key(Slot(1), "Team A").key(Slot(2), "Team B")
+            .tip("alpha", html! { p { "Since " b { "March" } } }).render()))
         (state("bars-ranked-twelve", BarChart::new("Twelve rows", &twelve_rows)
             .id("bars-twelve").heading("Name").marker_heading("Last month").render()))
         (state("bars-ranked-long-labels", BarChart::new("Long labels", &long)
@@ -490,6 +493,27 @@ fn small_page(ctx: &Ctx) -> Markup {
         .unit(pct_unit(lang))
         .row("Alpha", Some(2.0), Some(-1.0))
         .row("Beta", Some(-4.5), Some(4.5));
+    let dots_lead = DotPair::new(lang, "Team A against Team B", "Team A", "Team B")
+        .id("dots-lead")
+        .unit(pct_unit(lang))
+        .lead(aba_core::chart::Better::Higher)
+        .row("Item 1", Some(1.0), Some(3.5))
+        .row("Item 2", Some(4.0), Some(2.0))
+        .row("Item 3", Some(2.0), Some(2.0))
+        .row("Item 4", Some(2.0), None)
+        .row_with_tip(
+            "Item 5",
+            Some(0.5),
+            Some(1.5),
+            html! { p { "Seen in " b { "3" } " places" } },
+        );
+    let dots_lower = DotPair::new(lang, "Lower is better", "Team A", "Team B")
+        .id("dots-lower")
+        .unit(pct_unit(lang))
+        .lead(aba_core::chart::Better::Lower)
+        .tips()
+        .row("Item 1", Some(1.0), Some(3.5))
+        .row("Item 2", Some(4.0), Some(2.0));
     let dots_empty = DotPair::new(lang, "Nothing yet", "Mine", "Theirs")
         .id("dots-empty")
         .row("Alpha", None, None);
@@ -517,6 +541,8 @@ fn small_page(ctx: &Ctx) -> Markup {
         (state("spark-one-point", html! { p { (sparkline(&[Some(2.0)])) } }))
         (state("spark-empty", html! { p { (sparkline(&[None, None])) } }))
         (state("dot-pair", dots.render()))
+        (state("dot-pair-lead", dots_lead.render()))
+        (state("dot-pair-lead-lower", dots_lower.render()))
         (state("dot-pair-domain", dots_domain.render()))
         (state("dot-pair-empty", dots_empty.render()))
         (state("share-bar", ShareBar::new(lang, "Spending", &spending).id("share").digits(0).render()))
@@ -531,6 +557,18 @@ fn small_page(ctx: &Ctx) -> Markup {
             .tile("Ember", "\u{2212}0.5 %", -1, Some("/maud/charts-small#state-heat-signed"))
             .tile("Fjord", "\u{2212}1.4 %", -2, Some("/maud/charts-small#state-heat-signed"))
             .tile("Garnet", "\u{2212}4.0 %", -3, None)
+            .render()))
+        (state("heat-tips", HeatTiles::new(Heat::Signed)
+            .id("heat-tips")
+            .tile_with_tip("Item 1", "+3.2 %", 3, Some("/maud/charts-small#state-heat-tips"),
+                html! { p { "Item 1, a made-up name" } })
+            .tile_with_tip("Item 2", "+0.6 %", 1, None,
+                html! { p { "Item 2, a made-up name" } })
+            .tile("Item 3", "0.0 %", 0, None)
+            .tile_with_tip("Item 4", "\u{2212}1.4 %", -2, None,
+                html! { p { "Item 4, a made-up name" } })
+            .tile_with_tip("Item 5", "\u{2212}4.0 %", -3, None,
+                html! { p { "Item 5, a made-up name" } })
             .render()))
         (state("heat-level", HeatTiles::new(Heat::Level)
             .tile("Mon", "0", 0, None)

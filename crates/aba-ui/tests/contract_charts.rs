@@ -9,7 +9,7 @@
 //! keys) are tested by the pure functions in `src/chart/line.rs` and by the browser tests.
 
 use aba_ui::geometry::{
-    BarLayout, BarRow, BarSpec, Dash, Day, Gaps, LineSpec, Series, Size, Slot, Unit, XAxis,
+    BarLayout, BarRow, BarSpec, Better, Dash, Day, Gaps, LineSpec, Series, Size, Slot, Unit, XAxis,
 };
 use aba_ui::*;
 use leptos::prelude::*;
@@ -23,10 +23,13 @@ const TESTED: &[&str] = &[
     "charts/bars-grouped-negative",
     "charts/bars-ranked",
     "charts/bars-ranked-german",
+    "charts/bars-ranked-tips",
     "charts/dot-pair",
     "charts/dot-pair-empty",
+    "charts/dot-pair-lead",
     "charts/heat-level",
     "charts/heat-signed",
+    "charts/heat-tiles-tips",
     "charts/line-empty",
     "charts/line-gaps-negative",
     "charts/line-german",
@@ -449,6 +452,114 @@ fn heat_tiles() {
         ];
         view! { <HeatTiles tiles=tiles mode=Heat::Level /> }
     });
+}
+
+#[test]
+fn dot_pair_lead() {
+    let rows = vec![
+        DotPairRow::new("Alpha", Some(1.0), Some(3.5)),
+        DotPairRow::new("Beta", Some(4.0), Some(2.0)),
+        DotPairRow::new("Gamma", Some(2.0), Some(2.0)),
+        DotPairRow::new("Delta", Some(2.0), None),
+        DotPairRow::new("Epsilon", Some(0.5), Some(1.5)),
+    ];
+    // only the last row has markup of the app in its tip
+    let row_tip = Callback::new(|i: usize| {
+        (i == 4).then(|| view! { <p>"Seen in " <b>"3"</b> " places"</p> }.into_any())
+    });
+    check("charts/dot-pair-lead", || {
+        view! {
+            <DotPair
+                title="Duel"
+                a_name="First"
+                b_name="Second"
+                rows=rows
+                unit=pct_unit()
+                lead=Better::Higher
+                row_tip=row_tip
+                id=ID
+            />
+        }
+    });
+}
+
+#[test]
+fn bars_ranked_tips() {
+    let spec = BarSpec::new(
+        Lang::English,
+        BarLayout::Ranked {
+            rows: ranked_rows(),
+        },
+    )
+    .unit(pct_unit());
+    let tip = Callback::new(|id: String| {
+        (id == "alpha").then(|| view! { <p>"Since " <b>"March"</b></p> }.into_any())
+    });
+    let keys = vec![
+        (Slot(1), "First".to_string()),
+        (Slot(2), "Second".to_string()),
+    ];
+    check("charts/bars-ranked-tips", || {
+        view! { <BarChart title="Leaderboard" spec=spec id=ID keys=keys tip=tip /> }
+    });
+}
+
+#[test]
+fn heat_tiles_tips() {
+    let tiles = vec![
+        HeatTile::new("Alpha", "+3.2 %", 3).href("/alpha"),
+        HeatTile::new("Beta", "+0.6 %", 1).href("/beta"),
+        HeatTile::new("Gamma", "\u{2212}1.4 %", -2),
+    ];
+    let tile_tip = Callback::new(|i: usize| match i {
+        0 => Some(view! { <p>"Alpha Corp, a made-up name"</p> }.into_any()),
+        2 => Some(view! { <p>"Gamma Ltd, a made-up name"</p> }.into_any()),
+        _ => None,
+    });
+    check("charts/heat-tiles-tips", || {
+        view! { <HeatTiles tiles=tiles mode=Heat::Signed tile_tip=tile_tip id=ID /> }
+    });
+}
+
+#[test]
+fn charts_without_tips_or_lead_are_as_before() {
+    let rows = vec![DotPairRow::new("Alpha", Some(1.0), Some(3.5))];
+    let tiles = vec![HeatTile::new("Alpha", "+3.2 %", 3)];
+    let html = render(Lang::English, || {
+        view! {
+            <DotPair title="Duel" a_name="First" b_name="Second" rows=rows id=ID />
+            <HeatTiles tiles=tiles />
+        }
+    });
+    for absent in [
+        "lead",
+        "has-tips",
+        "tabindex",
+        "data-i",
+        "<template",
+        "chart-tip",
+        "heat-wrap",
+    ] {
+        assert!(!html.contains(absent), "{absent}: {html}");
+    }
+}
+
+#[test]
+fn a_german_dot_pair_says_who_is_ahead_in_german() {
+    let rows = vec![
+        DotPairRow::new("Lauf", Some(10.0), Some(8.0)),
+        DotPairRow::new("Sprung", Some(2.0), Some(2.0)),
+    ];
+    let html = render(Lang::German, || {
+        view! {
+            <DotPair title="Zeiten" a_name="Alt" b_name="Neu" rows=rows lead=Better::Lower id=ID />
+        }
+    });
+    // lower is better: 8 beats 10
+    assert!(html.contains("Neu vorn um 2.0"), "{html}");
+    assert!(html.contains("gleichauf"), "{html}");
+    assert!(html.contains("dot-row lead-second"), "{html}");
+    assert!(html.contains("dot-row lead-even"), "{html}");
 }
 
 // ---- what the fixtures do not fix --------------------------------------------------------------

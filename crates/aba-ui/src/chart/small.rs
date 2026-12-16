@@ -4,11 +4,14 @@
 
 use leptos::prelude::*;
 
-use aba_core::Lang;
-use aba_core::chart::{self, Dash, Slot, Unit, coord};
-use aba_core::texts;
+use aba_core::chart::{self, Better, Dash, Lead, Slot, Unit, coord};
+use aba_core::{Lang, fill, texts};
 
-use super::{Swatch, chart_id, class_of, empty_figure, pct, slot_class, swatch, tick_anchor};
+use super::{
+    Swatch, chart_id, class_of, empty_figure, listen_for_touch_outside, on_tip_focus_in,
+    on_tip_focus_out, on_tip_key, on_tip_leave, on_tip_pointer, pct, slot_class, swatch,
+    tick_anchor,
+};
 use crate::lang::use_lang;
 
 /// The width and height of a sparkline's box as its geometry settled them (`"0 0 W H"`).
@@ -91,9 +94,97 @@ fn row_label(label: &str, a: &str, b: &str, row: &chart::DotRow) -> String {
     format!("{label}: {}", parts.join(", "))
 }
 
+/// "A_NAME ahead by DELTA", "even", or nothing where the row has no lead.
+fn lead_text(lang: Lang, a: &str, b: &str, row: &chart::DotRow) -> Option<String> {
+    let t = texts(lang).charts;
+    match row.lead? {
+        Lead::First => Some(fill(t.ahead_by, &[("name", a), ("delta", &row.delta_text)])),
+        Lead::Second => Some(fill(t.ahead_by, &[("name", b), ("delta", &row.delta_text)])),
+        Lead::Even => Some(t.even.to_string()),
+    }
+}
+
+/// A row's classes: `dot-row`, and with a lead its `lead-first`, `lead-second` or `lead-even`.
+fn row_class(lead: Option<Better>, row: &chart::DotRow) -> &'static str {
+    match (lead, row.lead) {
+        (Some(_), Some(Lead::First)) => "dot-row lead-first",
+        (Some(_), Some(Lead::Second)) => "dot-row lead-second",
+        (Some(_), Some(Lead::Even)) => "dot-row lead-even",
+        _ => "dot-row",
+    }
+}
+
+/// The last row of a dot pair's tip: who is ahead (a line swatch in the leader's colour) and by
+/// how much; "even" alone for two values that are the same.
+fn lead_row(
+    lang: Lang,
+    a: &str,
+    b: &str,
+    lead: Lead,
+    row: &chart::DotRow,
+) -> impl IntoView + use<> {
+    let t = texts(lang).charts;
+    let (class, name) = match lead {
+        Lead::First => ("lead-first", fill(t.ahead, &[("name", a)])),
+        Lead::Second => ("lead-second", fill(t.ahead, &[("name", b)])),
+        Lead::Even => ("lead-even", t.even.to_string()),
+    };
+    let marked = lead != Lead::Even;
+    view! {
+        <li class=format!("chart-tip-row lead-row {class}")>
+            {marked.then(|| swatch(Swatch::Line, Dash::Solid))}
+            <span class="chart-tip-name">{name}</span>
+            {marked.then(|| view! { <span class="chart-tip-value">{row.delta_text.clone()}</span> })}
+        </li>
+    }
+}
+
+/// The tip of a dot pair's row: its label, its two values, who leads and the app's markup (the
+/// `<template data-i>` the script of the maud twin copies and this twin copies alike).
+#[allow(clippy::too_many_arguments)]
+fn dot_template(
+    index: usize,
+    lang: Lang,
+    label: &str,
+    (a, b): (&str, &str),
+    row: &chart::DotRow,
+    lead: Option<Better>,
+    extra: Option<AnyView>,
+) -> impl IntoView + use<> {
+    let value = |text: &str, class: &'static str, data_s: &'static str, name: &str| {
+        (!text.is_empty()).then(|| {
+            view! {
+                <li class=format!("chart-tip-row {class}") data-s=data_s>
+                    {swatch(Swatch::Dot, Dash::Solid)}
+                    <span class="chart-tip-name">{name.to_string()}</span>
+                    <span class="chart-tip-value">{text.to_string()}</span>
+                </li>
+            }
+        })
+    };
+    let first = value(&row.a_text, "s-1", "0", a);
+    let second = value(&row.b_text, "s-2", "1", b);
+    let ahead = lead
+        .and(row.lead)
+        .map(|lead| lead_row(lang, a, b, lead, row));
+    view! {
+        <template data-i=index.to_string()>
+            <p class="chart-tip-head">{label.to_string()}</p>
+            <ul class="chart-tip-rows">{first}{second}{ahead}</ul>
+            {extra.map(|extra| view! { <div class="chart-tip-extra">{extra}</div> })}
+        </template>
+    }
+}
+
 /// Two dots per row on one shared scale, joined by a line (a duel: this against that): slot 1 for
 /// the first value, slot 2 for the second. Positions are percent of the track, so a dot stays
 /// round on any width; each track names both values in its `aria-label`.
+///
+/// `lead` colours each row's link by who is ahead (the second value is ahead when it is higher
+/// ([`Better::Higher`]) or lower ([`Better::Lower`]) than the first), says so in the row's
+/// `aria-label` and adds two legend keys. `tips` (or `row_tip`) turns on the tips: hovering,
+/// tapping or focusing a row shows its two values, who leads and the app's markup; the focused
+/// chart takes Up, Down, Home, End and Escape (docs/charts.md, "Tips and lead colours").
 ///
 /// ```ignore
 /// <DotPair lang=Lang::English title="Against last month" a_name="This month" b_name="Last month" rows=rows />
@@ -118,12 +209,28 @@ pub fn DotPair(
     /// Decimals of a row's value text.
     #[prop(default = 1)]
     digits: u8,
+    /// Which way is better, to colour each row's link by who is ahead: the second value is ahead
+    /// when it is higher (`Better::Higher`) or lower (`Better::Lower`) than the first.
+    #[prop(optional)]
+    lead: Option<Better>,
+    /// Tips on the rows (their two values and who leads).
+    #[prop(optional)]
+    tips: bool,
+    /// The app's markup in a row's tip: called with the row's index, `None` for a row without
+    /// extra. Turns the tips on.
+    #[prop(optional)]
+    row_tip: Option<Callback<usize, Option<AnyView>>>,
     #[prop(optional, into)] id: MaybeProp<String>,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     let id = chart_id(id);
     let ctx_lang = use_lang();
     let title_id = format!("{id}-title");
+    let tips = tips || row_tip.is_some();
+    {
+        let id = id.clone();
+        listen_for_touch_outside(id);
+    }
     let has_value = move |rows: &[DotPairRow]| {
         rows.iter()
             .any(|r| r.a.is_some_and(f64::is_finite) || r.b.is_some_and(f64::is_finite))
@@ -132,12 +239,14 @@ pub fn DotPair(
     let body = move || {
         let rows = rows.get();
         let pairs: Vec<(Option<f64>, Option<f64>)> = rows.iter().map(|r| (r.a, r.b)).collect();
-        let geom = chart::dot_pair(&pairs, domain, &unit, digits);
+        let geom = chart::dot_pair_by(&pairs, domain, &unit, digits, lead.unwrap_or_default());
         let (a_name, b_name) = (a_name.get(), b_name.get());
+        let lang_now = lang.get().unwrap_or_else(|| ctx_lang.get());
         let items = rows
             .iter()
             .zip(&geom.rows)
-            .map(|(row, dots)| {
+            .enumerate()
+            .map(|(index, (row, dots))| {
                 let zero = geom.zero.map(|z| {
                     view! { <line class="dot-zero" x1=pct(z) x2=pct(z) y1="0" y2="22"></line> }
                 });
@@ -150,15 +259,22 @@ pub fn DotPair(
                 let b = dots
                     .b
                     .map(|at| view! { <circle class="dot s-2" cx=pct(at) cy="11" r="6"></circle> });
+                let mut name = row_label(&row.label, &a_name, &b_name, dots);
+                if lead.is_some()
+                    && let Some(ahead) = lead_text(lang_now, &a_name, &b_name, dots)
+                {
+                    name.push_str(", ");
+                    name.push_str(&ahead);
+                }
                 view! {
-                    <li class="dot-row">
+                    <li class=row_class(lead, dots) data-i=tips.then(|| index.to_string())>
                         <span class="dot-label">{row.label.clone()}</span>
                         <svg
                             class="dot-track"
                             width="100%"
                             height="22"
                             role="img"
-                            aria-label=row_label(&row.label, &a_name, &b_name, dots)
+                            aria-label=name
                         >
                             {zero}
                             {link}
@@ -185,27 +301,84 @@ pub fn DotPair(
                 }
             })
             .collect_view();
+        let t = texts(lang_now).charts;
+        let lead_keys = lead.is_some().then(|| {
+            view! {
+                <li class="chart-key lead-key lead-second">
+                    {swatch(Swatch::Line, Dash::Solid)}
+                    <span class="chart-key-name">{fill(t.ahead, &[("name", &b_name)])}</span>
+                </li>
+                <li class="chart-key lead-key lead-first">
+                    {swatch(Swatch::Line, Dash::Solid)}
+                    <span class="chart-key-name">{fill(t.ahead, &[("name", &a_name)])}</span>
+                </li>
+            }
+        });
+        let tip_parts = tips.then(|| {
+            let templates = rows
+                .iter()
+                .zip(&geom.rows)
+                .enumerate()
+                .map(|(index, (row, dots))| {
+                    let extra = row_tip.and_then(|tip| tip.run(index));
+                    dot_template(
+                        index,
+                        lang_now,
+                        &row.label,
+                        (&a_name, &b_name),
+                        dots,
+                        lead,
+                        extra,
+                    )
+                })
+                .collect_view();
+            view! {
+                <div class="chart-tip" aria-hidden="true" hidden></div>
+                <div class="chart-live sr-only" role="status" aria-live="polite"></div>
+                {templates}
+            }
+        });
         view! {
             <ul class="chart-legend">
                 <li class="chart-key s-1" data-s="0">
                     {swatch(Swatch::Dot, Dash::Solid)}
-                    <span class="chart-key-name">{a_name}</span>
+                    <span class="chart-key-name">{a_name.clone()}</span>
                 </li>
                 <li class="chart-key s-2" data-s="1">
                     {swatch(Swatch::Dot, Dash::Solid)}
-                    <span class="chart-key-name">{b_name}</span>
+                    <span class="chart-key-name">{b_name.clone()}</span>
                 </li>
+                {lead_keys}
             </ul>
             <ul class="dot-rows">{items}</ul>
             <svg class="chart-x" width="100%" height="18" aria-hidden="true">{ticks}</svg>
+            {tip_parts}
         }
     };
-    let own = move || class_of("chart dot-pair", class)();
+    let own = move || {
+        let base = if tips {
+            "chart dot-pair has-tips"
+        } else {
+            "chart dot-pair"
+        };
+        class_of(base, class)()
+    };
     let figure = {
         let (id, title_id) = (id.clone(), title_id.clone());
         move || {
             view! {
-                <figure class=own id=id.clone() aria-labelledby=title_id.clone()>
+                <figure
+                    class=own
+                    id=id.clone()
+                    tabindex=tips.then_some("0")
+                    aria-labelledby=title_id.clone()
+                    on:pointermove=move |ev| on_tip_pointer(&ev)
+                    on:pointerdown=move |ev| on_tip_pointer(&ev)
+                    on:pointerleave=move |ev| on_tip_leave(&ev)
+                    on:keydown=move |ev| on_tip_key(&ev)
+                    on:focusin=move |ev| on_tip_focus_in(&ev)
+                    on:focusout=move |ev| on_tip_focus_out(&ev)
+                >
                     <figcaption class="chart-title" id=title_id.clone()>
                         {move || title.get()}
                     </figcaption>
@@ -429,6 +602,12 @@ pub(crate) fn step_class(mode: Heat, step: i8) -> String {
 
 /// A grid of tiles, each coloured by a step. The value is always text in the tile.
 ///
+/// `tile_tip` gives tiles a tip: called with a tile's index, it returns the app's markup for that
+/// tile's tip (`None` for a tile without a tip). Hovering or focusing such a tile shows its label,
+/// its value and the markup (a tap on a tile that is a link follows the link); the list is then
+/// wrapped in a focusable `div.heat-wrap` that takes the arrow keys, Home, End and Escape
+/// (docs/charts.md, "Tips and lead colours").
+///
 /// ```ignore
 /// <HeatTiles mode=Heat::Level tiles=tiles />
 /// ```
@@ -436,32 +615,93 @@ pub(crate) fn step_class(mode: Heat, step: i8) -> String {
 pub fn HeatTiles(
     #[prop(into)] tiles: Signal<Vec<HeatTile>>,
     #[prop(optional)] mode: Heat,
+    /// The app's markup in a tile's tip, by the tile's index.
+    #[prop(optional)]
+    tile_tip: Option<Callback<usize, Option<AnyView>>>,
+    /// The id of the wrapper of a list with tips; else one is made.
+    #[prop(optional, into)]
+    id: MaybeProp<String>,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     let base = match mode {
         Heat::Signed => "heat-tiles signed",
         Heat::Level => "heat-tiles level",
     };
-    view! {
-        <ul class=class_of(base, class)>
-            {move || {
-                tiles
-                    .get()
-                    .into_iter()
-                    .map(|tile| {
-                        let inside = view! {
-                            <span class="heat-label">{tile.label}</span>
-                            <span class="heat-value">{tile.text}</span>
-                        };
-                        let link = match tile.href {
-                            Some(href) => view! { <a href=href>{inside}</a> }.into_any(),
-                            None => view! { <span>{inside}</span> }.into_any(),
-                        };
-                        view! { <li class=format!("heat-tile {}", step_class(mode, tile.step))>{link}</li> }
-                    })
-                    .collect_view()
-            }}
-        </ul>
+    let id = chart_id(id);
+    if tile_tip.is_some() {
+        let id = id.clone();
+        listen_for_touch_outside(id);
+    }
+    move || {
+        // (index, tile, its tip), in order
+        let shown: Vec<(usize, HeatTile, Option<AnyView>)> = tiles
+            .get()
+            .into_iter()
+            .enumerate()
+            .map(|(index, tile)| {
+                let tip = tile_tip.and_then(|tip| tip.run(index));
+                (index, tile, tip)
+            })
+            .collect();
+        let any_tip = shown.iter().any(|(_, _, tip)| tip.is_some());
+        let mut items = Vec::new();
+        let mut templates = Vec::new();
+        for (index, tile, tip) in shown {
+            let (label, text) = (tile.label.clone(), tile.text.clone());
+            let inside = view! {
+                <span class="heat-label">{tile.label}</span>
+                <span class="heat-value">{tile.text}</span>
+            };
+            let link = match tile.href {
+                Some(href) => view! { <a href=href>{inside}</a> }.into_any(),
+                None => view! { <span>{inside}</span> }.into_any(),
+            };
+            items.push(view! {
+                <li
+                    class=format!("heat-tile {}", step_class(mode, tile.step))
+                    data-i=tip.is_some().then(|| index.to_string())
+                >
+                    {link}
+                </li>
+            });
+            if let Some(tip) = tip {
+                templates.push(view! {
+                    <template data-i=index.to_string()>
+                        <p class="chart-tip-head">{label}</p>
+                        <ul class="chart-tip-rows">
+                            <li class="chart-tip-row">
+                                <span class="chart-tip-value">{text}</span>
+                            </li>
+                        </ul>
+                        <div class="chart-tip-extra">{tip}</div>
+                    </template>
+                });
+            }
+        }
+        let list = view! { <ul class=class_of(base, class)>{items}</ul> };
+        if any_tip {
+            view! {
+                <div
+                    class="heat-wrap has-tips"
+                    id=id.clone()
+                    tabindex="0"
+                    on:pointermove=move |ev| on_tip_pointer(&ev)
+                    on:pointerdown=move |ev| on_tip_pointer(&ev)
+                    on:pointerleave=move |ev| on_tip_leave(&ev)
+                    on:keydown=move |ev| on_tip_key(&ev)
+                    on:focusin=move |ev| on_tip_focus_in(&ev)
+                    on:focusout=move |ev| on_tip_focus_out(&ev)
+                >
+                    {list}
+                    <div class="chart-tip" aria-hidden="true" hidden></div>
+                    <div class="chart-live sr-only" role="status" aria-live="polite"></div>
+                    {templates}
+                </div>
+            }
+            .into_any()
+        } else {
+            list.into_any()
+        }
     }
 }
 
