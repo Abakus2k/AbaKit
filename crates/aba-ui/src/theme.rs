@@ -125,7 +125,7 @@ pub fn ThemeSwitch(
     migrate_legacy_theme(&storage_key);
     let current = stored_theme(&storage_key).unwrap_or(fallback);
     let value = RwSignal::new(current);
-    let options = choices
+    let options: Vec<_> = choices
         .into_iter()
         .map(|theme| {
             let text = match theme {

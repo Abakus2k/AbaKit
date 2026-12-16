@@ -108,6 +108,20 @@
   font-size: 1.05rem;
 }
 
+/* A button whose face is the app's own content (a thumbnail): a little room around it, the face
+   laid out in a row and centred; the button grows with it, 44 px at least. */
+.btn.face {
+  padding: 6px;
+}
+
+.btn.face > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
 /* A toggle that is on: a fill, the accent border thicker (an inset ring) and the strong text,
    so the state is not told by colour alone. */
 .btn[aria-pressed="true"] {

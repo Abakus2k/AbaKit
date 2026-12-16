@@ -44,6 +44,13 @@ pub fn pages(area: Area) -> Vec<PageDef> {
                 frame: Frame::Gallery,
                 view: progress,
             },
+            PageDef {
+                slug: "buttons-v070",
+                title: "Buttons: icon signal, own face; segmented data and disabled options",
+                about: "0.7.0: one pause and resume button whose icon and text follow its state; a pressed toggle whose face is the app's own content; a segmented control whose options are data and whose single options are switched off.",
+                frame: Frame::Gallery,
+                view: buttons_v070,
+            },
         ],
         _ => Vec::new(),
     }
@@ -493,6 +500,115 @@ fn progress() -> AnyView {
                         Nutrient { name: "Fat", grams: 41.0 },
                     ]
                 />
+            },
+        )}
+    }
+    .into_any()
+}
+
+// ---- 0.7.0: icon signal, own face, segmented data ----------------------------------------------
+
+/// The poses of the face demo: the face is an icon (the app's thumbnail in real life).
+const POSES: [(&str, Icon); 3] = [
+    ("Squat", Icon::ArrowDown),
+    ("Lunge", Icon::ChevronRight),
+    ("Plank", Icon::Minus),
+];
+
+fn buttons_v070() -> AnyView {
+    // One toggle: the icon and the text follow `paused`.
+    let paused = RwSignal::new(false);
+    let toggles = RwSignal::new(0_u32);
+    let toggle = Callback::new(move |()| {
+        paused.update(|p| *p = !*p);
+        toggles.update(|n| *n += 1);
+    });
+    let pause_icon = Signal::derive(move || {
+        if paused.get() {
+            Icon::Play
+        } else {
+            Icon::Pause
+        }
+    });
+    let pause_text = Signal::derive(move || text(if paused.get() { "Resume" } else { "Pause" }));
+
+    // A pressed toggle whose face is the app's own content.
+    let pose = RwSignal::new(0_usize);
+    let poses = POSES
+        .into_iter()
+        .enumerate()
+        .map(|(index, (name, face))| {
+            view! {
+                <Button
+                    label=name
+                    pressed=Signal::derive(move || pose.get() == index)
+                    on_click=Callback::new(move |()| pose.set(index))
+                >
+                    {icon(face)}
+                    <span data-face-text>{name}</span>
+                </Button>
+            }
+        })
+        .collect_view();
+
+    // A segmented control whose options are data: a list that grows, single options switched off.
+    let range = RwSignal::new(7_u16);
+    let ranges = RwSignal::new(vec![
+        (1_u16, Signal::stored(text("Day"))),
+        (7, Signal::stored(text("Week"))),
+        (30, Signal::stored(text("Month"))),
+    ]);
+    let no_data = RwSignal::new(true);
+    let changes = RwSignal::new(Vec::<String>::new());
+    let add_year = Callback::new(move |()| {
+        ranges.update(|options| {
+            if options.len() == 3 {
+                options.push((365, Signal::stored(text("Year"))));
+            }
+        });
+    });
+    view! {
+        {state(
+            "pause-toggle",
+            view! {
+                <div class="btn-row">
+                    <Button label=pause_text icon=pause_icon on_click=toggle />
+                    <IconButton icon=pause_icon label=pause_text on_click=toggle />
+                </div>
+                <p data-count>{move || toggles.get()}</p>
+            },
+        )}
+        {state(
+            "pose-face",
+            view! {
+                <div class="btn-row" role="group" aria-label="Pose">
+                    {poses}
+                </div>
+                <p data-chosen>{move || POSES[pose.get()].0}</p>
+            },
+        )}
+        {state(
+            "segmented-data",
+            view! {
+                <Segmented
+                    label="Range"
+                    options=ranges
+                    value=range
+                    option_disabled=Callback::new(move |r: u16| r == 30 && no_data.get())
+                    on_change=Callback::new(move |r: u16| {
+                        changes.update(|c| c.push(r.to_string()));
+                    })
+                />
+                <div class="btn-row">
+                    <Button label="Add a year" on_click=add_year />
+                    <Button
+                        label="Month has data"
+                        pressed=Signal::derive(move || !no_data.get())
+                        on_click=Callback::new(move |()| no_data.update(|d| *d = !*d))
+                    />
+                </div>
+                <p data-chosen>{move || range.get()}</p>
+                <p data-changes>{move || changes.get().join(",")}</p>
             },
         )}
     }

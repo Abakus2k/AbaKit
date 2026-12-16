@@ -10,6 +10,12 @@
 //! From 0.5.0 a [`Button`] takes [`Button::aria_label`] (a longer accessible name than its text,
 //! "Move Mood up" for an "Up", written only when it differs from the text) and [`Button::title`]
 //! (a tooltip), as aba-ui's `Button` and `LinkButton` do.
+//!
+//! From 0.7.0 a [`Button`] also takes [`Button::autofocus`] (the focus is on it when the page
+//! loads; one per page), [`Button::pressed`] (a toggle: `aria-pressed`) and
+//! [`Button::label_markup`] (the label's `span` holds the app's own markup: laid-out text, a
+//! thumbnail), the twins of aba-ui's `autofocus`, `pressed` and children. With a markup face
+//! the label text is only the accessible name.
 
 use aba_core::Icon;
 use maud::{Markup, Render, html};
@@ -71,6 +77,9 @@ pub struct Button {
     class: Option<String>,
     aria_label: Option<String>,
     title: Option<String>,
+    autofocus: bool,
+    pressed: Option<bool>,
+    face: Option<Markup>,
 }
 
 impl Button {
@@ -88,7 +97,52 @@ impl Button {
             class: None,
             aria_label: None,
             title: None,
+            autofocus: false,
+            pressed: None,
+            face: None,
         }
+    }
+
+    /// The focus is on this button when the page loads (`autofocus`, 0.7.0; one per page). A
+    /// page that asks a question puts it on the answer that is safe.
+    ///
+    /// ```
+    /// use aba_kit::ui::Button;
+    /// use maud::Render;
+    ///
+    /// let html = Button::new("No").autofocus().render().into_string();
+    /// assert_eq!(html, r#"<button class="btn" type="button" autofocus><span>No</span></button>"#);
+    /// ```
+    pub fn autofocus(mut self) -> Button {
+        self.autofocus = true;
+        self
+    }
+
+    /// A toggle (`aria-pressed`, 0.7.0): `true` when it is on. Without it the button is no
+    /// toggle. A link (`href`) is never a toggle, so it carries no `aria-pressed`.
+    pub fn pressed(mut self, on: bool) -> Button {
+        self.pressed = Some(on);
+        self
+    }
+
+    /// The label's `span` holds `face`, the app's own markup (0.7.0): laid-out text, a
+    /// thumbnail. The label text given to [`Button::new`] is then only the accessible name, and
+    /// is always written as `aria-label` (the markup may have no text of its own), unless
+    /// [`Button::aria_label`] gives another. The app escapes the markup it builds.
+    ///
+    /// ```
+    /// use aba_kit::ui::Button;
+    /// use maud::{Render, html};
+    ///
+    /// let pick = Button::new("Squat").pressed(true)
+    ///     .label_markup(html! { img src="/squat.png" alt=""; })
+    ///     .render().into_string();
+    /// assert!(pick.starts_with(r#"<button class="btn face" type="button" aria-label="Squat" aria-pressed="true">"#));
+    /// assert!(pick.contains(r#"<span><img src="/squat.png" alt=""></span>"#));
+    /// ```
+    pub fn label_markup(mut self, face: Markup) -> Button {
+        self.face = Some(face);
+        self
     }
 
     /// The accessible name when the text alone does not say enough (0.5.0): an "Up" in a list
@@ -187,26 +241,43 @@ impl Render for Button {
             &[
                 self.kind.class(),
                 self.big.then_some("big"),
+                self.face.is_some().then_some("face"),
                 self.class.as_deref(),
             ],
         );
         let inside = html! {
             @if let Some(which) = self.icon { (icon(which)) }
-            span { (self.label) }
+            @if let Some(face) = &self.face {
+                span { (face) }
+            } @else {
+                span { (self.label) }
+            }
         };
-        let aria_label = name_beyond_text(self.aria_label.as_deref(), &self.label);
+        let aria_label = if self.face.is_some() {
+            // No text of its own to name the button: the name is always written.
+            self.aria_label
+                .as_deref()
+                .filter(|name| !name.trim().is_empty())
+                .or(Some(self.label.as_str()))
+                .filter(|name| !name.trim().is_empty())
+        } else {
+            name_beyond_text(self.aria_label.as_deref(), &self.label)
+        };
+        let pressed = self.pressed.map(|on| if on { "true" } else { "false" });
         let title = self.title.as_deref();
         match &self.href {
             Some(href) => html! {
-                a class=(class) href=(href) aria-label=[aria_label] title=[title] { (inside) }
+                a class=(class) href=(href) aria-label=[aria_label] title=[title]
+                    autofocus[self.autofocus] { (inside) }
             },
             None => {
                 let name = self.named.as_ref().map(|(name, _)| name);
                 let value = self.named.as_ref().map(|(_, value)| value);
                 html! {
                     button class=(class) type=(if self.submit { "submit" } else { "button" })
-                        aria-label=[aria_label] title=[title]
-                        name=[name] value=[value] disabled[self.disabled] { (inside) }
+                        aria-label=[aria_label] title=[title] aria-pressed=[pressed]
+                        name=[name] value=[value] disabled[self.disabled]
+                        autofocus[self.autofocus] { (inside) }
                 }
             }
         }
@@ -410,6 +481,74 @@ mod tests {
         assert!(
             form.contains(r#"<button class="icon-btn" type="submit" aria-label="Move Mood up" title="Move Mood up" name="go" value="1">"#),
             "{form}"
+        );
+    }
+
+    #[test]
+    fn autofocus_is_an_attribute_on_a_button_and_on_a_link() {
+        let button = Button::new("No").autofocus().render().into_string();
+        assert_eq!(
+            button,
+            r#"<button class="btn" type="button" autofocus><span>No</span></button>"#
+        );
+        let link = Button::new("Back")
+            .href("/x")
+            .autofocus()
+            .render()
+            .into_string();
+        assert_eq!(
+            link,
+            r#"<a class="btn" href="/x" autofocus><span>Back</span></a>"#
+        );
+        let none = Button::new("No").render().into_string();
+        assert!(!none.contains("autofocus"), "{none}");
+    }
+
+    #[test]
+    fn a_toggle_says_whether_it_is_pressed_and_a_link_never_does() {
+        let on = Button::new("Bold").pressed(true).render().into_string();
+        assert!(on.contains(r#"aria-pressed="true""#), "{on}");
+        let off = Button::new("Bold").pressed(false).render().into_string();
+        assert!(off.contains(r#"aria-pressed="false""#), "{off}");
+        let link = Button::new("Bold")
+            .href("/x")
+            .pressed(true)
+            .render()
+            .into_string();
+        assert!(!link.contains("aria-pressed"), "{link}");
+    }
+
+    #[test]
+    fn a_markup_label_goes_into_the_span_and_the_text_names_the_button() {
+        let face = html! { strong { "Yes" } " " small { "the long text of this answer" } };
+        let html = Button::new("Yes").label_markup(face).render().into_string();
+        assert_eq!(
+            html,
+            r#"<button class="btn face" type="button" aria-label="Yes"><span><strong>Yes</strong> <small>the long text of this answer</small></span></button>"#
+        );
+        // The app's own name wins; a blank label and no name write none.
+        let named = Button::new("Squat")
+            .aria_label("Squat, back view")
+            .label_markup(html! { "x" })
+            .render()
+            .into_string();
+        assert!(
+            named.contains(r#"aria-label="Squat, back view""#),
+            "{named}"
+        );
+        let nameless = Button::new(" ")
+            .label_markup(html! { "x" })
+            .render()
+            .into_string();
+        assert!(!nameless.contains("aria-label"), "{nameless}");
+        // The text (not the markup) is escaped; the markup is the app's.
+        let escaped = Button::new("<b>")
+            .label_markup(html! { "<i>" })
+            .render()
+            .into_string();
+        assert!(
+            escaped.contains(r#"aria-label="&lt;b&gt;""#) && escaped.contains("&lt;i&gt;"),
+            "{escaped}"
         );
     }
 

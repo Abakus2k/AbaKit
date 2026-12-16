@@ -8,8 +8,13 @@
 //!   says so (`aria-busy`) and shows a small spinner in place of the icon. With `pressed` it is a
 //!   toggle (`aria-pressed`). `aria_label` (0.5.0) gives it a longer accessible name than its
 //!   text ("Replace Tomato soup" for a row's "Replace"), written only when it differs from the
-//!   text; `title` a tooltip.
-//! - [`IconButton`]: only an icon; the name is `aria-label` and the same text is the tooltip.
+//!   text; `title` a tooltip. From 0.7.0 `icon` is a [`MaybeProp`]: a signal swaps the icon of
+//!   one button (a pause and resume toggle is one button, not two that take turns), and the
+//!   children are the button's face (a thumbnail of a pose): they replace the text, `label`
+//!   becomes the accessible name and `pressed` says which face is chosen. `autofocus` puts the
+//!   focus on the button when the page loads (one per page).
+//! - [`IconButton`]: only an icon (from 0.7.0 a [`MaybeProp`] too); the name is `aria-label` and
+//!   the same text is the tooltip.
 //! - [`LinkButton`]: an `<a href>` that looks like a button, for going somewhere. Its `on_click`
 //!   (0.5.0) runs before the navigation and does not stop it (a link that closes its sheet
 //!   first); it takes `aria_label` and `title` as a `Button` does.
@@ -83,23 +88,45 @@ pub(crate) fn name_beyond_text(name: Option<String>, text: &str) -> Option<Strin
     name.filter(|name| !name.trim().is_empty() && name != text)
 }
 
+/// The `aria-label` of a [`Button`] (0.7.0). With a visible text it is [`name_beyond_text`]. With
+/// children as the face there is no text to name the button, so the name is always written: the
+/// app's `aria_label`, else the `label`.
+fn button_name(face: bool, name: Option<String>, text: &str) -> Option<String> {
+    if !face {
+        return name_beyond_text(name, text);
+    }
+    name.filter(|name| !name.trim().is_empty())
+        .or_else(|| Some(text.to_string()))
+        .filter(|name| !name.trim().is_empty())
+}
+
 /// A button with a text label.
 ///
 /// ```ignore
 /// <Button label="Save" kind=ButtonKind::Primary icon=Icon::Check busy=saving on_click=save />
 /// <Button label="Bold" pressed=bold on_click=toggle_bold />
 /// <Button label="Replace" aria_label="Replace Tomato soup" title="Put another dish here" />
+///
+/// // One toggle, its icon follows the state (0.7.0):
+/// <Button label=pause_text icon=Signal::derive(move || if paused.get() { Icon::Play } else { Icon::Pause })
+///     on_click=toggle />
+/// // A pressed toggle whose face is the app's own content (0.7.0):
+/// <Button label="Squat" pressed=is_squat on_click=pick_squat>
+///     <img src="/squat.png" alt="" />
+/// </Button>
 /// ```
 #[component]
 pub fn Button(
-    /// The button's text (and its accessible name, unless `aria_label` gives another).
+    /// The button's text (and its accessible name, unless `aria_label` gives another). With
+    /// children as the face it is only the accessible name.
     #[prop(into)]
     label: Signal<String>,
     #[prop(optional)] kind: ButtonKind,
     #[prop(optional)] size: ButtonSize,
-    /// An icon before the label.
-    #[prop(optional)]
-    icon: Option<Icon>,
+    /// An icon before the label (0.7.0: a [`MaybeProp`], so a signal can change it, and `None`
+    /// shows none).
+    #[prop(optional, into)]
+    icon: MaybeProp<Icon>,
     /// `type="submit"`: the button sends its form (`type="button"` otherwise).
     #[prop(optional)]
     submit: bool,
@@ -120,22 +147,42 @@ pub fn Button(
     /// never shows it.
     #[prop(optional, into)]
     title: MaybeProp<String>,
+    /// The focus is on this button when the page loads (`autofocus`, 0.7.0; one per page).
+    #[prop(optional)]
+    autofocus: bool,
     #[prop(optional, into)] id: MaybeProp<String>,
     #[prop(optional, into)] class: MaybeProp<String>,
+    /// The button's face (0.7.0): content of the app's own (a thumbnail of a pose) in the place of
+    /// the text. Without children the face is the `label`. `label` is then the accessible name
+    /// (always written as `aria-label`) and `pressed` marks the chosen face.
+    #[prop(optional)]
+    children: Option<Children>,
 ) -> impl IntoView {
     let lead = move || {
         if busy.get() {
             Some(view! { <span class="spinner small" aria-hidden="true"></span> }.into_any())
         } else {
-            icon.map(|which| draw(which).into_any())
+            icon.get().map(|which| draw(which).into_any())
         }
+    };
+    let face = children.map(|children| children());
+    let has_face = face.is_some();
+    let classes = if has_face {
+        format!("{} face", btn_classes(kind, size))
+    } else {
+        btn_classes(kind, size)
+    };
+    let inside = match face {
+        Some(face) => view! { <span>{face}</span> }.into_any(),
+        None => view! { <span>{move || label.get()}</span> }.into_any(),
     };
     view! {
         <button
             id=move || id.get()
-            class=class_attr(btn_classes(kind, size), class)
+            class=class_attr(classes, class)
             type=if submit { "submit" } else { "button" }
-            aria-label=move || name_beyond_text(aria_label.get(), &label.get())
+            autofocus=autofocus
+            aria-label=move || button_name(has_face, aria_label.get(), &label.get())
             title=move || title.get()
             disabled=move || disabled.get() || busy.get()
             aria-busy=move || busy.get().then_some("true")
@@ -147,7 +194,7 @@ pub fn Button(
             }
         >
             {lead}
-            <span>{move || label.get()}</span>
+            {inside}
         </button>
     }
 }
@@ -156,10 +203,14 @@ pub fn Button(
 ///
 /// ```ignore
 /// <IconButton icon=Icon::Edit label="Edit" on_click=edit />
+/// // The icon may follow a signal (0.7.0):
+/// <IconButton icon=Signal::derive(move || if on.get() { Icon::Pause } else { Icon::Play }) label="Play or pause" />
 /// ```
 #[component]
 pub fn IconButton(
-    icon: Icon,
+    /// The drawing (0.7.0: a [`MaybeProp`], so a signal can change it).
+    #[prop(into)]
+    icon: MaybeProp<Icon>,
     /// The accessible name (`aria-label`) and the same text as the tooltip (`title`).
     #[prop(into)]
     label: Signal<String>,
@@ -187,7 +238,7 @@ pub fn IconButton(
                 }
             }
         >
-            {draw(icon)}
+            {move || icon.get().map(|which| draw(which).into_any())}
         </button>
     }
 }
@@ -204,7 +255,7 @@ pub fn LinkButton(
     #[prop(into)] label: Signal<String>,
     #[prop(optional)] kind: ButtonKind,
     #[prop(optional)] size: ButtonSize,
-    #[prop(optional)] icon: Option<Icon>,
+    #[prop(optional, into)] icon: MaybeProp<Icon>,
     /// Opens in a new tab (`target="_blank"`, `rel="noopener noreferrer"`).
     #[prop(optional)]
     external: bool,
@@ -238,7 +289,7 @@ pub fn LinkButton(
                 }
             }
         >
-            {icon.map(draw)}
+            {move || icon.get().map(|which| draw(which).into_any())}
             <span>{move || label.get()}</span>
         </a>
     }
@@ -268,5 +319,26 @@ mod tests {
         assert_eq!(name("Replace"), None);
         assert_eq!(name("  "), None);
         assert_eq!(name_beyond_text(None, "Replace"), None);
+    }
+
+    #[test]
+    fn a_face_is_always_named_a_text_only_beyond_its_text() {
+        let name = |face, name: Option<&str>, text| button_name(face, name.map(String::from), text);
+        // A text button: as before.
+        assert_eq!(name(false, None, "Save"), None);
+        assert_eq!(name(false, Some("Save"), "Save"), None);
+        assert_eq!(
+            name(false, Some("Save it"), "Save").as_deref(),
+            Some("Save it")
+        );
+        // A face has no text of its own: the label names it, the app's name wins.
+        assert_eq!(name(true, None, "Squat").as_deref(), Some("Squat"));
+        assert_eq!(name(true, Some("Squat"), "Squat").as_deref(), Some("Squat"));
+        assert_eq!(
+            name(true, Some("Squat, back"), "Squat").as_deref(),
+            Some("Squat, back")
+        );
+        assert_eq!(name(true, Some(" "), "Squat").as_deref(), Some("Squat"));
+        assert_eq!(name(true, None, " "), None);
     }
 }
