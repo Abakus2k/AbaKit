@@ -235,6 +235,36 @@ dialog.sheet::backdrop {
   overflow-wrap: anywhere;
 }
 
+/* The footer of a sheet (0.7.0): outside the scrolling body, so the main action stays in view.
+   It takes the safe-area room the body gives up when a footer follows it. The choices of a
+   ChoiceSheet stack one per line on a phone and sit in a row from 700 px. */
+.sheet-body:has(+ .sheet-foot) {
+  padding-bottom: 16px;
+}
+
+.sheet-foot {
+  flex: 0 0 auto;
+  padding: 12px 20px calc(12px + var(--safe-b));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.sheet-foot > .btn-row {
+  margin: 0;
+}
+
+.sheet-foot > .btn-row.choices {
+  flex-direction: column;
+}
+
+@media (min-width: 700px) {
+  .sheet-foot > .btn-row.choices {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+}
+
 /* Segmented control: a few exclusive choices as one joined bar (aria-pressed), in columns of one
    width: as wide as the longest choice needs, never wider than its place. Where the bar does
    not fit (a phone), the columns share the width and a choice of several words wraps inside its

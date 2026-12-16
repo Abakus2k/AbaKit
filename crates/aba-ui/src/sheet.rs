@@ -9,6 +9,7 @@ use crate::lang::text_or;
 use crate::layer::{BackGuard, back_closes_guarded};
 use crate::toast::{ToastArea, Toasts};
 use crate::util::{active_element, after, uid};
+use crate::widgets::button::ButtonKind;
 
 /// Whether `inner` is `outer` or inside it.
 fn holds(outer: &web_sys::Node, inner: &web_sys::Node) -> bool {
@@ -57,6 +58,11 @@ pub fn Sheet(
     /// question's text.
     #[prop(optional, into)]
     described_by: MaybeProp<String>,
+    /// A footer outside the scrolling body, below it: the sheet's main action stays in view
+    /// however long the body is. Built only while the sheet is open, like the body; its
+    /// `autofocus` element may take the opening focus.
+    #[prop(optional, into)]
+    footer: Option<ViewFn>,
     children: ChildrenFn,
 ) -> impl IntoView {
     let toasts = use_context::<Toasts>();
@@ -202,6 +208,10 @@ pub fn Sheet(
                     }}
                 </div>
                 {move || {
+                    let footer = footer.clone()?;
+                    open.get().then(|| view! { <div class="sheet-foot">{footer.run()}</div> })
+                }}
+                {move || {
                     (open.get() && toasts.is_some()).then(|| view! { <ToastArea in_sheet=true /> })
                 }}
             </div>
@@ -260,6 +270,83 @@ pub fn ConfirmSheet(
                     {move || confirm_label.get()}
                 </button>
             </div>
+        </Sheet>
+    }
+}
+
+/// A question with three or more answers in a sheet ("keep going, finish now, discard"): the
+/// question, and one button per choice in the sheet's footer, so the answers stay in view.
+/// Each choice is its label, its [`ButtonKind`] and the callback it runs; a choice leaves
+/// closing to its callback (as the confirm button of [`ConfirmSheet`] does), so a failed action
+/// can keep the sheet open.
+///
+/// The rules are [`ConfirmSheet`]'s: it opens with the focus on the safe choice (`safe`, the
+/// first by default); Escape, the backdrop and the back gesture (with `back_closes`) close it
+/// without an answer; while `busy` is true every choice but the safe one is disabled. Under
+/// 700 px the choices stack, one per line.
+///
+/// ```ignore
+/// <ChoiceSheet
+///     open
+///     title="Leave the session?"
+///     text="Your sets so far are kept unless you discard them."
+///     choices=vec![
+///         ("Keep going".into(), ButtonKind::Default, Callback::new(move |_| open.set(false))),
+///         ("Finish now".into(), ButtonKind::Primary, Callback::new(finish)),
+///         ("Discard".into(), ButtonKind::Danger, Callback::new(discard)),
+///     ]
+/// />
+/// ```
+#[component]
+pub fn ChoiceSheet(
+    open: RwSignal<bool>,
+    #[prop(into)] title: Signal<String>,
+    /// The question or the consequence, one paragraph; it describes the sheet.
+    #[prop(into)]
+    text: Signal<String>,
+    /// The answers, in the order they are shown: label, look and what the choice does.
+    choices: Vec<(Signal<String>, ButtonKind, Callback<()>)>,
+    /// Which choice is the safe one (it gets the opening focus and stays enabled while `busy`);
+    /// the first by default. An index past the end means the first.
+    #[prop(optional)]
+    safe: usize,
+    /// While true every choice but the safe one is disabled (the action runs).
+    #[prop(optional, into)]
+    busy: Signal<bool>,
+    #[prop(optional)] back_closes: bool,
+    /// The close button's name; the built-in `existing.close` by default.
+    #[prop(optional, into)]
+    close_label: MaybeProp<String>,
+) -> impl IntoView {
+    let text_id = uid("sheet-text");
+    let described = text_id.clone();
+    let safe = if safe < choices.len() { safe } else { 0 };
+    let footer = move || {
+        let buttons = choices
+            .iter()
+            .enumerate()
+            .map(|(i, (label, kind, run))| {
+                let (label, kind, run) = (*label, *kind, *run);
+                let is_safe = i == safe;
+                view! {
+                    <button
+                        class=format!("btn {}", kind.class()).trim_end().to_string()
+                        type="button"
+                        autofocus=is_safe
+                        disabled=move || busy.get() && !is_safe
+                        aria-busy=move || (busy.get() && !is_safe).then_some("true")
+                        on:click=move |_| run.run(())
+                    >
+                        {move || label.get()}
+                    </button>
+                }
+            })
+            .collect_view();
+        view! { <div class="btn-row choices">{buttons}</div> }
+    };
+    view! {
+        <Sheet open title back_closes close_label described_by=described footer=footer>
+            <p id=text_id.clone()>{move || text.get()}</p>
         </Sheet>
     }
 }

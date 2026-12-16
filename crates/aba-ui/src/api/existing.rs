@@ -8,7 +8,7 @@ pub use crate::form::{
 pub use crate::icon::{Icon, icon};
 pub use crate::layer::{BackGuard, back_closes, back_closes_guarded, close_then, is_layer_state};
 pub use crate::search::SearchField;
-pub use crate::sheet::{ConfirmSheet, Sheet};
+pub use crate::sheet::{ChoiceSheet, ConfirmSheet, Sheet};
 pub use crate::shell::{NavLink, Page, Shell, nav_active};
 pub use crate::stepper::Stepper;
 pub use crate::toast::{

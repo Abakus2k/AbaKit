@@ -5,7 +5,7 @@
 //! |---|---|
 //! | [`lang`] | the app's language ([`provide_lang`]) and the built-in German and English texts ([`texts`]) |
 //! | [`toast`] | [`Toasts`] and [`ToastArea`]: short messages over the page, with an action (undo) |
-//! | [`sheet`] | [`Sheet`] on a native `<dialog>` and [`ConfirmSheet`] |
+//! | [`sheet`] | [`Sheet`] on a native `<dialog>` with an optional footer, [`ConfirmSheet`] and [`ChoiceSheet`] |
 //! | [`layer`] | the back gesture closes a sheet or a menu: [`back_closes`], [`BackGuard`], [`close_then`] |
 //! | [`feedback`] | [`Spinner`] and [`ErrorBox`] |
 //! | [`icon`](mod@icon) | one icon set: [`Icon`] and [`icon()`](fn@icon) |
