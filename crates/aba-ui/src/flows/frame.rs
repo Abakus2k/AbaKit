@@ -35,6 +35,10 @@
 //! and scrolls by itself, so the view fills it (`height: 100%`) and keeps its composer at the
 //! bottom. The shell carries `.full-screen` then (rules in `20-shell.css`).
 //!
+//! `density: Density::Compact` (0.6.0) is the data apps' spacing: the frame puts
+//! `data-density="compact"` on `<html>` (as it does `lang`), and the stylesheet makes the text
+//! 14 px, the table rows and chips tighter and the side navigation narrower.
+//!
 //! Markup: the shell's (docs/markup-contract.md, section 1, Leptos Shell) and the toast area's;
 //! `flows/app-frame-full-screen` (0.5.0) is the frame in full-screen mode.
 
@@ -46,7 +50,8 @@ use crate::lang::{Lang, provide_lang};
 use crate::shell::{NavLink, Shell, nav_active};
 use crate::theme::provide_theme;
 use crate::toast::{ToastArea, ToastPlace, Toasts};
-use crate::util::in_browser;
+use crate::util::{in_browser, root_element};
+use crate::widgets::data::Density;
 
 /// The frame of a Leptos app (module doc). `path` is the current path (with a router,
 /// `use_location().pathname`); a change of it counts as a navigation.
@@ -95,9 +100,27 @@ pub fn AppFrame(
     /// and no document scroll (module doc). The shell carries `.full-screen` while true.
     #[prop(optional, into)]
     full_screen: Signal<bool>,
+    /// How much a page shows per screen: [`Density::Compact`] writes `data-density="compact"`
+    /// on `<html>` (smaller text, tighter rows and chips, a narrower side navigation; 44 px
+    /// targets stay on a touch screen). A constant or a signal; comfortable by default.
+    #[prop(optional, into)]
+    density: Signal<Density>,
     children: Children,
 ) -> impl IntoView {
     provide_lang(lang);
+    // The density is an attribute of the document, as `lang` is.
+    Effect::new(move |_| {
+        if let Some(root) = root_element() {
+            match density.get().attribute() {
+                Some(value) => {
+                    let _ = root.set_attribute("data-density", value);
+                }
+                None => {
+                    let _ = root.remove_attribute("data-density");
+                }
+            }
+        }
+    });
     let toasts = frame_toasts(toasts, use_context::<Toasts>());
     provide_context(toasts);
     let class = Signal::derive(move || {

@@ -89,6 +89,9 @@ use serde::Deserialize;
 
 use crate::{Language, language::KitTexts};
 
+// How much a page shows per screen (0.6.0): `Shell::density` writes `data-density` on `<html>`.
+pub use crate::ui::Density;
+
 // The theme's data (aba-core), for a maud app: the palettes, schemes and looks, the cookie's
 // rules, `THEME_PATH` (where [`router`] stores the person's theme with `POST`, a form with
 // `scheme`, `palette` and `back`, and shows the theme page with `GET`, `?back=`, `?lang=` and
@@ -552,7 +555,7 @@ fn nav_active(href: &str, path: &str) -> bool {
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
-impl Shell<'_> {
+impl<'a> Shell<'a> {
     /// The whole HTML page: `content` inside the shell, titled `<title> · <app>`. `path` is the
     /// path of the request; it marks the current navigation entry. The three texts the shell
     /// writes itself are German; [`Shell::page_in`] changes that. The boot script puts the
@@ -565,7 +568,19 @@ impl Shell<'_> {
     /// attribute of `<html>`, the skip link and the `aria-label` of the navigation. The app's
     /// own texts (`app`, the labels, `content`) are written as they are given.
     pub fn page_in(&self, language: Language, title: &str, path: &str, content: Markup) -> Markup {
-        self.document(language, None, title, path, content)
+        self.document(Density::Comfortable, language, None, title, path, content)
+    }
+
+    /// The same shell in the data apps' `density` ([`Density::Compact`] writes
+    /// `data-density="compact"` on `<html>`: smaller text, tighter rows and chips, a narrower
+    /// side navigation; the compact density keeps 44 px targets on a touch screen). Its pages
+    /// are written with the same four methods as the shell's own ([`DenseShell`]), so an app's
+    /// `const SHELL: DenseShell = Shell { .. }.density(Density::Compact);` is the only change.
+    pub const fn density(self, density: Density) -> DenseShell<'a> {
+        DenseShell {
+            shell: self,
+            density,
+        }
     }
 
     /// [`Shell::page_in`] in `look`, written by the server: `data-palette` and `data-theme` on
@@ -580,7 +595,14 @@ impl Shell<'_> {
         path: &str,
         content: Markup,
     ) -> Markup {
-        self.document(language, Some(look), title, path, content)
+        self.document(
+            Density::Comfortable,
+            language,
+            Some(look),
+            title,
+            path,
+            content,
+        )
     }
 
     /// [`Shell::page_in`] in the look of the request being answered ([`current_look`]): inside
@@ -595,11 +617,19 @@ impl Shell<'_> {
         path: &str,
         content: Markup,
     ) -> Markup {
-        self.document(language, current_look(), title, path, content)
+        self.document(
+            Density::Comfortable,
+            language,
+            current_look(),
+            title,
+            path,
+            content,
+        )
     }
 
     fn document(
         &self,
+        density: Density,
         language: Language,
         look: Option<Look>,
         title: &str,
@@ -624,7 +654,8 @@ impl Shell<'_> {
         html! {
             (DOCTYPE)
             html lang=(language.html_lang()) data-palette=[look.map(|l| l.palette.name())]
-                data-theme=[look.and_then(|l| l.scheme.attribute())] {
+                data-theme=[look.and_then(|l| l.scheme.attribute())]
+                data-density=[density.attribute()] {
                 head {
                     (head)
                     (self.head)
@@ -657,6 +688,52 @@ impl Shell<'_> {
                 }
             }
         }
+    }
+}
+
+/// A [`Shell`] in a [`Density`] ([`Shell::density`]): the same four page methods, with
+/// `data-density` on `<html>`. A `const`, as the shell is.
+#[derive(Debug, Clone, Copy)]
+pub struct DenseShell<'a> {
+    shell: Shell<'a>,
+    density: Density,
+}
+
+impl DenseShell<'_> {
+    /// [`Shell::page`] in this shell's density.
+    pub fn page(&self, title: &str, path: &str, content: Markup) -> Markup {
+        self.page_in(Language::default(), title, path, content)
+    }
+
+    /// [`Shell::page_in`] in this shell's density.
+    pub fn page_in(&self, language: Language, title: &str, path: &str, content: Markup) -> Markup {
+        self.shell
+            .document(self.density, language, None, title, path, content)
+    }
+
+    /// [`Shell::page_themed`] in this shell's density.
+    pub fn page_themed(
+        &self,
+        language: Language,
+        look: Look,
+        title: &str,
+        path: &str,
+        content: Markup,
+    ) -> Markup {
+        self.shell
+            .document(self.density, language, Some(look), title, path, content)
+    }
+
+    /// [`Shell::page_current`] in this shell's density.
+    pub fn page_current(
+        &self,
+        language: Language,
+        title: &str,
+        path: &str,
+        content: Markup,
+    ) -> Markup {
+        self.shell
+            .document(self.density, language, current_look(), title, path, content)
     }
 }
 
@@ -696,7 +773,16 @@ mod tests {
     /// Tokens an app sets itself (on `:root`) that the stylesheet reads with a fallback and never
     /// declares, so the app's value wins wherever the app sets it. `--discard-h` (0.5.2) is set
     /// on `<html>` at run time by aba-ui's DiscardBar (its height, for the scroll padding).
-    const SET_BY_THE_APP: [&str; 2] = ["--toasts-top", "--discard-h"];
+    /// `--sticky-top` (0.6.0) is the height of an app's own sticky header: the sticky FilterBar
+    /// and the sticky day headings sit under it (0 without it).
+    const SET_BY_THE_APP: [&str; 5] = [
+        "--toasts-top",
+        "--discard-h",
+        "--sticky-top",
+        // The chart script (and the Leptos chart) set the tooltip place through the CSSOM.
+        "--tip-x",
+        "--tip-y",
+    ];
 
     #[test]
     fn every_token_the_stylesheet_uses_is_declared() {
@@ -989,6 +1075,55 @@ mod tests {
         }
         assert!(page.ends_with("</div></body></html>"), "{page}");
         assert_no_inline_code(&page);
+    }
+
+    #[test]
+    fn the_compact_density_is_one_attribute_on_html_and_nothing_else() {
+        let content = || html! { h1 { "Heute" } };
+        let plain = SHELL.page("Heute", "/", content()).into_string();
+        assert!(!plain.contains("data-density"), "{plain}");
+
+        let compact = SHELL.density(Density::Compact);
+        let dense = compact.page("Heute", "/", content()).into_string();
+        assert!(
+            dense.starts_with("<!DOCTYPE html><html lang=\"de\" data-density=\"compact\"><head>"),
+            "{dense}"
+        );
+        // The comfortable density is the plain shell, and only the attribute differs.
+        let same = SHELL
+            .density(Density::Comfortable)
+            .page("Heute", "/", content())
+            .into_string();
+        assert_eq!(plain, same);
+        assert_eq!(dense.replace(" data-density=\"compact\"", ""), plain);
+
+        // Every page method of the shell is there, with the look written by the server too.
+        let themed = compact
+            .page_themed(
+                Language::English,
+                Look::new(Scheme::Dark, Palette::Ocean),
+                "Today",
+                "/",
+                content(),
+            )
+            .into_string();
+        assert!(
+            themed.contains("data-density=\"compact\"") && themed.contains("data-theme=\"dark\""),
+            "{themed}"
+        );
+        assert!(
+            compact
+                .page_in(Language::English, "Today", "/", content())
+                .into_string()
+                .contains("data-density=\"compact\"")
+        );
+        assert!(
+            compact
+                .page_current(Language::English, "Today", "/", content())
+                .into_string()
+                .contains("data-density=\"compact\"")
+        );
+        assert_no_inline_code(&dense);
     }
 
     #[test]

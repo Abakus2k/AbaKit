@@ -281,6 +281,55 @@ html {
   }
 }
 
+/* The compact density (0.6.0, Shell::density and AppFrame's density): `data-density="compact"` on
+   <html> (or on the shell). The base text is 14 px (the rem of the widgets follows it on
+   <html>), the side navigation narrower and its entries lower, the page padding smaller. The
+   rules for the table rows, the chips and the tiles are in 57-data.css. A touch screen keeps its
+   44 px targets: the navigation entries shrink only where the main pointer is not coarse. */
+html[data-density="compact"] {
+  font-size: 14px;
+}
+
+html[data-density="compact"] body {
+  font-size: 1rem;
+}
+
+.shell[data-density="compact"] {
+  font-size: 14px;
+}
+
+[data-density="compact"] .main {
+  padding-top: 12px;
+}
+
+@media (min-width: 900px) {
+  .shell[data-density="compact"],
+  [data-density="compact"] .shell {
+    grid-template-columns: 184px minmax(0, 1fr);
+  }
+
+  [data-density="compact"] .nav {
+    padding: 14px 8px;
+    gap: 10px;
+  }
+
+  [data-density="compact"] .main {
+    padding: 20px 24px 32px;
+  }
+
+  @media not all and (pointer: coarse) {
+    [data-density="compact"] .nav-link {
+      min-height: 36px;
+      padding: 0 10px;
+      gap: 10px;
+    }
+
+    [data-density="compact"] .nav-list {
+      gap: 2px;
+    }
+  }
+}
+
 /* Forced colours (Windows high contrast) drop backgrounds: the current tab and the line keep a
    shape of their own. */
 @media (forced-colors: active) {

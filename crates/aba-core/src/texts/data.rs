@@ -9,6 +9,10 @@ crate::strings! {
         /// MonthStepper's two links or buttons.
         previous_month: "Previous month", "Vorheriger Monat";
         next_month: "Next month", "Nächster Monat";
+        /// The name of a MonthStepper (its group) and of the month list inside it.
+        month: "Month", "Monat";
+        /// The default name of RangePresets (the group of the time ranges).
+        range: "Time range", "Zeitraum";
     }
 }
 
