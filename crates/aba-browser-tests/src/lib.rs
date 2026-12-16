@@ -533,8 +533,16 @@ pub struct Session {
     media: (String, bool, bool),
     /// The view whose size is emulated (the last one opened), so a screenshot can put it back.
     view: Option<View>,
+    /// How many page loads (`goto` and `reload`) this session has made, named in a panic.
+    loads: u32,
+    /// How long a page load, and the wait for its load event, may take before it panics.
+    load_timeout: Duration,
     _profile: tempfile::TempDir,
 }
+
+/// How long a page load may take before the test panics (T76): a load that never finishes
+/// fails with the address and the load count instead of hanging the test.
+const LOAD_TIMEOUT: Duration = Duration::from_secs(30);
 
 impl Session {
     /// A session named after the running test (its thread's name).
@@ -609,6 +617,8 @@ impl Session {
             name: name.to_string(),
             media: ("light".into(), false, false),
             view: None,
+            loads: 0,
+            load_timeout: LOAD_TIMEOUT,
             _profile: profile,
         }
     }
@@ -688,11 +698,47 @@ impl Session {
         self.goto(url);
     }
 
+    /// How long a page load may take before it panics (30 s by default; T76).
+    pub fn set_load_timeout(&mut self, timeout: Duration) {
+        self.load_timeout = timeout;
+    }
+
+    /// How many page loads this session has made (`open*` and `reload`). Chrome keeps 50 history
+    /// entries per tab; a long test keeps a session under that (docs/conventions.md section 10).
+    pub fn loads(&self) -> u32 {
+        self.loads
+    }
+
     fn goto(&mut self, url: &str) {
-        self.rt
-            .block_on(self.page.goto(url))
-            .unwrap_or_else(|e| panic!("open {url}: {e}"));
-        self.wait_until("document.readyState === 'complete'", 10_000);
+        self.loads += 1;
+        let (limit, loads) = (self.load_timeout, self.loads);
+        let opened = self
+            .rt
+            .block_on(async { tokio::time::timeout(limit, self.page.goto(url)).await });
+        match opened {
+            Err(_) => panic!(
+                "open {url}: no answer within {limit:?} (page load {loads} of this session); \
+                 the load never finished"
+            ),
+            Ok(Err(e)) => panic!("open {url}: {e} (page load {loads} of this session)"),
+            Ok(Ok(_)) => {}
+        }
+        self.wait_loaded_page(url);
+    }
+
+    /// Waits for the load event of the page just opened, within the load timeout; a page that
+    /// stays loading panics with its address and the load count.
+    fn wait_loaded_page(&self, url: &str) {
+        let limit = u64::try_from(self.load_timeout.as_millis()).unwrap_or(u64::MAX);
+        if !self.poll_until("document.readyState === 'complete'", limit) {
+            panic!(
+                "open {url}: the load event did not come within {:?} (page load {} of this session); \
+                 problems so far: {:?}",
+                self.load_timeout,
+                self.loads,
+                self.problems()
+            );
+        }
     }
 
     fn navigate(&mut self, path: &str, view: View) {
@@ -769,8 +815,19 @@ impl Session {
     /// Reloads the page and waits for its load event.
     pub fn reload(&mut self) {
         self.clear_problems();
-        self.rt.block_on(self.page.reload()).expect("reload");
-        self.wait_until("document.readyState === 'complete'", 10_000);
+        self.loads += 1;
+        let (limit, loads) = (self.load_timeout, self.loads);
+        match self
+            .rt
+            .block_on(async { tokio::time::timeout(limit, self.page.reload()).await })
+        {
+            Err(_) => {
+                panic!("reload: no answer within {limit:?} (page load {loads} of this session)")
+            }
+            Ok(Err(e)) => panic!("reload: {e} (page load {loads} of this session)"),
+            Ok(Ok(_)) => {}
+        }
+        self.wait_loaded_page("(reload)");
     }
 
     /// The value of a JavaScript expression (it must be JSON: use `!!x`, `String(x)`, `x ?? null`).
@@ -791,6 +848,16 @@ impl Session {
 
     /// Waits until a JavaScript condition is true (polled every 50 ms), else panics.
     pub fn wait_until(&self, condition: &str, timeout_ms: u64) {
+        if !self.poll_until(condition, timeout_ms) {
+            panic!(
+                "waited {timeout_ms} ms for `{condition}`; problems so far: {:?}",
+                self.problems()
+            );
+        }
+    }
+
+    /// Polls a JavaScript condition every 50 ms; false when `timeout_ms` passed first.
+    fn poll_until(&self, condition: &str, timeout_ms: u64) -> bool {
         let start = Instant::now();
         let check = format!("!!({condition})");
         loop {
@@ -801,13 +868,10 @@ impl Session {
                 .and_then(|r| r.value().and_then(serde_json::Value::as_bool))
                 .unwrap_or(false);
             if ok {
-                return;
+                return true;
             }
             if start.elapsed() > Duration::from_millis(timeout_ms) {
-                panic!(
-                    "waited {timeout_ms} ms for `{condition}`; problems so far: {:?}",
-                    self.problems()
-                );
+                return false;
             }
             std::thread::sleep(Duration::from_millis(50));
         }

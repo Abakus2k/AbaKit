@@ -165,7 +165,12 @@ fn the_pages_carry_the_production_csp_and_no_script() {
             "(async () => (await fetch(location.pathname)).headers.get('content-security-policy'))()",
         );
         assert_eq!(csp, aba_kit::http::CONTENT_SECURITY_POLICY, "{slug}");
-        assert_eq!(s.count("script"), 0, "{slug} has a script element");
+        // The one script a page may carry is the chart script (same origin, no inline code).
+        assert_eq!(
+            s.count("script:not([src='/aba/aba-chart.js'])"),
+            0,
+            "{slug} has a script element"
+        );
         assert_eq!(s.count("[style]"), 0, "{slug} has an inline style");
         s.assert_clean();
     }
