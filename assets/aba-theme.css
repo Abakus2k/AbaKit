@@ -1189,20 +1189,20 @@ html {
 }
 
 /* The compact density (0.6.0, Shell::density and AppFrame's density): `data-density="compact"` on
-   <html> (or on the shell). The base text is 14 px (the rem of the widgets follows it on
-   <html>), the side navigation narrower and its entries lower, the page padding smaller. The
+   <html> (or on the shell). The base text is 14 px at the default browser size (87.5 %, so it
+   follows the reader's own size setting; the rem of the widgets follows it on <html>), the side navigation narrower and its entries lower, the page padding smaller. The
    rules for the table rows, the chips and the tiles are in 57-data.css. A touch screen keeps its
    44 px targets: the navigation entries shrink only where the main pointer is not coarse. */
 html[data-density="compact"] {
-  font-size: 14px;
+  font-size: 87.5%;
 }
 
 html[data-density="compact"] body {
   font-size: 1rem;
 }
 
-.shell[data-density="compact"] {
-  font-size: 14px;
+:root:not([data-density="compact"]) .shell[data-density="compact"] {
+  font-size: 0.875rem;
 }
 
 [data-density="compact"] .main {
@@ -3950,7 +3950,8 @@ img.avatar.whole {
 /* FilterBar: one row of filters. It never wraps (a row that is too wide scrolls sideways); the
    sticky one stays under the top of the page (an app with a header of its own sets the token
    --sticky-top to its height) on an opaque background, so what scrolls under it is hidden. The
-   chips inside lose their bottom margin: the bar has its own. */
+   chips inside lose their bottom margin: the bar has its own. A page with a sticky bar and sticky
+   DayGroups sets --filter-bar-h to the bar's height (the day headings stick below the bar). */
 
 .filter-bar {
   display: flex;
@@ -4020,13 +4021,6 @@ img.avatar.whole {
   text-align: center;
 }
 
-.month-select {
-  width: auto;
-  min-width: 8em;
-  font-weight: 600;
-  text-align: center;
-}
-
 /* RangePresets: link chips (maud) or a segmented control (aba-ui) with the ranges of a page. */
 
 .range-presets {
@@ -4056,7 +4050,7 @@ img.avatar.whole {
 
 .day-groups.sticky .day-heading {
   position: sticky;
-  top: var(--sticky-top, 0px);
+  top: calc(var(--sticky-top, 0px) + var(--filter-bar-h, 0px));
   z-index: 5;
 }
 
@@ -4080,6 +4074,11 @@ img.avatar.whole {
 [data-density="compact"] .table td {
   padding: 5px 10px;
   line-height: 22px;
+}
+
+[data-density="compact"] .table .th-sort {
+  margin: -5px -10px;
+  padding: 5px 10px;
 }
 
 [data-density="compact"] .table caption {

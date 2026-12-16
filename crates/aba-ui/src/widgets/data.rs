@@ -132,8 +132,8 @@ pub fn FilterBar(
 
 // ---- MonthStepper ----------------------------------------------------------------------------
 
-/// A calendar month, for [`MonthStepper`]: ordered by year, then month. (The same type is
-/// `aba_kit::ui::Month` in the maud twin.)
+/// A calendar month, for [`MonthStepper`]: ordered by year, then month. (The maud twin has its
+/// own `aba_kit::ui::Month` with the same methods; the two are separate types.)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Month {
     year: i32,
@@ -199,7 +199,10 @@ impl Month {
         let mut parts = text.trim().splitn(3, '-');
         let year = parts.next()?.parse::<i32>().ok()?;
         let month = parts.next()?.parse::<u32>().ok()?;
-        (1..=12).contains(&month).then(|| Month::new(year, month))
+        let day_ok = parts
+            .next()
+            .is_none_or(|d| d.parse::<u32>().is_ok_and(|d| (1..=31).contains(&d)));
+        ((1..=12).contains(&month) && day_ok).then(|| Month::new(year, month))
     }
 
     /// "Dec 2026" in English, "Dez. 2026" in German.
@@ -326,11 +329,11 @@ where
         .into_iter()
         .map(|(key, text)| {
             let at = key.clone();
-            let address = href.run(key.clone());
+            let target = key.clone();
             view! {
                 <a
                     class="chip"
-                    href=address
+                    href=move || href.run(target.clone())
                     aria-current=move || (current.get() == at).then_some("page")
                 >
                     {move || text.get()}
@@ -370,7 +373,16 @@ mod tests {
         assert_eq!(Month::new(2026, 3).iso(), "2026-03");
         assert_eq!(Month::parse("2026-03"), Some(Month::new(2026, 3)));
         assert_eq!(Month::parse("2026-03-31"), Some(Month::new(2026, 3)));
-        for junk in ["", "2026", "2026-13", "2026-00", "x-1", "2026-"] {
+        for junk in [
+            "",
+            "2026",
+            "2026-13",
+            "2026-00",
+            "x-1",
+            "2026-",
+            "2026-03-xyz",
+            "2026-03-",
+        ] {
             assert_eq!(Month::parse(junk), None, "{junk}");
         }
         assert_eq!(

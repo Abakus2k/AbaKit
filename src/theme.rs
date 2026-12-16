@@ -774,11 +774,13 @@ mod tests {
     /// declares, so the app's value wins wherever the app sets it. `--discard-h` (0.5.2) is set
     /// on `<html>` at run time by aba-ui's DiscardBar (its height, for the scroll padding).
     /// `--sticky-top` (0.6.0) is the height of an app's own sticky header: the sticky FilterBar
-    /// and the sticky day headings sit under it (0 without it).
-    const SET_BY_THE_APP: [&str; 5] = [
+    /// and the sticky day headings sit under it (0 without it). `--filter-bar-h` (0.6.0) is the
+    /// height of a sticky FilterBar on a page that also has sticky DayGroups (0 without it).
+    const SET_BY_THE_APP: [&str; 6] = [
         "--toasts-top",
         "--discard-h",
         "--sticky-top",
+        "--filter-bar-h",
         // The chart script (and the Leptos chart) set the tooltip place through the CSSOM.
         "--tip-x",
         "--tip-y",

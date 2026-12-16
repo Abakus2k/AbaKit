@@ -6,7 +6,7 @@
 //! |---|---|---|
 //! | [`Stat`], [`Stats`] | `div.stats > div.stat` (label, value, delta, note, spark) | `Stat`, `Stats` |
 //! | [`FilterBar`] | `div.filter-bar[.sticky]` (a group of chips and links, one row) | `FilterBar` |
-//! | [`MonthStepper`] | `nav.month-stepper`: two links and the month as text | `MonthStepper` (buttons and a list) |
+//! | [`MonthStepper`] | `nav.month-stepper`: two links and the month as text | `MonthStepper` (links) |
 //! | [`range_presets`] | `nav.chips.range-presets > a.chip` | `RangePresets` (on `Segmented`) |
 //! | [`DayGroups`] | `div.day-groups > div.day-group > h3 + ul` | `DayGroupList` (0.6.0, its own file) |
 //! | [`Density`] | `data-density="compact"` on `<html>` (`Shell::density`) | `AppFrame density` |
@@ -305,7 +305,10 @@ impl Month {
         let mut parts = text.trim().splitn(3, '-');
         let year = parts.next()?.parse::<i32>().ok()?;
         let month = parts.next()?.parse::<u32>().ok()?;
-        (1..=12).contains(&month).then(|| Month::new(year, month))
+        let day_ok = parts
+            .next()
+            .is_none_or(|d| d.parse::<u32>().is_ok_and(|d| (1..=31).contains(&d)));
+        ((1..=12).contains(&month) && day_ok).then(|| Month::new(year, month))
     }
 
     /// "Dec 2026" in English, "Dez. 2026" in German.
@@ -453,7 +456,8 @@ impl DayGroups {
         }
     }
 
-    /// The day headings stick to the top of the scrolling page at `--sticky-top`.
+    /// The day headings stick to the top of the scrolling page at `--sticky-top`; under a sticky
+    /// FilterBar the app sets `--filter-bar-h` to the bar's height so the headings sit below it.
     pub fn sticky(mut self, sticky: bool) -> DayGroups {
         self.sticky = sticky;
         self
@@ -516,7 +520,16 @@ mod tests {
         assert_eq!(Month::new(2026, 3).iso(), "2026-03");
         assert_eq!(Month::parse("2026-03"), Some(Month::new(2026, 3)));
         assert_eq!(Month::parse("2026-03-31"), Some(Month::new(2026, 3)));
-        for junk in ["", "2026", "2026-13", "2026-00", "x-1", "2026-"] {
+        for junk in [
+            "",
+            "2026",
+            "2026-13",
+            "2026-00",
+            "x-1",
+            "2026-",
+            "2026-03-xyz",
+            "2026-03-",
+        ] {
             assert_eq!(Month::parse(junk), None, "{junk}");
         }
         assert_eq!(
