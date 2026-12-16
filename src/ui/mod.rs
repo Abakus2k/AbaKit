@@ -26,6 +26,7 @@
 //! | [`Markdown`], [`markdown`] | `markdown` | `Markdown` | `flows/markdown*` |
 //! | [`settings_section`], [`theme_section`] | `settings` | `SettingsSection`, `ThemeSection` | `flows/settings-section`, `flows/settings-theme`, `maud/settings-theme-german` |
 //! | [`theme_picker`] | `theme_picker` | `ThemePicker` | `themes/theme-picker` |
+//! | [`FloatingButton`], [`Dock`] ([`DockSide`]) | `dock` | `FloatingButton`, `Dock` (0.7.0) | `dock/*` |
 //!
 //! What a maud page cannot have (it needs a script): sheets and confirm sheets, tabs, the stepper,
 //! sortable table headers, removable chips, the slider's live value, the heart toggle, the image
@@ -62,6 +63,7 @@ mod button;
 mod chart;
 mod choice;
 mod data;
+mod dock;
 mod feedback;
 mod field;
 mod icon;
@@ -87,6 +89,7 @@ pub use chart::*;
 pub use choice::*;
 #[allow(unused_imports)]
 pub use data::*;
+pub use dock::*;
 pub use feedback::*;
 pub use field::*;
 pub use icon::icon;

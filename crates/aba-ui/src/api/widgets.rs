@@ -7,6 +7,7 @@ pub use crate::widgets::card::{CardHead, Row, RowList, Tile, Tiles};
 pub use crate::widgets::chips::{CheckChips, Chips, LinkChips, RadioChips, RemovableChips};
 pub use crate::widgets::daygroup::DayGroupList;
 pub use crate::widgets::disclosure::Disclosure;
+pub use crate::widgets::dock::{Dock, DockSide, FloatingButton};
 pub use crate::widgets::empty::EmptyState;
 pub use crate::widgets::filedrop::{FileButton, FileDrop, PickedFile};
 pub use crate::widgets::notice::{Notice, NoticeKind};

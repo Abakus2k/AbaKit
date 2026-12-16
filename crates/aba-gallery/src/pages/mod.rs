@@ -18,6 +18,10 @@ pub mod shown;
 // Since 0.6.0 the charts and the data widgets have an area each.
 pub mod charts;
 pub mod data;
+// Since 0.7.0 `dock.rs` adds the floating button and the dock.
+pub mod dock;
+// Since 0.7.0 `pwa.rs` shows the offline page of the installable-app module.
+pub mod pwa;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,6 +92,8 @@ impl Area {
         pages.extend(blocks::pages(self));
         pages.extend(charts::pages(self));
         pages.extend(data::pages(self));
+        pages.extend(dock::pages(self));
+        pages.extend(pwa::pages(self));
         pages
     }
 }

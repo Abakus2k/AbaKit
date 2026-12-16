@@ -553,7 +553,7 @@ html! {
 | `link_chips(label, [LinkChip::new(text, href).current(..)])`, `check_chips`, `radio_chips` (`ChoiceChip` with `.disabled(..)`, `.class(..)`, `.title(..)`; the legend a text, screen-reader only, or `ChipsLegend::shown(text)`), `RadioGroup::new(legend, name).option(..)` (`.row()`: up to six short choices on one line; `.choice(RadioOption::new(value, title))` with `.hint(..)`, `.spoken(words)`: read in place of the title, `.quiet()`: not filled like an answer when chosen, `.class(..)`, 0.5.2), `stars(lang, value, max)` | `LinkChips`, `CheckChips`, `RadioChips`, `RadioGroup`, `Stars` |
 | `Table::new(caption).column(..).numeric_column(..).row([..])` (`.row_with_class(class, [..])`, `.footer_row([..])`, `.stacked()`: labelled cells below 700 px) | `DataTable` (without sorting) |
 | `Field::text`, `::number` (`.unit`), `::textarea`, `::select` (`.group(label, options)`), `::checkbox`, `::switch`, `::file` (`.accept(types)`, `.multiple()`), `::custom` (`.id`, `.value`, `.checked`, `.help`, `.error`, `.required`, `.native_required()`, `.maxlength(n)` (a number's too since 0.5.2), `.autofocus()`, `.min`, `.max`, `.inputmode`, `.enterkeyhint`, `.hide_label()`, `.label_markup(markup)`, `.label_aside(markup)`) | `TextField`, `NumberField`, `TextArea`, `Select`, `Checkbox`, `Field` |
-| `markdown(source)` (the rules of 0.4) and `Markdown::new(lang, source)` (`.heading_ids()`, `.external_links()`, `.task_lists()`, `.text_hook(&fn)`, `.content_lang(..)`, `.class(..)`): the same renderer as aba-ui (`aba_core::markdown`) | `Markdown` |
+| `markdown(source)` (the rules of 0.4) and `Markdown::new(lang, source)` (`.heading_ids()`, `.external_links()`, `.task_lists()`, `.text_hook(&fn)`, `.footnotes()`, `.drop_html_comments()`, `.address_hook(&fn)` (0.7.0), `.content_lang(..)`, `.class(..)`): the same renderer as aba-ui (`aba_core::markdown`) | `Markdown` |
 | `settings_section(heading, body)`, `theme_section(lang, back, look)` (the theme picker under "Theme") | `SettingsSection`, `ThemeSection` |
 | `theme_picker(lang, back, scheme, palette)`: posts to `/aba/theme` (`THEME_PATH`) | `ThemePicker` |
 
@@ -842,6 +842,20 @@ a plain text field.
 [docs/charts.md](docs/charts.md) is their markup and behaviour,
 [docs/adopt-v0.6.md](docs/adopt-v0.6.md) what an app deletes and calls per widget.
 
+## Floating button and dock (0.7.0)
+
+`FloatingButton` (a round action button, plain, extended, a link or a submit) and `Dock` (a named
+panel pinned to a corner) in both twins (`aba_ui`, `aba_kit::ui`). The theme places them: above
+the phone tab bar, beside the desktop side bar, under the toasts, lifted by a discard bar. Their
+text is the app's own; the dock's built-in region name is `widgets.dock_label`.
+
+## pwa: an installable app (0.7.0)
+
+`aba_kit::pwa` serves the manifest, one service worker, its register script and an offline page,
+and writes the head tags (`Pwa::head`, `Pwa::router`), with the optional Web Push handler. The same
+files are plain files in `assets/pwa/` for a static site. [docs/pwa.md](docs/pwa.md) is the
+guide.
+
 ## aba-ui: the Leptos widgets and flows
 
 The crate in `crates/aba-ui`: every widget and every repeating flow of the Leptos apps, built once.
@@ -1028,7 +1042,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `KeyboardShortcuts` | `shortcuts: Vec<Shortcut>` (`Shortcut::key(key, label, action)`, `::digits(from, to, label, action)`, `::go(label, action)`), (`help`, `enabled`) | page shortcuts, never in a field, with Ctrl, Alt or Meta, under a dialog or on a repeat; `enabled` is the app's setting that switches one-key shortcuts off (WCAG 2.1.4) |
 | `KeyHint` | `keys: Vec<(Keys, Signal<String>)>`, (`lead`) | the one-line hint, hidden on touch screens |
 | `ImagePicker` | `bind: Bind<Option<String>>` (a `data:` URL), (`max_bytes` 10 MB, `on_file`, `alt`, labels, `disabled`, `capture: Option<CameraSide>` (a second button, "Take a photo", that opens the camera), `capture_label` built-in, `busy`, `preview` true: false hands the file to `on_file` without reading it, for an app that uploads and shows the server's copy) | choose, preview, choose another, remove; refuses a file too large or not a picture |
-| `Markdown` | `text`, (`lang`, `heading_ids` (GitHub's ids, made unique, never the shell's `main`), `external_links` (a new tab, `rel="noopener noreferrer"`, and a screen-reader hint), `task_lists` (a drawn checkbox, its state a word for a screen reader), `text_hook: Callback<String, Option<String>>`) | pulldown-cmark through `aba_core::markdown`, the one renderer of both twins; raw HTML as text, only safe links and pictures. The hook gets each run of text outside code, alt text and raw HTML, unescaped, and returns HTML it escaped itself (or `None` to keep the text); everything new is off by default, so the HTML of 0.4 stays byte for byte |
+| `Markdown` | `text`, (`lang`, `heading_ids` (`md-` and GitHub's id, made unique: `md-next-time`, so never an id of the page; a link in the text to `#next-time` is pointed at it; a link from another page names the prefix; 0.7.0), `external_links` (a new tab, `rel="noopener noreferrer"`, and a screen-reader hint), `task_lists` (a drawn checkbox, its state a word for a screen reader), `text_hook: Callback<String, Option<String>>`, `footnotes`, `drop_html_comments`, `address_hook: Callback<(String, bool), Option<String>>` (the app checks and rewrites every link's and picture's address, `None` keeps the text; 0.7.0)) | pulldown-cmark through `aba_core::markdown`, the one renderer of both twins; raw HTML as text, only safe links and pictures. The hook gets each run of text outside code, alt text and raw HTML, unescaped, and returns HTML it escaped itself (or `None` to keep the text); everything new is off by default, so the HTML of 0.4 stays byte for byte |
 | `debounced(signal, ms)`, `Debounce` | | a signal that follows after a quiet time; tickets for the newest answer |
 
 ### The theme in a Leptos app

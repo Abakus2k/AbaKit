@@ -16,6 +16,7 @@
 //! | `percent` | `ProgressBar`: the value text when the app gives none |
 //! | `highlighted` | `Chips` with `highlighted` (0.7.0): the word a screen reader reads after a highlighted chip, when the app names none |
 //! | `no_rows` | `DataTable`: the line of a table without rows |
+//! | `dock_label` | `Dock` (0.7.0): the panel's name when the app gives none |
 //!
 //! `remove` is the bare word, for an app's own use next to a widget.
 
@@ -34,6 +35,7 @@ crate::strings! {
         percent: "{n}\u{a0}%", "{n}\u{a0}%";
         highlighted: "highlighted", "hervorgehoben";
         no_rows: "Nothing to show", "Nichts zu zeigen";
+        dock_label: "Pinned panel", "Angeheftetes Panel";
     }
 }
 

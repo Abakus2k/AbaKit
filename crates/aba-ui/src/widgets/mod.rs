@@ -20,6 +20,7 @@
 //! | `value` | Delta, MoneyText (0.6.0) |
 //! | `filedrop` | FileDrop (0.6.0) |
 //! | `daygroup` | DayGroupList (0.6.0) |
+//! | `dock` | FloatingButton, Dock (0.7.0) |
 //!
 //! Their crate-root names are in `src/api/widgets.rs`; the markup is fixed in
 //! docs/markup-contract.md and the fixtures `tests/contract/widgets/`; the classes are in
@@ -34,6 +35,7 @@ mod common;
 pub mod data;
 pub mod daygroup;
 pub mod disclosure;
+pub mod dock;
 pub mod empty;
 pub mod filedrop;
 pub mod notice;

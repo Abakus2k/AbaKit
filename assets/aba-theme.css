@@ -5390,6 +5390,188 @@ html:has(.discard-bar) {
   margin: 0;
 }
 
+/* FloatingButton (.fab) and Dock (.dock), 0.7.0: fixed over a corner of the window, so they stay
+   while the page scrolls. The theme places them, an app does not:
+
+   - Below 900 px they stand above the tab bar (--nav-h and --safe-b, 12 px of air), in a view
+     without a tab bar (a full-screen shell) at the window's bottom edge. From 900 px the
+     navigation is a side bar: they stand 24 px above the bottom edge, and the start corner
+     (.start) beside the bar (232 px, 184 px in the compact density) and 24 px.
+   - A discard bar in the page (it sticks over the bottom) lifts them above it: --dock-extra is
+     its height (--discard-h, which aba-ui's DiscardBar writes on <html>; 64 px without it).
+   - A dock stands above a floating button of the page (--dock-lift), on a phone in both corners
+     and from 900 px in the corner the button is in, so the two never cover each other.
+   - The layer is 30: over the page (the discard bar is 5) and the tab bar (20), under the toasts
+     (40). While a floating button is in the page the toasts stand above it, not over it.
+   - The page keeps the button's room at its end (the padding of main) and the document's scroll
+     padding keeps a focused control from ending under it (WCAG 2.4.11), as for the tab bar.
+
+   A dock is a panel: the surface colour, a border and a shadow, as wide as 20 rem (22 rem from
+   900 px), at most as high as the share of the window the app leaves it, and it scrolls inside. */
+
+:root:has(.discard-bar) {
+  --dock-extra: calc(var(--discard-h, 64px) + 4px);
+}
+
+.fab,
+.dock {
+  --dock-bottom: calc(var(--nav-h) + var(--safe-b) + 12px + var(--dock-extra, 0px));
+  --dock-inline: 12px;
+  --dock-lift: 0px;
+  position: fixed;
+  z-index: 30;
+  inset-block-end: calc(var(--dock-bottom) + var(--dock-lift));
+  inset-inline-end: var(--dock-inline);
+}
+
+.fab.start,
+.dock.start {
+  inset-inline-end: auto;
+  inset-inline-start: var(--dock-inline);
+}
+
+:root:has(.shell.full-screen) .fab,
+:root:has(.shell.full-screen) .dock {
+  --dock-bottom: calc(16px + var(--safe-b) + var(--dock-extra, 0px));
+}
+
+:root:has(.fab) .dock {
+  --dock-lift: calc(56px + 12px);
+}
+
+.fab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 1px solid var(--primary);
+  border-radius: 28px;
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: var(--shadow);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.fab:hover {
+  background: var(--primary-strong);
+}
+
+.fab.extended {
+  width: auto;
+  min-width: 56px;
+  padding-inline: 20px;
+}
+
+.fab .icon {
+  width: 24px;
+  height: 24px;
+}
+
+.fab:disabled,
+.fab[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.dock {
+  box-sizing: border-box;
+  width: 20rem;
+  max-width: calc(100vw - var(--dock-inline) - 12px);
+  max-height: 42vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+/* The toasts above the floating button, not over it. */
+:root:has(.fab) .toasts:not(.top):not(.in-sheet) {
+  bottom: calc(var(--nav-h) + var(--safe-b) + 12px + 56px + 12px);
+}
+
+/* Room at the end of the page and in the scroll padding: the button's 56 px, 12 px of air above
+   the bar (or the bottom edge) and 8 px of margin. */
+:root:has(.fab) .shell:not(.full-screen) > .main {
+  padding-bottom: calc(var(--nav-h) + var(--safe-b) + 12px + 56px + 24px);
+}
+
+html:has(.fab) {
+  scroll-padding-bottom: calc(
+    var(--nav-h) + var(--safe-b) + 12px + 56px + 8px + var(--dock-extra, 0px)
+  );
+}
+
+@media (min-width: 900px) {
+  .fab,
+  .dock {
+    --dock-bottom: calc(24px + var(--dock-extra, 0px));
+    --dock-inline: 24px;
+  }
+
+  .fab.start,
+  .dock.start {
+    --dock-inline: calc(232px + 24px);
+  }
+
+  [data-density="compact"] .fab.start,
+  [data-density="compact"] .dock.start {
+    --dock-inline: calc(184px + 24px);
+  }
+
+  :root:has(.shell.full-screen) .fab,
+  :root:has(.shell.full-screen) .dock {
+    --dock-bottom: calc(24px + var(--dock-extra, 0px));
+  }
+
+  :root:has(.discard-bar) {
+    --dock-extra: var(--discard-h, 64px);
+  }
+
+  /* The dock lifts only above a button in its own corner. */
+  :root:has(.fab) .dock {
+    --dock-lift: 0px;
+  }
+
+  :root:has(.fab:not(.start)) .dock:not(.start),
+  :root:has(.fab.start) .dock.start {
+    --dock-lift: calc(56px + 12px);
+  }
+
+  .dock {
+    width: 22rem;
+    max-height: 60vh;
+  }
+
+  :root:has(.fab) .toasts:not(.top):not(.in-sheet) {
+    bottom: calc(24px + 56px + 12px);
+  }
+
+  :root:has(.fab) .shell:not(.full-screen) > .main {
+    padding-bottom: calc(24px + 56px + 24px);
+  }
+
+  html:has(.fab) {
+    scroll-padding-bottom: calc(24px + 56px + 8px + var(--dock-extra, 0px));
+  }
+}
+
+@media print {
+  .fab {
+    display: none;
+  }
+}
+
 /* Owner: blocks. The
    Markdown block (`div.md`) of aba-ui's Markdown flow and aba-kit's maud twin. */
 
@@ -5512,6 +5694,30 @@ html:has(.discard-bar) {
 /* A heading with an id (0.5.0, `heading_ids`) that a link leads to stays clear of the top edge. */
 .md :is(h1, h2, h3, h4, h5, h6)[id] {
   scroll-margin-top: 1rem;
+}
+
+/* Footnotes (0.7.0, `footnotes`): the reference is a raised number, the note a small block
+   under its text that a link to it keeps clear of the top edge. */
+.md .footnote-reference {
+  font-size: 0.8em;
+  line-height: 0;
+}
+
+.md .footnote-definition {
+  margin-block: 0.5rem;
+  font-size: 0.9em;
+  color: var(--muted);
+  scroll-margin-top: 1rem;
+}
+
+.md .footnote-definition > p {
+  display: inline;
+  margin: 0;
+}
+
+.md .footnote-definition-label {
+  margin-inline-end: 0.4em;
+  font-weight: 600;
 }
 
 /* Motion: none of the flows animates; the armed confirm and the bar appear at once. */

@@ -232,6 +232,8 @@ mod patch;
 mod charts;
 // The 0.7.0 values that show.
 mod shown;
+// The 0.7.0 floating button and dock.
+mod dock;
 // The 0.7.0 number field with a step and a range.
 mod numbers;
 
@@ -246,6 +248,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(patch::PAGES)
         .chain(charts::PAGES)
         .chain(shown::PAGES)
+        .chain(dock::PAGES)
         .chain(numbers::PAGES)
 }
 

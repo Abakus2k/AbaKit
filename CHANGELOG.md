@@ -29,6 +29,42 @@ Widgets that apps drew by hand until now.
 - Fixtures `widgets/row-lead`, `row-link`, `row-link-external`, `row-button` (the last Leptos
   only), `widgets/chips-highlighted`, `widgets/disclosure-count-label`, `existing/field-number-step`,
   `buttons/button-face`, `button-face-named`, `button-autofocus`.
+- `FloatingButton` and `Dock` (aba-ui, maud twins, `DockSide`): a round action button and a docked
+  panel that stay in a corner of the window, placed by the theme above the phone tab bar and beside
+  the 900 px side bar, under the toasts (which stand above the button), lifted by a discard bar; the
+  page keeps room for the button. New text `widgets.dock_label`. They replace the hand-made `.dock`
+  classes an app wrote around a `Button` and a `Disclosure`. Fixtures `dock/fab`, `fab-extended`,
+  `fab-link`, `fab-submit-disabled`, `dock`, `dock-start`; gallery page `widgets/floating-dock`.
+- `aba_kit::pwa` (`Manifest`, `Pwa`, `Push`): the manifest, the head tags, one service worker
+  (offline page after 3.5 s without the network, "not saved" for a form sent offline, a versioned
+  cache, Web Push by kind word), its register script (`window.AbaPwa`) and the offline page in
+  German and English, as a router or as the plain files in `assets/pwa/`. `serde_json` is now a
+  normal dependency of aba-kit. Guide: docs/pwa.md; gallery page `flows/pwa-offline`.
+- Markdown options for an app that renders its own files (both twins, one renderer in
+  `aba_core::markdown`): an address hook (`Markdown` `address_hook`, maud `Markdown::address_hook`,
+  `aba_core::markdown::{AddressHook, to_html_with_address}`) that checks and rewrites the address of
+  every link and picture, `None` keeping a link's text only (a picture's alt text), the kit's
+  `safe_url` rule applying before it and again to what it returns; `footnotes`
+  (`MarkdownOptions::footnotes`, `Markdown` `footnotes`, maud `.footnotes()`): `text[^a]` and
+  `[^a]: the note`, written as `sup.footnote-reference` and `div.footnote-definition` with ids
+  `md-fn-1`, `md-fn-2`, ... (a label never takes an id of the page), no inline style, themed in
+  `65-markdown.css`; `drop_html_comments` (`MarkdownOptions::drop_html_comments`, maud
+  `.drop_html_comments()`): `<!-- .. -->` (inline, a block, several lines) leaves nothing instead
+  of showing as text. All off by default. Fixtures `flows/markdown-heading-links`,
+  `markdown-footnotes`, `markdown-html-comments`, `markdown-address-hook`.
+
+**Breaking (behaviour):** a Markdown heading id is `md-` and GitHub's id now (`## Next time (B2)` is
+`md-next-time-b2`, a second `## Steps` is `md-steps-1`), so a heading never takes an id of the page
+around it (before, a heading "Title" was `title`, a field's id; only the shell's `main` was kept
+apart). A link inside the same document to `#next-time-b2` (also percent-encoded) is pointed at
+`#md-next-time-b2` for you; a link from another page, or a stored link to a heading, must name the
+prefix (`/log/b2#md-next-time-b2`). An app that stores such links rewrites them in the same change as
+its move to 0.7.0. `heading_id()` still returns GitHub's id without the prefix; fixture
+`flows/markdown-heading-ids` changed.
+
+**Fixed:** an `AppFrame` replaced by another `AppFrame` on a client-side navigation (one route
+drawing both pages) no longer aborts the page: the new frame does not take the toasts of the frame
+that was just torn down as the app's own.
 
 **Changed (small break):** `Segmented`'s `options` is a `Signal<Vec<..>>`; `options=vec![..]` still
 works, a variable made by `.collect()` without a type needs `Vec<_>`. `IconButton`'s `icon` is a

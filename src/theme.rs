@@ -974,6 +974,14 @@ mod tests {
     fn declared() -> BTreeSet<&'static str> {
         let mut names: BTreeSet<&str> = tokens::ABA_LIGHT.entries().iter().map(|e| e.0).collect();
         names.extend(["--radius", "--nav-h", "--safe-b"]);
+        // The placement of the floating button and the dock (0.7.0, 60-flows.css): set by the
+        // rules themselves (`.fab`, `.dock`, `:root:has(.discard-bar)`), read in the same rules.
+        names.extend([
+            "--dock-bottom",
+            "--dock-extra",
+            "--dock-inline",
+            "--dock-lift",
+        ]);
         names
     }
 
