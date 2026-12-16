@@ -75,9 +75,15 @@ const BROKEN_PICTURE: &str = "data:image/png;base64,AAAA";
 
 // ---- rows ------------------------------------------------------------------------------------
 
+/// The picture of a row's lead slot: a small square thumbnail.
+fn row_thumb() -> impl IntoView {
+    view! { <img src=PICTURE alt="" width="40" height="40" /> }
+}
+
 fn rows_more() -> AnyView {
     let done = RwSignal::new(false);
     let renamed = RwSignal::new(0_u32);
+    let opened = RwSignal::new(0_u32);
     let day = RwSignal::new(1_usize);
     let days = ["Monday", "Tuesday", "Wednesday", "Thursday"];
     view! {
@@ -116,6 +122,62 @@ fn rows_more() -> AnyView {
                 <RowList>
                     <Row title="Monday" meta="Done" value="45 min" quiet=true />
                     <Row title="Tuesday" value="30 min" />
+                </RowList>
+            },
+        )}
+        {state(
+            "row-with-picture",
+            view! {
+                <RowList label="With a picture">
+                    <Row title="Bench press" meta="3 sets" value="45" lead=row_thumb />
+                    <Row title="Plank" lead=row_thumb />
+                    <Row
+                        title="A title with a very long word Averyveryveryverylongwordwithoutanyspace"
+                        meta="and a second line that is long as well, to see how it wraps beside the picture"
+                        value="1,234.5 kg"
+                        lead=row_thumb
+                    />
+                </RowList>
+            },
+        )}
+        {state(
+            "row-as-link",
+            view! {
+                <RowList label="Rows that are links">
+                    <Row
+                        title="Bench press"
+                        meta="The whole row is the link"
+                        value="45"
+                        lead=row_thumb
+                        link="#row-as-link"
+                    />
+                    <Row title="Plank" link="#row-as-link" />
+                    <Row
+                        title="With a button at the end"
+                        meta="The button keeps its own target"
+                        link="#row-as-link"
+                        actions=|| view! { <Button label="Edit" /> }
+                    />
+                    <Row title="Guide" meta="Opens in a new tab" link="https://example.org/" external=true />
+                </RowList>
+            },
+        )}
+        {state(
+            "row-as-button",
+            view! {
+                <RowList label="Rows that are buttons">
+                    <Row
+                        title="Open the log"
+                        meta=Signal::derive(move || format!("Opened {} times", opened.get()))
+                        value="12"
+                        lead=row_thumb
+                        on_click=Callback::new(move |()| opened.update(|n| *n += 1))
+                    />
+                    <Row
+                        title="A link that also counts"
+                        link="#row-as-button"
+                        on_click=Callback::new(move |()| opened.update(|n| *n += 1))
+                    />
                 </RowList>
             },
         )}

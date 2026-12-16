@@ -7,6 +7,7 @@
 //! | Page | Twins |
 //! |---|---|
 //! | `/maud/blocks-rows` | rows with their own forms and a fold, the current and quiet rows |
+//! | `/maud/blocks-row-targets` | a row with a picture, a row that is one link (also in a new tab) |
 //! | `/maud/blocks-disclosure` | the disclosure with a heading and an id |
 //! | `/maud/blocks-table` | the table with a footer, a row class, the stacked phone layout |
 //! | `/maud/blocks-notice` | the flash notice (after a post, as an app shows it), the Info icon |
@@ -30,6 +31,12 @@ pub(super) const PAGES: &[Page] = &[
         title: "Rows: actions, fold, current, quiet",
         about: "A row's own forms, a fold under it, the current and the quiet rows (0.5.0).",
         body: rows_page,
+    },
+    Page {
+        slug: "blocks-row-targets",
+        title: "Rows: a picture, the whole row a link",
+        about: "A row with a picture before the title and a row that is one link, inside or outside the page (0.7.0).",
+        body: row_targets_page,
     },
     Page {
         slug: "blocks-disclosure",
@@ -119,6 +126,46 @@ fn rows_page(ctx: &Ctx) -> Markup {
             Row::new("Tuesday", "35 min").meta("Done").quiet(),
             Row::new("Wednesday", "40 min").meta("Today").current(),
             Row::new("Thursday", "45 min"),
+        ])))
+    }
+}
+
+// ---- rows as one target ----------------------------------------------------------------------
+
+/// A small square picture as a `data:` URL (the CSP allows `data:` images).
+const THUMB: &str = "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Crect width='40' height='40' fill='%23c9d8c5'/%3E%3Ccircle cx='20' cy='20' r='12' fill='%23d98f2b'/%3E%3C/svg%3E";
+
+fn thumb() -> Markup {
+    html! { img src=(THUMB) alt="" width="40" height="40"; }
+}
+
+fn row_targets_page(ctx: &Ctx) -> Markup {
+    let lang = ctx.lang;
+    html! {
+        (state("row-with-picture", rows([
+            Row::new("Bench press", "45").meta("3 sets").lead(thumb()),
+            Row::titled("Plank").lead(thumb()),
+        ])))
+        (state("row-as-link", rows([
+            Row::new("Bench press", "45")
+                .meta("The whole row is the link")
+                .lead(thumb())
+                .link("/maud/blocks-disclosure"),
+            Row::titled("Plank").link("/maud/blocks-disclosure"),
+            Row::titled("With a button at the end")
+                .meta("The form keeps its own target")
+                .link("/maud/blocks-disclosure")
+                .actions(button_form("/maud/blocks-row-targets", &[("task", "edit")], Button::new("Edit"))),
+            Row::titled("Guide")
+                .meta("Opens in a new tab")
+                .link_external(lang, "/maud/blocks-disclosure"),
+            Row::new(
+                "A title with a very long word Averyveryveryverylongwordwithoutanyspace",
+                "1 234,5",
+            )
+            .meta("and a second line that is long as well")
+            .lead(thumb())
+            .link("/maud/blocks-disclosure"),
         ])))
     }
 }

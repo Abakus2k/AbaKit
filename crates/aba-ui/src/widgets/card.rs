@@ -13,10 +13,18 @@
 //! (`div.row-below`; fixture `widgets/row-list-actions`), the current row
 //! (`li.row[aria-current=step]`; fixture `widgets/row-list-current`) and a quiet one
 //! (`li.row.quiet`; fixture `widgets/row-list-quiet`). The maud twin is `aba_kit::ui::Row`.
+//!
+//! 0.7.0: a picture before the title (`span.row-lead` first in `.row-main`; fixture
+//! `widgets/row-lead`) and the whole row as one target: `link` makes `.row-main` an
+//! `a.row-main[href]` (`widgets/row-link`; `external` as [`LinkButton`](crate::LinkButton) does,
+//! `widgets/row-link-external`), `on_click` a `button.row-main[type=button]`
+//! (`widgets/row-button`). The target is stretched over the whole row by the stylesheet, at
+//! least 44 px high; the row's actions, fold and children stay their own targets.
 
 use leptos::prelude::*;
 
 use super::common::{class_attr, join_class};
+use crate::lang::text_or;
 
 /// A card's head: the heading on the left and what stands beside it (a link, a badge) on the
 /// right.
@@ -87,6 +95,10 @@ pub fn RowList(
 ///     below=|| view! { <Disclosure title="Rename"><RenameForm /></Disclosure> } />
 /// <Row title="Tuesday" value="30 min" current=true />
 /// <Row title="Monday" value="45 min" quiet=true />
+/// // A thumbnail first, the whole row one link (or, with `on_click` alone, one button):
+/// <Row title="Bench press" meta="3 sets" link="/exercises/7"
+///     lead=|| view! { <img src="/img/7.png" alt="" width="40" height="40" /> } />
+/// <Row title="Open the log" on_click=Callback::new(move |()| open.set(true)) />
 /// ```
 #[component]
 pub fn Row(
@@ -98,9 +110,28 @@ pub fn Row(
     /// onto a line of its own under it.
     #[prop(optional, into)]
     value: MaybeProp<String>,
-    /// Makes the title a link.
+    /// Makes the title a link (only the title; see `link` for the whole row).
     #[prop(optional, into)]
     href: MaybeProp<String>,
+    /// A picture before the title (a thumbnail, an [`Avatar`](crate::Avatar)): `span.row-lead`
+    /// as the first part of `.row-main`, beside the title and the second line. It must be
+    /// phrasing content (a `span`, an `img`), because it sits inside a link or a button when the
+    /// row is one.
+    #[prop(optional, into)]
+    lead: Option<ViewFn>,
+    /// The whole row is one link: `.row-main` becomes `a.row-main[href]`, and a tap anywhere on
+    /// the row (the value, the padding) follows it. The row's `actions`, `below` and children
+    /// stay their own targets. Wins over `href`.
+    #[prop(optional, into)]
+    link: MaybeProp<String>,
+    /// With `link`: opens in a new tab (`target="_blank"`, `rel="noopener noreferrer"`), as
+    /// [`LinkButton`](crate::LinkButton) does, and a screen reader hears that after the text.
+    #[prop(optional)]
+    external: bool,
+    /// Makes the whole row one target. Without `link` it is a button (`button.row-main`) that
+    /// runs the callback; with `link` it runs before the browser or the router follows the link.
+    #[prop(optional)]
+    on_click: Option<Callback<()>>,
     /// Buttons, links or one-button forms that act on the row (`div.row-actions`, after the
     /// value): they wrap as one group, and the row wraps them under its text when they do not
     /// fit beside it.
@@ -126,17 +157,50 @@ pub fn Row(
         let own = if quiet.get() { "row quiet" } else { "row" };
         join_class(own, class.get())
     };
+    let hint = text_or(MaybeProp::<String>::default(), |t| t.flows.opens_in_new_tab);
+    // The picture, the title (a link of its own only when the row is no target) and the second
+    // line: what `.row-main` holds, whichever element it is.
+    let body = move |title_link: bool| {
+        view! {
+            {lead.as_ref().map(|lead| view! { <span class="row-lead">{lead.run()}</span> })}
+            <span class="row-title">
+                {move || match href.get() {
+                    Some(href) if title_link => view! { <a href=href>{title.get()}</a> }.into_any(),
+                    _ => title.get().into_any(),
+                }}
+            </span>
+            {move || meta.get().map(|line| view! { <span class="row-meta">{line}</span> })}
+        }
+    };
+    let main = move || match (link.get(), on_click) {
+        (Some(url), click) => view! {
+            <a
+                class="row-main"
+                href=url
+                target=external.then_some("_blank")
+                rel=external.then_some("noopener noreferrer")
+                on:click=move |_| {
+                    if let Some(callback) = click {
+                        callback.run(());
+                    }
+                }
+            >
+                {body(false)}
+                {external.then(|| view! { <span class="sr-only">{move || hint.get()}</span> })}
+            </a>
+        }
+        .into_any(),
+        (None, Some(click)) => view! {
+            <button class="row-main" type="button" on:click=move |_| click.run(())>
+                {body(false)}
+            </button>
+        }
+        .into_any(),
+        (None, None) => view! { <div class="row-main">{body(true)}</div> }.into_any(),
+    };
     view! {
         <li class=row_class aria-current=move || current.get().then_some("step")>
-            <div class="row-main">
-                <span class="row-title">
-                    {move || match href.get() {
-                        Some(href) => view! { <a href=href>{title.get()}</a> }.into_any(),
-                        None => title.get().into_any(),
-                    }}
-                </span>
-                {move || meta.get().map(|line| view! { <span class="row-meta">{line}</span> })}
-            </div>
+            {main}
             {move || value.get().map(|text| view! { <span class="row-value">{text}</span> })}
             {children.map(|children| children())}
             {actions.map(|actions| view! { <div class="row-actions">{actions.run()}</div> })}

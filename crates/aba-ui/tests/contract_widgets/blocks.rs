@@ -18,6 +18,10 @@ pub(super) const TESTED: &[&str] = &[
     "widgets/image-fill",
     "widgets/notice-flash",
     "widgets/notice-info",
+    "widgets/row-button",
+    "widgets/row-lead",
+    "widgets/row-link",
+    "widgets/row-link-external",
     "widgets/row-list-actions",
     "widgets/row-list-current",
     "widgets/row-list-quiet",
@@ -85,6 +89,101 @@ fn a_quiet_row_has_its_class() {
     });
     assert!(html.contains(r#"class="row quiet muted""#), "{html}");
     assert!(!html.contains("aria-current"), "{html}");
+}
+
+const THUMB: &str = "/thumb.png";
+
+fn thumb() -> impl IntoView {
+    view! { <img src=THUMB alt="" width="40" height="40" /> }
+}
+
+#[test]
+fn a_row_has_a_picture_before_its_title() {
+    check("widgets/row-lead", || {
+        view! {
+            <RowList>
+                <Row title="Bench press" meta="3 sets" value="45" lead=thumb />
+                <Row title="Plank" lead=thumb />
+            </RowList>
+        }
+    });
+}
+
+#[test]
+fn a_row_with_a_link_is_one_link_as_a_whole() {
+    check("widgets/row-link", || {
+        view! {
+            <RowList>
+                <Row
+                    title="Bench press"
+                    meta="3 sets"
+                    value="45"
+                    lead=thumb
+                    link="/exercises/7"
+                    actions=|| view! { <Button label="Edit" /> }
+                />
+                <Row title="Plank" link="/exercises/8" />
+            </RowList>
+        }
+    });
+}
+
+#[test]
+fn a_row_link_to_another_place_opens_a_new_tab_and_says_so_in_both_languages() {
+    let build = || {
+        view! {
+            <RowList>
+                <Row title="Guide" meta="Another site" link="https://example.org/guide" external=true />
+            </RowList>
+        }
+    };
+    let html = check("widgets/row-link-external", build);
+    assert!(html.contains(r#"target="_blank""#), "{html}");
+    let german = render(Lang::German, build);
+    assert!(german.contains("(öffnet in einem neuen Tab)"), "{german}");
+    assert!(!german.contains("opens in a new tab"), "{german}");
+}
+
+#[test]
+fn a_row_with_a_click_is_one_button_and_a_link_beats_the_title_link() {
+    check("widgets/row-button", || {
+        view! {
+            <RowList>
+                <Row
+                    title="Open the log"
+                    meta="Last week"
+                    value="12"
+                    lead=thumb
+                    on_click=Callback::new(|()| {})
+                />
+            </RowList>
+        }
+    });
+    // With a link and a click the link stays a link (the click runs on the way); the title link
+    // of `href` gives way, since a link may not hold a link.
+    let both = render(Lang::English, || {
+        view! {
+            <Row
+                title="Plank"
+                href="/title"
+                link="/row"
+                on_click=Callback::new(|()| {})
+            />
+        }
+    });
+    assert!(
+        both.contains(r#"<a href="/row" class="row-main">"#),
+        "{both}"
+    );
+    assert!(!both.contains("/title"), "{both}");
+    assert!(!both.contains("<button"), "{both}");
+    // A plain row keeps its div and its title link.
+    let plain = render(
+        Lang::English,
+        || view! { <Row title="Plank" href="/plank" /> },
+    );
+    assert!(plain.contains(r#"<div class="row-main">"#), "{plain}");
+    assert!(plain.contains(r#"<a href="/plank">Plank</a>"#), "{plain}");
 }
 
 // ---- disclosure ------------------------------------------------------------------------------

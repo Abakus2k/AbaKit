@@ -22,6 +22,9 @@ pub(super) const TESTED: &[&str] = &[
     "widgets/disclosure-heading",
     "widgets/notice-flash",
     "widgets/notice-info",
+    "widgets/row-lead",
+    "widgets/row-link",
+    "widgets/row-link-external",
     "widgets/row-list-actions",
     "widgets/row-list-current",
     "widgets/row-list-quiet",
@@ -67,6 +70,47 @@ fn the_current_and_the_quiet_row_match_their_fixtures() {
             Row::new("Tuesday", "30 min"),
         ]),
     );
+}
+
+fn thumb() -> Markup {
+    html! { img src="/thumb.png" alt="" width="40" height="40"; }
+}
+
+#[test]
+fn a_row_with_a_picture_matches_its_fixture() {
+    check(
+        "widgets/row-lead",
+        rows([
+            Row::new("Bench press", "45").meta("3 sets").lead(thumb()),
+            Row::titled("Plank").lead(thumb()),
+        ]),
+    );
+}
+
+#[test]
+fn a_row_that_is_one_link_matches_its_fixtures() {
+    check(
+        "widgets/row-link",
+        rows([
+            Row::new("Bench press", "45")
+                .meta("3 sets")
+                .lead(thumb())
+                .link("/exercises/7")
+                .actions(Button::new("Edit")),
+            Row::titled("Plank").link("/exercises/8"),
+        ]),
+    );
+    check(
+        "widgets/row-link-external",
+        rows([Row::titled("Guide")
+            .meta("Another site")
+            .link_external(Lang::English, "https://example.org/guide")]),
+    );
+    let german =
+        rows([Row::titled("Anleitung").link_external(Lang::German, "https://example.org/")])
+            .into_string();
+    assert!(german.contains("(öffnet in einem neuen Tab)"), "{german}");
+    assert!(german.contains(r#"rel="noopener noreferrer""#), "{german}");
 }
 
 // ---- disclosure ------------------------------------------------------------------------------

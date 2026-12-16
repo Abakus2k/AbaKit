@@ -357,6 +357,86 @@
   }
 }
 
+/* A picture before the title (0.7.0): the picture beside the title and the second line, centred
+   on both. It brings its own size (an avatar, a thumbnail). */
+.row-lead {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.row-main:has(> .row-lead) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 0;
+  align-content: center;
+  align-items: center;
+}
+
+.row-main > .row-lead {
+  grid-row: 1 / span 2;
+}
+
+.row-main:has(> .row-lead) > .row-title,
+.row-main:has(> .row-lead) > .row-meta {
+  grid-column: 2;
+}
+
+/* The whole row as one target (0.7.0): the link or the button that is .row-main, stretched over
+   the row by a pseudo-element, so a tap on the value or the padding counts too. Its own box is at
+   least 44 px high. The row's actions, fold and other children stay above it, so they keep their
+   own targets. The focus ring is drawn round the whole row. */
+.row:has(> a.row-main, > button.row-main) {
+  position: relative;
+}
+
+.row:has(> a.row-main, > button.row-main) > :not(.row-main, .row-value) {
+  position: relative;
+  z-index: 1;
+}
+
+a.row-main,
+button.row-main {
+  justify-content: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button.row-main {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+}
+
+a.row-main::after,
+button.row-main::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+a.row-main:focus-visible,
+button.row-main:focus-visible {
+  outline: none;
+}
+
+a.row-main:focus-visible::after,
+button.row-main:focus-visible::after {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+
+.row:has(> a.row-main:hover, > button.row-main:hover) {
+  background: var(--surface-2);
+}
+
 /* Tiles: a grid of links; a tile that is not there yet has a dashed border and is not a link. */
 
 .tiles {
