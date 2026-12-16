@@ -38,7 +38,7 @@ pub struct LineSpec {
     pub gaps: Gaps,
     /// Zero is always on the y axis (a balance, an amount); else the axis fits the values.
     pub zero: bool,
-    /// About how many y ticks (at most this many).
+    /// About how many y ticks (one more at most: [`nice_ticks`] rounds the ends outward).
     pub y_ticks: usize,
 }
 
@@ -185,7 +185,7 @@ pub struct LineGeom {
     /// The width of the end labels' column in px (0 without end labels).
     pub ends_width: f64,
     pub slots: Vec<HoverSlot>,
-    /// One sentence for a screen reader: "3 lines, 12 Dec to 16 Dec, highest gen2-alpha 2.1".
+    /// One sentence for a screen reader: "3 lines, 12 Dec to 16 Dec, highest series-a 2.1".
     pub summary: String,
 }
 
@@ -270,6 +270,12 @@ pub fn line(spec: &LineSpec) -> LineGeom {
             days.iter().map(|d| scale.at(f64::from(d.0))).collect()
         }
     };
+    // the indexes from left to right: days the app did not sort still draw one line forward
+    // and bands that never overlap (`data-i` stays the index the app gave)
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by(|a, b| xs[*a].total_cmp(&xs[*b]).then(a.cmp(b)));
+    let first_i = order[0];
+    let last_i = order[n - 1];
     let x_label = |i: usize| -> String {
         match &spec.x {
             XAxis::Labels(labels) => labels[i].clone(),
@@ -279,15 +285,17 @@ pub fn line(spec: &LineSpec) -> LineGeom {
 
     let x_ticks = x_ticks(spec, &xs, width);
 
-    let baseline = y(0f64.clamp(start, end));
+    let baseline = y(0f64.max(start).min(end));
     let series: Vec<SeriesGeom> = spec
         .series
         .iter()
         .enumerate()
         .map(|(index, s)| {
-            let points: Vec<Option<(f64, f64)>> =
-                (0..n).map(|i| at(s, i).map(|v| (xs[i], y(v)))).collect();
-            let last = (0..n).rev().find_map(|i| at(s, i).map(|v| (i, v)));
+            let points: Vec<Option<(f64, f64)>> = order
+                .iter()
+                .map(|&i| at(s, i).map(|v| (xs[i], y(v))))
+                .collect();
+            let last = order.iter().rev().find_map(|&i| at(s, i).map(|v| (i, v)));
             SeriesGeom {
                 index,
                 id: s.id.clone(),
@@ -337,27 +345,40 @@ pub fn line(spec: &LineSpec) -> LineGeom {
     for k in (0..ends.len().saturating_sub(1)).rev() {
         ends[k].y = ends[k].y.min(ends[k + 1].y - END_GAP);
     }
+    // and never above the plot: on a plot too low for them all the lowest ones go below it
+    if let Some(highest) = ends.first_mut() {
+        highest.y = highest.y.max(PLOT_PAD / 2.0);
+    }
+    for k in 1..ends.len() {
+        ends[k].y = ends[k].y.max(ends[k - 1].y + END_GAP);
+    }
     // 6 px before the text, a tenth more than the estimate for a wider font
     let ends_width = ends
         .iter()
         .map(|e| (text_px(&e.text) * 1.1 + 6.0).ceil())
         .fold(0.0, f64::max);
 
+    // where each index stands from the left
+    let mut rank = vec![0; n];
+    for (p, &i) in order.iter().enumerate() {
+        rank[i] = p;
+    }
     let slots = (0..n)
         .map(|i| {
+            let p = rank[i];
             let (x0, x1) = if n == 1 {
                 (0.0, PLOT_W)
             } else {
                 (
-                    if i == 0 {
+                    if p == 0 {
                         0.0
                     } else {
-                        (xs[i - 1] + xs[i]) / 2.0
+                        (xs[order[p - 1]] + xs[i]) / 2.0
                     },
-                    if i + 1 == n {
+                    if p + 1 == n {
                         PLOT_W
                     } else {
-                        (xs[i] + xs[i + 1]) / 2.0
+                        (xs[i] + xs[order[p + 1]]) / 2.0
                     },
                 )
             };
@@ -415,7 +436,7 @@ pub fn line(spec: &LineSpec) -> LineGeom {
     } else {
         fill(
             t.summary_range,
-            &[("first", &short(0)), ("last", &short(n - 1))],
+            &[("first", &short(first_i)), ("last", &short(last_i))],
         )
     });
     let top = drawn
@@ -495,9 +516,13 @@ fn x_ticks(spec: &LineSpec, xs: &[f64], width: f64) -> Vec<XTick> {
         .collect()
 }
 
-/// For every value, the mean of the finite values among the last `n` (it and the `n - 1` before
-/// it); none where the value itself is missing, so the average line has a point where the
-/// measured one has. `n` of 0 is read as 1.
+/// For every value, the mean of the finite values among the last `n` entries (it and the `n - 1`
+/// entries before it); none where the value itself is missing, so the average line has a point
+/// where the measured one has. `n` of 0 is read as 1.
+///
+/// It counts entries, not days: a 7-day average needs one entry per day (a missing day as
+/// `None`). On an [`XAxis::Days`](super::XAxis::Days) axis that skips days, 7 entries cover
+/// more than 7 days; fill the skipped days with `None` first.
 pub fn moving_average(values: &[Option<f64>], n: usize) -> Vec<Option<f64>> {
     let n = n.max(1);
     (0..values.len())
@@ -654,10 +679,65 @@ mod tests {
         for pair in geom.ends.windows(2) {
             assert!(pair[1].y - pair[0].y >= END_GAP - 1e-9, "{pair:?}");
         }
-        assert!(geom.ends.iter().all(|e| e.y <= geom.height));
+        assert!(geom.ends.iter().all(|e| e.y >= 0.0 && e.y <= geom.height));
         assert!(geom.ends_width > 0.0);
         // the lowest value sits at the bottom
         assert_eq!(geom.ends.last().unwrap().series, 3);
+        // a plot too low for four labels: none above it, still apart
+        let low = line(&spec.size(Size::new(300.0, 20.0)));
+        assert_eq!(low.height, 20.0);
+        assert!(low.ends.iter().all(|e| e.y >= 0.0), "{:?}", low.ends);
+        for pair in low.ends.windows(2) {
+            assert!(pair[1].y - pair[0].y >= END_GAP - 1e-9, "{pair:?}");
+        }
+    }
+
+    #[test]
+    fn extreme_values_never_panic_or_write_nan() {
+        for values in [[f64::MAX, -f64::MAX], [1e300, 1e300], [0.0, 1e-10]] {
+            let spec = LineSpec::new(
+                Lang::English,
+                labels(2),
+                vec![s("a", 1, &[Some(values[0]), Some(values[1])])],
+            )
+            .area(true);
+            let geom = line(&spec);
+            assert!(
+                geom.y_ticks
+                    .iter()
+                    .all(|t| t.value.is_finite() && t.y.is_finite())
+            );
+            let text = format!("{geom:?}");
+            assert!(!text.contains("NaN"), "{text}");
+        }
+    }
+
+    #[test]
+    fn days_out_of_order_still_draw_forward() {
+        let days: Vec<Day> = ["2026-12-10", "2026-12-05", "2026-12-12"]
+            .iter()
+            .map(|d| Day::parse(d).unwrap())
+            .collect();
+        let spec = LineSpec::new(
+            Lang::English,
+            XAxis::Days(days),
+            vec![s("a", 1, &[Some(1.0), Some(2.0), Some(3.0)])],
+        );
+        let geom = line(&spec);
+        // the path runs left to right: 5, 10, then 12 Dec
+        let d = &geom.series[0].d;
+        assert!(d.starts_with("M0 "), "{d}");
+        assert!(d.ends_with(&format!("L1000 {}", coord(PLOT_PAD))), "{d}");
+        // the bands never overlap and cover the plot; data-i stays the index given
+        let mut bands: Vec<(f64, f64)> = geom.slots.iter().map(|s| (s.x0, s.x1)).collect();
+        assert!(bands.iter().all(|(a, b)| a <= b));
+        bands.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!(bands.first().unwrap().0, 0.0);
+        assert_eq!(bands.last().unwrap().1, PLOT_W);
+        assert!(bands.windows(2).all(|w| w[0].1 == w[1].0));
+        assert_eq!(geom.slots[1].x0, 0.0);
+        assert_eq!(geom.series[0].last, Some((2, 3.0)));
+        assert!(geom.summary.contains("5 Dec to 12 Dec"), "{}", geom.summary);
     }
 
     #[test]

@@ -41,21 +41,33 @@ impl Linear {
     }
 }
 
-/// Round ticks around `min..=max`, at most `target` of them (at least 2): steps of 1, 2, 2.5 or
+/// Round ticks around `min..=max`, about `target` of them (at least 2): steps of 1, 2, 2.5 or
 /// 5 times a power of ten, the first tick at or below `min`, the last at or above `max`. The
-/// first and last tick are the axis' domain. A flat range gets one unit of room either side;
-/// a range that is not finite gives `[0, 1]`. Each tick is rounded to nine decimals, so `0.1 +
-/// 0.2` is written as `0.3`.
+/// step is the first round one that `target` ticks cover the range with, and the ends are
+/// rounded outward, so there can be one tick more than `target` (`-1.3..4.2` at 7 gives 8).
+/// The first and last tick are the axis' domain.
+///
+/// Each tick is rounded to nine decimals, so `0.1 + 0.2` is written as `0.3`; so a range
+/// narrower than about 1e-9 (or a billionth of the values' size, above 1) counts as flat: a
+/// flat range gets one unit of room either side (a millionth of the values' size, when that is
+/// more). A range that is not finite, or one too wide to step through (`-f64::MAX..f64::MAX`),
+/// gives `[0, 1]`.
 pub fn nice_ticks(min: f64, max: f64, target: usize) -> Vec<f64> {
+    const FALLBACK: [f64; 2] = [0.0, 1.0];
     if !min.is_finite() || !max.is_finite() {
-        return vec![0.0, 1.0];
+        return FALLBACK.to_vec();
     }
     let (mut lo, mut hi) = if min <= max { (min, max) } else { (max, min) };
-    if hi - lo < 1e-9 {
-        lo -= 1.0;
-        hi += 1.0;
+    let size = lo.abs().max(hi.abs()).max(1.0);
+    if hi - lo < 1e-9 * size {
+        let room = (size * 1e-6).max(1.0);
+        lo -= room;
+        hi += room;
     }
     let raw = (hi - lo) / (target.max(2) - 1) as f64;
+    if !raw.is_finite() || raw <= 0.0 {
+        return FALLBACK.to_vec();
+    }
     let power = 10f64.powf(raw.log10().floor());
     let step = [1.0, 2.0, 2.5, 5.0, 10.0]
         .iter()
@@ -64,14 +76,28 @@ pub fn nice_ticks(min: f64, max: f64, target: usize) -> Vec<f64> {
         .unwrap_or(10.0 * power);
     let start = (lo / step).floor() * step;
     let end = (hi / step).ceil() * step;
-    let count = ((end - start) / step).round() as usize;
-    (0..=count)
+    let count = ((end - start) / step).round();
+    // a step that loses precision against huge values can count wrong: never more than a few
+    // ticks past the target
+    if !count.is_finite() || count < 1.0 || count > (target.max(2) + 2) as f64 {
+        return FALLBACK.to_vec();
+    }
+    let ticks: Vec<f64> = (0..=count as usize)
         .map(|i| {
             let v = start + i as f64 * step;
-            let v = (v * 1e9).round() / 1e9;
+            let v = if v.abs() < 1e290 {
+                (v * 1e9).round() / 1e9
+            } else {
+                v
+            };
             if v == 0.0 { 0.0 } else { v }
         })
-        .collect()
+        .collect();
+    if ticks.iter().all(|t| t.is_finite()) && ticks.windows(2).all(|w| w[0] < w[1]) {
+        ticks
+    } else {
+        FALLBACK.to_vec()
+    }
 }
 
 /// How many decimals the ticks need so that each is written exactly (`[0, 2.5, 5]` needs 1,
@@ -429,7 +455,8 @@ impl Anchor {
 
 /// `hide` with each label added that would come closer than 2 px to the shown one before it on a
 /// plot `plot_px` wide. `marks` are `(position 0..=1, anchor, label width in px)`. The last label
-/// stays; where it would collide, the one before it goes instead.
+/// stays; where it would collide, the one before it goes instead, even the first (two long
+/// labels on a narrow plot leave only the last, never two on top of each other).
 pub fn crowded(marks: &[(f64, Anchor, f64)], plot_px: f64, mut hide: Vec<bool>) -> Vec<bool> {
     let count = marks.len();
     hide.resize(count, false);
@@ -454,9 +481,7 @@ pub fn crowded(marks: &[(f64, Anchor, f64)], plot_px: f64, mut hide: Vec<bool>) 
                 hide[k] = true;
                 continue;
             }
-            if b > 0 {
-                hide[b] = true;
-            }
+            hide[b] = true;
         }
         before = Some(k);
     }
@@ -515,6 +540,16 @@ mod tests {
         // big and tiny numbers
         assert_eq!(nice_ticks(0.0, 1.0e6, 3), [0.0, 500_000.0, 1_000_000.0]);
         assert_eq!(nice_ticks(0.0, 0.004, 3), [0.0, 0.002, 0.004]);
+        // finite but extreme: a fallback, never a NaN; a huge flat value keeps its place
+        assert_eq!(nice_ticks(-f64::MAX, f64::MAX, 5), [0.0, 1.0]);
+        let huge = nice_ticks(1e300, 1e300, 5);
+        assert!(huge.iter().all(|t| t.is_finite()), "{huge:?}");
+        assert!(huge[0] < 1e300 && *huge.last().unwrap() > 1e300, "{huge:?}");
+        // about the target: the ends round outward, so one more is allowed
+        for target in 2..12 {
+            let ticks = nice_ticks(-1.3, 4.2, target);
+            assert!(ticks.len() <= target + 1, "{target}: {ticks:?}");
+        }
     }
 
     #[test]
@@ -657,7 +692,8 @@ mod tests {
             ("27.11.", 28.5),
             ("14:45", 26.1),
             ("+2,5 %", 33.8),
-            ("consumer-trend-g2 +3,7 %", 131.7),
+            // the same letters as a long series name it was measured with
+            ("modern-crust-gen2 +3,7 %", 131.7),
         ] {
             let estimate = text_px(text);
             assert!(
@@ -695,9 +731,15 @@ mod tests {
             shown,
             ["prev. close", "11:35", "12:40", "13:45", "14:50", "15:55"]
         );
-        // two labels that collide: the first and the last both stay; of three, the middle goes
+        // two labels that collide: only the last stays; of three, the middle goes
         let two = [(0.9, Anchor::Middle, 40.0), (1.0, Anchor::End, 40.0)];
-        assert_eq!(crowded(&two, 300.0, vec![]), [false, false]);
+        assert_eq!(crowded(&two, 300.0, vec![]), [true, false]);
+        let apart = [(0.0, Anchor::Start, 40.0), (1.0, Anchor::End, 40.0)];
+        assert_eq!(crowded(&apart, 300.0, vec![]), [false, false]);
+        // two long end labels on a phone: never on top of each other
+        let long = text_px("a category with a long name here");
+        let ends = [(0.1, Anchor::Middle, long), (0.9, Anchor::Middle, long)];
+        assert_eq!(crowded(&ends, 200.0, vec![]), [true, false]);
         let three = [
             (0.0, Anchor::Start, 40.0),
             (0.9, Anchor::Middle, 40.0),

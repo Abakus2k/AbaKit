@@ -107,7 +107,10 @@ pub enum End {
     Right,
 }
 
-/// The radius of a bar's rounded data end.
+/// The radius of a bar's rounded data end, in view-box units both ways. A plot stretches its x
+/// (`preserveAspectRatio="none"`): y is in px, so the corner is 4 px high, but x is a
+/// thousandth of the plot's width per unit, so on a plot 230 px wide the corner is under 1 px
+/// wide and looks nearly square; only on a plot about 1000 px wide is it round.
 pub const BAR_RADIUS: f64 = 4.0;
 
 /// The path data of a bar from `(x, y)`, `w` wide and `h` high, its `end` rounded with

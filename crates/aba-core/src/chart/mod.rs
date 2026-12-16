@@ -38,8 +38,8 @@ pub use scale::{
     day_label_long, month_short, nice_ticks, text_px, thin_labels, tick_digits,
 };
 pub use small::{
-    BarGeom, BarItem, BarLayout, BarRow, BarSpec, CategoryLabel, DotPairGeom, DotRow, ShareSeg,
-    SparkGeom, ValueTick, bars, dot_pair, heat_level, heat_step, share, spark,
+    Band, BarGeom, BarItem, BarLayout, BarRow, BarSpec, CategoryLabel, DotPairGeom, DotRow,
+    ShareSeg, SparkGeom, ValueTick, bars, dot_pair, heat_level, heat_step, share, spark,
 };
 
 /// The width of a plot's view box: x runs from 0 to this.
@@ -156,7 +156,9 @@ impl Series {
 }
 
 /// The x axis: labels at even steps (categories, points in time the app has written), or
-/// calendar days placed by their date (ascending; a missing day leaves room).
+/// calendar days placed by their date (a missing day leaves room). Give the days ascending and
+/// each once; days out of order still draw one line from left to right with hover bands that
+/// never overlap (`data-i` stays the index given), and a day given twice shares its x.
 #[derive(Debug, Clone, PartialEq)]
 pub enum XAxis {
     Labels(Vec<String>),
@@ -193,14 +195,15 @@ impl Unit {
         Unit::new(|v, digits| format!("{v:.0$}", usize::from(digits)))
     }
 
-    /// `value` written with `digits` decimals.
+    /// `value` written with `digits` decimals. A value that rounds to zero at `digits` is
+    /// written as zero, so no unit writes a minus zero ("-0.0", "−0,0 %" with the real minus,
+    /// "+0.0" for a small negative), whatever sign it writes.
     pub fn write(&self, value: f64, digits: u8) -> String {
-        let text = (self.0)(value, digits);
-        // "-0.0" is no value a person should read
-        if text.starts_with('-') && (value * 10f64.powi(i32::from(digits))).round() == 0.0 {
+        // -0.0 and NaN: the first is zero, the second never rounds to zero
+        if (value * 10f64.powi(i32::from(digits))).round() == 0.0 {
             (self.0)(0.0, digits)
         } else {
-            text
+            (self.0)(value, digits)
         }
     }
 }
@@ -291,8 +294,26 @@ mod tests {
         assert_eq!(unit.write(2.26, 1), "2.3");
         assert_eq!(unit.write(-0.04, 1), "0.0");
         assert_eq!(unit.write(-0.06, 1), "-0.1");
+        assert_eq!(unit.write(-0.0, 1), "0.0");
         assert_eq!(unit, unit.clone());
         assert_ne!(unit, Unit::plain());
+        // a signed percent with the real minus (U+2212) and a plus, as aba_core::format writes
+        let signed = Unit::new(|v, digits| {
+            let body = format!("{:.1$}", v.abs(), usize::from(digits)).replace('.', ",");
+            let sign = if v > 0.0 {
+                "+"
+            } else if v < 0.0 {
+                "\u{2212}"
+            } else {
+                ""
+            };
+            format!("{sign}{body} %")
+        });
+        assert_eq!(signed.write(-0.04, 1), "0,0 %");
+        assert_eq!(signed.write(0.04, 1), "0,0 %");
+        assert_eq!(signed.write(-0.06, 1), "\u{2212}0,1 %");
+        assert_eq!(signed.write(2.25, 0), "+2 %");
+        assert_eq!(signed.write(-0.4, 0), "0 %");
     }
 
     #[test]
@@ -311,7 +332,7 @@ mod tests {
 
     #[test]
     fn clip_keeps_short_names() {
-        assert_eq!(clip("gen2-alpha", 20), "gen2-alpha");
+        assert_eq!(clip("series-a", 20), "series-a");
         assert_eq!(clip("a very long name of a series", 10), "a very lo…");
         assert_eq!(clip("äöüäöüäöüäöü", 5).chars().count(), 5);
     }

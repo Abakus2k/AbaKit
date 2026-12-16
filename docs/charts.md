@@ -16,9 +16,9 @@ the result into markup. So both write the same SVG, byte for byte, and one fixtu
 | Function | In | Out |
 |---|---|---|
 | `chart::line(&LineSpec)` | x axis (`XAxis::Labels` or `XAxis::Days`), series, `Unit`, `Size`, digits, area, gaps, zero | `LineGeom`: `y_ticks`, `x_ticks`, `series` (path `d`, `area`), `ends` and `ends_width`, `slots` (one per x: band, crosshair x, read-out rows high to low, `<title>` text), `summary` |
-| `chart::bars(&BarSpec)` | `BarLayout::Grouped { categories, series }` or `BarLayout::Ranked { rows }` | `BarGeom`: `ticks`, `zero`, `bars` (path `d`, marker, title), `categories`, `summary` |
+| `chart::bars(&BarSpec)` | `BarLayout::Grouped { categories, series }` or `BarLayout::Ranked { rows }` | `BarGeom`: `ticks` (gridlines and labels), `zero`, `bars` (path `d`, `marker` and `marker_span`, title), `bands` (a group's `rect.chart-band`, a ranked row's top and bottom), `categories`, `summary` |
 | `chart::spark(values, w, h)` | values | `SparkGeom`: `d`, `last`, `view_box` |
-| `chart::dot_pair(rows, domain)` | `(a, b)` per row | `DotPairGeom`: ticks, zero and dots in percent |
+| `chart::dot_pair(rows, domain, &unit, digits)` | `(a, b)` per row | `DotPairGeom`: ticks (texts by the unit), zero, dots in percent and their value texts |
 | `chart::share(parts)` | parts | `ShareSeg` per part above zero, in percent |
 | `chart::heat_step(v, max_abs)`, `chart::heat_level(v, max)` | value | -3..=3, 0..=4 |
 | `chart::coord(v)` | a number | the one way a coordinate is written: a tenth at most, never `-0` |
@@ -34,8 +34,9 @@ The plot of a line or bar chart is one SVG with `viewBox="0 0 1000 H"` that stre
 box (`preserveAspectRatio="none"`, every stroke `vector-effect: non-scaling-stroke` in the CSS):
 x is in view-box units (0 to 1000), y in px. Its axis labels sit in SVGs that keep their size,
 placed in percent (`XTick::pct`). A hover marker is a zero-length `line` with a round cap, so it
-stays round however the plot stretches. A bar's rounded end is 4 units in both directions, so
-in a stretched plot its corner is a little elliptic.
+stays round however the plot stretches. A bar's rounded end is 4 view-box units in both
+directions: 4 px high, but only 4 thousandths of the plot's width wide, so on a narrow plot
+(a phone) the corner is nearly square and only on a plot about 1000 px wide is it round.
 
 ## 2. Markup
 
@@ -124,7 +125,7 @@ Ranked (horizontal bars from the zero line, one row of 20 px each):
         <line class="chart-gridline" x1="X" x2="X" y1="0" y2="H"></line>      <!-- + chart-zero -->
         <g class="chart-series s-1" data-s="0" data-i="0">
           <path class="chart-bar" d="D"><title>TITLE TEXT</title></path>
-          <line class="chart-marker" x1="M" x2="M" y1="ROW_TOP" y2="ROW_BOTTOM"></line>  <!-- only with a marker -->
+          <line class="chart-marker" x1="M" x2="M" y1="Y1" y2="Y2"></line>  <!-- only with a marker: BarItem::marker_span -->
         </g>
       </svg>
       <svg class="chart-x" width="100%" height="18" aria-hidden="true"><text x="PCT%" y="13" text-anchor="...">TICK</text></svg>
@@ -138,7 +139,8 @@ Grouped (vertical bars, a group per category): the figure has class `chart chart
 static legend for two series or more (`<ul class="chart-legend"><li class="chart-key s-1"
 data-s="0">SWATCH<span class="chart-key-name">LABEL</span></li></ul>`), then `.chart-grid` with
 `.chart-y`, `.chart-plot` holding `svg.chart-bars-plot` with the gridlines and one
-`<g class="chart-hit" data-i="I">` per category (`rect.chart-band` with the `<title>`, then
+`<g class="chart-hit" data-i="I">` per category (`rect.chart-band` from `BarGeom::bands`, `x` its
+start, `width` its size, `y="0"`, `height="H"`, with the `<title>`, then
 `path.chart-bar.s-N[data-s]` per series), and `.chart-x` with the category labels
 (`chart-minor` where `CategoryLabel::phone`). A bar without a value or at zero writes no path.
 
@@ -154,7 +156,7 @@ data-s="0">SWATCH<span class="chart-key-name">LABEL</span></li></ul>`), then `.c
   <ul class="chart-legend">...</ul>                                     <!-- slots 1 and 2 -->
   <ul class="dot-rows">
     <li class="dot-row"><span class="dot-label">LABEL</span>
-      <svg class="dot-track" width="100%" height="22" role="img" aria-label="LABEL: A_NAME A, B_NAME B">
+      <svg class="dot-track" width="100%" height="22" role="img" aria-label="LABEL: A_NAME A_TEXT, B_NAME B_TEXT">
         <line class="dot-zero" x1="Z%" x2="Z%" y1="0" y2="22"></line>
         <line class="dot-link" x1="LO%" x2="HI%" y1="11" y2="11"></line>
         <circle class="dot s-1" cx="A%" cy="11" r="6"></circle><circle class="dot s-2" cx="B%" cy="11" r="6"></circle>
@@ -211,8 +213,12 @@ become `CanvasText` and keep their dash. No animation.
 
 - Legend toggles without a script: for each index K from 0 to 15,
   `.chart:has(.chart-key[data-s="K"] .chart-toggle:not(:checked)) [data-s="K"]:not(.chart-key)`
-  hides that series' path, dots, end label and read-out row. A chart of more than 16 series
-  toggles the first 16.
+  hides that series' path, dots, end label and read-out row. Only the first 16 series get a
+  checkbox: a key from the 17th on is the swatch and the name without the `input` (no control
+  that does nothing; such a series is a grey context line anyway). The checkbox is hidden
+  visually, so its key shows the focus: `.chart-key:has(:focus-visible)` gets the kit's focus
+  ring (`outline: 3px solid var(--focus); outline-offset: 2px`, as `:focus-visible` in
+  `10-base.css`), never colour alone.
 - Hover without a script: `.chart-hit:hover` shows its `.chart-cross` and `.chart-dot`s; the
   band's `<title>` is the read-out.
 - `/aba/aba-chart.js` (`aba_kit::theme::CHART_PATH`, loaded with `defer`): on hover, tap and drag

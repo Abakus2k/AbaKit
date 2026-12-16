@@ -76,7 +76,7 @@ pub struct BarSpec {
     /// `width` is the plot's width the labels must fit; `height` the plot's height of a grouped
     /// chart (a ranked chart is [`ROW_PITCH`] per row).
     pub size: Size,
-    /// About how many value ticks (at most this many).
+    /// About how many value ticks (one more at most: [`nice_ticks`] rounds the ends outward).
     pub ticks: usize,
 }
 
@@ -129,8 +129,9 @@ pub struct ValueTick {
 
 /// One bar: its group (the category, or the row of a ranked chart: `data-i`), its series (`data-s`;
 /// 0 in a ranked chart), id, label, slot and dash, value and value text ("" without a value),
-/// path data (empty without a value or at zero), the marker's place along the value axis, and
-/// the text of its `<title>`.
+/// path data (empty without a value or at zero), the marker's place along the value axis and
+/// where its line runs across it (`y1`, `y2` of a ranked chart's marker: the bar and
+/// [`MARKER_OVER`] px either side), and the text of its `<title>`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BarItem {
     pub group: usize,
@@ -143,7 +144,27 @@ pub struct BarItem {
     pub text: String,
     pub d: String,
     pub marker: Option<f64>,
+    pub marker_span: Option<(f64, f64)>,
     pub title: String,
+}
+
+/// How far a ranked bar's marker reaches past the bar on either side, in px.
+pub const MARKER_OVER: f64 = 3.0;
+
+/// A category's band along the category axis: a grouped chart's whole group (`x` from `start`
+/// to `end` in the view box: its `rect.chart-band`), or a ranked chart's row (`y` in px, the row
+/// top and bottom).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Band {
+    pub index: usize,
+    pub start: f64,
+    pub end: f64,
+}
+
+impl Band {
+    pub fn size(&self) -> f64 {
+        self.end - self.start
+    }
 }
 
 /// A category's label (grouped: under its group, `at` an x) or a row's name (ranked: `at` the
@@ -169,6 +190,8 @@ pub struct BarGeom {
     /// Where zero is along the value axis.
     pub zero: f64,
     pub bars: Vec<BarItem>,
+    /// One per category (grouped) or row (ranked), in order.
+    pub bands: Vec<Band>,
     pub categories: Vec<CategoryLabel>,
     pub summary: String,
 }
@@ -204,6 +227,7 @@ fn empty_bars(lang: Lang, ranked: bool, height: f64) -> BarGeom {
         ticks: Vec::new(),
         zero: 0.0,
         bars: Vec::new(),
+        bands: Vec::new(),
         categories: Vec::new(),
         summary: texts(lang).charts.no_values.to_string(),
     }
@@ -269,9 +293,20 @@ fn ranked(spec: &BarSpec, rows: &[BarRow]) -> BarGeom {
                 text,
                 d,
                 marker: r.marker.filter(|m| m.is_finite()).map(x),
+                marker_span: r
+                    .marker
+                    .filter(|m| m.is_finite())
+                    .map(|_| (top - MARKER_OVER, top + ROW_BAR + MARKER_OVER)),
             }
         })
         .collect::<Vec<_>>();
+    let bands = (0..rows.len())
+        .map(|i| Band {
+            index: i,
+            start: i as f64 * ROW_PITCH,
+            end: (i + 1) as f64 * ROW_PITCH,
+        })
+        .collect();
     let categories = rows
         .iter()
         .enumerate()
@@ -306,6 +341,7 @@ fn ranked(spec: &BarSpec, rows: &[BarRow]) -> BarGeom {
             &bars,
         ),
         bars,
+        bands,
         categories,
     }
 }
@@ -365,9 +401,17 @@ fn grouped(spec: &BarSpec, categories: &[String], series: &[Series]) -> BarGeom 
                 text,
                 d,
                 marker: None,
+                marker_span: None,
             });
         }
     }
+    let bands = (0..n)
+        .map(|i| Band {
+            index: i,
+            start: i as f64 * group,
+            end: (i + 1) as f64 * group,
+        })
+        .collect();
     // the category labels under their groups, thinned like a time axis
     let width = plot_width(spec.size);
     let marks: Vec<(f64, Anchor, f64)> = (0..n)
@@ -405,6 +449,7 @@ fn grouped(spec: &BarSpec, categories: &[String], series: &[Series]) -> BarGeom 
             &bars,
         ),
         bars,
+        bands,
         categories: labels,
     }
 }
@@ -485,16 +530,19 @@ pub fn spark(values: &[Option<f64>], w: f64, h: f64) -> SparkGeom {
 }
 
 /// One row of a dot pair: where its two dots sit and the link between them, in percent of the
-/// track (none where a value is missing).
+/// track (none where a value is missing), and the two values' texts ("" where one is missing)
+/// for the track's `aria-label`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DotRow {
     pub a: Option<f64>,
     pub b: Option<f64>,
     pub link: Option<(f64, f64)>,
+    pub a_text: String,
+    pub b_text: String,
 }
 
-/// The dot pairs on one shared scale: its ticks (in percent), where zero is (when it is on the
-/// scale) and the rows.
+/// The dot pairs on one shared scale: its ticks (in percent, their texts written by the unit),
+/// where zero is (when it is on the scale) and the rows.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DotPairGeom {
     pub ticks: Vec<ValueTick>,
@@ -504,9 +552,15 @@ pub struct DotPairGeom {
 
 /// Two values per row on one scale shared by all rows: `domain` when given (values outside it
 /// sit on its edge), else round ticks around every value and zero. Positions are percent of the
-/// track, so a circle placed by them stays round on any width.
-pub fn dot_pair(rows: &[(Option<f64>, Option<f64>)], domain: Option<(f64, f64)>) -> DotPairGeom {
-    let unit = Unit::plain();
+/// track, so a circle placed by them stays round on any width. `unit` writes the ticks (with the
+/// decimals their step needs) and the rows' values (with `digits` decimals), as on the other
+/// charts.
+pub fn dot_pair(
+    rows: &[(Option<f64>, Option<f64>)],
+    domain: Option<(f64, f64)>,
+    unit: &Unit,
+    digits: u8,
+) -> DotPairGeom {
     let values = finite(rows.iter().flat_map(|(a, b)| [*a, *b]));
     let ticks = match domain.filter(|(a, b)| a.is_finite() && b.is_finite() && a != b) {
         Some((a, b)) => {
@@ -527,7 +581,7 @@ pub fn dot_pair(rows: &[(Option<f64>, Option<f64>)], domain: Option<(f64, f64)>)
     let (lo, hi, ticks) = ticks;
     let scale = Linear::new((lo, hi), (0.0, 100.0));
     let pct = |v: f64| scale.at(v.clamp(lo, hi));
-    let digits = tick_digits(&ticks);
+    let tick_dp = tick_digits(&ticks);
     let last = ticks.len().saturating_sub(1);
     DotPairGeom {
         ticks: ticks
@@ -537,7 +591,7 @@ pub fn dot_pair(rows: &[(Option<f64>, Option<f64>)], domain: Option<(f64, f64)>)
                 value,
                 at: pct(value),
                 pct: pct(value),
-                text: unit.write(value, digits),
+                text: unit.write(value, tick_dp),
                 zero: value == 0.0,
                 phone: k != 0 && k != last,
             })
@@ -546,12 +600,16 @@ pub fn dot_pair(rows: &[(Option<f64>, Option<f64>)], domain: Option<(f64, f64)>)
         rows: rows
             .iter()
             .map(|(a, b)| {
-                let a = a.filter(|v| v.is_finite()).map(pct);
-                let b = b.filter(|v| v.is_finite()).map(pct);
+                let (a, b) = (a.filter(|v| v.is_finite()), b.filter(|v| v.is_finite()));
+                let text = |v: Option<f64>| v.map(|v| unit.write(v, digits)).unwrap_or_default();
+                let (a_text, b_text) = (text(a), text(b));
+                let (a, b) = (a.map(pct), b.map(pct));
                 DotRow {
                     a,
                     b,
                     link: a.zip(b).map(|(a, b)| (a.min(b), a.max(b))),
+                    a_text,
+                    b_text,
                 }
             })
             .collect(),
@@ -658,6 +716,11 @@ mod tests {
         assert!(phone[1..phone.len() - 1].iter().all(|p| *p));
         assert_eq!(geom.summary, "2 bars, highest up 2.0");
         assert_eq!(geom.categories[1].at, 30.0);
+        // the rows and the marker's line, so the twins only print
+        assert_eq!(geom.bands.len(), 4);
+        assert_eq!((geom.bands[1].start, geom.bands[1].end), (20.0, 40.0));
+        assert_eq!(geom.bars[1].marker_span, Some((22.0, 38.0)));
+        assert_eq!(geom.bars[0].marker_span, None);
     }
 
     #[test]
@@ -704,6 +767,12 @@ mod tests {
             },
         ));
         assert_eq!(geom.bars.len(), 24);
+        // one band per month, side by side across the plot
+        assert_eq!(geom.bands.len(), 12);
+        assert_eq!(geom.bands[0].start, 0.0);
+        assert!((geom.bands[11].end - PLOT_W).abs() < 1e-9);
+        assert!(geom.bands.windows(2).all(|w| w[0].end == w[1].start));
+        assert!((geom.bands[3].size() - PLOT_W / 12.0).abs() < 1e-9);
         // an income bar rounds its top, a spending bar its bottom
         assert!(geom.bars[0].d.contains(" 0 0 1 "));
         assert!(geom.bars[1].d.contains(" 0 0 0 "));
@@ -732,7 +801,13 @@ mod tests {
 
     #[test]
     fn dot_pairs_share_one_scale() {
-        let geom = dot_pair(&[(Some(-2.0), Some(4.0)), (Some(1.0), None)], None);
+        let plain = Unit::plain();
+        let geom = dot_pair(
+            &[(Some(-2.0), Some(4.0)), (Some(1.0), None)],
+            None,
+            &plain,
+            1,
+        );
         assert_eq!(geom.ticks.first().unwrap().value, -2.0);
         assert_eq!(geom.ticks.last().unwrap().value, 4.0);
         assert_eq!(geom.rows[0].a, Some(0.0));
@@ -741,11 +816,22 @@ mod tests {
         assert_eq!(geom.rows[1].link, None);
         assert!((geom.zero.unwrap() - 100.0 / 3.0).abs() < 1e-9);
         // a fixed domain clamps what lies outside
-        let fixed = dot_pair(&[(Some(-50.0), Some(5.0))], Some((0.0, 10.0)));
+        let fixed = dot_pair(&[(Some(-50.0), Some(5.0))], Some((0.0, 10.0)), &plain, 1);
         assert_eq!(fixed.rows[0].a, Some(0.0));
         assert_eq!(fixed.rows[0].b, Some(50.0));
+        assert_eq!(
+            (fixed.rows[0].a_text.as_str(), fixed.rows[0].b_text.as_str()),
+            ("-50.0", "5.0")
+        );
+        assert_eq!(geom.rows[1].b_text, "");
         // no value: still a scale
-        assert!(!dot_pair(&[], None).ticks.is_empty());
+        assert!(!dot_pair(&[], None, &plain, 1).ticks.is_empty());
+        // the unit writes the ticks and the values: a German percent
+        let percent = Unit::new(|v, d| format!("{:.1$} %", v, usize::from(d)).replace('.', ","));
+        let german = dot_pair(&[(Some(0.5), Some(1.5))], None, &percent, 1);
+        let ticks: Vec<&str> = german.ticks.iter().map(|t| t.text.as_str()).collect();
+        assert_eq!(ticks, ["0,0 %", "0,5 %", "1,0 %", "1,5 %"]);
+        assert_eq!(german.rows[0].b_text, "1,5 %");
     }
 
     #[test]

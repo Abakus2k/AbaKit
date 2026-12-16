@@ -892,15 +892,28 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(again.status(), StatusCode::NOT_MODIFIED);
-        // It never writes HTML and never sets a style attribute (the CSP).
+        // It never writes HTML, never runs a string as code and never sets a style attribute
+        // or the whole inline style (the CSP); setAttribute only ever gets a literal name.
         for forbidden in [
             "innerHTML",
             "outerHTML",
+            "insertAdjacentHTML",
             "document.write",
+            "eval(",
+            "new Function",
+            ".cssText",
             "setAttribute(\"style\"",
             "setAttribute('style'",
+            "setAttribute(`",
         ] {
             assert!(!CHART_JS.contains(forbidden), "{forbidden}");
+        }
+        for (k, _) in CHART_JS.match_indices("setAttribute(") {
+            let quote = CHART_JS[k + "setAttribute(".len()..].chars().next();
+            assert!(
+                matches!(quote, Some('"' | '\'')),
+                "setAttribute with a name that is not a literal"
+            );
         }
     }
 
