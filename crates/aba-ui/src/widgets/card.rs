@@ -20,9 +20,13 @@
 //! `widgets/row-link-external`), `on_click` a `button.row-main[type=button]`
 //! (`widgets/row-button`). The target is stretched over the whole row by the stylesheet, at
 //! least 44 px high; the row's actions, fold and children stay their own targets.
+//!
+//! 0.8.0: a tinted row (`tone`: `li.row.tone-ok`, `tone-warn`, `tone-danger`, `tone-info`;
+//! fixture `widgets/row-tone`), a tint and a bar on the start side.
 
 use leptos::prelude::*;
 
+use super::badge::BadgeKind;
 use super::common::{class_attr, join_class};
 use crate::lang::text_or;
 
@@ -148,14 +152,24 @@ pub fn Row(
     /// A row that matters less now (`.quiet`): a done day, a skipped item. Its title is quieter.
     #[prop(optional, into)]
     quiet: Signal<bool>,
+    /// A tinted row with a bar on its start side (0.8.0; `.tone-ok`, `.tone-warn`,
+    /// `.tone-danger`, `.tone-info`): a day that went well, a line that needs a look. The default
+    /// is no tone. The tint is never the only sign: the row's own text, an icon or a
+    /// [`Badge`](crate::Badge) says it too.
+    #[prop(optional, into)]
+    tone: MaybeProp<BadgeKind>,
     /// More at the end of the row (a button), after the value.
     #[prop(optional)]
     children: Option<Children>,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     let row_class = move || {
-        let own = if quiet.get() { "row quiet" } else { "row" };
-        join_class(own, class.get())
+        let mut own = String::from(if quiet.get() { "row quiet" } else { "row" });
+        if let Some(tone) = tone.get().map(BadgeKind::class).filter(|c| !c.is_empty()) {
+            own.push_str(" tone-");
+            own.push_str(tone);
+        }
+        join_class(&own, class.get())
     };
     let hint = text_or(MaybeProp::<String>::default(), |t| t.flows.opens_in_new_tab);
     // The picture, the title (a link of its own only when the row is no target) and the second

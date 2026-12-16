@@ -21,6 +21,7 @@
 //! | `filedrop` | FileDrop (0.6.0) |
 //! | `daygroup` | DayGroupList (0.6.0) |
 //! | `dock` | FloatingButton, Dock (0.7.0) |
+//! | `tooltip` | [`Tooltip`](tooltip::Tooltip), [`FactList`](tooltip::FactList) and [`Fact`](tooltip::Fact) (0.8.0) |
 //!
 //! Their crate-root names are in `src/api/widgets.rs`; the markup is fixed in
 //! docs/markup-contract.md and the fixtures `tests/contract/widgets/`; the classes are in
@@ -44,4 +45,5 @@ pub mod radio;
 pub mod rating;
 pub mod slider;
 pub mod table;
+pub mod tooltip;
 pub mod value;

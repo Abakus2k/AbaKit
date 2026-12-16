@@ -3227,6 +3227,219 @@ a.chip[aria-current="page"]::before {
   fill: currentColor;
 }
 
+/* Owner: tips. Tooltip, FactList and the row tone (0.8.0); tokens only, docs/conventions.md says
+   when to use which. */
+
+/* Tooltip (aba-ui and the maud twin). The anchor holds the trigger and the tip. The maud twin
+   shows the tip by CSS alone (hover, focus inside); the Leptos twin hides it with `hidden` (the
+   base rule's !important wins over the hover rule), shows it after a short hover, on keyboard
+   focus and on a tap (`.open`), measures it and writes the sideways shift into the viewport
+   through the CSSOM as --tip-x (never a style attribute: the CSP). Like --tip-x of the chart's
+   read-out it is set by the page at run time, so the stylesheet reads it with a fallback and
+   never declares it. */
+
+.tip-anchor {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
+.tip {
+  position: absolute;
+  z-index: 25;
+  bottom: calc(100% + 6px);
+  left: calc(50% + var(--tip-x, 0px));
+  display: none;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 16px));
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.4;
+  overflow-wrap: break-word;
+  text-align: start;
+  white-space: normal;
+  transform: translateX(-50%);
+}
+
+/* The gap between the trigger and the tip belongs to the tip, so the pointer can move onto it
+   (WCAG 1.4.13: hoverable). */
+.tip::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: 8px;
+}
+
+.tip-anchor.tip-below > .tip {
+  top: calc(100% + 6px);
+  bottom: auto;
+}
+
+.tip-anchor.tip-below > .tip::before {
+  top: auto;
+  bottom: 100%;
+}
+
+.tip-anchor:hover > .tip,
+.tip-anchor:focus-within > .tip,
+.tip.open {
+  display: block;
+}
+
+/* Between showing and measuring (the Leptos twin): in place but unseen, so it never jumps. */
+.tip.placing {
+  visibility: hidden;
+}
+
+.tip-anchor[tabindex] {
+  border-radius: 4px;
+  cursor: help;
+}
+
+/* A tip is more than colour: its border stays in forced colours. */
+@media (forced-colors: active) {
+  .tip {
+    border-color: CanvasText;
+  }
+}
+
+/* FactList: short facts in a row that wraps, an icon before each text; no separators. */
+
+.fact-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.fact-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.fact-item .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.fact-text {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.fact-item.tone-ok {
+  color: var(--ok);
+}
+
+.fact-item.tone-warn {
+  color: var(--warn-text);
+}
+
+.fact-item.tone-danger {
+  color: var(--danger);
+}
+
+.fact-item.tone-info {
+  color: var(--info);
+}
+
+[data-density="compact"] .fact-list {
+  gap: 2px 8px;
+}
+
+/* Row tone (aba-ui Row `tone`, the maud Row::tone): a tint and a 3 px bar on the start side.
+   The row's text stays the page's text and its second line the tone's text colour, so the pairs
+   are the ones the token checks measure (text on the tint, the tone's text on its tint). A
+   current row keeps its own edge (55-blocks.css comes later). The tint is never the only sign:
+   the app puts an icon or a badge in the row, and a forced-colours bar is a system colour. */
+
+.row.tone-ok,
+.row.tone-warn,
+.row.tone-danger,
+.row.tone-info {
+  padding-inline: 10px;
+  border-inline-start: 3px solid transparent;
+  color: var(--text);
+}
+
+.row.tone-ok {
+  border-inline-start-color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.row.tone-warn {
+  border-inline-start-color: var(--warn-text);
+  background: var(--warn-bg);
+}
+
+.row.tone-danger {
+  border-inline-start-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.row.tone-info {
+  border-inline-start-color: var(--info);
+  background: var(--info-bg);
+}
+
+.row.tone-ok .row-meta {
+  color: var(--ok-text);
+}
+
+.row.tone-warn .row-meta {
+  color: var(--warn-text);
+}
+
+.row.tone-danger .row-meta {
+  color: var(--danger);
+}
+
+.row.tone-info .row-meta {
+  color: var(--info-text);
+}
+
+/* A row that is one target keeps its tint under the pointer (the plain hover tint would replace
+   it). */
+.row.tone-ok:has(> a.row-main:hover, > button.row-main:hover) {
+  background: var(--ok-bg);
+}
+
+.row.tone-warn:has(> a.row-main:hover, > button.row-main:hover) {
+  background: var(--warn-bg);
+}
+
+.row.tone-danger:has(> a.row-main:hover, > button.row-main:hover) {
+  background: var(--danger-soft);
+}
+
+.row.tone-info:has(> a.row-main:hover, > button.row-main:hover) {
+  background: var(--info-bg);
+}
+
+@media (forced-colors: active) {
+  .row.tone-ok,
+  .row.tone-warn,
+  .row.tone-danger,
+  .row.tone-info {
+    border-inline-start-color: Highlight;
+  }
+}
+
 /* Owner: blocks. The
    classes of disclosure, notice, card head, rows, tiles, avatar and image fallback and the data
    table.

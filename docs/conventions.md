@@ -131,6 +131,30 @@ its partial, its fixtures, its gallery page and its browser tests.
   an `@media (forced-colors: active)` rule in its partial (`70-themes.css` holds the ones that
   cut across areas); aba-kit's theme test lists them.
 
+### Tips: `title`, `Tooltip`, `FactList` and a row's tone (0.8.0)
+
+- A tip only adds. What a person must know to use the page is in its text, a label or `aria-label`;
+  a pointer-only hint is never the only place for it. (Colour alone is never a sign either: a tone
+  comes with an icon, a badge or a word.)
+- `title` (the browser's own tooltip) is for a short name of what a control or a badge already
+  says in its text, a pointer shows it after a delay, and a touch screen and most keyboards do not
+  show it at all: an icon-only control keeps `aria-label` plus the same `title` (above), a `Badge`
+  may carry one. Nothing else goes into a `title`.
+- `Tooltip` is for a short extra on text, an icon or a control (what a score means, the facts of
+  a card): it shows on hover (after 150 ms), on keyboard focus and on a tap, and a screen reader
+  hears it (`aria-describedby`). The tip holds text, badges or a `FactList`, nothing a person has
+  to click. Give a trigger that is no control `focusable` so the keyboard reaches it. Keep tips
+  short; an answer that needs a paragraph is a `Disclosure` or a sheet. The maud twin shows the
+  tip by CSS alone and does not slide it into the viewport: keep its trigger away from the
+  screen's edge, and set the anchor in a block (`div`), not in a `p`, when the tip holds a list (an
+  HTML parser ends a `p` at a `ul`).
+- `FactList` is a row of short facts (time, count, level), each with an icon and a label for the
+  screen reader; it stands in a card, beside a title or inside a `Tooltip`. A tone (ok, warn,
+  danger, info) colours the fact; the icon or the text still says what it is.
+- A `Row` with a `tone` is for a row that carries a status of its own (a day that went well, a
+  line that needs a look): the tint and the bar are the look, a `Badge` or an icon in the row is
+  the sign. A current row keeps its own edge.
+
 ## 6. The CSP rule
 
 The apps' CSP is `aba_kit::http::CONTENT_SECURITY_POLICY` (`default-src 'self'; script-src 'self'
@@ -264,7 +288,7 @@ and sets `ABA_GALLERY_DIST`.
 |---|---|
 | shared | `Cargo.toml`, `crates/*/Cargo.toml`, `rust-toolchain.toml`, `.cargo/config.toml`, `.github/workflows/ci.yml`, `crates/aba-core/src/{lib.rs,lang.rs,texts/mod.rs}`, `crates/aba-ui/src/{lib.rs,lang.rs,api/mod.rs}`, `crates/aba-contract/**`, `crates/xtask/**`, `crates/aba-gallery/{Trunk.toml,index.html,boot.js,style/gallery.css,src/main.rs,src/app.rs,src/pages/mod.rs}`, `crates/aba-browser-tests/{src/lib.rs,src/server.rs,src/bin/**,tests/smoke.rs}`, `assets/theme/10-base.css`, `assets/aba-theme.css` (generated), `src/{lib.rs,language.rs,http.rs,identity.rs,sqlite.rs,time.rs,telemetry.rs}`, the docs, `CHANGELOG.md`, `README.md` |
 | widgets of 0.3 | `crates/aba-ui/src/{choice,feedback,form,icon,layer,search,sheet,shell,stepper,toast,util}.rs`, `crates/aba-ui/src/api/existing.rs`, `crates/aba-ui/tests/markup.rs`, `crates/aba-core/src/icon.rs`, `crates/aba-core/src/texts/existing.rs`, `assets/theme/{20-shell,35-forms,40-existing}.css`, `tests/contract/existing/*`, `crates/aba-gallery/src/pages/existing.rs`, `crates/aba-browser-tests/tests/w1_existing.rs` |
-| new widgets | `crates/aba-ui/src/widgets/**`, `crates/aba-ui/src/api/widgets.rs`, `crates/aba-ui/tests/contract_widgets.rs`, `crates/aba-core/src/texts/widgets.rs`, `assets/theme/{30-blocks,50-widgets,55-blocks}.css`, `tests/contract/widgets/*`, `crates/aba-gallery/src/pages/widgets.rs`, `crates/aba-browser-tests/tests/w2_widgets.rs` |
+| new widgets | `crates/aba-ui/src/widgets/**`, `crates/aba-ui/src/api/widgets.rs`, `crates/aba-ui/tests/contract_widgets.rs`, `crates/aba-core/src/texts/widgets.rs`, `assets/theme/{30-blocks,50-widgets,51-tips,55-blocks}.css`, `tests/contract/widgets/*`, `crates/aba-gallery/src/pages/widgets.rs`, `crates/aba-browser-tests/tests/w2_widgets.rs` |
 | flows | `crates/aba-ui/src/flows/**`, `crates/aba-core/src/markdown.rs`, `crates/aba-ui/src/api/flows.rs`, `crates/aba-ui/tests/contract_flows.rs`, `crates/aba-core/src/texts/flows.rs`, `assets/theme/{60-flows,65-markdown}.css`, `tests/contract/flows/*`, `crates/aba-gallery/src/pages/flows.rs`, `crates/aba-browser-tests/tests/w3_flows.rs` |
 | maud twins | `src/ui/**`, `tests/contract_maud.rs`, `crates/aba-core/src/texts/maud.rs`, `assets/theme/80-maud.css`, `tests/contract/maud/*`, `crates/aba-browser-tests/src/maud_pages.rs`, `crates/aba-browser-tests/tests/w4_maud.rs` |
 | themes | `crates/aba-core/src/{theme,tokens,contrast}.rs`, `crates/aba-core/src/texts/themes.rs`, `crates/aba-ui/src/theme.rs`, `crates/aba-ui/src/theme/**`, `crates/aba-ui/src/api/themes.rs`, `crates/aba-ui/tests/contract_themes.rs`, `src/theme.rs`, `assets/aba-boot.js`, `assets/theme/{00-tokens,70-themes}.css`, `tests/contract/themes/*`, `crates/aba-gallery/src/pages/themes.rs`, `crates/aba-browser-tests/tests/w5_themes.rs`, `docs/themes.md` |

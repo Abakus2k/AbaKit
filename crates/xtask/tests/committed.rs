@@ -30,6 +30,7 @@ fn every_partial_has_its_owner_and_the_order_is_fixed() {
             "35-forms.css",
             "40-existing.css",
             "50-widgets.css",
+            "51-tips.css",
             "55-blocks.css",
             "57-data.css",
             "58-charts.css",

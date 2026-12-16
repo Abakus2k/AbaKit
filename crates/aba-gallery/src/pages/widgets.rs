@@ -95,6 +95,13 @@ pub fn pages() -> Vec<PageDef> {
             view: files,
         },
         PageDef {
+            slug: "tips",
+            title: "Tooltip, facts and row tone",
+            about: "A tip on text and on a control (hover, focus, tap), a row of short facts, tinted rows (0.8.0).",
+            frame: Frame::Gallery,
+            view: tips,
+        },
+        PageDef {
             slug: "table",
             title: "Data table",
             about: "A table with numeric and sortable columns, no rows, many columns.",
@@ -1230,6 +1237,115 @@ fn files() -> AnyView {
             view! { <DayGroupList groups row=day_row sticky_headings=true /> },
         )}
         {state("day-groups-plain", view! { <DayGroupList groups row=day_row /> })}
+    }
+    .into_any()
+}
+
+// ---- tooltip, facts, row tone (0.8.0) ---------------------------------------------------------
+
+/// Six short facts, the first with an icon and a label.
+fn six_facts() -> Vec<Fact> {
+    vec![
+        Fact::new("25 min").icon(Icon::Clock).label("Time"),
+        Fact::new("4 servings").label("Servings"),
+        Fact::new("Easy").label("Effort").tone(BadgeKind::Ok),
+        Fact::new("Spicy").tone(BadgeKind::Warn),
+        Fact::new("Raw egg").tone(BadgeKind::Danger),
+        Fact::new("Keeps 3 days").tone(BadgeKind::Info),
+    ]
+}
+
+fn tips() -> AnyView {
+    let facts = Signal::derive(six_facts);
+    let few = Signal::derive(|| vec![Fact::new("25 min").icon(Icon::Clock).label("Time")]);
+    let long_tip = || "A tip that is long enough to need its full width, so a phone's edges decide where it stands: it stays inside the screen.";
+    view! {
+        {state(
+            "tip-text",
+            view! {
+                <p>
+                    "A word with a tip: "
+                    <Tooltip tip=|| "Needs about 20 minutes" focusable=true>
+                        <span id="tip-text-trigger">"Quick"</span>
+                    </Tooltip>
+                    " and the text goes on."
+                </p>
+            },
+        )}
+        {state(
+            "tip-control",
+            view! {
+                <p>
+                    <Tooltip tip=|| "Opens the details of this item">
+                        <Button label="Details" />
+                    </Tooltip>
+                </p>
+            },
+        )}
+        {state(
+            "tip-below",
+            view! {
+                <p>
+                    <Tooltip tip=|| "Stands below" place=TipPlace::Below focusable=true>
+                        <span id="tip-below-trigger">"Below"</span>
+                    </Tooltip>
+                </p>
+            },
+        )}
+        {state(
+            "tip-facts",
+            view! {
+                <p>
+                    <Tooltip
+                        tip=move || view! { <FactList facts=facts /> }
+                        focusable=true
+                    >
+                        <span id="tip-facts-trigger">"Facts"</span>
+                    </Tooltip>
+                </p>
+            },
+        )}
+        {state(
+            "tip-edges",
+            view! {
+                <div class="card">
+                    <CardHead title="At the end">
+                        <Tooltip tip=long_tip focusable=true>
+                            <span id="tip-end-trigger">"End"</span>
+                        </Tooltip>
+                    </CardHead>
+                </div>
+                <p>
+                    <Tooltip tip=long_tip focusable=true>
+                        <span id="tip-start-trigger">"Start"</span>
+                    </Tooltip>
+                </p>
+            },
+        )}
+        {state(
+            "fact-list",
+            view! { <FactList facts=facts /> },
+        )}
+        {state(
+            "fact-list-one",
+            view! { <FactList facts=few /> },
+        )}
+        {state(
+            "row-tone",
+            view! {
+                <RowList label="Tones">
+                    <Row title="Monday" meta="On plan" value="45 min" tone=BadgeKind::Ok>
+                        <Badge kind=BadgeKind::Ok icon=Icon::Check>
+                            "Done"
+                        </Badge>
+                    </Row>
+                    <Row title="Tuesday" meta="A little short" value="30 min" tone=BadgeKind::Warn />
+                    <Row title="Wednesday" meta="Missed" value="0 min" tone=BadgeKind::Danger />
+                    <Row title="Thursday" meta="Rest day" value="20 min" tone=BadgeKind::Info />
+                    <Row title="Friday" value="30 min" />
+                </RowList>
+            },
+        )}
     }
     .into_any()
 }

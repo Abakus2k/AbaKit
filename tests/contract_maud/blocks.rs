@@ -9,7 +9,9 @@
 
 use super::*;
 
-use aba_kit::ui::{Cell, CellTone, Disclosure, Markdown, Sort, markdown};
+use aba_kit::ui::{
+    Cell, CellTone, Disclosure, Fact, FactList, Markdown, Sort, TipPlace, Tooltip, markdown,
+};
 
 /// Every fixture this file compares, as `<folder>/<name>`; `contract_maud.rs` joins it with the
 /// others (the `maud/` folder must be covered completely).
@@ -31,7 +33,12 @@ pub(super) const TESTED: &[&str] = &[
     "widgets/row-link-external",
     "widgets/row-list-actions",
     "widgets/row-list-current",
+    "widgets/fact-list",
     "widgets/row-list-quiet",
+    "widgets/row-tone",
+    "widgets/tooltip",
+    "widgets/tooltip-below",
+    "widgets/tooltip-focusable",
     "widgets/table-footer",
     "widgets/table-hidden-caption",
     "widgets/table-row-class",
@@ -351,5 +358,64 @@ fn markdown_with_the_options_of_0_5_matches_their_fixtures() {
         Markdown::new(EN, "Set m_m, not `m_m`.")
             .text_hook(&symbols)
             .render(),
+    );
+}
+
+// ---- 0.8.0: tooltip, facts and the tone of a row ------------------------------------------
+
+#[test]
+fn a_tooltip_on_a_control_and_on_text() {
+    check(
+        "widgets/tooltip",
+        Tooltip::new(
+            html! { button class="btn" type="button" { "Details" } },
+            "Needs about 20 minutes",
+        )
+        .render(),
+    );
+    check(
+        "widgets/tooltip-focusable",
+        Tooltip::new("Quick", "Needs about 20 minutes")
+            .focusable()
+            .render(),
+    );
+    check(
+        "widgets/tooltip-below",
+        Tooltip::new("Level", FactList::new().fact(Fact::new("Easy")))
+            .place(TipPlace::Below)
+            .focusable()
+            .render(),
+    );
+}
+
+#[test]
+fn a_list_of_facts_with_every_tone() {
+    check(
+        "widgets/fact-list",
+        FactList::new()
+            .fact(Fact::new("25 min").icon(Icon::Clock).label("Time"))
+            .fact(Fact::new("Easy").label("Effort").tone(BadgeKind::Ok))
+            .fact(Fact::new("Spicy").tone(BadgeKind::Warn))
+            .fact(Fact::new("Raw egg").tone(BadgeKind::Danger))
+            .fact(Fact::new("Keeps 3 days").tone(BadgeKind::Info))
+            .render(),
+    );
+}
+
+#[test]
+fn a_tinted_row() {
+    check(
+        "widgets/row-tone",
+        rows([
+            Row::new("Monday", "45 min")
+                .meta("On plan")
+                .tone(BadgeKind::Ok),
+            Row::new("Tuesday", "30 min").tone(BadgeKind::Warn),
+            Row::new("Wednesday", "0 min")
+                .quiet()
+                .tone(BadgeKind::Danger),
+            Row::new("Thursday", "20 min").tone(BadgeKind::Info),
+            Row::new("Friday", "30 min").tone(BadgeKind::Neutral),
+        ]),
     );
 }

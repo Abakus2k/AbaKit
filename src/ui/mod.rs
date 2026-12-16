@@ -27,6 +27,7 @@
 //! | [`settings_section`], [`theme_section`] | `settings` | `SettingsSection`, `ThemeSection` | `flows/settings-section`, `flows/settings-theme`, `maud/settings-theme-german` |
 //! | [`theme_picker`] | `theme_picker` | `ThemePicker` | `themes/theme-picker` |
 //! | [`FloatingButton`], [`Dock`] ([`DockSide`]) | `dock` | `FloatingButton`, `Dock` (0.7.0) | `dock/*` |
+//! | [`Tooltip`] ([`TipPlace`]), [`FactList`] ([`Fact`]) | `tooltip` | `Tooltip`, `FactList` (0.8.0) | `widgets/tooltip*`, `widgets/fact-list*` |
 //!
 //! What a maud page cannot have (it needs a script): sheets and confirm sheets, tabs, the stepper,
 //! sortable table headers, removable chips, the slider's live value, the heart toggle, the image
@@ -55,6 +56,7 @@
 //! | `data` (0.6.0) | data widgets |
 //! | `value` (0.6.0) | value widgets |
 //! | `feedback`, `settings` (new) | flows |
+//! | `tooltip` (0.8.0) | choice |
 //! | `icon`, `theme_picker`, `util`, this file | shared |
 
 mod badge;
@@ -74,6 +76,7 @@ mod settings;
 mod table;
 mod theme_picker;
 mod toast;
+mod tooltip;
 mod util;
 mod value;
 
@@ -100,6 +103,7 @@ pub use settings::*;
 pub use table::*;
 pub use theme_picker::{THEME_PATH, theme_picker};
 pub use toast::*;
+pub use tooltip::*;
 pub use util::uid;
 #[allow(unused_imports)]
 pub use value::*;

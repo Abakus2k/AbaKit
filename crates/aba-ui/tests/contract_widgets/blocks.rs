@@ -24,7 +24,12 @@ pub(super) const TESTED: &[&str] = &[
     "widgets/row-link-external",
     "widgets/row-list-actions",
     "widgets/row-list-current",
+    "widgets/fact-list",
     "widgets/row-list-quiet",
+    "widgets/row-tone",
+    "widgets/tooltip",
+    "widgets/tooltip-below",
+    "widgets/tooltip-focusable",
     "widgets/table-footer",
     "widgets/table-hidden-caption",
     "widgets/table-row-class",
@@ -507,4 +512,80 @@ fn an_image_fills_a_framed_parent() {
             <ImageWithFallback src="/img/soup.jpg" alt="Tomato soup" fill=true failed=failed />
         }
     });
+}
+
+// ---- 0.8.0: tooltip, facts and the tone of a row ------------------------------------------
+
+#[test]
+fn a_tooltip_on_a_control_and_on_text() {
+    let tip = || "Needs about 20 minutes";
+    check("widgets/tooltip", || {
+        view! {
+            <Tooltip tip=tip>
+                <button class="btn" type="button">"Details"</button>
+            </Tooltip>
+        }
+    });
+    check("widgets/tooltip-focusable", || {
+        view! {
+            <Tooltip tip=tip focusable=true>
+                "Quick"
+            </Tooltip>
+        }
+    });
+    check("widgets/tooltip-below", || {
+        let facts = Signal::derive(|| vec![Fact::new("Easy")]);
+        view! {
+            <Tooltip tip=move || view! { <FactList facts=facts /> } place=TipPlace::Below focusable=true>
+                "Level"
+            </Tooltip>
+        }
+    });
+    // The app's class goes on the anchor; the tip stays hidden on the host.
+    let html = render(Lang::English, || {
+        view! {
+            <Tooltip tip=tip class="muted">
+                "x"
+            </Tooltip>
+        }
+    });
+    assert!(html.contains(r#"class="tip-anchor muted""#), "{html}");
+    assert!(!html.contains("hidden"), "{html}");
+}
+
+#[test]
+fn a_list_of_facts_with_every_tone() {
+    check("widgets/fact-list", || {
+        let facts = Signal::derive(|| {
+            vec![
+                Fact::new("25 min").icon(Icon::Clock).label("Time"),
+                Fact::new("Easy").label("Effort").tone(BadgeKind::Ok),
+                Fact::new("Spicy").tone(BadgeKind::Warn),
+                Fact::new("Raw egg").tone(BadgeKind::Danger),
+                Fact::new("Keeps 3 days").tone(BadgeKind::Info),
+            ]
+        });
+        view! { <FactList facts=facts /> }
+    });
+}
+
+#[test]
+fn a_tinted_row() {
+    check("widgets/row-tone", || {
+        view! {
+            <RowList>
+                <Row title="Monday" meta="On plan" value="45 min" tone=BadgeKind::Ok />
+                <Row title="Tuesday" value="30 min" tone=BadgeKind::Warn />
+                <Row title="Wednesday" value="0 min" quiet=true tone=BadgeKind::Danger />
+                <Row title="Thursday" value="20 min" tone=BadgeKind::Info />
+                <Row title="Friday" value="30 min" tone=BadgeKind::Default />
+            </RowList>
+        }
+    });
+    // A tone that follows a signal.
+    let html = render(Lang::English, || {
+        let tone = RwSignal::new(Some(BadgeKind::Danger));
+        view! { <Row title="Monday" tone=tone /> }
+    });
+    assert!(html.contains(r#"class="row tone-danger""#), "{html}");
 }

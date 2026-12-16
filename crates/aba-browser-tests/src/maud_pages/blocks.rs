@@ -8,6 +8,7 @@
 //! |---|---|
 //! | `/maud/blocks-rows` | rows with their own forms and a fold, the current and quiet rows |
 //! | `/maud/blocks-row-targets` | a row with a picture, a row that is one link (also in a new tab) |
+//! | `/maud/blocks-tips` | a tooltip on text and on a control, a list of facts, tinted rows (0.8.0) |
 //! | `/maud/blocks-disclosure` | the disclosure with a heading and an id |
 //! | `/maud/blocks-table` | the table with a footer, a row class, the stacked phone layout |
 //! | `/maud/blocks-notice` | the flash notice (after a post, as an app shows it), the Info icon |
@@ -17,8 +18,8 @@
 //! The avatar and the image have no maud twin (their fallback needs a script).
 
 use aba_kit::ui::{
-    Button, Disclosure, Field, Icon, IconButton, Markdown, Notice, NoticeKind, Row, Table,
-    button_form, disclosure, rows,
+    BadgeKind, Button, Disclosure, Fact, FactList, Field, Icon, IconButton, Markdown, Notice,
+    NoticeKind, Row, Table, TipPlace, Tooltip, button_form, disclosure, rows,
 };
 use maud::{Markup, Render, html};
 
@@ -37,6 +38,12 @@ pub(super) const PAGES: &[Page] = &[
         title: "Rows: a picture, the whole row a link",
         about: "A row with a picture before the title and a row that is one link, inside or outside the page (0.7.0).",
         body: row_targets_page,
+    },
+    Page {
+        slug: "blocks-tips",
+        title: "Tooltip, facts, tinted rows",
+        about: "A tip on text and on a control (CSS only), a list of short facts, tinted rows (0.8.0).",
+        body: tips_page,
     },
     Page {
         slug: "blocks-disclosure",
@@ -166,6 +173,56 @@ fn row_targets_page(ctx: &Ctx) -> Markup {
             .meta("and a second line that is long as well")
             .lead(thumb())
             .link("/maud/blocks-disclosure"),
+        ])))
+    }
+}
+
+// ---- tooltip, facts and the tone of a row (0.8.0) ----------------------------------------------
+
+fn tips_page(_: &Ctx) -> Markup {
+    let facts = || {
+        FactList::new()
+            .fact(Fact::new("25 min").icon(Icon::Clock).label("Time"))
+            .fact(Fact::new("4 servings").label("Servings"))
+            .fact(Fact::new("Easy").label("Effort").tone(BadgeKind::Ok))
+            .fact(Fact::new("Spicy").tone(BadgeKind::Warn))
+            .fact(Fact::new("Raw egg").tone(BadgeKind::Danger))
+            .fact(Fact::new("Keeps 3 days").tone(BadgeKind::Info))
+    };
+    html! {
+        (state("tip-text", html! {
+            p {
+                "A word with a tip: "
+                (Tooltip::new(html! { span id="tip-text-trigger" { "Quick" } }, "Needs about 20 minutes")
+                    .focusable())
+                " and the text goes on."
+            }
+        }))
+        (state("tip-control", html! {
+            p {
+                (Tooltip::new(Button::new("Details"), "Opens the details of this item").id("tip-control-tip"))
+            }
+        }))
+        (state("tip-below", html! {
+            p {
+                (Tooltip::new(html! { span id="tip-below-trigger" { "Below" } }, "Stands below")
+                    .place(TipPlace::Below)
+                    .focusable())
+            }
+        }))
+        // A div, not a p: the tip holds a list, which a p would close at the parser.
+        (state("tip-facts", html! {
+            div {
+                (Tooltip::new(html! { span id="tip-facts-trigger" { "Facts" } }, facts()).focusable())
+            }
+        }))
+        (state("fact-list", facts().render()))
+        (state("row-tone", rows([
+            Row::new("Monday", "45 min").meta("On plan").tone(BadgeKind::Ok),
+            Row::new("Tuesday", "30 min").meta("A little short").tone(BadgeKind::Warn),
+            Row::new("Wednesday", "0 min").meta("Missed").tone(BadgeKind::Danger),
+            Row::new("Thursday", "20 min").meta("Rest day").tone(BadgeKind::Info),
+            Row::new("Friday", "30 min"),
         ])))
     }
 }

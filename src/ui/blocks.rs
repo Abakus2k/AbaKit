@@ -16,6 +16,7 @@
 use aba_core::{Lang, fill, texts};
 use maud::{Markup, Render, html};
 
+use super::badge::BadgeKind;
 use super::util::{class_list, rendered};
 
 // ---- card head --------------------------------------------------------------------------------
@@ -68,6 +69,7 @@ pub struct Row {
     quiet: bool,
     lead: Option<Markup>,
     link: Option<RowLink>,
+    tone: BadgeKind,
 }
 
 /// The whole row as one link ([`Row::link`]).
@@ -102,6 +104,7 @@ impl Row {
             quiet: false,
             lead: None,
             link: None,
+            tone: BadgeKind::Neutral,
         }
     }
 
@@ -172,6 +175,15 @@ impl Row {
         self.quiet = true;
         self
     }
+
+    /// A tinted row with a bar on its start side (`li.row.tone-ok`, `tone-warn`, `tone-danger`,
+    /// `tone-info`; 0.8.0): a day that went well, a line that needs a look. The neutral kind is
+    /// no tone. The tint is never the only sign: the row's text, an icon or a badge says it too.
+    /// Twin of aba-ui's `Row` with `tone`.
+    pub fn tone(mut self, tone: BadgeKind) -> Row {
+        self.tone = tone;
+        self
+    }
 }
 
 /// A list of rows (`ul.rows > li.row`): the set of an exercise, a line of a plan, a total.
@@ -188,7 +200,8 @@ pub fn rows(items: impl IntoIterator<Item = Row>) -> Markup {
     html! {
         ul class="rows" {
             @for row in items {
-                li class=(if row.quiet { "row quiet" } else { "row" })
+                @let tone = row.tone.class().map(|t| format!("tone-{t}"));
+                li class=(class_list(if row.quiet { "row quiet" } else { "row" }, &[tone.as_deref()]))
                     aria-current=[row.current.then_some("step")] {
                     @let inside = html! {
                         @if let Some(lead) = &row.lead { span class="row-lead" { (lead) } }
