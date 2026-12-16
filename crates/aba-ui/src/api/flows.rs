@@ -14,3 +14,4 @@ pub use crate::flows::settings::{
     AboutSection, DataSection, DeleteEverything, DeleteStep, ImportedFile, LanguageSection,
     SafetyCopy, SettingsSection, ThemeSection, download_text, try_download_text,
 };
+pub use crate::util::{download_bytes, try_download_bytes};

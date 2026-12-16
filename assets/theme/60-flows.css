@@ -51,6 +51,64 @@
   cursor: not-allowed;
 }
 
+/* FileDrop: a drop zone that is also a picker (a label around a hidden file input, so the
+   keyboard and the screen reader work as for any file field). `.over` is a file being dragged
+   above it. The children ignore the pointer so a drag leaves the zone only once. */
+
+.file-drop {
+  margin: 0 0 12px;
+}
+
+.file-drop-zone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 96px;
+  padding: 16px;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-align: center;
+  cursor: pointer;
+}
+
+.file-drop-zone > * {
+  pointer-events: none;
+}
+
+.file-drop.over .file-drop-zone {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.file-drop-zone:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.file-drop-zone:has(input:disabled) {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.file-drop-label {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.file-drop-hint {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.file-drop-problems {
+  margin-top: 8px;
+}
+
 /* ConfirmInline: the button, then "Sure?" with the action and Cancel in its place. */
 
 .confirm-inline {

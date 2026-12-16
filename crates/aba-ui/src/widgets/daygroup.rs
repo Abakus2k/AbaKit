@@ -1,3 +1,89 @@
-//! DayGroupList: rows grouped under day headings (0.6.0). Stub: K9 fills this file in.
+//! DayGroupList: rows grouped under day headings (0.6.0), for a list that runs over days: the
+//! transactions of a month, the entries of a diary.
 //!
-//! The maud twin is `aba_kit::ui` `DayGroups` (K4); the fixture is `tests/contract/maud/day-groups.html`.
+//! The maud twin is `aba_kit::ui` `DayGroups` (K4); both write the markup of the fixture
+//! `tests/contract/maud/day-groups.html`:
+//! `div.day-groups > div.day-group > h3.day-heading > time[datetime] + ul.day-rows > li`.
+//! The heading is the day in the long form of the language ("16 Dec 2026", "16. Dez. 2026");
+//! with `sticky_headings` the heading of the day being read stays at the top of the page while
+//! its rows scroll (under a sticky `FilterBar` the app sets `--filter-bar-h` to the bar's
+//! height). Classes: `57-data.css`.
+
+use aba_core::chart::{Day, day_label_long};
+use leptos::prelude::*;
+
+use super::common::join_class;
+use crate::lang::use_lang;
+
+/// Rows under day headings, in the order the app gives (newest first or oldest first): one group
+/// per `(day, rows)` entry, a heading with the day as `<time>`, then one `li` per row, drawn by
+/// `row`. A day without rows is left out. The groups are a signal: the list follows a filter, a
+/// month, a language.
+///
+/// ```ignore
+/// <DayGroupList
+///     groups=Signal::derive(move || by_day(transactions.get()))
+///     row=Callback::new(move |t: Transaction| view! { <span>{t.payee}</span> }.into_any())
+///     sticky_headings=true
+/// />
+/// ```
+#[component]
+pub fn DayGroupList<T>(
+    /// The days with their rows.
+    #[prop(into)]
+    groups: Signal<Vec<(Day, Vec<T>)>>,
+    /// Draws one row (the content of its `li`).
+    #[prop(into)]
+    row: Callback<T, AnyView>,
+    /// The heading of the day being read sticks to the top of the page.
+    #[prop(optional, into)]
+    sticky_headings: Signal<bool>,
+    #[prop(optional, into)] class: MaybeProp<String>,
+) -> impl IntoView
+where
+    T: Clone + Send + Sync + 'static,
+{
+    let lang = use_lang();
+    let root_class = move || {
+        let own = if sticky_headings.get() {
+            "day-groups sticky"
+        } else {
+            "day-groups"
+        };
+        join_class(own, class.get())
+    };
+    let body = move || {
+        groups
+            .get()
+            .into_iter()
+            .filter(|(_, rows)| !rows.is_empty())
+            .map(|(day, rows)| {
+                let items = rows
+                    .into_iter()
+                    .map(|item| view! { <li>{row.run(item)}</li> })
+                    .collect_view();
+                view! {
+                    <div class="day-group">
+                        <h3 class="day-heading">
+                            <time datetime=day.iso()>{move || day_label_long(lang.get(), day)}</time>
+                        </h3>
+                        <ul class="day-rows">{items}</ul>
+                    </div>
+                }
+            })
+            .collect_view()
+    };
+    view! { <div class=root_class>{body}</div> }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_heading_is_the_long_day_in_the_language() {
+        let day = Day::from_ymd(2026, 12, 16).expect("a day");
+        assert_eq!(day_label_long(aba_core::Lang::English, day), "16 Dec 2026");
+        assert_eq!(day.iso(), "2026-12-16");
+    }
+}

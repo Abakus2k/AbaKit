@@ -870,6 +870,114 @@ fn the_helpers_that_read_the_stylesheet_work() {
     assert!(!outside.contains("Highlight") && inside.contains("Highlight"));
 }
 
+// ---- files and day groups (0.6.0, K9) ---------------------------------------------------------
+
+/// The fixtures of the file widgets (and, in other folders, the day groups) compared below.
+const TESTED_FILES: &[&str] = &[
+    "widgets/file-button",
+    "widgets/file-button-icon",
+    "widgets/file-drop",
+    "widgets/file-drop-busy",
+    "widgets/file-drop-multiple",
+];
+
+#[test]
+fn a_file_drop_is_a_label_around_a_hidden_file_input() {
+    let html = check("widgets/file-drop", || {
+        view! { <FileDrop on_files=Callback::new(|_files: Vec<PickedFile>| ()) /> }
+    });
+    assert!(html.contains("type=\"file\""), "{html}");
+    check("widgets/file-drop-multiple", || {
+        view! {
+            <FileDrop
+                accept=".csv,text/csv"
+                multiple=true
+                max_bytes=5 * 1024 * 1024
+                on_files=Callback::new(|_files: Vec<PickedFile>| ())
+            />
+        }
+    });
+}
+
+#[test]
+fn a_busy_file_drop_is_disabled_and_says_so() {
+    check("widgets/file-drop-busy", || {
+        view! { <FileDrop busy=true on_files=Callback::new(|_files: Vec<PickedFile>| ()) /> }
+    });
+}
+
+#[test]
+fn a_file_drop_speaks_german_and_takes_the_apps_text() {
+    let html = render(Lang::German, || {
+        view! { <FileDrop on_files=Callback::new(|_files: Vec<PickedFile>| ()) /> }
+    });
+    assert!(
+        html.contains("Datei hierher ziehen oder auswählen"),
+        "{html}"
+    );
+    let html = render(Lang::English, || {
+        view! {
+            <FileDrop
+                label="Drop the bank file"
+                max_bytes=2048
+                on_files=Callback::new(|_files: Vec<PickedFile>| ())
+            />
+        }
+    });
+    assert!(html.contains(">Drop the bank file<"), "{html}");
+    assert!(html.contains(">Up to 2 KB<"), "{html}");
+}
+
+#[test]
+fn a_file_button_is_a_labelled_file_input() {
+    check("widgets/file-button", || {
+        view! { <FileButton on_file=Callback::new(|_file: ImportedFile| ()) /> }
+    });
+    check("widgets/file-button-icon", || {
+        view! {
+            <FileButton
+                label="Import pack"
+                accept=".json,application/json"
+                icon=Icon::ArrowUp
+                on_file=Callback::new(|_file: ImportedFile| ())
+            />
+        }
+    });
+}
+
+#[test]
+fn day_groups_match_the_twins_fixture_and_leave_empty_days_out() {
+    let day = |d| aba_core::chart::Day::from_ymd(2026, 12, d).expect("a day");
+    let groups = vec![
+        (day(16), vec!["Rent", "Coffee"]),
+        (day(15), vec!["Train ticket"]),
+        (day(14), vec![]),
+    ];
+    check("maud/day-groups", || {
+        view! {
+            <DayGroupList
+                groups=Signal::stored(groups.clone())
+                row=Callback::new(|row: &'static str| row.into_any())
+                sticky_headings=true
+            />
+        }
+    });
+    let html = render(Lang::German, || {
+        view! {
+            <DayGroupList
+                groups=Signal::stored(groups.clone())
+                row=Callback::new(|row: &'static str| row.into_any())
+            />
+        }
+    });
+    assert!(html.starts_with("<div class=\"day-groups\">"), "{html}");
+    assert!(html.contains(">16. Dez. 2026</time>"), "{html}");
+    assert!(
+        !html.contains("2026-12-14"),
+        "an empty day has no group: {html}"
+    );
+}
+
 // ---- every fixture ---------------------------------------------------------------------------
 
 #[test]
@@ -878,6 +986,7 @@ fn every_fixture_is_compared() {
         .iter()
         .chain(choice::TESTED)
         .chain(blocks::TESTED)
+        .chain(TESTED_FILES)
         .copied()
         .collect();
     aba_contract::assert_every_fixture_tested("widgets", &tested);

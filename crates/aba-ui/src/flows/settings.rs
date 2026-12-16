@@ -17,6 +17,11 @@
 //! Since 0.5.3 the data section's export and import are optional: an app whose data lives on its
 //! own server shows neither.
 //!
+//! Since 0.6.0 the import button is a [`FileButton`](crate::widgets::filedrop::FileButton), the
+//! control an app uses for a second import (an exercise pack beside the savefile); the markup
+//! is unchanged. [`download_bytes`](crate::util::download_bytes) is the twin of [`download_text`]
+//! for files that are no text.
+//!
 //! Markup: docs/markup-contract.md, section 3 (Settings sections; fixtures
 //! `flows/settings-language`, `settings-about`, `settings-data`, `settings-data-options`,
 //! `settings-data-server`, `settings-delete`, `settings-delete-armed`, `settings-theme`,
@@ -28,9 +33,7 @@ use std::sync::Arc;
 
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use wasm_bindgen::JsCast;
 
-use super::image::{ReadAs, read_file};
 use super::next_tick;
 use crate::choice::Segmented;
 use crate::form::Bind;
@@ -39,6 +42,7 @@ use crate::lang::{Lang, text as builtin, text_or, use_lang};
 use crate::sheet::Sheet;
 use crate::theme::ThemePicker;
 use crate::util::uid;
+use crate::widgets::filedrop::FileButton;
 
 /// The classes of a settings section: its own, `danger-zone` for the one that deletes, then the
 /// app's (layout only).
@@ -139,33 +143,13 @@ pub fn try_download_text(file_name: &str, mime: &str, text: &str) -> bool {
     if !crate::util::in_browser() {
         return false;
     }
-    let Some(document) = web_sys::window().and_then(|w| w.document()) else {
-        return false;
-    };
     let parts = js_sys::Array::of1(&wasm_bindgen::JsValue::from_str(text));
     let options = web_sys::BlobPropertyBag::new();
     options.set_type(mime);
-    let Ok(blob) = web_sys::Blob::new_with_str_sequence_and_options(&parts, &options) else {
-        return false;
-    };
-    let Ok(url) = web_sys::Url::create_object_url_with_blob(&blob) else {
-        return false;
-    };
-    let Ok(a) = document
-        .create_element("a")
-        .map(|e| e.unchecked_into::<web_sys::HtmlAnchorElement>())
-    else {
-        let _ = web_sys::Url::revoke_object_url(&url);
-        return false;
-    };
-    a.set_href(&url);
-    a.set_download(file_name);
-    a.click();
-    // The download has its own copy once it started.
-    crate::util::after(10_000, move || {
-        let _ = web_sys::Url::revoke_object_url(&url);
-    });
-    true
+    match web_sys::Blob::new_with_str_sequence_and_options(&parts, &options) {
+        Ok(blob) => crate::util::offer_blob(file_name, &blob),
+        Err(_) => false,
+    }
 }
 
 /// Data: export everything as a file and import such a file. Both go through the app:
@@ -219,33 +203,17 @@ pub fn DataSection(
             </button>
         }
     });
+    // The same control an app uses for a second import (an exercise pack beside the savefile).
     let import_button = on_import.map(|on_import| {
-        let pick = move |ev: leptos::ev::Event| {
-            let el = event_target::<web_sys::HtmlInputElement>(&ev);
-            let file = el.files().and_then(|list| list.get(0));
-            el.set_value("");
-            let Some(file) = file else { return };
-            let name = file.name();
-            error.set(false);
-            read_file(&file, ReadAs::Text, move |result| match result {
-                Ok(text) => on_import.run(ImportedFile { name, text }),
-                Err(()) => {
-                    error.try_set(true);
-                }
-            });
-        };
         view! {
-            <label class="btn file-btn">
-                {icon(Icon::ArrowUp)}
-                <span>{move || import.get()}</span>
-                <input
-                    class="sr-only"
-                    type="file"
-                    accept=accept
-                    aria-describedby=described
-                    on:change=pick
-                />
-            </label>
+            <FileButton
+                label=import
+                accept
+                on_file=on_import
+                icon=Icon::ArrowUp
+                failed=error
+                described_by=Signal::derive(described)
+            />
         }
     });
     // No row at all when the app gives neither (its data lives on its own server).

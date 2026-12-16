@@ -88,6 +88,13 @@ pub fn pages() -> Vec<PageDef> {
             view: badges,
         },
         PageDef {
+            slug: "files",
+            title: "Files and day groups",
+            about: "FileDrop (bytes, several files, a size limit, busy), FileButton, a download of bytes, rows grouped under day headings.",
+            frame: Frame::Gallery,
+            view: files,
+        },
+        PageDef {
             slug: "table",
             title: "Data table",
             about: "A table with numeric and sortable columns, no rows, many columns.",
@@ -1092,6 +1099,137 @@ fn table() -> AnyView {
                 />
             },
         )}
+    }
+    .into_any()
+}
+
+// ---- files and day groups (0.6.0) --------------------------------------------------------------
+
+/// What a picked file looks like in the demo's log: its name, its size and its first bytes in
+/// hex (a bank file's cp1252 umlauts are not UTF-8: the bytes must arrive as they are).
+fn file_line(file: &PickedFile) -> String {
+    let head: Vec<String> = file
+        .bytes
+        .iter()
+        .take(6)
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    format!("{} {} {}", file.name, file.bytes.len(), head.join(" "))
+}
+
+/// One batch of files as one log line.
+fn batch_line(files: &[PickedFile]) -> String {
+    files.iter().map(file_line).collect::<Vec<_>>().join(" | ")
+}
+
+fn files() -> AnyView {
+    let single = RwSignal::new(Vec::<String>::new());
+    let several = RwSignal::new(Vec::<String>::new());
+    let texts_read = RwSignal::new(Vec::<String>::new());
+    let working = RwSignal::new(false);
+    let sent = RwSignal::new(Vec::<String>::new());
+    let downloaded = RwSignal::new(String::new());
+    let log = |target: RwSignal<Vec<String>>| {
+        Callback::new(move |files: Vec<PickedFile>| {
+            target.update(|lines| lines.push(batch_line(&files)));
+        })
+    };
+    let lines = |source: RwSignal<Vec<String>>, name: &'static str| {
+        view! {
+            <ul data-log=name>
+                {move || source.get().into_iter().map(|l| view! { <li>{l}</li> }).collect_view()}
+            </ul>
+        }
+    };
+    let day = |d: u32| aba_core::chart::Day::from_ymd(2026, 12, d).expect("a day");
+    let groups = Signal::stored(vec![
+        (day(16), vec!["Rent", "Coffee"]),
+        (day(15), vec!["Train ticket"]),
+        (day(14), vec![]),
+        (
+            day(13),
+            vec!["A_payee_name_without_any_break_that_must_not_widen_the_page_at_all_on_a_phone"],
+        ),
+    ]);
+    let day_row = Callback::new(|row: &'static str| row.into_any());
+    view! {
+        {state(
+            "file-drop",
+            view! {
+                <FileDrop accept=".csv,text/csv,.txt" max_bytes=1024 * 1024 on_files=log(single) />
+                {lines(single, "files")}
+            },
+        )}
+        {state(
+            "file-drop-multiple",
+            view! {
+                <FileDrop
+                    accept=".csv,text/csv"
+                    multiple=true
+                    max_bytes=16
+                    on_files=log(several)
+                />
+                {lines(several, "files")}
+            },
+        )}
+        {state(
+            "file-drop-busy",
+            view! {
+                <FileDrop
+                    busy=working
+                    on_files=Callback::new(move |files: Vec<PickedFile>| {
+                        sent.update(|l| l.push(batch_line(&files)));
+                        working.set(true);
+                        set_timeout(move || working.set(false), Duration::from_millis(1200));
+                    })
+                />
+                {lines(sent, "files")}
+            },
+        )}
+        {state(
+            "file-button",
+            view! {
+                <div class="btn-row">
+                    <FileButton
+                        label="Import pack"
+                        accept=".json,application/json"
+                        icon=Icon::ArrowUp
+                        on_file=Callback::new(move |file: ImportedFile| {
+                            texts_read.update(|l| l.push(format!("{} {}", file.name, file.text)));
+                        })
+                    />
+                </div>
+                {lines(texts_read, "files")}
+            },
+        )}
+        {state(
+            "download-bytes",
+            view! {
+                <div class="btn-row">
+                    <button
+                        class="btn"
+                        type="button"
+                        data-action="download-bytes"
+                        on:click=move |_| {
+                            let offered = try_download_bytes(
+                                "probe.bin",
+                                "application/octet-stream",
+                                &[0xE4, 0x00, 0xFF, 0x41],
+                            );
+                            downloaded.set(if offered { "offered" } else { "refused" }.to_string());
+                        }
+                    >
+                        "Download bytes"
+                    </button>
+                </div>
+                <p data-download=move || downloaded.get()></p>
+            },
+        )}
+        {state(
+            "day-groups",
+            view! { <DayGroupList groups row=day_row sticky_headings=true /> },
+        )}
+        {state("day-groups-plain", view! { <DayGroupList groups row=day_row /> })}
     }
     .into_any()
 }

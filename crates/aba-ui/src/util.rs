@@ -70,6 +70,60 @@ pub(crate) fn after_cancellable(ms: f64, f: impl FnOnce() + 'static) -> Option<T
     set_timeout_with_handle(f, Duration::from_millis(ms.round() as u64)).ok()
 }
 
+/// Offers `blob` as a file download named `file_name`: a link with `download` that is clicked
+/// (the CSP allows it). `true` once the link was clicked, `false` when the browser refused
+/// (no document, no address for the `Blob`) and on the host.
+pub(crate) fn offer_blob(file_name: &str, blob: &web_sys::Blob) -> bool {
+    if !in_browser() {
+        return false;
+    }
+    let Some(document) = document_of_page() else {
+        return false;
+    };
+    let Ok(url) = web_sys::Url::create_object_url_with_blob(blob) else {
+        return false;
+    };
+    let Ok(a) = document
+        .create_element("a")
+        .map(|e| e.unchecked_into::<web_sys::HtmlAnchorElement>())
+    else {
+        let _ = web_sys::Url::revoke_object_url(&url);
+        return false;
+    };
+    a.set_href(&url);
+    a.set_download(file_name);
+    a.click();
+    // The download has its own copy once it started.
+    after(10_000, move || {
+        let _ = web_sys::Url::revoke_object_url(&url);
+    });
+    true
+}
+
+/// Offers `bytes` as a file download named `file_name` of type `mime` (an STL file, a ZIP, a
+/// bank's cp1252 export): the bytes arrive in the file as they are. The twin of `download_text`
+/// for what is no text. Nothing on the host. An app that must tell a refused download (a toast)
+/// calls [`try_download_bytes`].
+pub fn download_bytes(file_name: &str, mime: &str, bytes: &[u8]) {
+    let _ = try_download_bytes(file_name, mime, bytes);
+}
+
+/// [`download_bytes`] that tells whether the browser got the file: `true` once the download link
+/// was clicked, `false` when the browser refused it (no document, the `Blob` or its address
+/// failed) and on the host.
+pub fn try_download_bytes(file_name: &str, mime: &str, bytes: &[u8]) -> bool {
+    if !in_browser() {
+        return false;
+    }
+    let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(bytes));
+    let options = web_sys::BlobPropertyBag::new();
+    options.set_type(mime);
+    match web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options) {
+        Ok(blob) => offer_blob(file_name, &blob),
+        Err(_) => false,
+    }
+}
+
 /// The clock in milliseconds (`Date.now()`); 0 on the host.
 pub(crate) fn now_ms() -> f64 {
     if in_browser() {
@@ -151,6 +205,16 @@ mod tests {
             Load::<u8, String>::from(Err("gone".into())),
             Load::Failed("gone".into())
         );
+    }
+
+    #[test]
+    fn a_download_of_bytes_is_refused_on_the_host() {
+        assert!(!try_download_bytes(
+            "a.bin",
+            "application/octet-stream",
+            &[0, 255]
+        ));
+        download_bytes("a.bin", "application/octet-stream", &[]);
     }
 
     #[test]
