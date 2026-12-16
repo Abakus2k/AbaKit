@@ -1152,6 +1152,8 @@ pub struct HeatTiles {
     mode: Heat,
     tiles: Vec<TileParts>,
     id: Option<String>,
+    label: Option<String>,
+    lang: Lang,
     class: Option<String>,
 }
 
@@ -1162,6 +1164,8 @@ impl HeatTiles {
             mode,
             tiles: Vec::new(),
             id: None,
+            label: None,
+            lang: Lang::default(),
             class: None,
         }
     }
@@ -1209,6 +1213,20 @@ impl HeatTiles {
     /// The id of the wrapper of a list with tips; else one is made.
     pub fn id(mut self, id: impl Into<String>) -> HeatTiles {
         self.id = Some(id.into());
+        self
+    }
+
+    /// The name of the wrapper of a list with tips (`aria-label` of the `role="group"` a screen
+    /// reader announces); a built-in text, in [`HeatTiles::lang`], that says the arrow keys move
+    /// between the tiles when not set.
+    pub fn label(mut self, label: impl Into<String>) -> HeatTiles {
+        self.label = Some(label.into());
+        self
+    }
+
+    /// The language of that built-in name (German by default, like every built-in text).
+    pub fn lang(mut self, lang: Lang) -> HeatTiles {
+        self.lang = lang;
         self
     }
 
@@ -1260,8 +1278,12 @@ impl Render for HeatTiles {
             return list;
         }
         let id = self.id.clone().unwrap_or_else(|| uid("chart"));
+        let name = self
+            .label
+            .clone()
+            .unwrap_or_else(|| texts(self.lang).charts.tiles_keys.to_string());
         html! {
-            div class="heat-wrap has-tips" id=(id) tabindex="0" {
+            div class="heat-wrap has-tips" id=(id) tabindex="0" role="group" aria-label=(name) {
                 (list)
                 (tip_shell())
                 @for (i, (label, value, _, _, tip)) in self.tiles.iter().enumerate() {

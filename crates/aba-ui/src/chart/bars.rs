@@ -100,9 +100,8 @@ pub fn BarChart(
             "chart chart-bars grouped"
         }
     };
-    {
-        let id = id.clone();
-        listen_for_touch_outside(id);
+    if tips {
+        listen_for_touch_outside(id.clone());
     }
     let own_class = move || {
         let class = class_of(base(), class);

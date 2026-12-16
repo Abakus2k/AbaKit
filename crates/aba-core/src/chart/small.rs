@@ -638,10 +638,17 @@ pub fn dot_pair_by(
                 let text = |v: Option<f64>| v.map(|v| unit.write(v, digits)).unwrap_or_default();
                 let (a_text, b_text) = (text(a), text(b));
                 let (lead, delta_text) = match a.zip(b) {
-                    Some((a, b)) => (
-                        Some(lead_of(a, b, digits, better)),
-                        unit.write((b - a).abs(), digits),
-                    ),
+                    Some((a, b)) => {
+                        let delta = unit.write((b - a).abs(), digits);
+                        // the words follow the text: a gap the unit writes as zero is even
+                        // (an exact half rounds one way here and another in `format!`)
+                        let lead = if delta == unit.write(0.0, digits) {
+                            Lead::Even
+                        } else {
+                            lead_of(a, b, digits, better)
+                        };
+                        (Some(lead), delta)
+                    }
                     None => (None, String::new()),
                 };
                 let (a, b) = (a.map(pct), b.map(pct));
@@ -935,6 +942,10 @@ mod tests {
         );
         assert_eq!(lower.rows[0].link, higher.rows[0].link);
         assert_eq!(lower.rows[0].delta_text, "2.5");
+        // an exact half gap at no decimals: the text says 0, so the row is even
+        let half = dot_pair(&[(Some(2.0), Some(2.5))], None, &plain, 0);
+        assert_eq!(half.rows[0].delta_text, "0");
+        assert_eq!(half.rows[0].lead, Some(Lead::Even));
         // two decimals see the small gap that one decimal calls even
         let fine = dot_pair(&rows[3..4], None, &plain, 2);
         assert_eq!(fine.rows[0].lead, Some(Lead::Second));

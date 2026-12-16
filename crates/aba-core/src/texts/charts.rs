@@ -37,6 +37,9 @@ crate::strings! {
         ahead_by: "{name} ahead by {delta}", "{name} vorn um {delta}";
         /// A dot pair row whose two values are the same.
         even: "even", "gleichauf";
+        /// The name of a heat tile list that has tips (the focusable wrapper that takes the arrow
+        /// keys); an app can give its own name instead.
+        tiles_keys: "Tiles with details, arrow keys move between them", "Kacheln mit Details, Pfeiltasten wechseln zwischen ihnen";
         /// A day on a time axis and in a summary, and with its year in a read-out.
         day_short: "{day} {month}", "{day}. {month}";
         day_long: "{day} {month} {year}", "{day}. {month} {year}";
@@ -74,5 +77,7 @@ mod tests {
         assert_eq!(by(en.ahead_by), "Second ahead by 1.5");
         assert_eq!(by(de.ahead_by), "Second vorn um 1.5");
         assert_eq!((en.even, de.even), ("even", "gleichauf"));
+        assert!(en.tiles_keys.contains("arrow keys"));
+        assert!(de.tiles_keys.contains("Pfeiltasten"));
     }
 }

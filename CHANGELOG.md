@@ -51,10 +51,13 @@ change of the kit: docs/kit-requests.md.
   signature and judges by `Better::Higher`.
 - Chart tips (both twins): tips on the DotPair (`tips`, `row_with_tip` / `row_tip`), on the ranked
   BarChart (`tips`, `tip(id, extra)` / `tip`), and on HeatTiles (`tile_with_tip` / `tile_tip`,
-  `id`), with one tip box, one live region and one template per hit; pointer, tap, focus and keys
+  `id`, `label`, `lang`), with one tip box, one live region and one template per hit; pointer, tap, focus and keys
   (Up, Down, Home, End, Escape) work as on the line chart, a tap on a tile that is a link follows
   the link. The app's own markup goes into the tip as an extra (`div.chart-tip-extra`). Without
-  tips every chart's markup is byte for byte the old one. `BarChart::key(slot, label)` / `keys`
+  tips every chart's markup is byte for byte the old one (and a chart without tips adds no
+  window listener; with tips the listener goes when the chart does). A list of tiles with tips is
+  wrapped in a focusable `role="group"` named by `label` or by a built-in text that says the
+  arrow keys move between the tiles. `BarChart::key(slot, label)` / `keys`
   adds a static legend to a ranked chart. The Leptos callbacks return `Option<AnyView>`.
 - `CheckChips` `option_icon` (an icon before each option's text) and `icons_only` (a 44 px round
   chip that shows the icon, with the text for a screen reader and as `title`); no check mark, the

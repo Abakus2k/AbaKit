@@ -545,9 +545,10 @@ fn bars_ranked_tips() {
 fn heat_tiles_tips() {
     chart(
         "charts/heat-tiles-tips",
-        "Heat tiles where two tiles have a tip: the list in a focusable wrapper with the tip box, the live region and a template per tile with a tip (its label, its value, the app's markup); a tile without a tip is as before.",
+        "Heat tiles where two tiles have a tip: the list in a focusable named group wrapper with the tip box, the live region and a template per tile with a tip (its label, its value, the app's markup); a tile without a tip is as before.",
         HeatTiles::new(Heat::Signed)
             .id(ID)
+            .lang(Lang::English)
             .tile_with_tip(
                 "Alpha",
                 "+3.2 %",

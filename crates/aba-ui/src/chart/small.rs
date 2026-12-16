@@ -227,9 +227,8 @@ pub fn DotPair(
     let ctx_lang = use_lang();
     let title_id = format!("{id}-title");
     let tips = tips || row_tip.is_some();
-    {
-        let id = id.clone();
-        listen_for_touch_outside(id);
+    if tips {
+        listen_for_touch_outside(id.clone());
     }
     let has_value = move |rows: &[DotPairRow]| {
         rows.iter()
@@ -605,8 +604,8 @@ pub(crate) fn step_class(mode: Heat, step: i8) -> String {
 /// `tile_tip` gives tiles a tip: called with a tile's index, it returns the app's markup for that
 /// tile's tip (`None` for a tile without a tip). Hovering or focusing such a tile shows its label,
 /// its value and the markup (a tap on a tile that is a link follows the link); the list is then
-/// wrapped in a focusable `div.heat-wrap` that takes the arrow keys, Home, End and Escape
-/// (docs/charts.md, "Tips and lead colours").
+/// wrapped in a focusable `div.heat-wrap` (`role="group"`, named by `label` or a built-in text)
+/// that takes the arrow keys, Home, End and Escape (docs/charts.md, "Tips and lead colours").
 ///
 /// ```ignore
 /// <HeatTiles mode=Heat::Level tiles=tiles />
@@ -621,8 +620,16 @@ pub fn HeatTiles(
     /// The id of the wrapper of a list with tips; else one is made.
     #[prop(optional, into)]
     id: MaybeProp<String>,
+    /// The name of the wrapper of a list with tips (a group a screen reader announces); a built-in
+    /// text that says the arrow keys move between the tiles when not set.
+    #[prop(optional, into)]
+    label: MaybeProp<String>,
+    /// The language of that built-in name; the provided language when not set.
+    #[prop(optional, into)]
+    lang: MaybeProp<Lang>,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
+    let ctx_lang = use_lang();
     let base = match mode {
         Heat::Signed => "heat-tiles signed",
         Heat::Level => "heat-tiles level",
@@ -633,6 +640,10 @@ pub fn HeatTiles(
         listen_for_touch_outside(id);
     }
     move || {
+        let group_name = label.get().unwrap_or_else(|| {
+            let lang_now = lang.get().unwrap_or_else(|| ctx_lang.get());
+            texts(lang_now).charts.tiles_keys.to_string()
+        });
         // (index, tile, its tip), in order
         let shown: Vec<(usize, HeatTile, Option<AnyView>)> = tiles
             .get()
@@ -685,6 +696,8 @@ pub fn HeatTiles(
                     class="heat-wrap has-tips"
                     id=id.clone()
                     tabindex="0"
+                    role="group"
+                    aria-label=group_name
                     on:pointermove=move |ev| on_tip_pointer(&ev)
                     on:pointerdown=move |ev| on_tip_pointer(&ev)
                     on:pointerleave=move |ev| on_tip_leave(&ev)

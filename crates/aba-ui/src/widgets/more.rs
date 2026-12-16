@@ -9,7 +9,10 @@
 //! within `margin_px` of the viewport (800 px by default), once per approach and never while a load
 //! runs. The button does the same by hand, so a keyboard, a screen reader and a browser without
 //! the observer reach the end of the list too. After a load the observer looks again, so a page
-//! that is still too short to push the div out of view asks for one more.
+//! that is still too short to push the div out of view asks for one more. The observer's root is
+//! the window: inside a scrolling panel (a sheet body) the margin does not widen the panel's own
+//! clip, so there the next page is asked for when the end is really visible, and the button is
+//! the early way.
 //!
 //! The app flips `busy` while it loads and appends to its list *before* it sets `busy` back to
 //! false; `done` says that nothing is left.

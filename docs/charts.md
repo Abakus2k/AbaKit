@@ -194,8 +194,9 @@ the Leptos twin) copies into the box. Without tips every markup above stays byte
 
 - The figure (DotPair, ranked BarChart) gets the class `has-tips` and `tabindex="0"`; HeatTiles
   with a tip are wrapped (an `ul` may hold only `li`):
-  `<div class="heat-wrap has-tips" id="{{id}}" tabindex="0">` around the `ul`, the tip box, the
-  live region and the templates.
+  `<div class="heat-wrap has-tips" id="{{id}}" tabindex="0" role="group" aria-label="NAME">` around
+  the `ul`, the tip box, the live region and the templates; NAME is the app's `label` or
+  `texts.charts.tiles_keys` ("Tiles with details, arrow keys move between them").
 - Hit elements carry `data-i` (the row's or the tile's index, 0-based): DotPair `li.dot-row`, ranked
   bars `li.chart-name` and `g.chart-series`, heat tiles `li.heat-tile` (only the tiles that have a
   tip).
@@ -216,6 +217,10 @@ the Leptos twin) copies into the box. Without tips every markup above stays byte
 </template>
 ```
 
+The tip is `aria-hidden` and vanishes when the pointer leaves, so the app's markup in it is text,
+badges and a `FactList` only: nothing to click or focus (a link or a button there cannot be
+reached by keyboard).
+
 - DotPair template: head = the row label; one `li.chart-tip-row.s-1` / `.s-2` per value the row
   has (a dot swatch, the dot's name, the value text); with a lead a last row `li.chart-tip-row.lead-row`
   with `lead-first`, `lead-second` or `lead-even` (a line swatch, `texts.charts.ahead(name)`, the
@@ -235,7 +240,7 @@ Builder methods (maud twin):
 | `BarChart::tips()` | ranked chart: a tip per row, its label and its value text |
 | `BarChart::tip(id, extra)` | the app's markup in the tip of the row whose `BarRow::id` is `id` (turns tips on) |
 | `BarChart::key(slot, label)` | ranked chart: a static legend `ul.chart-legend` above the board, written like the grouped chart's (`li.chart-key.s-N[data-s]` with a box swatch and `span.chart-key-name`); each call adds a key |
-| `HeatTiles::tile_with_tip(label, text, step, href, tip)` | a tile with the app's markup in its tip; `HeatTiles::id(..)` names the wrapper |
+| `HeatTiles::tile_with_tip(label, text, step, href, tip)` | a tile with the app's markup in its tip; `HeatTiles::id(..)` names the wrapper, `label(..)` its accessible name (else a built-in text in `lang(..)`) |
 
 Leptos twin (`aba_ui`): the same markup, byte for byte (the same fixtures), through props: `BarChart`
 `tips: bool`, `tip: Option<Callback<String, Option<AnyView>>>` (row id to the app's extra, `None` for

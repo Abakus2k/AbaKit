@@ -630,11 +630,19 @@ pub(crate) fn on_tip_focus_out(ev: &ev::FocusEvent) {
 }
 
 /// A touch that lands outside the host `id` puts its tip away (a window listener, as the script
-/// does for the maud twin; the host render has no window).
+/// does for the maud twin; the host render has no window). The listener goes when the chart's
+/// owner is cleaned up, so a chart mounted again and again leaves nothing behind; call it only for
+/// a chart that has tips.
 pub(crate) fn listen_for_touch_outside(id: String) {
     #[cfg(target_arch = "wasm32")]
     {
-        let _ = window_event_listener(ev::pointerdown, move |ev| tip_touch_outside(&id, &ev));
+        let handle = window_event_listener(ev::pointerdown, move |ev| tip_touch_outside(&id, &ev));
+        let held = StoredValue::new_local(Some(handle));
+        on_cleanup(move || {
+            if let Some(handle) = held.try_update_value(Option::take).flatten() {
+                handle.remove();
+            }
+        });
     }
     #[cfg(not(target_arch = "wasm32"))]
     let _ = id;

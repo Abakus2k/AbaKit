@@ -57,7 +57,7 @@ the tip holds a list.
 | a coloured row or a hand-written "who is ahead" text beside a dot pair | `<DotPair lead=Better::Higher ..>` / `DotPair::lead(Better::Lower)`: the line between the two dots is `ok` when the second is ahead, `danger` when the first is, neutral when they are equal at the row's digits; two legend keys and the row's accessible text say it too. The unit writes `delta_text`, so the app chooses the sign style ("+2.5 pp" or "2.5 pp") by its unit |
 | a hover box written by a script on a dot pair row | `tips`, `row_tip: Callback<usize, Option<AnyView>>` / `DotPair::tips()`, `row_with_tip(label, a, b, extra)` |
 | a ranked bar chart without a read-out, or a legend of its own | `tips`, `tip: Callback<String, Option<AnyView>>` (row id to the app's extra), `keys` / `BarChart::tips()`, `tip(id, extra)`, `key(slot, label)` |
-| heat tiles with a `title` on each link | `tile_tip` (index to the extra) and `id` / `HeatTiles::tile_with_tip(label, text, step, href, tip)`, `id(..)` |
+| heat tiles with a `title` on each link | `tile_tip` (index to the extra), `id` and `label` (the name of the focusable group around a list with tips; a built-in text when not set) / `HeatTiles::tile_with_tip(label, text, step, href, tip)`, `id(..)`, `label(..)` |
 
 The extra (`div.chart-tip-extra`) is the app's own markup under the kit's head and value rows:
 badges, a `FactList`, a sentence. A tile or row whose callback gives `None` has no tip. The tip

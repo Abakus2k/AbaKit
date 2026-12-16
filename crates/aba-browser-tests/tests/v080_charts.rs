@@ -640,3 +640,45 @@ fn a_tip_flips_below_a_row_at_the_top_of_the_screen() {
         assert!(below, "{twin:?}: below the row");
     }
 }
+
+/// A client-side move to `path` (no page load), and the wait for its first chart.
+fn route(s: &Session, path: &str, want: &str) {
+    let _: bool = s.eval(&format!(
+        "(() => {{ history.pushState({{}}, '', {}); window.dispatchEvent(new PopStateEvent('popstate')); return true; }})()",
+        js_string(path)
+    ));
+    s.wait_until(
+        &format!("document.querySelector({}) !== null", js_string(want)),
+        10_000,
+    );
+}
+
+#[test]
+fn a_chart_that_goes_takes_its_window_listener_with_it() {
+    let mut s = Session::new();
+    s.open("/charts/line", LIGHT);
+    s.wait_loaded("document.querySelector('.chart') !== null", 20_000);
+    let loads = s.loads();
+    // count the window's pointerdown listeners that are added and removed from here on
+    let _: bool = s.eval(
+        "(() => { window.__down = { added: 0, removed: 0 }; \
+         const add = window.addEventListener.bind(window), del = window.removeEventListener.bind(window); \
+         window.addEventListener = (t, ...a) => { if (t === 'pointerdown') window.__down.added++; return add(t, ...a); }; \
+         window.removeEventListener = (t, ...a) => { if (t === 'pointerdown') window.__down.removed++; return del(t, ...a); }; \
+         return true; })()",
+    );
+    for _ in 0..5 {
+        route(&s, "/charts/small", "#dots-lead");
+        route(&s, "/charts/line", ".chart");
+    }
+    let (added, removed): (i64, i64) = s.eval("[window.__down.added, window.__down.removed]");
+    assert_eq!(s.loads(), loads, "the moves were page loads");
+    assert!(
+        added >= 5,
+        "the small charts page has tips: a listener per visit, saw {added}"
+    );
+    assert_eq!(
+        added, removed,
+        "every pointerdown listener of a chart goes with the chart ({added} added, {removed} removed)"
+    );
+}
