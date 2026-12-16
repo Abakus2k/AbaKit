@@ -1,4 +1,4 @@
-//! Owner: W3. The app frame: everything an app's root needs, once. It provides the app's
+//! The app frame: everything an app's root needs, once. It provides the app's
 //! language, its theme and its toasts, draws the shell (skip link, navigation, main) and the
 //! toast area, and sets up the page-wide keyboard listeners ([`crate::flows::keys::install`]).
 //! The shell keeps `document.title` and `<html lang>` in step and moves the focus to `main`

@@ -1,4 +1,4 @@
-//! Owner: W5. The theme picker: the scheme as a segmented control and the palettes as a group of
+//! The theme picker: the scheme as a segmented control and the palettes as a group of
 //! swatches, in the same form markup as its maud twin (a form that posts to `/aba/theme`; here
 //! the submit is handled in place: the cookie, `<html>`, no reload).
 //!

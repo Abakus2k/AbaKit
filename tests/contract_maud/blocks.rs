@@ -1,5 +1,5 @@
-//! Owner: blocks (the 0.5.0 wave; docs/conventions.md, section 13). The maud twins this worker
-//! adds or extends in 0.5.0 (rows, disclosure, data table, notice, avatar and image, Markdown), each against its fixture under
+//! The maud twins that 0.5.0
+//! adds or extends (rows, disclosure, data table, notice, avatar and image, Markdown), each against its fixture under
 //! tests/contract/ (the one its aba-ui twin matches; a maud-only one in tests/contract/maud/), the
 //! CSP and the stylesheet, as the tests in `contract_maud.rs` do. Start with `use super::*;` to get
 //! `check`, `EN`, `aba_kit::ui::*` names imported there and `maud::{Markup, Render, html}`.

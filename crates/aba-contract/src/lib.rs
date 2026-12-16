@@ -502,7 +502,7 @@ pub fn assert_fixture(name: &str, rendered: &str) -> BTreeMap<String, String> {
     }
 }
 
-/// The fixture names in `tests/contract/<folder>/` (`<folder>/<file stem>`), sorted: a worker's
+/// The fixture names in `tests/contract/<folder>/` (`<folder>/<file stem>`), sorted: an area's
 /// test checks that it compares every one of them.
 pub fn fixture_names(folder: &str) -> Vec<String> {
     let dir = repo_root().join("tests").join("contract").join(folder);

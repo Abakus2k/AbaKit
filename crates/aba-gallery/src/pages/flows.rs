@@ -1,4 +1,4 @@
-//! Owner: W3 (flows). The gallery pages of the flows: one page per flow (the app frame as a bare
+//! The gallery pages of the flows: one page per flow (the app frame as a bare
 //! page with its own shell; settings, confirm inline, editor and discard bar, load view, message
 //! pages, offline note, shortcuts, image picker, Markdown, debounce), every state in a `state`
 //! section. A "live" state works as in an app and writes what happened into the page
@@ -6,7 +6,7 @@
 //!
 //! The demo's own words are a text table of its own (`demo`), as an app has one.
 //!
-//! 0.5.0 (the flows worker): the app frame in full screen and with toasts made before it (two
+//! 0.5.0 (flows): the app frame in full screen and with toasts made before it (two
 //! bare pages), and new states on the pages of the message page (a second way out, a start page
 //! without one), the load view (its own retry text and actions, an error described without
 //! `Failure`), the offline note (retry on visible, a retry timer), the settings (a hidden

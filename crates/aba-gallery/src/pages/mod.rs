@@ -1,7 +1,6 @@
-//! The registry of the gallery's pages, one file per worker (owner of this file: foundation; frozen
-//! in the 0.5.0 wave, whose owners are in docs/conventions.md, section 13).
+//! The registry of the gallery's pages, one file per area.
 //!
-//! A worker adds pages only in its own file's `pages()`; this file joins them. Each page shows
+//! An area adds its pages in its own file's `pages()`; this file joins them. Each page shows
 //! every state of its widgets, each state in a [`state`] section that a browser test finds by
 //! `[data-state="<name>"]`.
 
@@ -11,21 +10,20 @@ pub mod existing;
 pub mod flows;
 pub mod themes;
 pub mod widgets;
-// The 0.5.0 wave (docs/conventions.md, section 13): the widgets area is shared by two workers,
-// so `widgets.rs` is frozen and each of them adds pages from its own file (to any area).
+// Since 0.5.0 `blocks.rs` and `choice.rs` add pages to any area.
 pub mod blocks;
 pub mod choice;
 
-/// An area of the gallery: one per worker.
+/// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Area {
-    /// W1: the widgets of 0.3.
+    /// The widgets of 0.3.
     Existing,
-    /// W2: the new widgets.
+    /// The new widgets.
     Widgets,
-    /// W3: the flows.
+    /// The flows.
     Flows,
-    /// W5: the themes.
+    /// The themes.
     Themes,
 }
 
@@ -55,7 +53,7 @@ impl Area {
         Area::ALL.into_iter().find(|a| a.slug() == slug)
     }
 
-    /// The area's pages, in the order its worker lists them, then the pages the 0.5.0 slot files
+    /// The area's pages, in the order its file lists them, then the pages the 0.5.0 files
     /// (`choice.rs`, `blocks.rs`) add to it.
     pub fn pages(self) -> Vec<PageDef> {
         let mut pages = match self {

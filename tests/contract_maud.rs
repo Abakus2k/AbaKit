@@ -1,4 +1,4 @@
-//! Owner: W4 (maud twins). Every maud twin in `aba_kit::ui` against its fixture of the markup
+//! Every maud twin in `aba_kit::ui` against its fixture of the markup
 //! contract (tests/contract/, docs/markup-contract.md), normalised by `aba_contract`, so the maud
 //! side and the Leptos side cannot drift: aba-ui's own tests compare its widgets with the same
 //! fixtures.
@@ -32,9 +32,8 @@ fn check(name: &str, markup: Markup) {
     assert_styled(&html, CSS, &[]);
 }
 
-// The 0.5.0 wave (docs/conventions.md, section 13): this file is frozen; each worker's new maud
-// twin tests are in its own module (tests/contract_maud/<key>.rs), which uses `check` and `EN`
-// above through `use super::*;` and lists what it compares in its `TESTED`.
+// The maud tests of 0.5.0 are in their own modules (tests/contract_maud/<key>.rs), which use `check` and `EN`
+// above through `use super::*;` and list what they compare in their `TESTED`.
 #[path = "contract_maud/blocks.rs"]
 mod blocks;
 #[path = "contract_maud/choice.rs"]
@@ -44,7 +43,7 @@ mod fields;
 #[path = "contract_maud/flows.rs"]
 mod flows;
 
-/// Every fixture the tests compare: this file's and the 0.5.0 workers' modules'.
+/// Every fixture the tests compare: this file's and the 0.5.0 modules'.
 fn all_tested() -> Vec<&'static str> {
     TESTED
         .iter()
@@ -56,7 +55,7 @@ fn all_tested() -> Vec<&'static str> {
         .collect()
 }
 
-// ---- maud only: the fixtures of this worker's own folder ------------------------------------
+// ---- maud only: the fixtures of its own folder ------------------------------------
 
 #[test]
 fn maud_button_form() {
@@ -400,7 +399,7 @@ const TESTED: &[&str] = &[
 ];
 
 /// Section 6 of docs/markup-contract.md ("Which fixture each maud twin matches") is what the
-/// foundation promised W4: every fixture it names must be compared above, and every fixture
+/// maud twins promise: every fixture it names must be compared above, and every fixture
 /// compared above must exist.
 #[test]
 fn every_fixture_the_contract_promises_the_maud_twins_is_compared() {

@@ -37,8 +37,8 @@ redesigned.
 **The rule for this repo:** an app owns no widget of its own. Every widget and every workflow that
 repeats in the apps (settings, export and import, delete everything, confirm in place, the
 unsaved-changes guard, loading and errors, message pages, ...) lives here, in aba-ui and as a maud
-twin, tested in the gallery and in headless Chrome, so a UI bug fixed here is fixed in every app
-(AbaRoot decision 22). [docs/adopt-v0.4.md](docs/adopt-v0.4.md) moves an app onto the kit in one
+twin, tested in the gallery and in headless Chrome, so a UI bug fixed here is fixed in every app.
+[docs/adopt-v0.4.md](docs/adopt-v0.4.md) moves an app onto the kit in one
 change; [docs/conventions.md](docs/conventions.md) is the rule book for a widget,
 [docs/markup-contract.md](docs/markup-contract.md) its markup, [docs/themes.md](docs/themes.md)
 the theme system.
@@ -125,8 +125,7 @@ No app stores passwords or a user table. A sign-on proxy in front of the app nam
 request headers, and the app believes them only from that proxy:
 
 - `X-Aba-User`: the stable user id, for example `aba`. 1 to 64 characters out of lower-case ASCII
-  letters, digits and `-`, `_`, `.`, `@`, starting with a letter or a digit (the rule of AbaRoot
-  TECHSTACK.md 3b). It keys the user's rows, the same in every app. Any other id is a 400, and
+  letters, digits and `-`, `_`, `.`, `@`, starting with a letter or a digit (the rule of the sign-on proxy). It keys the user's rows, the same in every app. Any other id is a 400, and
   `ABA_DEV_USER` follows the same rule: so `.` and `..` are never a user id (an app may put the id
   into a file name), and `Anna` cannot be a second person next to `anna` (one file on a file
   system that ignores case). An app that builds a file name from the id on Windows still refuses
@@ -289,7 +288,7 @@ system):
 | Palette (`data-palette`) | Look |
 |---|---|
 | `aba` (the default) | the green look of 0.3, unchanged |
-| `ember` | the workout app's former look (0.5.3): orange on deep blue (dark), orange on cool grey and white (light) |
+| `ember` | an app's former look (0.5.3): orange on deep blue (dark), orange on cool grey and white (light) |
 | `ocean` | blue |
 | `plum` | violet |
 | `contrast` | high contrast, every text at least 7:1 |
@@ -799,7 +798,7 @@ server):
 | Trusted peers | A flag `TRUST_USER_HEADER` plus loopback (`is_loopback`, so all of 127.0.0.0/8) | The list `ABA_TRUSTED_PEERS`, default `127.0.0.1` and `::1`. Once it is set only the list counts: an app that keeps the old meaning (loopback plus the list) builds the list itself and passes it to `Identity::new`; `127.0.0.2` and the like count only when listed. `Identity::new(&[], Some("default"))` is the old "flag off" |
 | No user | Always the user `default` | `Option<AbaUser>` is `None` and `AbaUser` answers 401, unless a dev user is set. An app that keeps the original's fallback user sets it in code, `Identity::new(&peers, Some("default"))`, never through `ABA_DEV_USER`, which a server never sets |
 | Display name | Not read | `X-Aba-Name` in `AbaUser::name`; two `X-Aba-Name` headers are a 400, as two users are |
-| The user id | 1 to 64 of ASCII letters, digits, `-`, `_`, `.`, `@` (so `.`, `..`, `.x` and capitals pass) | Lower-case letters and digits first, then also `-`, `_`, `.`, `@`; 1 to 64 (AbaRoot TECHSTACK.md 3b). Any other `X-Aba-User` is a 400, and `Identity::new` refuses such a dev user |
+| The user id | 1 to 64 of ASCII letters, digits, `-`, `_`, `.`, `@` (so `.`, `..`, `.x` and capitals pass) | Lower-case letters and digits first, then also `-`, `_`, `.`, `@`; 1 to 64 (the sign-on proxy's rule). Any other `X-Aba-User` is a 400, and `Identity::new` refuses such a dev user |
 | Two `X-Aba-User` headers | The first one counts | 400 |
 | The person's apps | Not read | `X-Aba-Apps` in `AbaUser::apps` (the proxy's list) |
 | CSRF guard | Only paths under `/api/` | Every path, so a maud app's form targets are covered |

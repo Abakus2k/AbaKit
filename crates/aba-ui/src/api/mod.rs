@@ -2,14 +2,14 @@
 //! lines of its own modules; lib.rs re-exports them with a glob, so a name two files export is a
 //! compile error (`ambiguous_glob_reexports` under `-D warnings`): rename one of them.
 //!
-//! | File | Owner in the 0.5.0 wave (docs/conventions.md, section 13) |
+//! | File | Names of |
 //! |---|---|
-//! | `existing.rs` | fields |
-//! | `widgets.rs` | nobody (the names of 0.4; frozen) |
-//! | `choice.rs` | choice: the new names of buttons, chips, badge, rating, radio group, progress |
-//! | `blocks.rs` | blocks: the new names of rows, disclosure, table, notice, avatar, Markdown |
-//! | `flows.rs` | flows |
-//! | `themes.rs` | nobody (frozen) |
+//! | `existing.rs` | the widgets of 0.3 |
+//! | `widgets.rs` | the widgets of 0.4 |
+//! | `choice.rs` | the new buttons, chips, badge, rating, radio group, progress |
+//! | `blocks.rs` | the new rows, disclosure, table, notice, avatar, Markdown |
+//! | `flows.rs` | the flows |
+//! | `themes.rs` | the theme |
 
 pub mod blocks;
 pub mod choice;

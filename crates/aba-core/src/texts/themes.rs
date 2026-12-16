@@ -1,7 +1,7 @@
-//! Owner: W5 (themes). The texts of the theme picker (and of 0.3's ThemeSwitch): the schemes and
+//! The texts of the theme picker (and of 0.3's ThemeSwitch): the schemes and
 //! the palettes, and the theme page aba-kit serves at `/aba/theme`. Add a key per text
-//! (`key: "English", "Deutsch";`). The foundation put in the keys the markup contract's fixture
-//! uses; the maud twin (W4) reads them too, so a key stays (its words may change).
+//! (`key: "English", "Deutsch";`). The markup contract's fixture
+//! uses these keys; the maud twin reads them too, so a key stays (its words may change).
 
 crate::strings! {
     /// The texts of the theme widgets.

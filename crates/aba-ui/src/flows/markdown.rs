@@ -1,4 +1,4 @@
-//! Owner: blocks (the 0.5.0 wave; was W3). A Markdown block. The HTML comes from
+//! A Markdown block. The HTML comes from
 //! `aba_core::markdown` (pulldown-cmark, CommonMark with tables and strikethrough), the one
 //! renderer this flow and aba-kit's maud twin `ui::markdown` share, so both twins show the same
 //! HTML; its module doc has the rules (raw HTML shown as text, safe addresses only) and what the

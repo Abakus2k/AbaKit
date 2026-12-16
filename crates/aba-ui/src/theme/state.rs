@@ -1,4 +1,4 @@
-//! Owner: W5. The app's theme state: the person's choice (the `aba_theme` cookie) over the app's
+//! The app's theme state: the person's choice (the `aba_theme` cookie) over the app's
 //! default look, put on `<html>` (`data-theme`, `data-palette`). An app provides it once at its
 //! root ([`provide_theme`]); the [`ThemePicker`](super::ThemePicker) and anything else that
 //! shows or changes the theme reads it with [`use_theme`].

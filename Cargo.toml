@@ -34,7 +34,7 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false
 
-# Features (0.5.0, T37). `default` is everything, as before, so an app that names no feature
+# Features (0.5.0). `default` is everything, as before, so an app that names no feature
 # builds as it did. `default-features = false` leaves out the one part that needs a C compiler:
 # the data layer (rusqlite with its bundled SQLite) and the tokio runtime only it uses. What stays
 # is pure Rust and builds for x86_64-unknown-linux-musl without a C toolchain (CI checks it):
@@ -55,8 +55,7 @@ sqlite = ["dep:rusqlite", "dep:tokio"]
 aba-core = { path = "crates/aba-core", version = "0.5.3", features = ["markdown"] }
 anyhow = "1"
 axum = "0.8.9"
-# `time`: instants and calendar days. The version and features the apps already use (AbaKitchen,
-# AbaDay, AbaWorkout's server), so it adds nothing to their builds. Not the `time` crate: its local
+# `time`: instants and calendar days. The version and features the apps already use, so it adds nothing to their builds. Not the `time` crate: its local
 # offset is refused in a multi-threaded process on Linux.
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 maud = { version = "0.27.0", features = ["axum"] }

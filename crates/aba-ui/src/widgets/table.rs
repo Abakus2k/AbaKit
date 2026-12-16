@@ -1,4 +1,4 @@
-//! Owner: W2. A data table: our own classes, a caption, numeric columns, sortable headers, a
+//! A data table: our own classes, a caption, numeric columns, sortable headers, a
 //! scrolling frame.
 //!
 //! Markup: docs/markup-contract.md, section 2 (DataTable). A `div.table-wrap` (`role=region`,
@@ -9,7 +9,7 @@
 //! `button.th-sort`; the sort state is kept by the table (a column, a direction) and told by
 //! `aria-sort` and the arrow, never by colour alone.
 //!
-//! 0.5.0 (T51): footer rows (`tfoot`, drawn by the same columns, never sorted; fixture
+//! 0.5.0: footer rows (`tfoot`, drawn by the same columns, never sorted; fixture
 //! `widgets/table-footer`), a class per body row from the row (`row_class`; fixture
 //! `widgets/table-row-class`) and an opt-in stacked phone layout (`div.table-wrap.stacked`: below
 //! 700 px each row is a block of its cells, each `td[data-label]` with its column's title above

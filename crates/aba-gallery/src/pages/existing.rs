@@ -1,4 +1,4 @@
-//! Owner: W1 (existing widgets). The gallery pages of the widgets of 0.3: one page per group
+//! The gallery pages of the widgets of 0.3: one page per group
 //! (feedback, toasts, sheets, choice, stepper, search, fields, shell, icons, layers), every state
 //! in a `state` section. The texts the pages pass are English; the widgets' built-in texts follow
 //! the gallery's language switch. crates/aba-browser-tests/tests/w1_existing.rs drives them.

@@ -1,4 +1,4 @@
-//! Owner: W2. A badge: a short status word, with a kind and an optional icon.
+//! A badge: a short status word, with a kind and an optional icon.
 //!
 //! Markup: docs/markup-contract.md, section 2 (Badge): `span.badge` plus a kind class (`ok`,
 //! `warn`, `danger`, `info`), an optional icon before the text; several in `div.badges`. The kind

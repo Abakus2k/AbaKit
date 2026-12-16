@@ -1,4 +1,4 @@
-//! Owner: W3. The debounce helper, in the two shapes the apps built:
+//! The debounce helper, in the two shapes the apps built:
 //!
 //! - [`debounced`]: a signal that follows another one once it stayed the same for a quiet time
 //!   (a search field that filters after typing stops);

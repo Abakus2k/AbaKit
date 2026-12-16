@@ -1,5 +1,5 @@
-//! The gallery's frame (owner: foundation). It uses no aba-ui widget apart from the language
-//! context, so a worker's change to a widget cannot break the frame the other workers' pages
+//! The gallery's frame. It uses no aba-ui widget apart from the language
+//! context, so a change to a widget cannot break the frame the pages
 //! sit in.
 //!
 //! - The switches: scheme (`data-theme` on `<html>`, none for system), palette (`data-palette`)

@@ -1,4 +1,4 @@
-//! Owner: W5. The person's theme in this browser: the `aba_theme` cookie every app shares
+//! The person's theme in this browser: the `aba_theme` cookie every app shares
 //! (`aba_core::theme` holds its value and domain rules, docs/themes.md) and the move from the
 //! 0.3 `localStorage` key. Off a browser (the markup tests) nothing is read or written.
 

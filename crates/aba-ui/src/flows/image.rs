@@ -1,4 +1,4 @@
-//! Owner: flows (W3 in 0.4.0). An image picker with a preview: choose a picture (the gallery,
+//! An image picker with a preview: choose a picture (the gallery,
 //! the camera, the files on a PC), see it at once, choose another or remove it. Since 0.5.0 it
 //! can offer a "Take a photo" button that opens the camera at once (`capture`), shows that the
 //! app is busy with the picture (`busy`, an upload), and leaves the preview to the app

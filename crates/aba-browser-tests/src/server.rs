@@ -1,12 +1,12 @@
-//! The test server (owner: foundation): the gallery's `dist` folder, aba-kit's `/aba/` routes and
+//! The test server: the gallery's `dist` folder, aba-kit's `/aba/` routes and
 //! the maud twins' pages, behind aba-kit's production layers (the CSP and the other security
 //! headers on every answer, the cross-site write guard), on 127.0.0.1 with a free port.
 //!
 //! | Path | What |
 //! |---|---|
-//! | `/aba/...` | `aba_kit::theme::router()`: the stylesheet, the boot script, and what W5 adds (`/aba/theme`) |
-//! | `/maud...` | `maud_pages::router()` (W4): the maud twins' gallery |
-//! | `/look/refused` | a refusal built in `IntoResponse` with `Shell::page_current`: the person's look from the `theme::with_look` layer (0.5.0, fields) |
+//! | `/aba/...` | `aba_kit::theme::router()`: the stylesheet, the boot script, and the theme page (`/aba/theme`) |
+//! | `/maud...` | `maud_pages::router()`: the maud twins' gallery |
+//! | `/look/refused` | a refusal built in `IntoResponse` with `Shell::page_current`: the person's look from the `theme::with_look` layer (0.5.0) |
 //! | `/__harness/csp-violation` | a page that breaks the CSP on purpose: the harness's own check |
 //! | `/__harness/covered` | the click check's page: a free link, a covered one, one in a frame scrolled away from it, one under a fixed bar (0.5.1) |
 //! | `/__harness/sw`, `/__harness/sw.js` | a page that registers a service worker, which answers `/__harness/sw-page` itself (0.5.1) |

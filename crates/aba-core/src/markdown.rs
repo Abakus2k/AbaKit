@@ -1,4 +1,4 @@
-//! Owner: blocks (the 0.5.0 wave; docs/conventions.md, section 13). The one Markdown renderer of
+//! The one Markdown renderer of
 //! both twins: aba-ui's `Markdown` flow and aba-kit's maud twin `ui::markdown` call it, so a
 //! server-rendered page and a client-rendered page show the same HTML for the same source.
 //! Feature `markdown` (pulldown-cmark, CommonMark with tables and strikethrough). Moved here from

@@ -10,7 +10,7 @@ theme system: where the values live, how they reach a page, and what each kind o
 | Palette | `data-palette` | Look |
 |---|---|---|
 | Green | `aba` | the green look of 0.3, unchanged; the default |
-| Ember | `ember` | the workout app's former look (0.5.3): orange on cool grey and white (light), orange on deep blue (dark) |
+| Ember | `ember` | an app's former look (0.5.3): orange on cool grey and white (light), orange on deep blue (dark) |
 | Ocean | `ocean` | blue |
 | Plum | `plum` | violet |
 | High contrast | `contrast` | black on white with a dark blue accent, white on black with a yellow one; every text at least 7:1 |
@@ -93,7 +93,7 @@ A page that draws a `.discard-bar` of its own may set it the same way.
 `Tokens::entries` (and `TOKEN_COUNT` one up), a check in `CHECKS` if a person reads it, then
 `cargo xtask css`.
 
-**Ember (0.5.3)** is the workout app's former look in both schemes (the name stays, so a saved
+**Ember (0.5.3)** is an app's former look in both schemes (the name stays, so a saved
 `palette=ember` keeps working). Dark takes its values token by token: its text-faint is the edge
 of a control (its border-strong is 2.03:1 on the page, below 3:1; text-faint is the nearest old
 value, taken on purpose instead of a stepped border-strong, which would stop at `#56677d` with

@@ -1,4 +1,4 @@
-//! Owner: W3 (flows). Browser tests of the flows (gallery area `/flows/...`): every page in every
+//! Browser tests of the flows (gallery area `/flows/...`): every page in every
 //! view, the app frame's title, lang and focus after a navigation, both confirmations of delete
 //! everything, the unsaved-changes guard, retry, the offline note, the shortcuts, the image
 //! picker, Markdown and the debounce.

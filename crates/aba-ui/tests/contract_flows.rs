@@ -1,4 +1,4 @@
-//! Owner: W3 (flows). The markup contract of the flows (docs/markup-contract.md, section 3):
+//! The markup contract of the flows (docs/markup-contract.md, section 3):
 //! each flow rendered to HTML on the host (Leptos' `ssr`, in `aba_ui::in_lang`) and compared
 //! with its fixture in tests/contract/flows/ by `aba_contract::assert_fixture`; the maud twins
 //! of the message pages match the same fixtures. Every rendering is also checked for the CSP
@@ -7,7 +7,7 @@
 use aba_ui::*;
 use leptos::prelude::*;
 
-/// Classes a flow renders whose rules are another worker's of this wave (W2's notice and
+/// Classes a flow renders whose rules are another area's (the notice and
 /// empty state): skipped by `assert_styled` only while that partial does not style them yet.
 const OTHERS: [&str; 6] = [
     "notice",
@@ -35,8 +35,7 @@ fn en(view: impl FnOnce() -> String) -> String {
     in_lang(Lang::English, view)
 }
 
-// The 0.5.0 wave (docs/conventions.md, section 13): this file belongs to the flows worker; the
-// blocks worker's Markdown tests are in tests/contract_flows/blocks.rs (it uses `check` and `en`
+// This file holds the flows' tests; the Markdown tests are in tests/contract_flows/blocks.rs (it uses `check` and `en`
 // above through `use super::*;`). Keep this line and the module's `TESTED` in the coverage test.
 #[path = "contract_flows/blocks.rs"]
 mod blocks;
@@ -274,7 +273,7 @@ fn the_settings_sections() {
         view! { <LanguageSection bind=lang /> }.to_html()
     });
     check("flows/settings-language", &html);
-    // The choice is W1's segmented control: each language named in itself, English pressed.
+    // The choice is the segmented control: each language named in itself, English pressed.
     let norm = aba_contract::norm(&html);
     assert!(norm.contains("class=\"segmented\""), "{norm}");
     assert!(
@@ -362,7 +361,7 @@ fn every_flow_text_follows_the_language() {
     }
 }
 
-// ---- 0.5.0 (the flows worker) ----------------------------------------------------------------
+// ---- 0.5.0 (flows) ----------------------------------------------------------------
 
 /// The drawing of `which` (its first path), to tell an icon in a rendering.
 fn drawn(which: Icon) -> String {
@@ -683,7 +682,7 @@ fn every_fixture_is_compared() {
     aba_contract::assert_every_fixture_tested("flows", &tested);
 }
 
-/// The fixtures the tests of this file compare; the blocks worker's module lists its own.
+/// The fixtures the tests of this file compare; the blocks module lists its own.
 const TESTED: &[&str] = &[
     "flows/confirm-inline",
     "flows/confirm-inline-armed",

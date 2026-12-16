@@ -1,4 +1,4 @@
-//! Owner: W2. Small helpers the new widgets share: the class attribute of a root element and
+//! Small helpers the new widgets share: the class attribute of a root element and
 //! the focus hand-over after an element goes away.
 
 use leptos::prelude::*;

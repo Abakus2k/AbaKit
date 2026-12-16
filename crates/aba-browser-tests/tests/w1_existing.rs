@@ -1,4 +1,4 @@
-//! Owner: W1 (existing widgets). Browser tests of the widgets of 0.3 (gallery area `/existing/...`):
+//! Browser tests of the widgets of 0.3 (gallery area `/existing/...`):
 //! every page in every view (`check_page`), the ARIA tabs pattern with arrow, Home and End keys,
 //! the segmented control as one Tab stop, announced field errors and the fields' keyboard rules,
 //! toasts that pause on hover and focus, hand the focus on and go by a swipe, errors as alerts,

@@ -1,4 +1,4 @@
-//! Owner: flows (W3 in 0.4.0). A message page: not found, fault, no access. The whole page says
+//! A message page: not found, fault, no access. The whole page says
 //! one thing and offers one way on (to the start page by default), a second way (0.5.0:
 //! `secondary_href` and `secondary_label`), or none (`no_home`, for a page that is itself the
 //! start page); more than one sentence goes into `extra`, and `icon` draws another icon than the

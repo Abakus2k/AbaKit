@@ -1,4 +1,4 @@
-//! Owner: W3. A button that turns into "Sure?" with confirm and cancel in place: the
+//! A button that turns into "Sure?" with confirm and cancel in place: the
 //! confirm-twice of a row's delete, without a sheet.
 //!
 //! Markup: docs/markup-contract.md, section 3 (ConfirmInline; fixtures `flows/confirm-inline`,

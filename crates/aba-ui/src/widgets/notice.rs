@@ -1,4 +1,4 @@
-//! Owner: W2. An inline note with a kind (info, ok, warn, error) and actions.
+//! An inline note with a kind (info, ok, warn, error) and actions.
 //!
 //! Markup: docs/markup-contract.md, section 2 (Notice): `div.notice.<kind> > ICON +
 //! div.notice-body (p.notice-title?, p, more) + div.notice-actions?`. A notice is static by

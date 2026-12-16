@@ -1,4 +1,4 @@
-//! Owner: W2 (new widgets). The markup contract of the new widgets (docs/markup-contract.md): each widget
+//! The markup contract of the new widgets (docs/markup-contract.md): each widget
 //! rendered to HTML on the host (Leptos' `ssr`, in `aba_ui::in_lang`) and compared with its
 //! fixture in tests/contract/widgets/ by `aba_contract::assert_fixture`, which the maud twin
 //! matches too. Each test also checks that nothing inline is in the markup (the CSP) and that
@@ -32,9 +32,8 @@ fn text(s: &str) -> String {
     s.to_string()
 }
 
-// The 0.5.0 wave (docs/conventions.md, section 13): this file is frozen; each worker's new tests
-// of this folder are in its own module (tests/contract_widgets/<key>.rs), which uses `check`,
-// `render` and `text` above through `use super::*;` and lists what it compares in its `TESTED`.
+// The tests of 0.5.0 are in their own modules (tests/contract_widgets/<key>.rs), which use `check`,
+// `render` and `text` above through `use super::*;` and list what they compare in their `TESTED`.
 #[path = "contract_widgets/blocks.rs"]
 mod blocks;
 #[path = "contract_widgets/choice.rs"]
@@ -867,7 +866,7 @@ fn every_fixture_is_compared() {
     aba_contract::assert_every_fixture_tested("widgets", &tested);
 }
 
-/// The fixtures the tests of 0.4 above compare; the 0.5.0 workers' modules list theirs.
+/// The fixtures the tests of 0.4 above compare; the 0.5.0 modules list theirs.
 const TESTED_0_4: &[&str] = &[
     "widgets/avatar-image",
     "widgets/avatar-initials",

@@ -1,4 +1,4 @@
-//! Owner: W2. A slider (`<input type=range>`) in a field with its value shown.
+//! A slider (`<input type=range>`) in a field with its value shown.
 //!
 //! Markup: docs/markup-contract.md, section 2 (Slider). In a `div.field-group` a `label.field[for]` and
 //! a `div.slider-row` that holds `input.slider[type=range]` and `output.slider-value[for]`. The

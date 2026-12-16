@@ -1,8 +1,8 @@
-//! Owner: blocks (the 0.5.0 wave; docs/conventions.md, section 13). The building blocks of a
+//! The building blocks of a
 //! page's cards and lists (markup contract, section 2): card head, row list, tiles, static chips and
 //! disclosure. The badge moved to `badge.rs` in 0.5.0 (its path `aba_kit::ui::badge` is the same).
 //!
-//! 0.5.0 (T50), the same as aba-ui's `Row` and `Disclosure`: a row without a value
+//! 0.5.0, the same as aba-ui's `Row` and `Disclosure`: a row without a value
 //! ([`Row::titled`]), its actions ([`Row::actions`], `div.row-actions`) and a fold under it
 //! ([`Row::below`], `div.row-below`; fixture `widgets/row-list-actions`), the current row
 //! ([`Row::current`], `aria-current="step"`; `widgets/row-list-current`) and a quiet one

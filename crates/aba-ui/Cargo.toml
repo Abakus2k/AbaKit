@@ -11,8 +11,7 @@ publish = false
 # aba-kit's server crates. The app picks Leptos' mode (`csr`) in its own Cargo.toml; the versions
 # are the ones the apps lock (Leptos 0.8.23, wasm-bindgen 0.2.130, web-sys 0.3.107).
 #
-# Every dependency a worker of the 0.5.0 wave needs is here already (docs/conventions.md,
-# section 13): a worker does not edit this file. No leptos-use: its hooks the widgets need (media
+# Every dependency the widgets need is here. No leptos-use: its hooks the widgets need (media
 # queries, online state, visibility, event listeners, storage) are a few lines of web-sys each,
 # and its tree is large.
 [dependencies]

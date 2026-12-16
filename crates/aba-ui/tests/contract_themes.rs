@@ -1,4 +1,4 @@
-//! Owner: W5 (themes). The markup contract of the theme picker (docs/markup-contract.md,
+//! The markup contract of the theme picker (docs/markup-contract.md,
 //! section 4): the widget rendered to HTML on the host (Leptos' `ssr`, in `aba_ui::in_lang`) and
 //! compared with its fixture in tests/contract/themes/ by `aba_contract::assert_fixture`, which
 //! aba-kit's server-rendered form (the theme page, `/aba/theme`) matches too.
@@ -77,7 +77,7 @@ fn the_picker_speaks_german_by_default_and_offers_what_it_is_given() {
 
 #[test]
 fn the_picker_renders_without_a_single_prop() {
-    // W3's ThemeSection renders exactly this.
+    // The ThemeSection renders exactly this.
     let html = in_lang(Lang::English, || view! { <ThemePicker /> }.to_html());
     let norm = aba_contract::norm(&html);
     // Off a browser the way back is the start page and nothing is picked: aba, system.

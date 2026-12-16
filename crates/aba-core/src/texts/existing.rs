@@ -1,4 +1,4 @@
-//! Owner: W1 (existing widgets). The built-in texts of the widgets aba-ui had in 0.3: toasts,
+//! The built-in texts of the widgets aba-ui had in 0.3: toasts,
 //! sheet, confirm sheet, spinner, error box, search field, stepper, tabs, fields (the number
 //! field's whole-number error, 0.4.1) and the shell.
 //! The English words are the 0.3 defaults. Every widget reads them through the language context

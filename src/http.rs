@@ -834,7 +834,7 @@ mod tests {
         assert!(json["git_sha"].is_null());
     }
 
-    /// An app's own version body (AbaDay's and AbaWorkout's server's: the build flattened, plus
+    /// An app's own version body (the build flattened, plus
     /// `personal_data`) through the same router: the same routes, the same cache rule, the
     /// extra field in the JSON.
     #[tokio::test]

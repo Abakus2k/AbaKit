@@ -1,4 +1,4 @@
-//! AbaKit's browser-test harness (owner: foundation). A test opens a [`Session`]: a fresh
+//! AbaKit's browser-test harness. A test opens a [`Session`]: a fresh
 //! headless Chrome (a scratch profile, no window) and the test server (the gallery's `dist`,
 //! aba-kit's `/aba/` routes and the maud pages, under the production CSP, on 127.0.0.1 with a free
 //! port, so several test runs share the machine). The API is blocking: a test is a plain

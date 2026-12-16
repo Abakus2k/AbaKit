@@ -1,4 +1,4 @@
-//! Owner: W4 (maud twins). Texts that only a server-rendered page writes (a maud twin otherwise
+//! Texts that only a server-rendered page writes (a maud twin otherwise
 //! uses the same table as its Leptos widget, so both say the same). Add a key per text
 //! (`key: "English", "Deutsch";`).
 //!

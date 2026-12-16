@@ -1,5 +1,5 @@
-//! Owner: blocks (the 0.5.0 wave; docs/conventions.md, sections 10 and 13). The browser tests of
-//! this worker's 0.5.0 additions (rows, disclosure, data table, notice, avatar and image, Markdown): the gallery pages and the maud pages
+//! The browser tests of
+//! the 0.5.0 additions (rows, disclosure, data table, notice, avatar and image, Markdown): the gallery pages and the maud pages
 //! in headless Chrome under the production CSP, with `Session::new()` and `check_page` (320, 390
 //! and 1280 px, light and dark), then the behaviour (keyboard, focus, names in the accessibility
 //! tree), as tests/w2_widgets.rs does. Each test fails without the change it covers.
@@ -80,7 +80,7 @@ fn check_maud_page(s: &mut Session, slug: &str) {
     }
 }
 
-// ---- rows (T50) ------------------------------------------------------------------------------
+// ---- rows ------------------------------------------------------------------------------
 
 #[test]
 fn rows_with_actions_a_fold_and_their_states() {
@@ -167,7 +167,7 @@ fn rows_with_actions_a_fold_and_their_states() {
     s.assert_clean();
 }
 
-// ---- disclosure (T50) ------------------------------------------------------------------------
+// ---- disclosure ------------------------------------------------------------------------
 
 #[test]
 fn a_disclosure_with_a_heading_an_anchor_and_an_open_state_the_app_holds() {
@@ -248,7 +248,7 @@ fn a_disclosure_with_a_heading_an_anchor_and_an_open_state_the_app_holds() {
     s.assert_clean();
 }
 
-// ---- table (T51) -----------------------------------------------------------------------------
+// ---- table -----------------------------------------------------------------------------
 
 #[test]
 fn a_table_with_a_footer_a_row_class_and_the_stacked_phone_layout() {
@@ -341,7 +341,7 @@ fn a_table_with_a_footer_a_row_class_and_the_stacked_phone_layout() {
     s.assert_clean();
 }
 
-// ---- notice (T53 issue 53, T40 item 3) -------------------------------------------------------
+// ---- notice -------------------------------------------------------
 
 #[test]
 fn a_flash_folds_away_in_its_place_and_info_draws_the_info_icon() {
@@ -422,7 +422,7 @@ fn a_flash_folds_away_in_its_place_and_info_draws_the_info_icon() {
     s.reduced_motion(false);
 }
 
-// ---- avatar and image (T57) ------------------------------------------------------------------
+// ---- avatar and image ------------------------------------------------------------------
 
 #[test]
 fn an_avatar_with_a_colour_more_sizes_the_whole_picture_and_a_crop_and_an_image_that_fills() {
@@ -537,7 +537,7 @@ fn an_avatar_with_a_colour_more_sizes_the_whole_picture_and_a_crop_and_an_image_
     s.assert_clean();
 }
 
-// ---- Markdown (T52) --------------------------------------------------------------------------
+// ---- Markdown --------------------------------------------------------------------------
 
 #[test]
 fn markdown_with_heading_ids_outside_links_task_lists_and_a_text_hook() {
@@ -632,7 +632,7 @@ fn markdown_with_heading_ids_outside_links_task_lists_and_a_text_hook() {
 /// A state of a maud page compared with a fixture: (state, what inside it, fixture).
 type FixtureState = (&'static str, &'static str, &'static str);
 
-/// This worker's maud pages.
+/// The maud pages.
 const MAUD_PAGES: [&str; 6] = [
     "blocks-rows",
     "blocks-disclosure",
@@ -794,7 +794,7 @@ fn a_maud_flash_after_a_post_folds_away_and_the_stacked_table_labels_its_cells()
     s.assert_clean();
 }
 
-// ---- scripts/measure-layout.ps1 -OpenDetails (T50, issue 76) ---------------------------------
+// ---- scripts/measure-layout.ps1 -OpenDetails ---------------------------------
 
 /// Runs the layout check of the repo against `url` (no fixture: the page as it is), with
 /// `-OpenDetails` or without; its exit code and its table.

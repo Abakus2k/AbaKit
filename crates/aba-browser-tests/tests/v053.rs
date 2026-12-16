@@ -1,4 +1,4 @@
-//! 0.5.3: Ember is the workout app's former look, the status tokens `--ok` and `--info`, and the
+//! 0.5.3: Ember is an app's former look, the status tokens `--ok` and `--info`, and the
 //! data section without export and import. Every page of the gallery and of the maud gallery in
 //! Ember light and dark at 320, 390 and 1280 px (clean, no overflow, the Ember values drawn and
 //! every token pair a person reads at its ratio), and the server-data state of the settings.
@@ -100,7 +100,7 @@ fn check_in_ember(paths: &[String], gallery: bool) {
 }
 
 #[test]
-fn ember_draws_the_former_workout_look_and_passes_every_check() {
+fn ember_draws_the_former_look_and_passes_every_check() {
     let mut s = Session::new();
     for width in WIDTHS {
         for dark in [false, true] {

@@ -1,5 +1,5 @@
-//! Owner: choice (the 0.5.0 wave; docs/conventions.md, section 13). The markup contract of what
-//! this worker adds to its widgets in 0.5.0 (buttons, chips, badge, rating, radio group, progress
+//! The markup contract of what
+//! 0.5.0 adds to the widgets (buttons, chips, badge, rating, radio group, progress
 //! and meter): each new state rendered on the host and compared with its fixture in
 //! tests/contract/widgets/, as the tests of 0.4 in `contract_widgets.rs` do. Start with
 //! `use super::*;` to get `check`, `render`, `text`, `aba_ui::*` and `leptos::prelude::*`.
@@ -37,7 +37,7 @@ fn check_with_app_class<V: IntoView + 'static>(name: &str, build: impl FnOnce() 
     html
 }
 
-// ---- buttons (T46) ---------------------------------------------------------------------------
+// ---- buttons ---------------------------------------------------------------------------
 
 #[test]
 fn a_button_may_have_a_longer_name_than_its_text_and_a_tooltip() {
@@ -72,7 +72,7 @@ fn a_link_button_takes_a_name_a_tooltip_and_a_click_that_leaves_no_mark() {
     });
 }
 
-// ---- chips (T48) -----------------------------------------------------------------------------
+// ---- chips -----------------------------------------------------------------------------
 
 #[test]
 fn check_chips_show_their_legend_and_lock_mark_and_describe_options() {
@@ -147,7 +147,7 @@ fn chips_without_the_new_props_render_as_in_0_4() {
     );
 }
 
-// ---- badge (T48) -----------------------------------------------------------------------------
+// ---- badge -----------------------------------------------------------------------------
 
 #[test]
 fn a_badge_may_have_a_tooltip() {
@@ -164,7 +164,7 @@ fn a_badge_that_may_hold_a_long_word_breaks_it() {
     });
 }
 
-// ---- star rating (T48) -----------------------------------------------------------------------
+// ---- star rating -----------------------------------------------------------------------
 
 #[test]
 fn a_clearable_rating_describes_its_stars_with_how_to_clear_it() {
@@ -192,7 +192,7 @@ fn a_clearable_rating_describes_its_stars_with_how_to_clear_it() {
     assert!(!plain.contains("aria-describedby"), "{plain}");
 }
 
-// ---- radio group (T48) -----------------------------------------------------------------------
+// ---- radio group -----------------------------------------------------------------------
 
 #[test]
 fn a_radio_group_in_the_row_form_is_a_labelled_row_of_short_choices() {
@@ -233,7 +233,7 @@ fn quiet_scale() -> Vec<RadioOption<String>> {
 
 #[test]
 fn a_radio_option_speaks_its_own_words_is_quiet_and_carries_the_apps_class() {
-    // 0.5.2 (T59): the "no entry" dash of a check-in is read as words, not as a sign, and is not
+    // 0.5.2: the "no entry" dash of a check-in is read as words, not as a sign, and is not
     // filled like an answer when it is chosen.
     let html = in_lang(Lang::English, || {
         let sleep = RwSignal::new(String::new());
@@ -314,7 +314,7 @@ fn the_quiet_option_has_its_rules_and_forced_colours() {
     );
 }
 
-// ---- progress and meter (T49) ----------------------------------------------------------------
+// ---- progress and meter ----------------------------------------------------------------
 
 #[test]
 fn a_progress_bar_in_the_warn_tone() {

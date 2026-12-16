@@ -4,8 +4,7 @@
 //! icon. aba-theme.css sizes them with `.icon` (20 px; 24 px in a navigation tab, 14 px in a
 //! badge).
 //!
-//! Owner in the 0.4.0 wave: W1 (existing widgets), moved here from aba-ui's `icon.rs` unchanged; in
-//! the 0.5.0 wave: choice (docs/conventions.md, section 13).
+//! Moved here from aba-ui's `icon.rs` unchanged in 0.4.0.
 //!
 //! Heart, star, check, close, warning, external, refresh, image and info follow Feather Icons
 //! (<https://feathericons.com>), and so do the 0.5.0 icons camera, microphone, speaker
@@ -444,7 +443,7 @@ mod tests {
         }
     }
 
-    /// The icons of 0.5.0 (issue 86 of the first rewrites): named by what is drawn.
+    /// The icons of 0.5.0: named by what is drawn.
     const NEW_IN_0_5: [Icon; 15] = [
         Icon::Camera,
         Icon::Spark,

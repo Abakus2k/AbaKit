@@ -1,4 +1,4 @@
-//! Owner: W4 (maud twins). Browser tests of the maud twins' pages (`/maud/...`, served by
+//! Browser tests of the maud twins' pages (`/maud/...`, served by
 //! `src/maud_pages.rs`) with `open_page`: no console error, no CSP violation, no overflow in every
 //! view, and the behaviour a server-rendered page has without a script: the native controls, the
 //! form round trip, the CSS-only toast, keyboard paths and the names a screen reader reads.

@@ -1,4 +1,4 @@
-//! Owner: W2. A progress bar (`<progress>`) and a meter (`<meter>`), each with its label and value.
+//! A progress bar (`<progress>`) and a meter (`<meter>`), each with its label and value.
 //!
 //! Markup: docs/markup-contract.md, section 2 (ProgressBar, Meter): a row `div.progress-row`
 //! with the label (`span.progress-label`, which names the element through `aria-labelledby`),

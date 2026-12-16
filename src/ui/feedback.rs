@@ -1,4 +1,4 @@
-//! Owner: flows (the 0.5.0 wave; docs/conventions.md, section 13). What a page says about its own
+//! What a page says about its own
 //! state: the spinner, the error box, the empty state and the message page (markup contract,
 //! sections 1, 2 and 3). The notice moved to `notice.rs` in 0.5.0 (its path
 //! `aba_kit::ui::Notice` is the same). Built-in texts come from

@@ -1,5 +1,5 @@
-//! Owner: choice (the 0.5.0 wave; docs/conventions.md, section 13). The maud twins this worker
-//! adds or extends in 0.5.0 (buttons, chips, badge, star rating, radio group, progress and meter, the new icons), each against its fixture under
+//! The maud twins that 0.5.0
+//! adds or extends (buttons, chips, badge, star rating, radio group, progress and meter, the new icons), each against its fixture under
 //! tests/contract/ (the one its aba-ui twin matches; a maud-only one in tests/contract/maud/), the
 //! CSP and the stylesheet, as the tests in `contract_maud.rs` do. Start with `use super::*;` to get
 //! `check`, `EN`, `aba_kit::ui::*` names imported there and `maud::{Markup, Render, html}`.
@@ -27,7 +27,7 @@ pub(super) const TESTED: &[&str] = &[
     "widgets/meter-hidden-label",
 ];
 
-// ---- buttons (T46) ---------------------------------------------------------------------------
+// ---- buttons ---------------------------------------------------------------------------
 
 #[test]
 fn maud_button_form_takes_an_icon_button() {
@@ -58,7 +58,7 @@ fn a_named_button_and_link_match_their_fixtures() {
     );
 }
 
-// ---- chips (T48) -----------------------------------------------------------------------------
+// ---- chips -----------------------------------------------------------------------------
 
 #[test]
 fn chips_with_a_shown_legend_and_option_states_match_their_fixtures() {
@@ -97,7 +97,7 @@ fn chips_with_a_shown_legend_and_option_states_match_their_fixtures() {
     );
 }
 
-// ---- badge (T48) -----------------------------------------------------------------------------
+// ---- badge -----------------------------------------------------------------------------
 
 #[test]
 fn a_badge_with_a_title_matches_its_fixture() {
@@ -120,7 +120,7 @@ fn a_badge_that_may_hold_a_long_word_matches_its_fixture() {
     );
 }
 
-// ---- radio group (T48) -----------------------------------------------------------------------
+// ---- radio group -----------------------------------------------------------------------
 
 #[test]
 fn the_row_form_of_a_radio_group_matches_its_fixture() {
@@ -137,7 +137,7 @@ fn the_row_form_of_a_radio_group_matches_its_fixture() {
 
 #[test]
 fn a_radio_option_with_its_own_words_a_quiet_state_and_a_class_matches_its_fixture() {
-    // 0.5.2 (T59): the maud RadioOption, the same markup as aba-ui's option_spoken, option_quiet
+    // 0.5.2: the maud RadioOption, the same markup as aba-ui's option_spoken, option_quiet
     // and option_class.
     let sleep = RadioGroup::new("Sleep", "sleep")
         .row()
@@ -155,7 +155,7 @@ fn a_radio_option_with_its_own_words_a_quiet_state_and_a_class_matches_its_fixtu
     assert_styled(&html, CSS, &["marked"]);
 }
 
-// ---- progress and meter (T49) ----------------------------------------------------------------
+// ---- progress and meter ----------------------------------------------------------------
 
 #[test]
 fn the_tones_and_the_thin_bar_match_their_fixtures() {
@@ -214,7 +214,7 @@ fn a_decorative_an_announced_and_a_hidden_label_row_match_their_fixtures() {
     );
 }
 
-// ---- icons (issue 86) ------------------------------------------------------------------------
+// ---- icons ------------------------------------------------------------------------
 
 #[test]
 fn the_new_icons_are_drawn_by_the_maud_twin_as_by_aba_ui() {

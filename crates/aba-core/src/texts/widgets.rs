@@ -1,7 +1,7 @@
-//! Owner: W2 (new widgets). The built-in texts of the new widgets: buttons, chips, progress,
+//! The built-in texts of the new widgets: buttons, chips, progress,
 //! empty state, notice, rating, heart, image fallback, slider, table. Add a key per text a
-//! widget writes itself (`key: "English", "Deutsch";`). The foundation put in the keys the
-//! markup contract's fixtures use; the maud twins (W4) read them too, so a key stays (its words
+//! widget writes itself (`key: "English", "Deutsch";`). The
+//! markup contract's fixtures use these keys; the maud twin reads them too, so a key stays (its words
 //! may change).
 //!
 //! Where each key is read:

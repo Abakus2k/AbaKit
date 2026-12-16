@@ -3,7 +3,7 @@
 //! navigation tab, 14 px in a badge).
 //!
 //! The drawings live in `aba_core::icon` (aba-kit's maud twins draw the same ones); this module
-//! renders them. Owner in the 0.4.0 wave: W1 (existing widgets).
+//! renders them.
 
 use leptos::prelude::*;
 

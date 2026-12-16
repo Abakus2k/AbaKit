@@ -1,4 +1,4 @@
-//! Owner: W2. A card's head (heading plus a link or badge), a list of rows (name left, numbers
+//! A card's head (heading plus a link or badge), a list of rows (name left, numbers
 //! right) and a grid of tiles.
 //!
 //! Markup: docs/markup-contract.md, section 2 (CardHead, RowList, Tiles):
@@ -9,7 +9,7 @@
 //! - [`Tiles`] and [`Tile`]: `ul.tiles > li > a.tile (span.tile-name + span.tile-about)`; a
 //!   tile that is not there yet is a `span.tile.planned`, not a link.
 //!
-//! 0.5.0 (T50): a row's actions (`div.row-actions` after the value) and a fold the row wide
+//! 0.5.0: a row's actions (`div.row-actions` after the value) and a fold the row wide
 //! (`div.row-below`; fixture `widgets/row-list-actions`), the current row
 //! (`li.row[aria-current=step]`; fixture `widgets/row-list-current`) and a quiet one
 //! (`li.row.quiet`; fixture `widgets/row-list-quiet`). The maud twin is `aba_kit::ui::Row`.

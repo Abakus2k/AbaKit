@@ -1,4 +1,4 @@
-//! Owner: W1 (existing widgets). The crate-root names of the widgets of 0.3.
+//! The crate-root names of the widgets of 0.3.
 
 pub use crate::choice::{Segmented, Tabs};
 pub use crate::feedback::{ErrorBox, Spinner};

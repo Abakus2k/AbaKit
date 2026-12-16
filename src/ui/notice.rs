@@ -1,8 +1,7 @@
-//! Owner: blocks (the 0.5.0 wave; docs/conventions.md, section 13). The notice (markup contract,
+//! The notice (markup contract,
 //! section 2): an inline note with a kind, an icon, an optional title, the text and actions.
 //! Moved here from `feedback.rs` in 0.5.0. New in 0.5.0: [`Notice::flash`] (the sign of what
-//! just happened, which fades and folds away in its place, CSS only: AbaDay's done strip, issue
-//! 53) and the Info icon for [`NoticeKind::Info`] (it was the speech bubble).
+//! just happened, which fades and folds away in its place, CSS only) and the Info icon for [`NoticeKind::Info`] (it was the speech bubble).
 
 use aba_core::Icon;
 use maud::{Markup, Render, html};

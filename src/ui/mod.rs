@@ -39,19 +39,19 @@
 //! found), a warning sign (fault) or a person (no access), or the icon the app chose; the error
 //! box has a warning sign and its retry the refresh icon.
 //!
-//! ## Who owned which file (the 0.5.0 wave, docs/conventions.md section 13)
+//! ## Which file holds what
 //!
 //! Every module is re-exported with a glob below, so a module adds a public name in its own file
 //! only (`pub` there means public API; a helper is `pub(crate)` or `pub(super)`), and a name two
 //! modules export is a compile error (`ambiguous_glob_reexports` under `-D warnings`).
 //!
-//! | Module | Owner (0.5.0) |
+//! | Module | Area |
 //! |---|---|
 //! | `field`, `toast` | fields |
 //! | `button`, `choice`, `progress`, `badge` (moved out of `blocks` in 0.5.0) | choice |
 //! | `blocks`, `table`, `notice` (moved out of `feedback` in 0.5.0), `markdown` (new) | blocks |
 //! | `feedback`, `settings` (new) | flows |
-//! | `icon`, `theme_picker`, `util`, this file | nobody (frozen) |
+//! | `icon`, `theme_picker`, `util`, this file | shared |
 
 mod badge;
 mod blocks;

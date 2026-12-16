@@ -2,11 +2,10 @@
 //! palette and both languages. A static Leptos app (trunk); the browser tests
 //! (crates/aba-browser-tests) serve it under the production CSP and open its pages.
 //!
-//! - `app.rs` (foundation): the frame: the bar with the areas and the scheme, palette and language
+//! - `app.rs`: the frame: the bar with the areas and the scheme, palette and language
 //!   switches (also set by `?scheme=`, `?palette=`, `?lang=`), the routes, the ready marker.
-//! - `pages/mod.rs` (foundation): the registry ([`pages::PageDef`]) and the helpers of a page.
-//! - `pages/existing.rs` (W1), `pages/widgets.rs` (W2), `pages/flows.rs` (W3), `pages/themes.rs`
-//!   (W5): each worker's pages, one file each.
+//! - `pages/mod.rs`: the registry ([`pages::PageDef`]) and the helpers of a page.
+//! - `pages/<area>.rs`: the pages of each area, one file each.
 //!
 //! A page lives at `/<area>/<slug>` (`/widgets/buttons`); `/` lists every page.
 

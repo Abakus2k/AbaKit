@@ -163,7 +163,7 @@ mod tests {
     }
 
     /// The maud shell and aba-ui's Leptos shell say the same: the Leptos side reads the two
-    /// shell texts from aba-core's table of the existing widgets (W1 keeps these two keys).
+    /// shell texts from aba-core's table of the existing widgets (these two keys stay).
     #[test]
     fn the_shell_texts_are_the_widgets_texts() {
         for language in Language::ALL {

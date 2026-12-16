@@ -1,4 +1,4 @@
-//! Owner: choice (the 0.5.0 wave; docs/conventions.md, section 13). The badge (markup contract,
+//! The badge (markup contract,
 //! section 2): a short word in a pill. Moved here from `blocks.rs` in 0.5.0; [`badge`] is
 //! unchanged, and the builder [`Badge`] (0.5.0) adds a tooltip (`title`) and a layout class.
 

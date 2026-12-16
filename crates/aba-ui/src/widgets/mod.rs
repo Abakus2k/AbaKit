@@ -1,6 +1,4 @@
-//! Owner: W2 in 0.4.0; frozen in the 0.5.0 wave (docs/conventions.md, section 13: `button`, `chips`,
-//! `badge`, `rating`, `radio` and `progress` belong to the choice worker; `card`, `disclosure`,
-//! `table`, `notice` and `avatar` to the blocks worker). The new widgets of 0.4.0, one file per
+//! The new widgets of 0.4.0, one file per
 //! group. A new file is declared here.
 //!
 //! | File | Widgets |
@@ -19,7 +17,7 @@
 //! | `badge` | [`Badge`](badge::Badge), [`Badges`](badge::Badges) |
 //! | `table` | [`DataTable`](table::DataTable) and [`Column`](table::Column) |
 //!
-//! Their crate-root names are in `src/api/widgets.rs` (the same owner); the markup is fixed in
+//! Their crate-root names are in `src/api/widgets.rs`; the markup is fixed in
 //! docs/markup-contract.md and the fixtures `tests/contract/widgets/`; the classes are in
 //! `assets/theme/30-blocks.css` and `50-widgets.css`.
 

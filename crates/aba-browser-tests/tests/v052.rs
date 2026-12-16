@@ -240,7 +240,7 @@ fn every_field_of_a_long_editor_ends_above_its_discard_bar() {
     }
 }
 
-// ---- a radio option with its own words, quiet when chosen (T59) --------------------------------
+// ---- a radio option with its own words, quiet when chosen --------------------------------
 
 /// The quiet option of the row `row` (its first card) is chosen and drawn quiet: the quieter
 /// surface, not the primary fill an answer gets; then choosing "3" fills that card with the

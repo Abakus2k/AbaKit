@@ -2,3 +2,5 @@
 *.log
 # The gallery built by trunk (the browser tests build or reuse it).
 /crates/aba-gallery/dist
+# The infrastructure map fragment: local to the machine, not part of the kit.
+/infra.toml

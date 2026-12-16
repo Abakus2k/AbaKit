@@ -1,4 +1,4 @@
-//! Owner: W2. Chips: checkbox, radio, link and removable chips, and plain (static) chips.
+//! Chips: checkbox, radio, link and removable chips, and plain (static) chips.
 //!
 //! Markup: docs/markup-contract.md, section 2 (the chips). Every kind is a group of pills
 //! (`.chips` > `.chip`):

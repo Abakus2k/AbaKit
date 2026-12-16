@@ -1,4 +1,4 @@
-//! Owner: W2. The empty state: an icon, a title, a line of text and an action.
+//! The empty state: an icon, a title, a line of text and an action.
 //!
 //! Markup: docs/markup-contract.md, section 2 (EmptyState): `div.empty > ICON + p.empty-title +
 //! p.empty-text + the action (children)`. It is not a live region: it is what the page shows

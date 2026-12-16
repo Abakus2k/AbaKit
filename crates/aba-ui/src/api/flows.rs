@@ -1,4 +1,4 @@
-//! Owner: flows (W3 in 0.4.0). The crate-root names of the flows.
+//! The crate-root names of the flows.
 
 pub use crate::flows::confirm::ConfirmInline;
 pub use crate::flows::debounce::{Debounce, debounced};

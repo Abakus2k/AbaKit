@@ -1,4 +1,4 @@
-//! Owner: W2 (new widgets). The crate-root names of the new widgets.
+//! The crate-root names of the new widgets.
 
 pub use crate::widgets::avatar::{Avatar, AvatarSize, ImageWithFallback};
 pub use crate::widgets::badge::{Badge, BadgeKind, Badges};

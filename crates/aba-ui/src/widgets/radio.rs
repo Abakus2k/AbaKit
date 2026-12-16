@@ -1,4 +1,4 @@
-//! Owner: W2. A radio group of large choices (a title and a hint each).
+//! A radio group of large choices (a title and a hint each).
 //!
 //! Markup: docs/markup-contract.md, section 2 (RadioGroup): `fieldset.radio-group > legend +
 //! label.radio-card > input[type=radio][name][value] + span.radio-card-text >

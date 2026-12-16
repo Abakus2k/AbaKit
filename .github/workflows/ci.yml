@@ -6,8 +6,8 @@ name: CI
 # gallery), the gallery in headless Chrome under the production CSP (job browser), and aba-kit on
 # Windows. The apps pin a tag, so this is what stands behind a tag: cut one only on a green run.
 #
-# The repo is public, so its hosted minutes are free; the guards stay anyway (AbaRoot TECHSTACK.md
-# 2h): paths-ignore for files that cannot change what the checks see, one run per branch (a newer
+# The repo is public, so its hosted minutes are free; the guards stay anyway:
+# paths-ignore for files that cannot change what the checks see, one run per branch (a newer
 # push cancels an older one), a timeout. Only GITHUB_TOKEN, read-only; no secret.
 on:
   push:
@@ -35,10 +35,10 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  # The apps' toolchain (AbaRoot TECHSTACK.md 2a; rust-toolchain.toml says the same). Pinned so a
+  # The toolchain of the apps (rust-toolchain.toml says the same). Pinned so a
   # new Rust release cannot break the run by adding a clippy lint; bump it together with the apps.
   RUST_VERSION: "1.97.1"
-  # The gallery's bundler (AbaRoot TECHSTACK.md 2a).
+  # The gallery's bundler.
   TRUNK_VERSION: "0.22.1"
   # trunk asks GitHub for a newer version on every run otherwise.
   TRUNK_SKIP_VERSION_CHECK: "true"
@@ -83,7 +83,7 @@ jobs:
       - name: Test
         run: cargo test --workspace --exclude aba-gallery --exclude aba-browser-tests --locked
 
-      # The feature matrix (0.5.0, T37): aba-kit's one feature, `sqlite`, is on by default; without
+      # The feature matrix (0.5.0): aba-kit's one feature, `sqlite`, is on by default; without
       # it the crate must still build, lint clean and pass its tests.
       - name: Clippy without default features
         run: cargo clippy -p aba-kit --no-default-features --all-targets --locked -- -D warnings
@@ -194,7 +194,7 @@ jobs:
           if-no-files-found: ignore
 
   # One test exists only on Windows (sqlite: restore_over_damaged puts back what it set aside,
-  # because Windows refuses to move a file another handle holds open), and AbaDay's PC instance
+  # because Windows refuses to move a file another handle holds open), and a Windows app
   # builds the crate there. Clippy too, for the code behind cfg(windows); the format does not
   # depend on the platform.
   windows:

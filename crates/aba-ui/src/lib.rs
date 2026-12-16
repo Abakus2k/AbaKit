@@ -29,10 +29,9 @@
 //! HTML (that is how their markup is tested) and leave the document, the history and storage
 //! alone.
 
-// Foundation.
 pub mod lang;
 
-// W1: the widgets of 0.3.
+// The widgets of 0.3.
 pub mod choice;
 pub mod feedback;
 pub mod form;
@@ -45,17 +44,16 @@ pub mod stepper;
 pub mod toast;
 pub mod util;
 
-// W2: the new widgets.
+// The new widgets.
 pub mod widgets;
 
-// W3: the flows.
+// The flows.
 pub mod flows;
 
-// W5: the theme.
+// The theme.
 pub mod theme;
 
-// What each worker puts at the crate root: one file each (src/api/), so no two edit one list.
-// blocks and choice are the 0.5.0 wave's.
+// What each area puts at the crate root: one file each (src/api/).
 mod api;
 pub use api::blocks::*;
 pub use api::choice::*;

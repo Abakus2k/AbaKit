@@ -1,4 +1,4 @@
-//! Owner: W3. The editor frame and its discard bar: the unsaved-changes guard.
+//! The editor frame and its discard bar: the unsaved-changes guard.
 //!
 //! While a form holds changes that are not saved, [`DiscardBar`] shows at its end (sticky, so it
 //! stays in sight) with Discard and Save, and every way out asks first:

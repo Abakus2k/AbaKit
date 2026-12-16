@@ -1,4 +1,4 @@
-# The apps' toolchain (AbaRoot TECHSTACK.md 2a); CI pins the same version. Bump it together with
+# The toolchain of the apps; CI pins the same version. Bump it together with
 # the apps.
 [toolchain]
 channel = "1.97.1"

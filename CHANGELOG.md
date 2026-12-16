@@ -7,15 +7,15 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
 ## 0.5.3 (2026-12-05)
 
-The Ember palette becomes the workout app's former look, the data section works without export
+The Ember palette becomes an app's former look, the data section works without export
 and import, and the theme gains status tokens for an app's own good and information colours
-(T43's first point). Compatible: an app on 0.5.2 builds unchanged and moves with the tag line and
+Compatible: an app on 0.5.2 builds unchanged and moves with the tag line and
 `cargo update -p aba-kit -p aba-ui -p aba-core` (a static app copies the two `/aba/` files
 again). What a person sees changes only where they picked Ember.
 
 ### Themes
 
-- **Ember is the workout app's former look** in both schemes, so every app's theme picker offers
+- **Ember is an app's former look** in both schemes, so every app's theme picker offers
   it (its name and value stay `Ember` and `ember`: a saved `palette=ember` keeps working; the
   former app called its two sets "dark" and "light", which are schemes, not a look).
   - **Dark** already had the old page, surfaces, text and accent; the rest now takes the old
@@ -47,7 +47,7 @@ again). What a person sees changes only where they picked Ember.
     `#11813b` (7.5 %; 3.07:1 on the page), `--ok-text` `#16a34a` to `#117b38` (9 %; 2.82:1 on
     `--ok-bg`), `--info-text` `#2563eb` to `#1c5cea` (2 %; 4.24:1 on `--info-bg`). The browser
     bar (`theme-color`) of Ember light is the new accent `#c64816`.
-- **Status tokens for an app's own colours** (T43): `--ok`, `--ok-bg`, `--ok-text` and `--info`,
+- **Status tokens for an app's own colours**: `--ok`, `--ok-bg`, `--ok-text` and `--info`,
   `--info-bg`, `--info-text` in every palette and both schemes, built like the danger and warning
   tokens: the word colour (`--ok`, `--info`) for a word, a number or an icon on the page or a
   card, 4.5:1 on `--bg` and `--surface`; the tint (`-bg`) for a note or a box, with its text
@@ -74,8 +74,7 @@ again). What a person sees changes only where they picked Ember.
 
 ### Flows
 
-- **`DataSection` without export and import** (the workout app keeps its data on its own server,
-  with nightly backups there, and a new phone loads the server's copy): `on_export` and
+- **`DataSection` without export and import** (an app keeps its data on its own server, and a new phone loads the server's copy): `on_export` and
   `on_import` are optional props. Without both the section keeps its heading, its line (`text`)
   and its children (what the server keeps, and the app's own warning), with no button row and no
   file input; with one of them the row holds that one button. Such an app gives its
@@ -112,8 +111,7 @@ again). What a person sees changes only where they picked Ember.
 
 ## 0.5.2 (2026-12-04)
 
-Fixes from the four app moves onto 0.5.1 (AbaDay, AbaWorkout's web app, AbaGems and AbaGamble's
-stonks view), and the radio option's own words and quiet state (T59). Compatible: nothing an app
+Fixes from the four app moves onto 0.5.1 (four apps), and the radio option's own words and quiet state. Compatible: nothing an app
 on 0.5.1 uses changed its name, type or markup, so an app moves with the tag line and
 `cargo update -p aba-kit -p aba-ui -p aba-core` (a static app copies the two `/aba/` files again);
 the additions are new optional props, a new builder and new harness helpers. Each fix has a test
@@ -122,7 +120,7 @@ that fails without it (crates/aba-browser-tests/tests/v052.rs, the contract test
 ### Accessibility
 
 - **The keyboard's focus never ends under the tab bar** (WCAG 2.4.11, Focus Not Obscured; found
-  live in AbaGems at 390 px: 9 of its 69 Tab stops ended under the bar, and every kit app with a
+  live in an app at 390 px: 9 of its 69 Tab stops ended under the bar, and every kit app with a
   tab bar had the gap). Below 900 px the document has `scroll-padding-bottom: calc(var(--nav-h) +
   var(--safe-b) + 8px)`, so the browser scrolls a control that gets the focus until it ends above
   the bar (it stopped at the window's bottom edge, under the bar); from 900 px, with the side
@@ -141,7 +139,7 @@ that fails without it (crates/aba-browser-tests/tests/v052.rs, the contract test
   app frame) is tabbed through at 390 x 800, 390 x 640, 320 and 1280 px, once with the bar and
   once with it asking: every field ends above the bar and the point at its centre is its own
   (60-flows.css, aba-ui's editor.rs).
-- **A radio option can say its own words and be quiet** (T59; AbaDay's check-in, whose "–" for
+- **A radio option can say its own words and be quiet** (an app's check-in, whose "–" for
   "no entry" was read as a bare sign and filled like an answer since its move onto 0.5.1).
   aba-ui's `RadioGroup` takes `option_spoken: Callback<T, String>` (the option's words for a
   screen reader, read in place of its title: the title is `aria-hidden` and a `span.sr-only` with
@@ -157,20 +155,20 @@ that fails without it (crates/aba-browser-tests/tests/v052.rs, the contract test
 
 ### Layout (aba-theme.css)
 
-- **A radio group in a stack of fields keeps 12 px from the field above** (AbaDay: a scale or
+- **A radio group in a stack of fields keeps 12 px from the field above** (an app: a scale or
   yes/no field after a text or number field sat 0 px under it, an order its person can set). In
   `.fields`, a settings section and a sheet's body every `.field-group` or `fieldset` (a radio
   group, chips) after another one starts 12 px down
   (`:is(.field-group, fieldset) + :is(.field-group, fieldset)`); a radio group's own bottom margin
   collapses with it (block flow), so two of them stay 12 px apart (35-forms.css).
-- **The flash notice folds from its own height** (AbaDay's "Saved" strip): the fold animates
+- **The flash notice folds from its own height** (an app's "Saved" strip): the fold animates
   `height` from `auto` to 0 (`interpolate-size: allow-keywords`), so what follows moves up through
   the whole fold. It folded `max-height` from 20rem, so a 50 to 70 px notice kept its height until
   about 89 % of the fold and then jumped away in about 40 ms, after some 0.3 s of empty space. The
   animation keeps its name (`aba-notice-fold`), timing and the hover, focus and reduced-motion
   rules. A browser without `interpolate-size` drops the height part-way through the fold
   (55-blocks.css).
-- **A badge keeps its words whole** (AbaWorkout's web app: "Superset" broke in the middle at 320 px
+- **A badge keeps its words whole** (an app: "Superset" broke in the middle at 320 px
   in a flex row of its own). `.badge` has `overflow-wrap: break-word` (no break inside a word
   counts for its narrowest width, so a group of badges in a flex row is never squeezed to one
   letter; its words still wrap between them), `max-width: 100%` and `overflow-x: clip` (a single
@@ -181,26 +179,26 @@ that fails without it (crates/aba-browser-tests/tests/v052.rs, the contract test
   (`overflow-wrap: anywhere`, `overflow-x: visible`), set by aba-ui's `Badge` prop `breaks` and
   the maud `Badge::breaks()`. Opt-in: such a badge's narrowest width is one letter, so an app's
   own flex row can squeeze it. Fixture `widgets/badge-breaks`, compared with both twins.
-- **The way back in the eyebrow line is a 44 px target** (AbaDay's `.back-link`):
+- **The way back in the eyebrow line is a 44 px target** (an app's `.back-link`):
   `.eyebrow > a` (not a button-like link) gets the tap target `.card-head > a` has had since 0.4.1;
   its negative margins keep the line's height and the text's place (30-blocks.css).
 
 ### maud twins
 
-- `Field::number(..).maxlength(n)` writes `maxlength` (AbaDay took a text field with the decimal
+- `Field::number(..).maxlength(n)` writes `maxlength` (an app took a text field with the decimal
   keypad for a number with a limit): the number is a text input, where the limit works. aba-ui's
   `NumberField` takes the same optional `maxlength` (the one review of 0.5.2: only the maud twin
   had it); fixture `existing/field-number-maxlength`, compared with both twins.
 
 ### The browser-test harness (aba-browser-tests)
 
-- `Session::screenshot` keeps the page's view (AbaWorkout's web app; its review measured a
+- `Session::screenshot` keeps the page's view (an app; its review measured a
   1264 px wide page on a 320 px view after one screenshot): chromiumoxide's whole-page capture ends
   by clearing the emulated size, which the harness now puts back right after the shot.
 - `Session::click` on a form control also accepts a hit inside the control's own label that is
-  not another control (AbaWorkout's web app: a kit switch's track covers its input, and the click
+  not another control (an app: a kit switch's track covers its input, and the click
   was refused as covered).
-- `Session::assert_clean_except_loads(&["/api/savefile"])` (AbaWorkout's web app): skips only the
+- `Session::assert_clean_except_loads(&["/api/savefile"])` (an app): skips only the
   browser's "Failed to load resource" line for one of the paths; a CSP violation, an exception or
   a console error that names the same path still fails, which `assert_clean_except` lets through.
 - The browser test of the disclosure (`w2_widgets.rs`) waits for the first toggle event before it
@@ -221,11 +219,11 @@ that fails without it (crates/aba-browser-tests/tests/v052.rs, the contract test
 ### Docs
 
 - docs/adopt-v0.4.md: the pins are v0.5.2; a static app links `/aba/...?v=0.5.2`, the version
-  without the `v` (AbaGems: the doc said `?v=v0.5.1`, a value the kit-bump tool does not move);
-  AbaDay's "no entry" option row names `RadioOption::spoken` and `quiet`.
+  without the `v` (an app: the doc said `?v=v0.5.1`, a value the kit-bump tool does not move);
+  an app's "no entry" option row names `RadioOption::spoken` and `quiet`.
 - docs/conventions.md: the focus above the tab bar and the discard bar (section 5); the harness's
   new helpers, and that a service worker which stores its shell while it installs reads each
-  answer's body as it comes (AbaWorkout's web app: its worker held six unread answers over the
+  answer's body as it comes (an app: its worker held six unread answers over the
   test server's HTTP/1.1 and its install never ended) (section 10).
 - docs/markup-contract.md: `widgets/radio-group-quiet`, `widgets/badge-breaks` and
   `existing/field-number-maxlength` (sections 1, 2 and 6). docs/themes.md: `--discard-h`, the
@@ -235,7 +233,7 @@ that fails without it (crates/aba-browser-tests/tests/v052.rs, the contract test
 
 ## 0.5.1 (2026-12-04)
 
-Fixes from the app rewrites onto 0.4.1 and 0.5.0 (the batch-4 reports): no public Rust API
+Fixes from the app rewrites onto 0.4.1 and 0.5.0: no public Rust API
 changes, so an app moves with the tag line and `cargo update -p aba-kit -p aba-ui -p aba-core`
 (a static app copies the two `/aba/` files again). Each fix has a test that fails without it
 (crates/aba-browser-tests/tests/v051.rs).
@@ -315,7 +313,7 @@ changes, so an app moves with the tag line and `cargo update -p aba-kit -p aba-u
 
 ### Already in 0.5.0
 
-The batch-4 reports also named five things the 0.5.0 review fixed before that tag (fb88398): a
+Five more things were fixed in the 0.5.0 review before that tag (fb88398): a
 kept Leptos `Notice flash` starts its fade again when its text or title changes; a Markdown task
 item's checkbox is `aria-hidden` with its state as a word; an empty stacked-table cell stays in the
 accessibility tree; README's line on aba-core's dependencies; the two leftover
@@ -323,8 +321,8 @@ accessibility tree; README's line on aba-core's dependencies; the two leftover
 
 ## 0.5.0 (2026-12-04)
 
-New props and variants the first app rewrites onto 0.4 asked for (the v0.5.0 tasks T46 to T57),
-and aba-kit without its C build (T37's feature split). Additive apart from the **Breaking:** lines
+New props and variants the first app rewrites onto 0.4 asked for,
+and aba-kit without its C build (a feature split). Additive apart from the **Breaking:** lines
 below, which touch only an exhaustive `match` over `Icon` or `AvatarSize` and two rare call forms:
 an app that moves from 0.4.1 changes the tag line and runs
 `cargo update -p aba-kit -p aba-ui -p aba-core`; a static app copies the two `/aba/` files again.
@@ -681,8 +679,7 @@ tests.
 - `50-widgets.css` was split into `50-widgets.css` and `55-blocks.css`, and the Markdown rules
   out of `60-flows.css` into `65-markdown.css`; no rule changed, `aba-theme.css` has the same
   rules (the order of some blocks of different widgets changed, which no selector depends on).
-- docs/conventions.md section 13: how the 0.5.0 wave's four workers share the repo, and what the
-  wave learned (one target folder per clone next time).
+- docs/conventions.md section 13: parallel work: one file per area, one target folder per clone.
 - The gallery has the new states (Leptos pages `/existing/fields-more`, `/existing/toasts-top`,
   `/widgets/choice-*`, `/widgets/rows-more`, `disclosure-more`, `table-more`, `notice-more`,
   `avatar-more`, `/flows/markdown-options`, `/flows/app-frame-full-screen`,
@@ -699,10 +696,7 @@ tests.
   name v0.5.0.
 - docs/markup-contract.md: the new fixtures in sections 1, 2, 3 and 5, and section 6 names every
   fixture the maud twins are compared with (the maud coverage test reads it).
-- docs/adopt-v0.4.md: the recipe moves an app onto v0.5.0; the gaps 0.5.0 closes are named per app
-  (AbaDay's Markdown viewer, its look middleware and answer forms; AbaKitchen's powder tables,
-  chips, rating and logbook; AbaLearn's symbol pass, retry and import options; AbaWorkout's
-  server's plan list, information page, settings card and file field); the no-own-widgets check
+- docs/adopt-v0.4.md: the recipe moves an app onto v0.5.0; the gaps 0.5.0 closes are named; the no-own-widgets check
   knows the new twin functions (`markdown`, `settings_section`, `theme_section`, `toasts_top`).
 - docs/themes.md: the layer `theme::with_look` for a maud app, and `--toasts-top` as a token the
   app sets.
@@ -789,22 +783,20 @@ two `/aba/` files again.
 
 ### Docs and licence
 
-- docs/adopt-v0.4.md: one look for every app, the default palette `aba` (the AbaWorkout row, the
-  section 3 example, the AppFrame example and the boot script tag no longer name another
+- docs/adopt-v0.4.md: one look for every app, the default palette `aba` (the section 3 example, the AppFrame example and the boot script tag no longer name another
   palette); every screen that shows a stored copy passes `OfflineNote`'s `offline` prop; a
   static app whose service worker answers `/aba/` from its cache links the two files with
   `?v=<tag>`; the section 4 check no longer flags a generic word of aba-theme.css (`.on`, `.ok`,
   `.warn`, `.info`, `.num`, `.small`, `.short`, `.big`, `.planned`, `.icon`, `.hint`) in a
   selector that also names a class of the app's own, nor a method that shares a twin's name
-  (`fn tiles(&self)`), and names the stylesheet folder as a setting (`STYLES`); the AbaLearn row
-  lists `Button`, `LinkButton`, `Page` and `DataTable`.
+  (`fn tiles(&self)`), and names the stylesheet folder as a setting (`STYLES`).
 - The Feather icons' MIT notice in crates/aba-core/src/icon.rs now carries the copyright line
   that the licence requires, exactly as Feather's LICENSE states it; the README's licence
   paragraph points to it.
 
 ## 0.4.0 (2026-12-04)
 
-The widget library (AbaRoot decision 22): every widget and every repeating flow the apps need lives
+The widget library: every widget and every repeating flow the apps need lives
 in the kit, with a maud twin for every widget a server-rendered page can use, themes a person
 picks once for every app, a gallery of every state and browser tests in headless Chrome under the
 production CSP. An app keeps no widget of its own, so a UI bug fixed here is fixed in every app.
@@ -1045,14 +1037,13 @@ stylesheet grew, hence the minor version.
   the same package as before.
 - CI: format over both crates, and a job for aba-ui (the wasm32 build and clippy, clippy and the
   tests on the host).
-- [docs/aba-ui-migration.md](docs/aba-ui-migration.md): what each Leptos app replaces with what.
 
 ## 0.2.0 (2026-11-29)
 
 No public item was removed or changed in a way that breaks a caller: an app on 0.1.0 builds
 unchanged. Three rules are stricter, so an app's tests may need new fixtures.
 
-- **identity:** a user id follows the rule of AbaRoot TECHSTACK.md 3b: 1 to 64 characters of
+- **identity:** a user id follows the sign-on proxy's rule: 1 to 64 characters of
   lower-case ASCII letters and digits, with `-`, `_`, `.` and `@` allowed after the first one. So
   `.`, `..`, `.anna`, `-anna` and `Anna` are refused with 400 (as `X-Aba-User`) and as
   `ABA_DEV_USER`.
@@ -1065,14 +1056,14 @@ unchanged. Three rules are stricter, so an app's tests may need new fixtures.
   the router. A `VersionInfo` works as before.
 - README: a panic in a `Db` closure answered as the app's own JSON 500 (tower-http's
   `CatchPanicLayer::custom`, tested in `tests/db_panic.rs`); trusted peers, the fallback user and
-  where to merge the health routes, as AbaCooking's switch found them.
+  where to merge the health routes, as an app's switch found them.
 - CI on GitHub Actions: format, clippy with `-D warnings` and the tests on Linux, clippy and the
   tests on Windows.
 - `scripts/measure-layout.ps1` lets its own Chrome pick a free DevTools port.
 
 ## 0.1.0 (2026-11-29)
 
-The first tag. Taken out of AbaCooking's server, not redesigned:
+The first tag. Taken out of an app's server, not redesigned:
 
 - **identity:** `AbaUser` and `Option<AbaUser>` from `X-Aba-User`, `X-Aba-Name` and `X-Aba-Apps`
   of a trusted peer (`ABA_TRUSTED_PEERS`, default loopback), `ABA_DEV_USER` for local runs.

@@ -1,4 +1,4 @@
-//! Owner: blocks (the 0.5.0 wave; W2 in 0.4.0). A disclosure: a native `<details>` with its
+//! A disclosure: a native `<details>` with its
 //! summary.
 //!
 //! Markup: docs/markup-contract.md, section 2 (Disclosure): `details.disclosure > summary +
@@ -7,7 +7,7 @@
 //! (Enter and Space on the summary) and the screen reader its expanded state, so the widget adds
 //! nothing to them.
 //!
-//! 0.5.0 (T50, issue 5): the title as a heading inside the summary (`summary > h3`, so the page's
+//! 0.5.0: the title as a heading inside the summary (`summary > h3`, so the page's
 //! outline and a screen reader's list of headings hold it), an `id` on the `details` (an anchor),
 //! and an open state the app controls (`bind`: the app closes it after a save). Fixture
 //! `widgets/disclosure-heading`; the maud twin is `aba_kit::ui::Disclosure`.

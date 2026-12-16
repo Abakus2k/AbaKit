@@ -1,5 +1,5 @@
-//! Owner: choice (the 0.5.0 wave; docs/conventions.md, sections 10 and 13). The browser tests of
-//! this worker's 0.5.0 additions (buttons, chips, badge, star rating, radio group, progress and meter, the new icons): the gallery pages and the maud pages
+//! The browser tests of
+//! the 0.5.0 additions (buttons, chips, badge, star rating, radio group, progress and meter, the new icons): the gallery pages and the maud pages
 //! in headless Chrome under the production CSP, with `Session::new()` and `check_page` (320, 390
 //! and 1280 px, light and dark), then the behaviour (keyboard, focus, names in the accessibility
 //! tree), as tests/w2_widgets.rs does. Each test fails without the change it covers.
@@ -96,7 +96,7 @@ fn assert_words_whole(s: &Session, at: &str) {
     );
 }
 
-// ---- buttons (T46) ---------------------------------------------------------------------------
+// ---- buttons ---------------------------------------------------------------------------
 
 #[test]
 fn buttons_with_names_tooltips_and_a_link_that_acts_first() {
@@ -185,7 +185,7 @@ fn maud_buttons_with_names_and_a_one_button_form_with_an_icon_button() {
     s.assert_clean();
 }
 
-// ---- chips and badge (T48) -------------------------------------------------------------------
+// ---- chips and badge -------------------------------------------------------------------
 
 #[test]
 fn chips_with_a_shown_legend_and_disabled_marked_described_options() {
@@ -282,7 +282,7 @@ fn maud_chips_with_a_shown_legend_and_option_states_post_without_the_disabled_on
     s.assert_clean();
 }
 
-// ---- star rating (T48) -----------------------------------------------------------------------
+// ---- star rating -----------------------------------------------------------------------
 
 #[test]
 fn a_clearable_rating_goes_back_to_none_from_the_chosen_star() {
@@ -342,7 +342,7 @@ fn a_clearable_rating_goes_back_to_none_from_the_chosen_star() {
     s.assert_clean();
 }
 
-// ---- radio group row (T48) -------------------------------------------------------------------
+// ---- radio group row -------------------------------------------------------------------
 
 #[test]
 fn the_row_form_of_a_radio_group_is_one_even_row_with_its_legend() {
@@ -529,7 +529,7 @@ fn maud_radio_row_is_one_even_row_and_posts_its_choice() {
     s.assert_clean();
 }
 
-// ---- progress and meter (T49) ----------------------------------------------------------------
+// ---- progress and meter ----------------------------------------------------------------
 
 /// The progress states both galleries share, checked on the page open in `s`.
 fn progress_states(s: &mut Session) {
@@ -642,7 +642,7 @@ fn maud_progress_tones_thin_hidden_decorative_and_announced() {
     s.assert_clean();
 }
 
-// ---- icons (issue 86) ------------------------------------------------------------------------
+// ---- icons ------------------------------------------------------------------------
 
 #[test]
 fn the_icon_page_draws_the_new_icons() {

@@ -1,4 +1,4 @@
-//! Owner: W2. A star rating (editable or shown) and a favourite heart.
+//! A star rating (editable or shown) and a favourite heart.
 //!
 //! Markup: docs/markup-contract.md, section 2 (StarRating, Heart):
 //!

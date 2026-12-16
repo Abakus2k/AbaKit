@@ -1,4 +1,4 @@
-//! Owner: flows (W3 in 0.4.0). The load view: what a screen shows while its data loads, when
+//! The load view: what a screen shows while its data loads, when
 //! loading failed, when the thing is not there, and the content once it is ready. Since 0.5.0
 //! the retry says what it does (`retry_label`), both the error box and the not-found block take
 //! the app's own ways on (`actions`), and an error type without [`Failure`] gets in through
@@ -146,7 +146,7 @@ pub fn shown<T, E: Failure>(load: &Load<T, E>) -> Shown {
 }
 
 /// The not-found block (the markup of `crate::widgets::EmptyState`, written here so this flow
-/// needs no widget of the same wave).
+/// needs no widget).
 #[component]
 fn NotFoundBlock(
     #[prop(optional, into)] title: MaybeProp<String>,

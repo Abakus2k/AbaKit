@@ -1,4 +1,4 @@
-//! Owner: blocks (the 0.5.0 wave; W2 in 0.4.0). An avatar (initials or a picture) and an image
+//! An avatar (initials or a picture) and an image
 //! that shows a fallback when it cannot load.
 //!
 //! Markup: docs/markup-contract.md, section 2 (Avatar, ImageWithFallback):
@@ -11,7 +11,7 @@
 //!   leaves a calm frame and the name is still read; with an empty `alt` (a decorative picture)
 //!   the frame is `span.img-fallback[aria-hidden=true]`, no unnamed image.
 //!
-//! 0.5.0 (T57, issues 7 and 84):
+//! 0.5.0:
 //!
 //! - `ImageWithFallback` `fill`: `.img.fill` and `.img-fallback.fill` fill a framed parent (no
 //!   minimum height, no shape of their own; fixtures `widgets/image-fill`,

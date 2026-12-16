@@ -1,4 +1,4 @@
-//! Owner: W5 (themes). A theme is a named palette times a scheme:
+//! A theme is a named palette times a scheme:
 //!
 //! - [`Scheme`]: system, light or dark; written as `data-theme="light|dark"` on `<html>` (no
 //!   attribute for system), as in 0.3, so a 0.3 app keeps working.
@@ -269,7 +269,7 @@ pub const COOKIE_MAX_AGE: u32 = 365 * 24 * 60 * 60;
 pub const SHARED_DOMAIN: &str = "abaserver.net";
 
 /// The `Domain` attribute for a cookie set on `host` (a host name, maybe with a port):
-/// [`SHARED_DOMAIN`] for `abaserver.net` and every host under it (`day.abaserver.net`), `None`
+/// [`SHARED_DOMAIN`] for `abaserver.net` and every host under it (`app.abaserver.net`), `None`
 /// (a host-only cookie) for anything else, as `127.0.0.1` or `localhost` in a local run.
 pub fn cookie_domain(host: &str) -> Option<&'static str> {
     let host = host.trim();
@@ -455,9 +455,9 @@ mod tests {
     fn the_cookie_is_shared_only_under_the_domain() {
         for shared in [
             "abaserver.net",
-            "day.abaserver.net",
-            "Day.AbaServer.NET",
-            "day.abaserver.net:443",
+            "app.abaserver.net",
+            "App.AbaServer.NET",
+            "app.abaserver.net:443",
             "a.b.abaserver.net.",
         ] {
             assert_eq!(cookie_domain(shared), Some("abaserver.net"), "{shared}");
@@ -470,7 +470,7 @@ mod tests {
             "notabaserver.net",
             "abaserver.net.evil.example",
             ".abaserver.net",
-            "box.tail0000.ts.net",
+            "box.example.net",
             "",
         ] {
             assert_eq!(cookie_domain(own), None, "{own}");
@@ -501,7 +501,7 @@ mod tests {
             ["aba_theme=scheme=dark&palette=ember; Path=/; Max-Age=31536000; SameSite=Lax"]
         );
         assert_eq!(
-            set_cookie_headers(choice, "day.abaserver.net", true),
+            set_cookie_headers(choice, "app.abaserver.net", true),
             [
                 "aba_theme=; Path=/; Max-Age=0; SameSite=Lax; Secure",
                 "aba_theme=scheme=dark&palette=ember; Path=/; Max-Age=31536000; SameSite=Lax; Secure; Domain=abaserver.net",

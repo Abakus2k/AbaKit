@@ -1,4 +1,4 @@
-//! Owner: W5 (themes). The gallery pages of the theme: every palette times scheme side by side,
+//! The gallery pages of the theme: every palette times scheme side by side,
 //! the theme picker, an app's frame (the cookie, the 0.3 key, a reload), and the controls whose
 //! state is a colour, for the forced-colors view.
 //!

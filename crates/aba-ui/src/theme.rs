@@ -22,7 +22,7 @@
 //! read and write goes through the `Result`s web-sys returns for a throwing call, and a refusal
 //! changes nothing but the memory. Off a browser (the markup tests) nothing is read or written.
 //!
-//! Owner in the 0.4.0 wave: W5 (themes). Submodules live in `src/theme/`.
+//! Submodules live in `src/theme/`.
 
 use leptos::prelude::*;
 

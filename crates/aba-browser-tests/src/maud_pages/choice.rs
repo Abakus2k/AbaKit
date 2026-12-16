@@ -1,5 +1,5 @@
-//! Owner: choice (the 0.5.0 wave; docs/conventions.md, section 13). The maud gallery's pages of
-//! this worker's new twins (buttons, chips, badge, star rating, radio group, progress and meter, the new icons), served at `/maud/<slug>` next to the pages of
+//! The maud gallery's pages of
+//! the new twins (buttons, chips, badge, star rating, radio group, progress and meter, the new icons), served at `/maud/<slug>` next to the pages of
 //! `maud_pages.rs`. A page is a [`Page`](super::Page) whose body builds its states with
 //! [`state`](super::state) from the [`Ctx`](super::Ctx) (language, look, posted values); a slug is
 //! unique across every file (start it with something of your own, `/maud/<slug>`).
@@ -19,7 +19,7 @@ use maud::{Markup, Render, html};
 
 use super::{Ctx, Page, state};
 
-/// This worker's pages, in the order the index lists them.
+/// The pages, in the order the index lists them.
 pub(super) const PAGES: &[Page] = &[
     Page {
         slug: "choice-buttons",

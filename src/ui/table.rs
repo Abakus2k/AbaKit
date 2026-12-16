@@ -1,4 +1,4 @@
-//! Owner: blocks (the 0.5.0 wave; docs/conventions.md, section 13). The data table (markup
+//! The data table (markup
 //! contract, section 2: DataTable, the server-rendered form).
 //!
 //! `div.table-wrap[role=region][aria-labelledby][tabindex=0] > table.table`: a focusable
@@ -7,7 +7,7 @@
 //! that sorts does it on the server (a link per header in the cell's own markup); the sortable
 //! header buttons of the Leptos table need its script.
 //!
-//! 0.5.0 (T51), the same as aba-ui's `DataTable`: footer rows ([`Table::footer_row`], `tfoot`),
+//! 0.5.0, the same as aba-ui's `DataTable`: footer rows ([`Table::footer_row`], `tfoot`),
 //! a class on a body row ([`Table::row_with_class`], the twin of `row_class`) and the stacked
 //! phone layout ([`Table::stacked`]: below 700 px each row is a block of its cells, each
 //! `td[data-label]` with its column's title above it, and every part carries its role).

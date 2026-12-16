@@ -1232,7 +1232,7 @@ mod tests {
     async fn under_the_shared_domain_the_cookie_is_for_every_app() {
         let response = post_theme(
             "back=/&scheme=light&palette=plum",
-            &[("host", "day.abaserver.net")],
+            &[("host", "app.abaserver.net")],
         )
         .await;
         assert_eq!(
@@ -1245,7 +1245,7 @@ mod tests {
         // https behind a proxy on another host: Secure, host-only.
         let response = post_theme(
             "back=/&scheme=light",
-            &[("host", "pc.example"), ("x-forwarded-proto", "https")],
+            &[("host", "app.example"), ("x-forwarded-proto", "https")],
         )
         .await;
         assert_eq!(
@@ -1257,7 +1257,7 @@ mod tests {
                 header::FORWARDED,
                 "for=1.2.3.4;proto=https".parse().unwrap()
             )]),
-            "pc.example"
+            "app.example"
         ));
         assert!(!came_over_https(&HeaderMap::new(), "127.0.0.1"));
     }
@@ -1268,7 +1268,7 @@ mod tests {
             .method("POST")
             .uri(THEME_PATH)
             .header("content-type", "application/x-www-form-urlencoded")
-            .header("host", "day.abaserver.net")
+            .header("host", "app.abaserver.net")
             .header("origin", "https://evil.example")
             .header("sec-fetch-site", "cross-site")
             .body(Body::from("back=/&scheme=dark"))

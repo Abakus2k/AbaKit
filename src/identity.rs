@@ -3,8 +3,7 @@
 //!
 //! The contract:
 //! - `X-Aba-User`: the stable user id, for example `aba`. 1 to 64 characters out of lower-case
-//!   ASCII letters, digits and `-`, `_`, `.`, `@`, starting with a letter or a digit (the rule of
-//!   AbaRoot TECHSTACK.md 3b). Any other id is refused with 400.
+//!   ASCII letters, digits and `-`, `_`, `.`, `@`, starting with a letter or a digit (the rule of the sign-on proxy). Any other id is refused with 400.
 //! - `X-Aba-Name`: the display name, percent-encoded UTF-8. Optional; the id stands in for it.
 //! - `X-Aba-Apps`: the app ids this person may use, separated by commas (`notes,photos,wiki`),
 //!   as the proxy knows them. Optional; [`AbaUser::apps`] is `None` without it, and an app
@@ -102,7 +101,7 @@ fn loopback() -> Vec<IpAddr> {
     ]
 }
 
-/// The rule for a user id (AbaRoot TECHSTACK.md 3b): 1 to 64 characters of lower-case ASCII
+/// The rule for a user id (the sign-on proxy's rule): 1 to 64 characters of lower-case ASCII
 /// letters and digits, with `-`, `_`, `.` and `@` allowed after the first one. Short, and safe in
 /// a file name, a URL and a log line: `.` and `..` are never an id (an app may put the id into a
 /// file name), and no two ids differ only in case (a file system that ignores case would hand

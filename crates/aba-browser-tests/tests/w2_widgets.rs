@@ -1,4 +1,4 @@
-//! Owner: W2 (new widgets). Browser tests of the new widgets (gallery area `/widgets/...`): every
+//! Browser tests of the new widgets (gallery area `/widgets/...`): every
 //! page in every view (`check_page`: 320, 390 and 1280 px, light and dark; no console error, no
 //! CSP violation, no horizontal overflow, a screenshot each), keyboard use and the focus after
 //! each step, names and roles in the accessibility tree, the language switch, forced colours and
@@ -1043,7 +1043,7 @@ const PAGES: [&str; 17] = [
 ];
 
 /// Every page in every palette, light and dark: clean and not wider than the screen. The
-/// palettes are the theme's (W5); the widgets use tokens only, so each one must look right in
+/// palettes are the theme's; the widgets use tokens only, so each one must look right in
 /// all of them. A screenshot of the pages with the most colour in each palette is there to be
 /// looked at.
 #[test]

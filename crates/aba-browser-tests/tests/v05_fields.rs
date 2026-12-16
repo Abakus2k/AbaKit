@@ -1,5 +1,5 @@
-//! Owner: fields (the 0.5.0 wave; docs/conventions.md, sections 10 and 13). The browser tests of
-//! this worker's 0.5.0 additions (form fields (aba-ui form.rs and the maud Field), the page class, the toasts' top offset, the theme middleware for maud pages): the gallery pages and the maud pages
+//! The browser tests of
+//! the 0.5.0 additions (form fields (aba-ui form.rs and the maud Field), the page class, the toasts' top offset, the theme middleware for maud pages): the gallery pages and the maud pages
 //! in headless Chrome under the production CSP, with `Session::new()` and `check_page` (320, 390
 //! and 1280 px, light and dark), then the behaviour (keyboard, focus, names in the accessibility
 //! tree), as tests/w2_widgets.rs does. Each test fails without the change it covers.
@@ -91,7 +91,7 @@ fn the_new_maud_pages_are_clean_in_every_view() {
     }
 }
 
-// ---- T47: the form fields -------------------------------------------------------------------
+// ---- the form fields -------------------------------------------------------------------
 
 #[test]
 fn a_date_or_time_field_keeps_to_its_earliest_and_latest_value() {
@@ -433,7 +433,7 @@ fn a_file_field_is_a_labelled_native_input() {
     assert!(bottom - top >= 44.0, "{}", bottom - top);
 }
 
-// ---- T50: the page class --------------------------------------------------------------------
+// ---- the page class --------------------------------------------------------------------
 
 #[test]
 fn a_page_takes_the_apps_class() {
@@ -442,7 +442,7 @@ fn a_page_takes_the_apps_class() {
     assert!(s.exists("[data-state='page-class'] div.page.gallery-own-screen"));
 }
 
-// ---- T55: the toasts' top offset ------------------------------------------------------------
+// ---- the toasts' top offset ------------------------------------------------------------
 
 #[test]
 fn the_toasts_at_the_top_start_below_an_apps_own_header() {
@@ -473,7 +473,7 @@ fn the_toasts_at_the_top_start_below_an_apps_own_header() {
     s.assert_clean();
 }
 
-// ---- T56: the person's look on every maud page ----------------------------------------------
+// ---- the person's look on every maud page ----------------------------------------------
 
 #[test]
 fn a_refusal_built_without_a_request_shows_the_persons_look() {

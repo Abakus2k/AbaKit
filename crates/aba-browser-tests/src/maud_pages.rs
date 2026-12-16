@@ -1,5 +1,4 @@
-//! Owner: W4 (maud twins) in 0.4.0; frozen in the 0.5.0 wave, whose workers add their pages in
-//! src/maud_pages/<key>.rs. The maud twins' gallery: every twin of `aba_kit::ui` in its states, on
+//! The maud twins' gallery (more pages in src/maud_pages/<key>.rs): every twin of `aba_kit::ui` in its states, on
 //! pages rendered by aba-kit's maud `Shell`, served by the test server under the production CSP
 //! (the same server as the Leptos gallery), so tests/w4_maud.rs tests them as the Leptos pages
 //! are tested. Paths start with `/maud`: `/maud` lists the pages, `/maud/<slug>` is one page.
@@ -191,8 +190,7 @@ const PAGES: &[Page] = &[
     },
 ];
 
-// The 0.5.0 wave (docs/conventions.md, section 13): this file is frozen; each worker adds its
-// pages in its own module (src/maud_pages/<key>.rs), whose `PAGES` follow the ones above.
+// The pages of 0.5.0 are in their own modules (src/maud_pages/<key>.rs), whose `PAGES` follow the ones above.
 mod blocks;
 mod choice;
 mod fields;
@@ -200,7 +198,7 @@ mod flows;
 // The 0.5.2 fixes' pages.
 mod patch;
 
-/// Every page: the ones above, then the 0.5.0 workers', then 0.5.2's.
+/// Every page: the ones above, then those of 0.5.0, then 0.5.2's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
     PAGES
         .iter()
@@ -395,7 +393,7 @@ fn messages_page(ctx: &Ctx) -> Markup {
         (state("message-no-access", MessagePage::new(lang, MessageKind::NoAccess).render()))
         (state("message-own-words", MessagePage::new(lang, MessageKind::NoAccess)
             .title("Members only")
-            .text("Sign in with the account the club gave you, then open this page again.")
+            .text("Sign in with the account you were given, then open this page again.")
             .home("/maud", "To the sign-in page")
             .render()))
     }

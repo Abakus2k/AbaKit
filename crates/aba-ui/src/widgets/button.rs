@@ -1,4 +1,4 @@
-//! Owner: W2. Buttons: a button, an icon-only button and a link that looks like a button.
+//! Buttons: a button, an icon-only button and a link that looks like a button.
 //!
 //! Markup: docs/markup-contract.md, section 2 (Button, IconButton, LinkButton). The classes are
 //! `.btn` with a kind (`primary`, `danger`, `ghost`, `danger-text`) and a size (`big`), and

@@ -1,4 +1,4 @@
-//! Owner: W5 (themes). The WCAG 2 contrast ratio of two colours, for the test that checks every
+//! The WCAG 2 contrast ratio of two colours, for the test that checks every
 //! palette times scheme (body and muted text on the background and the surfaces at least 4.5:1,
 //! text on a primary button at least 4.5:1, focus ring and control borders at least 3:1).
 

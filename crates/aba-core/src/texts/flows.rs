@@ -1,8 +1,8 @@
-//! Owner: flows (W3 in 0.4.0). The built-in texts of the flows: app frame, settings sections, confirm
+//! The built-in texts of the flows: app frame, settings sections, confirm
 //! inline, editor frame and discard bar, load view, message pages, offline note, keyboard
 //! shortcuts, image picker. Add a key per text a flow writes itself
-//! (`key: "English", "Deutsch";`). The foundation put in the keys the markup contract's fixtures
-//! use; the maud twins (W4) read the message pages' keys, so those keys stay (their words may
+//! (`key: "English", "Deutsch";`). The markup contract's fixtures
+//! use these keys; the maud twin reads the message pages' keys, so those keys stay (their words may
 //! change).
 
 crate::strings! {
@@ -60,8 +60,7 @@ crate::strings! {
         not_a_picture: "This file is not a picture.", "Diese Datei ist kein Bild.";
         /// The image picker's camera button (0.5.0).
         take_photo: "Take a photo", "Foto aufnehmen";
-        /// Put in by the 0.5.0 foundation for the blocks worker (Markdown; this file belongs to
-        /// the flows worker): what a screen reader hears after a link that opens a new tab.
+        /// For Markdown: what a screen reader hears after a link that opens a new tab.
         opens_in_new_tab: "(opens in a new tab)", "(öffnet in einem neuen Tab)";
         /// What a screen reader hears before a done item of a Markdown task list (its checkbox
         /// is hidden from it: a disabled checkbox without a name is an unlabelled control).

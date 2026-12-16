@@ -1,4 +1,4 @@
-//! Owner: W3. Keyboard shortcuts for a screen, and the line that names them.
+//! Keyboard shortcuts for a screen, and the line that names them.
 //!
 //! The rules come from the app that had them first and hold for every app:
 //! - a key never fires while the focus is in a text field, a text area, a select or an editable
@@ -323,7 +323,7 @@ fn caps_view(keys: Keys, t: &'static Texts) -> impl IntoView + use<> {
 ///
 /// A letter, digit, `?` or Space shortcut fires on one key, which speech input can press by
 /// accident (WCAG 2.1.4): an app with such keys offers a setting that switches them off and
-/// passes it as `enabled` (docs/conventions.md, section 5).
+/// passes it as `enabled`.
 #[component]
 pub fn KeyboardShortcuts(
     shortcuts: Vec<Shortcut>,

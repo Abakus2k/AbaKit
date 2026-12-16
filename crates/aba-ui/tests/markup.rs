@@ -1,4 +1,4 @@
-//! Owner: W1 (existing widgets). The widgets of 0.3 rendered to HTML on the host: their markup,
+//! The widgets of 0.3 rendered to HTML on the host: their markup,
 //! the classes aba-theme.css styles, the shell against aba-kit's maud shell, and the markup
 //! contract (docs/markup-contract.md section 1, fixtures in tests/contract/existing/).
 //!
@@ -1242,7 +1242,7 @@ fn contract_field_switch() {
     contract("existing/field-switch", &html);
 }
 
-// ---- 0.5.0 (the fields worker): the fields' new props, the page class, the toasts' offset ------
+// ---- 0.5.0 (fields): the fields' new props, the page class, the toasts' offset ------
 
 #[test]
 fn contract_field_date_range() {

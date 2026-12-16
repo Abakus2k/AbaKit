@@ -1,8 +1,8 @@
-//! Owner: flows (W3 in 0.4.0). The offline note: a line that says the device is offline and what
+//! The offline note: a line that says the device is offline and what
 //! happens to the changes, with "Try now"; when the connection comes back it runs the app's
 //! retry by itself. Since 0.5.0 it can also retry when the page comes back to the front
 //! (`retry_on_visible`) and every so often while the app cannot reach its server although the
-//! device counts as online (`retry_every_ms`, the tailnet down).
+//! device counts as online (`retry_every_ms`, the network down).
 //!
 //! The note is a status region that stays in the page (empty and without a box while online),
 //! so a screen reader announces it when it fills.

@@ -1,9 +1,9 @@
-# Moving an app onto AbaKit v0.5.3 (one rewrite agent per app)
+# Moving an app onto AbaKit v0.5.3
 
-The recipe one rewrite agent follows to move ONE app onto AbaKit v0.5.3 in one change. After the
+The recipe to move ONE app onto AbaKit v0.5.3 in one change. After the
 move the app defines no widget of its own, no CSS rule for a kit class and no token: every widget
 and every repeating workflow comes from the kit, so a UI bug fixed in the kit is fixed in the app
-with the next tag (AbaRoot decision 22).
+with the next tag.
 
 Read first: [README.md](../README.md) (aba-ui, the maud twins, the theme), the 0.4.0 and 0.5.0 sections of
 [CHANGELOG.md](../CHANGELOG.md) (every **Breaking:** line), [docs/themes.md](themes.md) section 5
@@ -14,7 +14,7 @@ state: `cargo run -p aba-browser-tests --bin aba-gallery-serve -- 0` in a kit ch
 
 Rules for the change: one commit (or a short series) on the app's `main`, no branch; the app's own
 tests and CI green before the push; nothing of the kit is copied into the app; when the kit lacks
-something the app needs, the agent does not build it in the app: it writes the gap into its report
+something the app needs, the change does not build it in the app: it writes the gap into its report
 (a kit task), and keeps the app's old piece for that one item, marked with a comment that names
 the gap.
 
@@ -32,8 +32,7 @@ image build's `--locked` need the new `Cargo.lock` in the same commit. A later `
 changes no API an app uses (fixes, and additions only where they break nothing, as 0.5.2's and
 0.5.3's): an app moves to it with the tag line and the same `cargo update`.
 
-**One look.** Every app shows the kit's default palette, `aba` (AbaRoot decision 23: one look,
-default aba): `Palette::Aba` (`Look::default()`), and `data-palette="aba"` on the boot script. The
+**One look.** Every app shows the kit's default palette, `aba` (one look for every app): `Palette::Aba` (`Look::default()`), and `data-palette="aba"` on the boot script. The
 person's own pick in the theme picker still wins over it.
 
 ## 2. A Leptos app
@@ -96,8 +95,8 @@ person's own pick in the theme picker still wins over it.
    `safety_copy`. Give both their own `text`: the section's default line speaks of a file to
    keep or move, and the wipe's default says "on this device"; the wipe's line names the
    server's copy.
-6. **Widgets.** Replace each of the app's widgets with the kit's (section 5 has the map per app,
-   the README's tables the props). Typical moves: hand-built confirm-twice blocks become
+6. **Widgets.** Replace each of the app's widgets with the kit's (section 5 has the map, the README's
+   tables the props). Typical moves: hand-built confirm-twice blocks become
    `ConfirmInline` (in place) or `ConfirmSheet`; an unsaved-changes guard becomes `EditorFrame`;
    a loading/error/not-found switch becomes `LoadView` with `impl Failure for ApiError`
    (`message`, `details`, `is_not_found`) or, for an error type of another of the app's crates,
@@ -111,7 +110,7 @@ person's own pick in the theme picker still wins over it.
    **Every screen that can show a stored copy** (the app's offline data) has an `OfflineNote`
    and passes its `offline` prop: true while the screen shows the stored copy because the server
    did not answer. Without the prop the note follows only the browser's online flag, so a stored
-   copy shown while the device is online but the server is out of reach (the tailnet is down)
+   copy shown while the device is online but the server is out of reach (the network is down)
    gets no note. With `retry_on_visible` and `retry_every_ms` (0.5.0) the note also retries when
    the app comes back to the front and while the server stays out of reach.
 7. **Delete** every own widget file, every own component the kit has, every CSS rule for a kit
@@ -183,7 +182,7 @@ functions count. A selector that names only kit classes (`.ok`, `.card .icon`) i
 for the kit's class.
 
 ```rust
-//! The kit owns every widget (AbaKit docs/adopt-v0.4.md, section 4): the app's stylesheets hold
+//! The kit owns every widget (docs/adopt-v0.4.md, section 4): the app's stylesheets hold
 //! no rule for a class of aba-theme.css and define none of its tokens, and its code defines no
 //! component with the name of a kit widget (a maud app: no own builder of a maud twin).
 
@@ -367,105 +366,25 @@ in the app's stylesheet is not. When the check finds something the kit cannot do
 goes into the report as a kit gap and into `ALLOWED` with a comment naming the gap, never
 silently.
 
-## 5. Each app's widgets and their kit replacement
+## 5. Mapping an app's widgets to the kit's
 
-From the scan of 2026-12-04 (AbaRoot's widget survey). "stays" means the piece names the app's own
-data or screens; it keeps using kit widgets inside.
+Map the app's pieces before replacing them. For each widget the app defines (a button, a card, a
+list row, a table, a dialog, a toast, a form field, a navigation bar), find the kit piece with the
+same job in the README's widget tables and replace it one to one: the same props carry over, and
+the markup is fixed by docs/markup-contract.md. A piece "stays" only when it names the app's own
+data or screens (a screen, a list of the app's own records); it keeps using kit widgets inside.
 
-**AbaKitchen** (Leptos client, aba-ui v0.3.0, German only)
+- A theme switch, a theme key in local storage and a hand-written shell map to `AppFrame`, the
+  `ThemeSection` and `aba-boot.js` (with `data-legacy-key` while a person's old choice moves once).
+- Hand-written keyboard shortcuts map to `KeyboardShortcuts`, `Shortcut` and `KeyHint`.
+- A toast, a sheet, a confirm step, an empty state, a progress bar or a section title map to
+  `Toasts`, `Sheet`, `ConfirmInline`, `EmptyState`, `ProgressBar` and `CardHead`.
+- A maud app maps its own builders to the maud twins in `aba_kit::ui` (the same names and markup).
+- An app with its own deliberate look (a brand page) may keep it; it then does not load the kit's
+  stylesheet for that page.
 
-| The app's piece | Kit |
-|---|---|
-| `Nav` (tab bar and side nav with section headings and separators), the app frame | `AppFrame` with `NavLink::with_heading` and `with_separator`, `current` for its rule |
-| `NotFound` page | `MessagePage` (`MessageKind::NotFound`) |
-| `Field` (number with unit suffix, decimal comma, inline error) | `NumberField` with `decimal`, `unit`, `error` |
-| 16 raw `<select>`, 12 checkboxes, 4 text areas, 5 radio groups | `Select`, `Checkbox`, `TextArea`, `RadioGroup` or `RadioChips` |
-| four inline confirm-twice blocks, `NeverConfirm` | `ConfirmInline`; a question with more text `ConfirmSheet` |
-| chips (check, radio, link, removable), about 38 uses | `CheckChips`, `RadioChips`, `LinkChips`, `RemovableChips` |
-| `.seg` rating bar (five levels, a colour each) | `Segmented` with `option_class` (its level classes, coloured by its own `--lvl-*` tokens: the one allowed kind of rule) |
-| `StarRating`, `StarsShow`, `HeartButton`; the "Bewertung entfernen" button | `StarRating` (`clearable`: its `bind` gets 0), `Stars`, `Heart` |
-| progress bar (`.bar`, `.bar-fill`); the shopping page's own sr-only live line | `ProgressBar` or `Meter`; `ProgressBar announce` |
-| `OfflineNote`, sync note, `on_reconnect` | `OfflineNote` (`offline` from its store, `on_retry`, `retry_on_visible`, `retry_every_ms`) |
-| `DishImage` (picture with calm fallback, srcset); the `frame-fill` override | `ImageWithFallback` (its server's sizes in `srcset`; `fill=true` in a frame) |
-| `Debounce` (tickets and a pause) | `Debounce` / `debounced` |
-| warn and info banners | `Notice` |
-| `ApiErrorBox`, `ApiErrorToast` | `LoadView` with `impl Failure for ApiError`, `ErrorBox`, `toasts.error_with_details` |
-| `HealthBadge` and its tooltip | `Badge` with a `BadgeKind` per range and `title` |
-| its tables (`.nutr`, `.ptable`, `.nt`, ...); the powder tables | `DataTable`; the powder tables with `footer`, `row_class` and `stacked` |
-| the pill-bar tabs of the dish picker | `Tabs` (the kit's look) |
-| Markdown shown as server HTML in `.md`; the logbook (`infused_log.rs`) | `Markdown` when the source is Markdown (`heading_ids`, `external_links`, `task_lists` for the logbook); otherwise the kit's `.md` rules |
-| `FilterChips` on the powder page, the hand-written `chips-label` lines, per-chip descriptions | `CheckChips` with `show_label`, `option_disabled`, `option_class` (its `pf-off` mark, the allowed kind of rule) and `option_title` |
-| the replace sheet's raw "Ersetzen" buttons; the hand-typed `.btn` links to the plan and the recipe | `Button` with `aria_label`; `LinkButton` with `on_click` |
-| `<div class="page <screen>">` by hand | `Page class` |
-| the logbook's row of two selects; 'Pausieren bis' and the body-values date | `Select hide_label`; `TextField` with `min`/`max` |
-| a `Disclosure` the app closes after a save | `Disclosure` with `bind`, `heading` and `id` |
-| `MetaCtx`, `modes`, `ImageSearch`, calendar table, costs, dish cards, swap sheet | stays |
-
-**AbaLearn** (Leptos static app, aba-ui v0.3.0, vendored theme)
-
-| The app's piece | Kit |
-|---|---|
-| `Shell` + `ThemeSwitch` + `init_theme` | `AppFrame` (the default palette aba); `ThemeSection`; `aba-boot.js` with `data-legacy-key` (re-vendor `aba-theme.css` and add `aba-boot.js` with its theme tool, both linked with `?v=<version>`, the tag without its `v` (`?v=0.5.3`): its service worker answers `/aba/` from its cache, section 2 step 1) |
-| hand-written `.btn` buttons and links, `div.page` | `Button`, `LinkButton`, `Page` |
-| its progress tables | `DataTable` (a `Meter` or `ProgressBar` in a cell through `Column::new`; `hide_label` when the column header names it) |
-| `Md` / `md_html` with its symbol pass | `Markdown` with `text_hook` (its `symbols_html` already has the hook's contract: unescaped text in, escaped HTML or `None` out) |
-| `no_pack`'s retry and link back; its import options; the "download refused" toast | `LoadView` with `retry_label` and `actions`; `DataSection`'s children; `try_download_text` |
-| native checkboxes for written key points; normalising in Settings | `Checkbox` with children; `on_change` |
-| `keys.rs` and `KeyHint` | `KeyboardShortcuts`, `Shortcut`, `KeyHint` (the kit also resets the keyboard flag on a pointer press); its keys are single letters and digits, so its settings page gets a switch that turns them off, passed as `enabled` (docs/conventions.md section 5, WCAG 2.1.4) |
-| `Share` (a `<meter>` with percent) | `Meter` |
-| `no_pack` (loading line, error box with reload, not found), its own `Load` enum | `LoadView` over `aba_ui::Load` with `impl Failure` |
-| `Notices` (in-page storage notices with actions) | `Notice` with `actions` |
-| the not-found fallback | `MessagePage` |
-| raw file input, checkboxes, text areas, `<details>`, `.field-group` in settings | `DataSection` (import), `Checkbox`, `TextArea`, `Disclosure`, `Field`; the settings page from the settings sections |
-| its `strings!` macro | `aba_ui::strings!` |
-| choice cards, written cards, step rows, the exam bar, the question grid, formulas | stays |
-
-**The second app** (a private Leptos client): its rewrite agent works from
-[aba-ui-migration.md](aba-ui-migration.md) "The second app" and the private repo's own notes.
-
-**AbaDay** (maud, aba-kit v0.2.0)
-
-| The app's piece | Kit |
-|---|---|
-| `Shell::page_in`; its own task-local look middleware (`views::with_look`, `REQUEST_LOOK`) | `Shell::page_current` with the layer `theme::with_look` and `LOOK = Look::palette(Palette::Aba)` (or `Shell::page_themed` with `ThemeCookie`) |
-| goal bars (`<progress>`, four colour steps, pace word) | `Meter` (`low`, `high`, `optimum` give the colour steps) or `ProgressBar`; inside their link `decorative`; the time bar `ProgressBar::thin().neutral()`, `warn()` once the target passed |
-| choice (a fieldset of large radio buttons), `.choice*` rules | `RadioGroup` (`RadioGroup::row()` for a short scale); its "no entry" option is `.choice(RadioOption::new("", "–").spoken("no entry").quiet())` (0.5.2: read as "no entry", not filled like an answer when chosen) |
-| tiles, rows, card heads; its `has-actions` rows (tasks, check-in fields) | `tiles`, `rows`, `card_head`; `Row::titled(..).actions(..).below(disclosure(..))` |
-| CSS-only toast, `error_box`, `done_strip` | `toasts`, `ErrorBox`, `Notice` (the strip: `Notice::new(NoticeKind::Ok, ..).announced().flash()`) |
-| `button_form`, inline forms; `move_form`, `later_form` | `button_form` (with a `Button` with `aria_label` and `title`, or an `IconButton`) |
-| count badges, nearness chips | `badge`, `chips` |
-| `plain(heading, sentence)`, personal-off notice | `MessagePage` (`NoAccess`, its own words, `.secondary(..)` for its second link "Back to today"), `Notice` |
-| form rows; its answer forms | `Field` (answer forms: `autofocus()`, `native_required()`, `maxlength(n)`) |
-| its Markdown viewer page | `aba_kit::ui::markdown` / `Markdown` (the same `md-left`, `md-center`, `md-right` classes, so its `ALLOWED` exception goes) |
-| month grid, question cards | stays |
-| its copies of `.main` and `.kv` rules | go |
-
-**AbaWorkout's server pages** (maud, aba-kit v0.2.0)
-
-| The app's piece | Kit |
-|---|---|
-| `SHELL_EN`, `SHELL_DE`, `SHELL_OFF` with `page_in` | the same shells with `page_themed`, `LOOK = Look::palette(Palette::Aba)` (the default look of every app) |
-| `.card-head`, entries, days and sessions rows; the plan list | `card_head`, `rows`; today `Row::current()`, done days `Row::quiet()` |
-| summary rows in `<details>` | `disclosure` |
-| `fault()`, `personal_off()`, upload notices | `MessagePage` (`Fault`; for `personal_off` its own title and text, `.icon(Icon::Info)`, `.extra(..)` for the second line and `.no_home()` on `/`), `Notice` |
-| its settings card | `theme_section` |
-| its `Field::custom` with an own `input[type=file]` | `Field::file(..).accept(..).native_required()` |
-| today, plan and sessions cards | stay, built from the twins |
-
-Its layout check runs `measure-layout.ps1 -NoFixture -OpenDetails` (0.5.0), so the rows in its
-closed `<details>` are measured too.
-
-**AbaWorkout's app** (Svelte; its Leptos rewrite comes later). Its components map one to one:
-Stepper → `Stepper`, Sheet → `Sheet`, Tabs → `Tabs`, Dialog → `ConfirmSheet`, Slider → `Slider`,
-Disclosure → `Disclosure`, Toggle → `Checkbox switch`, Button → `Button`, Chip → the chips, Icon →
-`Icon`, TopBar → `.page-head` in `Page`, Select → `Select`, IconButton → `IconButton`, Card →
-`.card` with `CardHead`, EmptyState → `EmptyState`, ProgressBar → `ProgressBar`, Toast →
-`Toasts`, SectionTitle → `CardHead`, Screen → `Page`. It takes the default palette `aba`, as every
-app does (one look); its former look is close to the kit's `ember`, which a person can still pick.
-
-**abaserver.net (www)** keeps its own ink-and-paper brand (a deliberate look); **aba-gate's
-refusal page** becomes the `MessagePage` twin (`NoAccess`) once the gate serves the kit's
-stylesheet (a later task of its own).
+A piece the kit cannot replace yet goes into the report as a kit gap and stays in the app, marked
+with a comment that names the gap.
 
 ## 6. Checks before the push
 

@@ -1,4 +1,4 @@
-//! Owner: W5 (themes). Browser tests of the theme: the gallery's theme pages at every width, the
+//! Browser tests of the theme: the gallery's theme pages at every width, the
 //! picker switching palette and scheme in place (attributes, computed colours, the cookie,
 //! keyboard, the accessibility tree), the choice surviving a reload and showing before the first
 //! paint (aba-boot.js in the gallery, the server's attributes on a maud page and on aba-kit's
@@ -497,9 +497,9 @@ fn the_03_key_moves_into_the_cookie_once() {
     assert_eq!(left, None);
     // Its domain rule is the Rust one (aba_core::theme::cookie_domain).
     for (host, want) in [
-        ("day.abaserver.net", Some("abaserver.net")),
+        ("app.abaserver.net", Some("abaserver.net")),
         ("abaserver.net", Some("abaserver.net")),
-        ("Cook.AbaServer.net.", Some("abaserver.net")),
+        ("App.AbaServer.net.", Some("abaserver.net")),
         ("127.0.0.1", None),
         ("localhost", None),
         ("notabaserver.net", None),

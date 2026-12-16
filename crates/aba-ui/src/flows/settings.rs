@@ -1,4 +1,4 @@
-//! Owner: W3. The settings sections every app has: theme, language, data export and import,
+//! The settings sections every app has: theme, language, data export and import,
 //! delete everything, about and version. Each is a `section.settings-section` named by its
 //! heading; an app puts the ones it needs on its settings page, in this order.
 //!

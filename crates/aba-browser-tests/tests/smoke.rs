@@ -1,4 +1,4 @@
-//! The harness's own checks (owner: foundation): the gallery's index under the production CSP in
+//! The harness's own checks: the gallery's index under the production CSP in
 //! headless Chrome, the CSP check itself (a page that breaks the CSP must be caught), and the
 //! maud pages' index.
 
