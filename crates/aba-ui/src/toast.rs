@@ -288,6 +288,18 @@ impl Toasts {
         self.list.get_untracked()
     }
 
+    /// Whether these toasts still live. The context of an owner that runs again (a route's page
+    /// that is drawn again) still holds the toasts of the run before, which were disposed with it.
+    pub(crate) fn is_alive(self) -> bool {
+        !self.list.is_disposed() && !self.sheets.is_disposed() && !self.timers.is_disposed()
+    }
+
+    /// Whether both are the same toasts (tests).
+    #[cfg(test)]
+    pub(crate) fn same(self, other: Toasts) -> bool {
+        self.list == other.list
+    }
+
     /// A sheet opened or closed (the sheets count themselves).
     pub(crate) fn sheet_opened(self, open: bool) {
         self.sheets.try_update(|n| {
@@ -374,9 +386,11 @@ pub fn ToastArea(
     place: ToastPlace,
 ) -> impl IntoView {
     let toasts = use_toasts();
+    // `try_get`: when the frame that owns these toasts is replaced by another page's frame, a
+    // run that was already queued must read nothing rather than a disposed signal.
     let shown = move || {
-        if in_sheet || toasts.sheets.get() == 0 {
-            toasts.list.get()
+        if in_sheet || toasts.sheets.try_get() == Some(0) {
+            toasts.list.try_get().unwrap_or_default()
         } else {
             Vec::new()
         }

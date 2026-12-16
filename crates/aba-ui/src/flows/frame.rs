@@ -162,9 +162,13 @@ pub fn AppFrame(
 }
 
 /// The toasts the frame shows: the app's own (the prop), else the ones provided above the frame,
-/// else new ones.
+/// else new ones. Provided toasts that are disposed do not count: a page that draws its own
+/// frame is drawn again on a client-side navigation to another such page, in the same owner, whose
+/// context still holds the toasts of the frame before (disposed with it); taking those would give
+/// the new frame's area a dead signal to read.
 fn frame_toasts(own: Option<Toasts>, provided: Option<Toasts>) -> Toasts {
-    own.or(provided).unwrap_or_default()
+    own.or(provided.filter(|toasts| toasts.is_alive()))
+        .unwrap_or_default()
 }
 
 /// The app's classes for the shell, with `full-screen` while the view fills the screen; `None`
@@ -182,6 +186,29 @@ fn shell_classes(more: Option<&str>, full_screen: bool) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use leptos::reactive::owner::Owner;
+
+    #[test]
+    fn disposed_provided_toasts_are_not_taken_by_the_next_frame() {
+        let root = Owner::new();
+        root.with(|| {
+            let old_frame = Owner::new();
+            let dead = old_frame.with(Toasts::new);
+            let live = Toasts::new();
+            let own = Toasts::new();
+            assert!(dead.is_alive());
+            old_frame.cleanup();
+            assert!(!dead.is_alive(), "the frame's toasts die with its owner");
+            // The next frame finds the dead ones in the context: it makes new ones.
+            let next = frame_toasts(None, Some(dead));
+            assert!(next.is_alive());
+            assert!(!next.same(dead));
+            // Provided toasts that live are kept, the app's own come first.
+            assert!(frame_toasts(None, Some(live)).same(live));
+            assert!(frame_toasts(Some(own), Some(live)).same(own));
+            assert!(frame_toasts(Some(own), Some(dead)).same(own));
+        });
+    }
 
     #[test]
     fn full_screen_is_a_class_of_the_shell() {

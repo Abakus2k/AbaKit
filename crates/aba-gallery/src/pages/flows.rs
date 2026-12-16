@@ -37,6 +37,7 @@ mod demo {
             show_toast: "Show a toast", "Meldung zeigen";
             saved: "Saved.", "Gespeichert.";
             to_gallery: "To the flows", "Zu den Abläufen";
+            other_frame: "To the page with another frame", "Zur Seite mit einem anderen Rahmen";
             delete: "Delete", "Löschen";
             remove: "Remove", "Entfernen";
             row: "Row {n}", "Zeile {n}";
@@ -271,8 +272,32 @@ fn FrameContent(tab: Signal<String>, title: Signal<String>) -> impl IntoView {
                 <a class="btn" href="/flows">
                     {say(|d| d.to_gallery)}
                 </a>
+                <a class="btn" href="/flows/app-frame-own-title" data-action="other-frame">
+                    {say(|d| d.other_frame)}
+                </a>
             </div>
         </Page>
+    }
+}
+
+/// A button that shows a toast (inside a frame, which provides the toasts).
+#[component]
+fn ShowToast() -> impl IntoView {
+    let toasts = use_toasts();
+    let saved = say(|d| d.saved);
+    view! {
+        <div class="btn-row">
+            <button
+                class="btn"
+                type="button"
+                data-action="toast"
+                on:click=move |_| {
+                    toasts.info(saved.get_untracked());
+                }
+            >
+                {say(|d| d.show_toast)}
+            </button>
+        </div>
     }
 }
 
@@ -336,6 +361,12 @@ fn app_frame_own_title() -> AnyView {
             <Page>
                 <h1>{OWN_TITLE}</h1>
                 <p>{say(|d| d.frame_text)}</p>
+                <div class="btn-row">
+                    <a class="btn" href="/flows/app-frame" data-action="other-frame">
+                        {say(|d| d.other_frame)}
+                    </a>
+                </div>
+                <ShowToast />
             </Page>
         </AppFrame>
     }
