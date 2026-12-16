@@ -10,6 +10,9 @@ publish = false
 # The server side: the production CSP and CSRF guard (http), the stylesheet and boot script
 # (theme), the maud twins (ui).
 aba-kit = { path = "../.." }
+# The chart specs (LineSpec, BarSpec, Series, Slot, Unit) the maud chart pages build; aba-kit does
+# not re-export them.
+aba-core = { path = "../aba-core" }
 axum = "0.8.9"
 # The DevTools protocol client: mature (6 M downloads, 0.9.1 of 2026-02), tokio-based, typed
 # CDP including Accessibility, Emulation and Input, Windows and Linux. No fetcher: it drives the

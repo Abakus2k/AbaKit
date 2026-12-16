@@ -23,9 +23,14 @@
 //! | `/maud/choices` | the chips that act, the radio group, the shown rating, in a real form |
 //! | `/maud/table` | the table, wide and narrow |
 //! | `/maud/theme` | the theme picker |
+//! | `/maud/charts-line`, `charts-bars`, `charts-small` | the 0.6.0 charts (src/maud_pages/charts.rs) |
+//! | `/maud/data-stats`, `data-values`, `data-controls`, `data-tables`, `data-days` | the 0.6.0 data widgets (same file) |
+//!
+//! Two more switches belong to the 0.6.0 pages: `?density=compact` writes the data apps' compact
+//! density on `<html>`, and `?script=off` leaves `/aba/aba-chart.js` out of the head.
 
 use aba_kit::Lang;
-use aba_kit::theme::{Look, NavLink, Shell, ThemeChoice, ThemeCookie};
+use aba_kit::theme::{Density, Look, NavLink, Shell, ThemeChoice, ThemeCookie};
 use aba_kit::ui::{
     BadgeKind, Button, ChoiceChip, EmptyState, ErrorBox, Field, Icon, IconButton, LinkChip,
     MessageKind, MessagePage, Meter, Notice, NoticeKind, Palette, ProgressBar, RadioGroup, Row,
@@ -79,15 +84,41 @@ const GALLERY_CSS: &str = "\
 }
 ";
 
-/// `?lang=de|en&scheme=&palette=` (as the Leptos gallery).
+/// `?lang=de|en&scheme=&palette=` (as the Leptos gallery), and for the 0.6.0 pages
+/// (`maud_pages/charts.rs`) `density=compact` (the data apps' `Shell::density`) and `script=off`
+/// (no `/aba/aba-chart.js`: a chart as it is without the script).
 #[derive(Debug, Deserialize)]
 pub struct PageQuery {
     lang: Option<String>,
     scheme: Option<String>,
     palette: Option<String>,
+    density: Option<String>,
+    script: Option<String>,
 }
 
 impl PageQuery {
+    /// The shell this request's pages are written in: the gallery's, with the chart script
+    /// (`/aba/aba-chart.js`, which does nothing on a page without a chart) unless the query
+    /// leaves it out.
+    fn shell(&self) -> Shell<'static> {
+        if self.script.as_deref() == Some("off") {
+            SHELL
+        } else {
+            Shell {
+                head: PreEscaped(concat!(
+                    r#"<link rel="stylesheet" href="/maud/gallery.css">"#,
+                    r#"<script src="/aba/aba-chart.js" defer></script>"#
+                )),
+                ..SHELL
+            }
+        }
+    }
+
+    /// Whether the page is written in the compact density (`?density=compact`).
+    fn compact(&self) -> bool {
+        self.density.as_deref() == Some("compact")
+    }
+
     pub fn lang(&self) -> Lang {
         self.lang
             .as_deref()
@@ -197,8 +228,10 @@ mod fields;
 mod flows;
 // The 0.5.2 fixes' pages.
 mod patch;
+// The 0.6.0 chart family and data widgets.
+mod charts;
 
-/// Every page: the ones above, then those of 0.5.0, then 0.5.2's.
+/// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
     PAGES
         .iter()
@@ -207,6 +240,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(blocks::PAGES)
         .chain(flows::PAGES)
         .chain(patch::PAGES)
+        .chain(charts::PAGES)
 }
 
 /// The routes of the maud gallery (absolute paths, merged into the test server).
@@ -265,25 +299,27 @@ fn render_page(
         path: path.clone(),
         posted,
     };
-    SHELL.page_themed(
-        ctx.lang,
-        ctx.look,
-        page.title,
-        &path,
-        html! {
-            div class="page-head" {
-                h1 { (page.title) }
-                p class="sub" { (page.about) }
-            }
-            (page.body(&ctx))
-            // What the form sent, so a test (and a person) sees the round trip.
-            @if let Some(fields) = &ctx.posted {
-                (state("posted", html! {
-                    (rows(fields.iter().map(|(name, value)| Row::new(name.as_str(), value.as_str()))))
-                }))
-            }
-        },
-    )
+    let content = html! {
+        div class="page-head" {
+            h1 { (page.title) }
+            p class="sub" { (page.about) }
+        }
+        (page.body(&ctx))
+        // What the form sent, so a test (and a person) sees the round trip.
+        @if let Some(fields) = &ctx.posted {
+            (state("posted", html! {
+                (rows(fields.iter().map(|(name, value)| Row::new(name.as_str(), value.as_str()))))
+            }))
+        }
+    };
+    let shell = query.shell();
+    if query.compact() {
+        shell
+            .density(Density::Compact)
+            .page_themed(ctx.lang, ctx.look, page.title, &path, content)
+    } else {
+        shell.page_themed(ctx.lang, ctx.look, page.title, &path, content)
+    }
 }
 
 impl Page {

@@ -2,9 +2,11 @@
 //! context, so a change to a widget cannot break the frame the pages
 //! sit in.
 //!
-//! - The switches: scheme (`data-theme` on `<html>`, none for system), palette (`data-palette`)
-//!   and language (`<html lang>` and aba-ui's language context). They start from the query
-//!   (`?scheme=dark&palette=ember&lang=en`, what the browser tests open) and write it back.
+//! - The switches: scheme (`data-theme` on `<html>`, none for system), palette (`data-palette`),
+//!   language (`<html lang>` and aba-ui's language context) and, since 0.6.0, density
+//!   (`data-density="compact"` on `<html>`, none for the comfortable one). They start from the
+//!   query (`?scheme=dark&palette=ember&lang=en&density=compact`, what the browser tests open)
+//!   and write it back.
 //! - The routes: `/` lists every page, `/<area>` an area's pages, `/<area>/<slug>` one page.
 //! - The ready marker: `data-gallery-ready="1"` on `<html>` once the first page is in the
 //!   document, and `data-gallery-root` (this crate's folder when it was built), which the
@@ -26,6 +28,8 @@ struct Switches {
     scheme: RwSignal<Scheme>,
     palette: RwSignal<Palette>,
     lang: RwSignal<Lang>,
+    /// The data apps' compact density (`data-density="compact"` on `<html>`, 0.6.0).
+    compact: RwSignal<bool>,
 }
 
 /// The query's value of `name`, if any.
@@ -54,12 +58,14 @@ impl Switches {
                     .and_then(|l| Lang::parse(&l))
                     .unwrap_or_default(),
             ),
+            compact: RwSignal::new(query("density").as_deref() == Some("compact")),
         }
     }
 
     /// Writes the state onto `<html>` and into the address (`history.replaceState`).
     fn apply(self) {
         let (scheme, palette, lang) = (self.scheme.get(), self.palette.get(), self.lang.get());
+        let compact = self.compact.get();
         let Some(window) = web_sys::window() else {
             return;
         };
@@ -70,6 +76,11 @@ impl Switches {
             };
             let _ = root.set_attribute("data-palette", palette.name());
             let _ = root.set_attribute("lang", lang.code());
+            let _ = if compact {
+                root.set_attribute("data-density", "compact")
+            } else {
+                root.remove_attribute("data-density")
+            };
         }
         let Ok(href) = window.location().href() else {
             return;
@@ -79,6 +90,12 @@ impl Switches {
             params.set("scheme", scheme.as_str());
             params.set("palette", palette.name());
             params.set("lang", lang.code());
+            // Only a compact page names its density: the comfortable one stays out of the address.
+            if compact {
+                params.set("density", "compact");
+            } else {
+                params.delete("density");
+            }
             if let Ok(history) = window.history() {
                 let _ = history.replace_state_with_url(&JsValue::NULL, "", Some(&url.href()));
             }
@@ -223,6 +240,20 @@ fn Bar() -> impl IntoView {
                         }
                     >
                         {lang_options}
+                    </select>
+                </label>
+                <label>
+                    "Density"
+                    <select
+                        class="input"
+                        on:change=move |ev| switches.compact.set(event_target_value(&ev) == "compact")
+                    >
+                        <option value="comfortable" selected=move || !switches.compact.get()>
+                            "comfortable"
+                        </option>
+                        <option value="compact" selected=move || switches.compact.get()>
+                            "compact"
+                        </option>
                     </select>
                 </label>
             </div>

@@ -13,6 +13,9 @@ pub mod widgets;
 // Since 0.5.0 `blocks.rs` and `choice.rs` add pages to any area.
 pub mod blocks;
 pub mod choice;
+// Since 0.6.0 the charts and the data widgets have an area each.
+pub mod charts;
+pub mod data;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,10 +28,21 @@ pub enum Area {
     Flows,
     /// The themes.
     Themes,
+    /// The charts of 0.6.0 (`charts.rs`).
+    Charts,
+    /// The data widgets of 0.6.0 (`data.rs`).
+    Data,
 }
 
 impl Area {
-    pub const ALL: [Area; 4] = [Area::Existing, Area::Widgets, Area::Flows, Area::Themes];
+    pub const ALL: [Area; 6] = [
+        Area::Existing,
+        Area::Widgets,
+        Area::Flows,
+        Area::Themes,
+        Area::Charts,
+        Area::Data,
+    ];
 
     /// The first path segment: `/existing/...`.
     pub fn slug(self) -> &'static str {
@@ -37,6 +51,8 @@ impl Area {
             Area::Widgets => "widgets",
             Area::Flows => "flows",
             Area::Themes => "themes",
+            Area::Charts => "charts",
+            Area::Data => "data",
         }
     }
 
@@ -46,6 +62,8 @@ impl Area {
             Area::Widgets => "New widgets",
             Area::Flows => "Flows",
             Area::Themes => "Themes",
+            Area::Charts => "Charts",
+            Area::Data => "Data widgets",
         }
     }
 
@@ -61,9 +79,12 @@ impl Area {
             Area::Widgets => widgets::pages(),
             Area::Flows => flows::pages(),
             Area::Themes => themes::pages(),
+            Area::Charts | Area::Data => Vec::new(),
         };
         pages.extend(choice::pages(self));
         pages.extend(blocks::pages(self));
+        pages.extend(charts::pages(self));
+        pages.extend(data::pages(self));
         pages
     }
 }
