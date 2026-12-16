@@ -1,0 +1,244 @@
+<!-- charts/line-one-series-area: One series on a category axis with an area down to zero: no legend, an end label, a Values table headed by the title. Twin (K2). -->
+<figure aria-labelledby="{{id}}-title" class="chart chart-line" id="{{id}}" tabindex="0">
+  <figcaption class="chart-title" id="{{id}}-title">
+    Balance
+  </figcaption>
+  <p class="sr-only" id="{{id}}-sum">
+    1 line, Jan to Apr, last value 240
+  </p>
+  <div class="chart-grid">
+    <svg aria-hidden="true" class="chart-y" height="200" width="52">
+      <text dy="0.32em" text-anchor="end" x="46" y="192">
+        0
+      </text>
+      <text dy="0.32em" text-anchor="end" x="46" y="130.7">
+        100
+      </text>
+      <text dy="0.32em" text-anchor="end" x="46" y="69.3">
+        200
+      </text>
+      <text dy="0.32em" text-anchor="end" x="46" y="8">
+        300
+      </text>
+    </svg>
+    <div class="chart-plot">
+      <svg aria-labelledby="{{id}}-title {{id}}-sum" class="chart-lines" height="200" preserveaspectratio="none" role="img" viewbox="0 0 1000 200" width="100%">
+        <line class="chart-gridline chart-zero" x1="0" x2="1000" y1="192" y2="192">
+        </line>
+        <line class="chart-gridline" x1="0" x2="1000" y1="130.7" y2="130.7">
+        </line>
+        <line class="chart-gridline" x1="0" x2="1000" y1="69.3" y2="69.3">
+        </line>
+        <line class="chart-gridline" x1="0" x2="1000" y1="8" y2="8">
+        </line>
+        <g class="chart-series s-1" data-s="0">
+          <path class="chart-area" d="M0 192 L0 118.4 L333.3 81.6 L666.7 136.8 L1000 44.8 L1000 192 Z">
+          </path>
+          <path class="chart-path" d="M0 118.4 L333.3 81.6 L666.7 136.8 L1000 44.8">
+          </path>
+        </g>
+        <g class="chart-hit" data-i="0">
+          <rect class="chart-band" height="200" width="166.7" x="0" y="0">
+            <title>
+              Jan 120 Balance
+            </title>
+          </rect>
+          <line class="chart-cross" x1="0" x2="0" y1="0" y2="200">
+          </line>
+          <line class="chart-dot s-1" data-s="0" x1="0" x2="0" y1="118.4" y2="118.4">
+          </line>
+        </g>
+        <g class="chart-hit" data-i="1">
+          <rect class="chart-band" height="200" width="333.3" x="166.7" y="0">
+            <title>
+              Feb 180 Balance
+            </title>
+          </rect>
+          <line class="chart-cross" x1="333.3" x2="333.3" y1="0" y2="200">
+          </line>
+          <line class="chart-dot s-1" data-s="0" x1="333.3" x2="333.3" y1="81.6" y2="81.6">
+          </line>
+        </g>
+        <g class="chart-hit" data-i="2">
+          <rect class="chart-band" height="200" width="333.3" x="500" y="0">
+            <title>
+              Mar 90 Balance
+            </title>
+          </rect>
+          <line class="chart-cross" x1="666.7" x2="666.7" y1="0" y2="200">
+          </line>
+          <line class="chart-dot s-1" data-s="0" x1="666.7" x2="666.7" y1="136.8" y2="136.8">
+          </line>
+        </g>
+        <g class="chart-hit" data-i="3">
+          <rect class="chart-band" height="200" width="166.7" x="833.3" y="0">
+            <title>
+              Apr 240 Balance
+            </title>
+          </rect>
+          <line class="chart-cross" x1="1000" x2="1000" y1="0" y2="200">
+          </line>
+          <line class="chart-dot s-1" data-s="0" x1="1000" x2="1000" y1="44.8" y2="44.8">
+          </line>
+        </g>
+      </svg>
+      <div aria-hidden="true" class="chart-tip" hidden>
+      </div>
+    </div>
+    <svg aria-hidden="true" class="chart-ends" height="200" width="76">
+      <text class="chart-end s-1" data-s="0" dy="0.32em" x="6" y="44.8">
+        Balance 240
+      </text>
+    </svg>
+    <svg aria-hidden="true" class="chart-x" height="18" width="100%">
+      <text text-anchor="start" x="0%" y="13">
+        Jan
+      </text>
+      <text class="chart-minor" text-anchor="middle" x="33.3%" y="13">
+        Feb
+      </text>
+      <text class="chart-minor" text-anchor="middle" x="66.7%" y="13">
+        Mar
+      </text>
+      <text text-anchor="end" x="100%" y="13">
+        Apr
+      </text>
+    </svg>
+  </div>
+  <div aria-live="polite" class="chart-live sr-only" role="status">
+  </div>
+  <template data-i="0">
+    <p class="chart-tip-head">
+      Jan
+    </p>
+    <ul class="chart-tip-rows">
+      <li class="chart-tip-row s-1" data-s="0">
+        <svg aria-hidden="true" class="chart-swatch" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          Balance
+        </span>
+        <span class="chart-tip-value">
+          120
+        </span>
+      </li>
+    </ul>
+  </template>
+  <template data-i="1">
+    <p class="chart-tip-head">
+      Feb
+    </p>
+    <ul class="chart-tip-rows">
+      <li class="chart-tip-row s-1" data-s="0">
+        <svg aria-hidden="true" class="chart-swatch" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          Balance
+        </span>
+        <span class="chart-tip-value">
+          180
+        </span>
+      </li>
+    </ul>
+  </template>
+  <template data-i="2">
+    <p class="chart-tip-head">
+      Mar
+    </p>
+    <ul class="chart-tip-rows">
+      <li class="chart-tip-row s-1" data-s="0">
+        <svg aria-hidden="true" class="chart-swatch" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          Balance
+        </span>
+        <span class="chart-tip-value">
+          90
+        </span>
+      </li>
+    </ul>
+  </template>
+  <template data-i="3">
+    <p class="chart-tip-head">
+      Apr
+    </p>
+    <ul class="chart-tip-rows">
+      <li class="chart-tip-row s-1" data-s="0">
+        <svg aria-hidden="true" class="chart-swatch" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          Balance
+        </span>
+        <span class="chart-tip-value">
+          240
+        </span>
+      </li>
+    </ul>
+  </template>
+  <details class="chart-values disclosure">
+    <summary>
+      Values
+    </summary>
+    <div class="disclosure-body">
+      <div aria-labelledby="{{id}}-values" class="table-wrap" role="region" tabindex="0">
+        <table class="table">
+          <caption class="sr-only" id="{{id}}-values">
+            Balance
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">
+                Balance
+              </th>
+              <th class="num" scope="col">
+                Balance
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                Jan
+              </td>
+              <td class="num">
+                120
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Feb
+              </td>
+              <td class="num">
+                180
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Mar
+              </td>
+              <td class="num">
+                90
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Apr
+              </td>
+              <td class="num">
+                240
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </details>
+</figure>

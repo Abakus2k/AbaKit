@@ -1,0 +1,174 @@
+<!-- charts/bars-ranked-german: The ranked chart in German: the summary and the Values texts; no marker column without a marker heading. Twin (K2). -->
+<figure aria-labelledby="{{id}}-title" class="chart chart-bars ranked" id="{{id}}">
+  <figcaption class="chart-title" id="{{id}}-title">
+    Rangliste
+  </figcaption>
+  <p class="sr-only" id="{{id}}-sum">
+    4 Balken, am höchsten Alpha +4.2 %
+  </p>
+  <div class="chart-board">
+    <ol class="chart-names">
+      <li class="chart-name" data-i="0">
+        <span class="chart-name-text">
+          Alpha
+        </span>
+        <span class="chart-name-value">
+          +4.2 %
+        </span>
+      </li>
+      <li class="chart-name" data-i="1">
+        <span class="chart-name-text">
+          Beta
+        </span>
+        <span class="chart-name-value">
+          +1.5 %
+        </span>
+      </li>
+      <li class="chart-name" data-i="2">
+        <span class="chart-name-text">
+          Gamma
+        </span>
+        <span class="chart-name-value">
+          -2.0 %
+        </span>
+      </li>
+      <li class="chart-name" data-i="3">
+        <span class="chart-name-text">
+          Delta
+        </span>
+        <span class="chart-name-value">
+        </span>
+      </li>
+      <li class="chart-name" data-i="4">
+        <span class="chart-name-text">
+          Epsilon
+        </span>
+        <span class="chart-name-value">
+          0.0 %
+        </span>
+      </li>
+    </ol>
+    <div class="chart-plot">
+      <svg aria-labelledby="{{id}}-title {{id}}-sum" class="chart-bars-plot" height="100" preserveaspectratio="none" role="img" viewbox="0 0 1000 100" width="100%">
+        <line class="chart-gridline" x1="0" x2="0" y1="0" y2="100">
+        </line>
+        <line class="chart-gridline chart-zero" x1="250" x2="250" y1="0" y2="100">
+        </line>
+        <line class="chart-gridline" x1="500" x2="500" y1="0" y2="100">
+        </line>
+        <line class="chart-gridline" x1="750" x2="750" y1="0" y2="100">
+        </line>
+        <line class="chart-gridline" x1="1000" x2="1000" y1="0" y2="100">
+        </line>
+        <g class="chart-series s-1" data-i="0" data-s="0">
+          <path class="chart-bar" d="M250 5 H771 A4 4 0 0 1 775 9 V11 A4 4 0 0 1 771 15 H250 Z">
+            <title>
+              Alpha: +4.2 %
+            </title>
+          </path>
+          <line class="chart-marker" x1="625" x2="625" y1="2" y2="18">
+          </line>
+        </g>
+        <g class="chart-series s-2" data-i="1" data-s="0">
+          <path class="chart-bar" d="M250 25 H433.5 A4 4 0 0 1 437.5 29 V31 A4 4 0 0 1 433.5 35 H250 Z">
+            <title>
+              Beta: +1.5 %
+            </title>
+          </path>
+        </g>
+        <g class="chart-series s-3" data-i="2" data-s="0">
+          <path class="chart-bar" d="M250 45 H4 A4 4 0 0 0 0 49 V51 A4 4 0 0 0 4 55 H250 Z">
+            <title>
+              Gamma: -2.0 %
+            </title>
+          </path>
+          <line class="chart-marker" x1="187.5" x2="187.5" y1="42" y2="58">
+          </line>
+        </g>
+      </svg>
+      <svg aria-hidden="true" class="chart-x" height="18" width="100%">
+        <text text-anchor="start" x="0%" y="13">
+          -2 %
+        </text>
+        <text class="chart-minor" text-anchor="middle" x="25%" y="13">
+          0 %
+        </text>
+        <text class="chart-minor" text-anchor="middle" x="50%" y="13">
+          +2 %
+        </text>
+        <text class="chart-minor" text-anchor="middle" x="75%" y="13">
+          +4 %
+        </text>
+        <text text-anchor="end" x="100%" y="13">
+          +6 %
+        </text>
+      </svg>
+    </div>
+  </div>
+  <details class="chart-values disclosure">
+    <summary>
+      Werte
+    </summary>
+    <div class="disclosure-body">
+      <div aria-labelledby="{{id}}-values" class="table-wrap" role="region" tabindex="0">
+        <table class="table">
+          <caption class="sr-only" id="{{id}}-values">
+            Rangliste
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">
+                Rangliste
+              </th>
+              <th class="num" scope="col">
+                Werte
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                Alpha
+              </td>
+              <td class="num">
+                +4.2 %
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Beta
+              </td>
+              <td class="num">
+                +1.5 %
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Gamma
+              </td>
+              <td class="num">
+                -2.0 %
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Delta
+              </td>
+              <td class="num">
+                –
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Epsilon
+              </td>
+              <td class="num">
+                0.0 %
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </details>
+</figure>

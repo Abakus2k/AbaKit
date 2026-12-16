@@ -1,0 +1,64 @@
+<!-- charts/share-bar: Share bar: a segment per part above zero (a part at zero has none), a legend with each value, a summary for the screen reader. Twin (K2). -->
+<figure aria-labelledby="{{id}}-title" class="chart share-bar" id="{{id}}">
+  <figcaption class="chart-title" id="{{id}}-title">
+    Spending
+  </figcaption>
+  <svg aria-labelledby="{{id}}-title {{id}}-sum" class="share" height="16" role="img" width="100%">
+    <rect class="s-1 share-seg" data-s="0" height="16" width="60%" x="0%" y="0">
+      <title>
+        Rent: 60
+      </title>
+    </rect>
+    <rect class="s-2 share-seg" data-s="1" height="16" width="25%" x="60%" y="0">
+      <title>
+        Food: 25
+      </title>
+    </rect>
+    <rect class="s-4 share-seg" data-s="3" height="16" width="15%" x="85%" y="0">
+      <title>
+        Rest: 15
+      </title>
+    </rect>
+  </svg>
+  <p class="sr-only" id="{{id}}-sum">
+    Rent 60, Food 25, Rest 15
+  </p>
+  <ul class="chart-legend">
+    <li class="chart-key s-1" data-s="0">
+      <svg aria-hidden="true" class="chart-swatch swatch-box" focusable="false" viewbox="0 0 16 8">
+        <rect height="8" rx="2" width="16" x="0" y="0">
+        </rect>
+      </svg>
+      <span class="chart-key-name">
+        Rent
+      </span>
+      <span class="chart-key-value">
+        60
+      </span>
+    </li>
+    <li class="chart-key s-2" data-s="1">
+      <svg aria-hidden="true" class="chart-swatch swatch-box" focusable="false" viewbox="0 0 16 8">
+        <rect height="8" rx="2" width="16" x="0" y="0">
+        </rect>
+      </svg>
+      <span class="chart-key-name">
+        Food
+      </span>
+      <span class="chart-key-value">
+        25
+      </span>
+    </li>
+    <li class="chart-key s-4" data-s="3">
+      <svg aria-hidden="true" class="chart-swatch swatch-box" focusable="false" viewbox="0 0 16 8">
+        <rect height="8" rx="2" width="16" x="0" y="0">
+        </rect>
+      </svg>
+      <span class="chart-key-name">
+        Rest
+      </span>
+      <span class="chart-key-value">
+        15
+      </span>
+    </li>
+  </ul>
+</figure>

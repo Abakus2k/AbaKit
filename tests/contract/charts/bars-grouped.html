@@ -1,0 +1,212 @@
+<!-- charts/bars-grouped: Grouped bars, a group per category and a bar per series: a static legend, hover bands with titles, one missing bar, the Values table. Twin (K2). -->
+<figure aria-labelledby="{{id}}-title" class="chart chart-bars grouped" id="{{id}}">
+  <figcaption class="chart-title" id="{{id}}-title">
+    Money
+  </figcaption>
+  <p class="sr-only" id="{{id}}-sum">
+    4 groups, highest In 200
+  </p>
+  <ul class="chart-legend">
+    <li class="chart-key s-1" data-s="0">
+      <svg aria-hidden="true" class="chart-swatch swatch-box" focusable="false" viewbox="0 0 16 8">
+        <rect height="8" rx="2" width="16" x="0" y="0">
+        </rect>
+      </svg>
+      <span class="chart-key-name">
+        In
+      </span>
+    </li>
+    <li class="chart-key s-2" data-s="1">
+      <svg aria-hidden="true" class="chart-swatch swatch-box" focusable="false" viewbox="0 0 16 8">
+        <rect height="8" rx="2" width="16" x="0" y="0">
+        </rect>
+      </svg>
+      <span class="chart-key-name">
+        Out
+      </span>
+    </li>
+  </ul>
+  <div class="chart-grid">
+    <svg aria-hidden="true" class="chart-y" height="200" width="52">
+      <text dy="0.32em" text-anchor="end" x="46" y="192">
+        0
+      </text>
+      <text dy="0.32em" text-anchor="end" x="46" y="146">
+        50
+      </text>
+      <text dy="0.32em" text-anchor="end" x="46" y="100">
+        100
+      </text>
+      <text dy="0.32em" text-anchor="end" x="46" y="54">
+        150
+      </text>
+      <text dy="0.32em" text-anchor="end" x="46" y="8">
+        200
+      </text>
+    </svg>
+    <div class="chart-plot">
+      <svg aria-labelledby="{{id}}-title {{id}}-sum" class="chart-bars-plot" height="200" preserveaspectratio="none" role="img" viewbox="0 0 1000 200" width="100%">
+        <line class="chart-gridline chart-zero" x1="0" x2="1000" y1="192" y2="192">
+        </line>
+        <line class="chart-gridline" x1="0" x2="1000" y1="146" y2="146">
+        </line>
+        <line class="chart-gridline" x1="0" x2="1000" y1="100" y2="100">
+        </line>
+        <line class="chart-gridline" x1="0" x2="1000" y1="54" y2="54">
+        </line>
+        <line class="chart-gridline" x1="0" x2="1000" y1="8" y2="8">
+        </line>
+        <g class="chart-hit" data-i="0">
+          <rect class="chart-band" height="200" width="250" x="0" y="0">
+            <title>
+              Jan 120 In 100 Out
+            </title>
+          </rect>
+          <path class="chart-bar s-1" d="M37.5 192 V85.6 A4 4 0 0 1 41.5 81.6 H121 A4 4 0 0 1 125 85.6 V192 Z" data-s="0">
+            <title>
+              Jan, In: 120
+            </title>
+          </path>
+          <path class="chart-bar s-2" d="M125 192 V104 A4 4 0 0 1 129 100 H208.5 A4 4 0 0 1 212.5 104 V192 Z" data-s="1">
+            <title>
+              Jan, Out: 100
+            </title>
+          </path>
+        </g>
+        <g class="chart-hit" data-i="1">
+          <rect class="chart-band" height="200" width="250" x="250" y="0">
+            <title>
+              Feb 150 In
+            </title>
+          </rect>
+          <path class="chart-bar s-1" d="M287.5 192 V58 A4 4 0 0 1 291.5 54 H371 A4 4 0 0 1 375 58 V192 Z" data-s="0">
+            <title>
+              Feb, In: 150
+            </title>
+          </path>
+        </g>
+        <g class="chart-hit" data-i="2">
+          <rect class="chart-band" height="200" width="250" x="500" y="0">
+            <title>
+              Mar 90 In 110 Out
+            </title>
+          </rect>
+          <path class="chart-bar s-1" d="M537.5 192 V113.2 A4 4 0 0 1 541.5 109.2 H621 A4 4 0 0 1 625 113.2 V192 Z" data-s="0">
+            <title>
+              Mar, In: 90
+            </title>
+          </path>
+          <path class="chart-bar s-2" d="M625 192 V94.8 A4 4 0 0 1 629 90.8 H708.5 A4 4 0 0 1 712.5 94.8 V192 Z" data-s="1">
+            <title>
+              Mar, Out: 110
+            </title>
+          </path>
+        </g>
+        <g class="chart-hit" data-i="3">
+          <rect class="chart-band" height="200" width="250" x="750" y="0">
+            <title>
+              Apr 200 In 80 Out
+            </title>
+          </rect>
+          <path class="chart-bar s-1" d="M787.5 192 V12 A4 4 0 0 1 791.5 8 H871 A4 4 0 0 1 875 12 V192 Z" data-s="0">
+            <title>
+              Apr, In: 200
+            </title>
+          </path>
+          <path class="chart-bar s-2" d="M875 192 V122.4 A4 4 0 0 1 879 118.4 H958.5 A4 4 0 0 1 962.5 122.4 V192 Z" data-s="1">
+            <title>
+              Apr, Out: 80
+            </title>
+          </path>
+        </g>
+      </svg>
+    </div>
+    <svg aria-hidden="true" class="chart-x" height="18" width="100%">
+      <text text-anchor="middle" x="12.5%" y="13">
+        Jan
+      </text>
+      <text class="chart-minor" text-anchor="middle" x="37.5%" y="13">
+        Feb
+      </text>
+      <text class="chart-minor" text-anchor="middle" x="62.5%" y="13">
+        Mar
+      </text>
+      <text text-anchor="middle" x="87.5%" y="13">
+        Apr
+      </text>
+    </svg>
+  </div>
+  <details class="chart-values disclosure">
+    <summary>
+      Values
+    </summary>
+    <div class="disclosure-body">
+      <div aria-labelledby="{{id}}-values" class="table-wrap" role="region" tabindex="0">
+        <table class="table">
+          <caption class="sr-only" id="{{id}}-values">
+            Money
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">
+                Month
+              </th>
+              <th class="num" scope="col">
+                In
+              </th>
+              <th class="num" scope="col">
+                Out
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                Jan
+              </td>
+              <td class="num">
+                120
+              </td>
+              <td class="num">
+                100
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Feb
+              </td>
+              <td class="num">
+                150
+              </td>
+              <td class="num">
+                –
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Mar
+              </td>
+              <td class="num">
+                90
+              </td>
+              <td class="num">
+                110
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Apr
+              </td>
+              <td class="num">
+                200
+              </td>
+              <td class="num">
+                80
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </details>
+</figure>

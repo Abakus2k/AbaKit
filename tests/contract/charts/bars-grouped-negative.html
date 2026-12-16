@@ -1,0 +1,104 @@
+<!-- charts/bars-grouped-negative: Grouped bars of one series with negatives hanging from the zero line: no legend. Twin (K2). -->
+<figure aria-labelledby="{{id}}-title" class="chart chart-bars grouped" id="{{id}}">
+  <figcaption class="chart-title" id="{{id}}-title">
+    Net
+  </figcaption>
+  <p class="sr-only" id="{{id}}-sum">
+    4 groups, highest Net 40
+  </p>
+  <div class="chart-grid">
+    <svg aria-hidden="true" class="chart-y" height="200" width="52">
+      <text dy="0.32em" text-anchor="end" x="46" y="192">
+        -40
+      </text>
+      <text dy="0.32em" text-anchor="end" x="46" y="146">
+        -20
+      </text>
+      <text dy="0.32em" text-anchor="end" x="46" y="100">
+        0
+      </text>
+      <text dy="0.32em" text-anchor="end" x="46" y="54">
+        20
+      </text>
+      <text dy="0.32em" text-anchor="end" x="46" y="8">
+        40
+      </text>
+    </svg>
+    <div class="chart-plot">
+      <svg aria-labelledby="{{id}}-title {{id}}-sum" class="chart-bars-plot" height="200" preserveaspectratio="none" role="img" viewbox="0 0 1000 200" width="100%">
+        <line class="chart-gridline" x1="0" x2="1000" y1="192" y2="192">
+        </line>
+        <line class="chart-gridline" x1="0" x2="1000" y1="146" y2="146">
+        </line>
+        <line class="chart-gridline chart-zero" x1="0" x2="1000" y1="100" y2="100">
+        </line>
+        <line class="chart-gridline" x1="0" x2="1000" y1="54" y2="54">
+        </line>
+        <line class="chart-gridline" x1="0" x2="1000" y1="8" y2="8">
+        </line>
+        <g class="chart-hit" data-i="0">
+          <rect class="chart-band" height="200" width="250" x="0" y="0">
+            <title>
+              Jan 40 Net
+            </title>
+          </rect>
+          <path class="chart-bar s-1" d="M37.5 100 V12 A4 4 0 0 1 41.5 8 H208.5 A4 4 0 0 1 212.5 12 V100 Z" data-s="0">
+            <title>
+              Jan, Net: 40
+            </title>
+          </path>
+        </g>
+        <g class="chart-hit" data-i="1">
+          <rect class="chart-band" height="200" width="250" x="250" y="0">
+            <title>
+              Feb -25 Net
+            </title>
+          </rect>
+          <path class="chart-bar s-1" d="M287.5 100 V153.5 A4 4 0 0 0 291.5 157.5 H458.5 A4 4 0 0 0 462.5 153.5 V100 Z" data-s="0">
+            <title>
+              Feb, Net: -25
+            </title>
+          </path>
+        </g>
+        <g class="chart-hit" data-i="2">
+          <rect class="chart-band" height="200" width="250" x="500" y="0">
+            <title>
+              Mar 10 Net
+            </title>
+          </rect>
+          <path class="chart-bar s-1" d="M537.5 100 V81 A4 4 0 0 1 541.5 77 H708.5 A4 4 0 0 1 712.5 81 V100 Z" data-s="0">
+            <title>
+              Mar, Net: 10
+            </title>
+          </path>
+        </g>
+        <g class="chart-hit" data-i="3">
+          <rect class="chart-band" height="200" width="250" x="750" y="0">
+            <title>
+              Apr -5 Net
+            </title>
+          </rect>
+          <path class="chart-bar s-1" d="M787.5 100 V107.5 A4 4 0 0 0 791.5 111.5 H958.5 A4 4 0 0 0 962.5 107.5 V100 Z" data-s="0">
+            <title>
+              Apr, Net: -5
+            </title>
+          </path>
+        </g>
+      </svg>
+    </div>
+    <svg aria-hidden="true" class="chart-x" height="18" width="100%">
+      <text text-anchor="middle" x="12.5%" y="13">
+        Jan
+      </text>
+      <text class="chart-minor" text-anchor="middle" x="37.5%" y="13">
+        Feb
+      </text>
+      <text class="chart-minor" text-anchor="middle" x="62.5%" y="13">
+        Mar
+      </text>
+      <text text-anchor="middle" x="87.5%" y="13">
+        Apr
+      </text>
+    </svg>
+  </div>
+</figure>

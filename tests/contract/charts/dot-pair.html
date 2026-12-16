@@ -1,0 +1,86 @@
+<!-- charts/dot-pair: Dot pair: a legend of two dots (slots 1 and 2), a track per row with the zero line, the link and the dots, an aria-label naming both values (a missing one left out). Twin (K2). -->
+<figure aria-labelledby="{{id}}-title" class="chart dot-pair" id="{{id}}">
+  <figcaption class="chart-title" id="{{id}}-title">
+    Duel
+  </figcaption>
+  <ul class="chart-legend">
+    <li class="chart-key s-1" data-s="0">
+      <svg aria-hidden="true" class="chart-swatch swatch-dot" focusable="false" viewbox="0 0 16 8">
+        <circle cx="8" cy="4" r="4">
+        </circle>
+      </svg>
+      <span class="chart-key-name">
+        Mine
+      </span>
+    </li>
+    <li class="chart-key s-2" data-s="1">
+      <svg aria-hidden="true" class="chart-swatch swatch-dot" focusable="false" viewbox="0 0 16 8">
+        <circle cx="8" cy="4" r="4">
+        </circle>
+      </svg>
+      <span class="chart-key-name">
+        Theirs
+      </span>
+    </li>
+  </ul>
+  <ul class="dot-rows">
+    <li class="dot-row">
+      <span class="dot-label">
+        Alpha
+      </span>
+      <svg aria-label="Alpha: Mine +2.0 %, Theirs -1.0 %" class="dot-track" height="22" role="img" width="100%">
+        <line class="dot-zero" x1="25%" x2="25%" y1="0" y2="22">
+        </line>
+        <line class="dot-link" x1="0%" x2="75%" y1="11" y2="11">
+        </line>
+        <circle class="dot s-1" cx="75%" cy="11" r="6">
+        </circle>
+        <circle class="dot s-2" cx="0%" cy="11" r="6">
+        </circle>
+      </svg>
+    </li>
+    <li class="dot-row">
+      <span class="dot-label">
+        Beta
+      </span>
+      <svg aria-label="Beta: Mine +0.5 %" class="dot-track" height="22" role="img" width="100%">
+        <line class="dot-zero" x1="25%" x2="25%" y1="0" y2="22">
+        </line>
+        <circle class="dot s-1" cx="37.5%" cy="11" r="6">
+        </circle>
+      </svg>
+    </li>
+    <li class="dot-row">
+      <span class="dot-label">
+        A long label of a row that needs the room above its track
+      </span>
+      <svg aria-label="A long label of a row that needs the room above its track: Mine +3.0 %, Theirs +3.0 %" class="dot-track" height="22" role="img" width="100%">
+        <line class="dot-zero" x1="25%" x2="25%" y1="0" y2="22">
+        </line>
+        <line class="dot-link" x1="100%" x2="100%" y1="11" y2="11">
+        </line>
+        <circle class="dot s-1" cx="100%" cy="11" r="6">
+        </circle>
+        <circle class="dot s-2" cx="100%" cy="11" r="6">
+        </circle>
+      </svg>
+    </li>
+  </ul>
+  <svg aria-hidden="true" class="chart-x" height="18" width="100%">
+    <text text-anchor="start" x="0%" y="13">
+      -1 %
+    </text>
+    <text class="chart-minor" text-anchor="middle" x="25%" y="13">
+      0 %
+    </text>
+    <text class="chart-minor" text-anchor="middle" x="50%" y="13">
+      +1 %
+    </text>
+    <text class="chart-minor" text-anchor="middle" x="75%" y="13">
+      +2 %
+    </text>
+    <text text-anchor="end" x="100%" y="13">
+      +3 %
+    </text>
+  </svg>
+</figure>

@@ -1,0 +1,512 @@
+<!-- charts/line-german: The same chart in German: the summary, the day labels, the legend name and the Values texts. Twin (K2). -->
+<figure aria-labelledby="{{id}}-title" class="chart chart-line" id="{{id}}" tabindex="0">
+  <figcaption class="chart-title" id="{{id}}-title">
+    Erträge
+  </figcaption>
+  <p class="sr-only" id="{{id}}-sum">
+    2 Linien, 10. Dez. bis 16. Dez., am höchsten Alpha +2.1 %
+  </p>
+  <fieldset class="chart-legend">
+    <legend class="sr-only">
+      Angezeigte Linien
+    </legend>
+    <label class="chart-key s-1" data-s="0">
+      <input checked class="chart-toggle" type="checkbox">
+      <svg aria-hidden="true" class="chart-swatch" focusable="false" viewbox="0 0 16 8">
+        <line x1="0" x2="16" y1="4" y2="4">
+        </line>
+      </svg>
+      <span class="chart-key-name">
+        Alpha
+      </span>
+      <span class="chart-key-value">
+        +2.1 %
+      </span>
+    </label>
+    <label class="chart-key s-2" data-s="1">
+      <input checked class="chart-toggle" type="checkbox">
+      <svg aria-hidden="true" class="chart-swatch dash-dashed" focusable="false" viewbox="0 0 16 8">
+        <line x1="0" x2="16" y1="4" y2="4">
+        </line>
+      </svg>
+      <span class="chart-key-name">
+        Beta
+      </span>
+      <span class="chart-key-value">
+        +1.0 %
+      </span>
+    </label>
+  </fieldset>
+  <div class="chart-grid">
+    <svg aria-hidden="true" class="chart-y" height="200" width="52">
+      <text dy="0.32em" text-anchor="end" x="46" y="192">
+        -1 %
+      </text>
+      <text dy="0.32em" text-anchor="end" x="46" y="146">
+        0 %
+      </text>
+      <text dy="0.32em" text-anchor="end" x="46" y="100">
+        +1 %
+      </text>
+      <text dy="0.32em" text-anchor="end" x="46" y="54">
+        +2 %
+      </text>
+      <text dy="0.32em" text-anchor="end" x="46" y="8">
+        +3 %
+      </text>
+    </svg>
+    <div class="chart-plot">
+      <svg aria-labelledby="{{id}}-title {{id}}-sum" class="chart-lines" height="200" preserveaspectratio="none" role="img" viewbox="0 0 1000 200" width="100%">
+        <line class="chart-gridline" x1="0" x2="1000" y1="192" y2="192">
+        </line>
+        <line class="chart-gridline chart-zero" x1="0" x2="1000" y1="146" y2="146">
+        </line>
+        <line class="chart-gridline" x1="0" x2="1000" y1="100" y2="100">
+        </line>
+        <line class="chart-gridline" x1="0" x2="1000" y1="54" y2="54">
+        </line>
+        <line class="chart-gridline" x1="0" x2="1000" y1="8" y2="8">
+        </line>
+        <g class="chart-series s-1" data-s="0">
+          <path class="chart-path" d="M0 146 L166.7 109.2 L333.3 81.6 L500 95.4 L666.7 58.6 L833.3 35.6 L1000 49.4">
+          </path>
+        </g>
+        <g class="chart-series dash-dashed s-2" data-s="1">
+          <path class="chart-path" d="M0 146 L166.7 164.4 L333.3 136.8 L500 104.6 L666.7 113.8 L833.3 90.8 L1000 100">
+          </path>
+        </g>
+        <g class="chart-hit" data-i="0">
+          <rect class="chart-band" height="200" width="83.3" x="0" y="0">
+            <title>
+              10. Dez. 2026 0.0 % Alpha 0.0 % Beta
+            </title>
+          </rect>
+          <line class="chart-cross" x1="0" x2="0" y1="0" y2="200">
+          </line>
+          <line class="chart-dot s-1" data-s="0" x1="0" x2="0" y1="146" y2="146">
+          </line>
+          <line class="chart-dot s-2" data-s="1" x1="0" x2="0" y1="146" y2="146">
+          </line>
+        </g>
+        <g class="chart-hit" data-i="1">
+          <rect class="chart-band" height="200" width="166.7" x="83.3" y="0">
+            <title>
+              11. Dez. 2026 +0.8 % Alpha -0.4 % Beta
+            </title>
+          </rect>
+          <line class="chart-cross" x1="166.7" x2="166.7" y1="0" y2="200">
+          </line>
+          <line class="chart-dot s-1" data-s="0" x1="166.7" x2="166.7" y1="109.2" y2="109.2">
+          </line>
+          <line class="chart-dot s-2" data-s="1" x1="166.7" x2="166.7" y1="164.4" y2="164.4">
+          </line>
+        </g>
+        <g class="chart-hit" data-i="2">
+          <rect class="chart-band" height="200" width="166.7" x="250" y="0">
+            <title>
+              12. Dez. 2026 +1.4 % Alpha +0.2 % Beta
+            </title>
+          </rect>
+          <line class="chart-cross" x1="333.3" x2="333.3" y1="0" y2="200">
+          </line>
+          <line class="chart-dot s-1" data-s="0" x1="333.3" x2="333.3" y1="81.6" y2="81.6">
+          </line>
+          <line class="chart-dot s-2" data-s="1" x1="333.3" x2="333.3" y1="136.8" y2="136.8">
+          </line>
+        </g>
+        <g class="chart-hit" data-i="3">
+          <rect class="chart-band" height="200" width="166.7" x="416.7" y="0">
+            <title>
+              13. Dez. 2026 +1.1 % Alpha +0.9 % Beta
+            </title>
+          </rect>
+          <line class="chart-cross" x1="500" x2="500" y1="0" y2="200">
+          </line>
+          <line class="chart-dot s-1" data-s="0" x1="500" x2="500" y1="95.4" y2="95.4">
+          </line>
+          <line class="chart-dot s-2" data-s="1" x1="500" x2="500" y1="104.6" y2="104.6">
+          </line>
+        </g>
+        <g class="chart-hit" data-i="4">
+          <rect class="chart-band" height="200" width="166.7" x="583.3" y="0">
+            <title>
+              14. Dez. 2026 +1.9 % Alpha +0.7 % Beta
+            </title>
+          </rect>
+          <line class="chart-cross" x1="666.7" x2="666.7" y1="0" y2="200">
+          </line>
+          <line class="chart-dot s-1" data-s="0" x1="666.7" x2="666.7" y1="58.6" y2="58.6">
+          </line>
+          <line class="chart-dot s-2" data-s="1" x1="666.7" x2="666.7" y1="113.8" y2="113.8">
+          </line>
+        </g>
+        <g class="chart-hit" data-i="5">
+          <rect class="chart-band" height="200" width="166.7" x="750" y="0">
+            <title>
+              15. Dez. 2026 +2.4 % Alpha +1.2 % Beta
+            </title>
+          </rect>
+          <line class="chart-cross" x1="833.3" x2="833.3" y1="0" y2="200">
+          </line>
+          <line class="chart-dot s-1" data-s="0" x1="833.3" x2="833.3" y1="35.6" y2="35.6">
+          </line>
+          <line class="chart-dot s-2" data-s="1" x1="833.3" x2="833.3" y1="90.8" y2="90.8">
+          </line>
+        </g>
+        <g class="chart-hit" data-i="6">
+          <rect class="chart-band" height="200" width="83.3" x="916.7" y="0">
+            <title>
+              16. Dez. 2026 +2.1 % Alpha +1.0 % Beta
+            </title>
+          </rect>
+          <line class="chart-cross" x1="1000" x2="1000" y1="0" y2="200">
+          </line>
+          <line class="chart-dot s-1" data-s="0" x1="1000" x2="1000" y1="49.4" y2="49.4">
+          </line>
+          <line class="chart-dot s-2" data-s="1" x1="1000" x2="1000" y1="100" y2="100">
+          </line>
+        </g>
+      </svg>
+      <div aria-hidden="true" class="chart-tip" hidden>
+      </div>
+    </div>
+    <svg aria-hidden="true" class="chart-ends" height="200" width="83">
+      <text class="chart-end s-1" data-s="0" dy="0.32em" x="6" y="49.4">
+        Alpha +2.1 %
+      </text>
+      <text class="chart-end s-2" data-s="1" dy="0.32em" x="6" y="100">
+        Beta +1.0 %
+      </text>
+    </svg>
+    <svg aria-hidden="true" class="chart-x" height="18" width="100%">
+      <text text-anchor="middle" x="100%" y="13">
+        16. Dez.
+      </text>
+    </svg>
+  </div>
+  <div aria-live="polite" class="chart-live sr-only" role="status">
+  </div>
+  <template data-i="0">
+    <p class="chart-tip-head">
+      10. Dez. 2026
+    </p>
+    <ul class="chart-tip-rows">
+      <li class="chart-tip-row s-1" data-s="0">
+        <svg aria-hidden="true" class="chart-swatch" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          Alpha
+        </span>
+        <span class="chart-tip-value">
+          0.0 %
+        </span>
+      </li>
+      <li class="chart-tip-row s-2" data-s="1">
+        <svg aria-hidden="true" class="chart-swatch dash-dashed" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          Beta
+        </span>
+        <span class="chart-tip-value">
+          0.0 %
+        </span>
+      </li>
+    </ul>
+  </template>
+  <template data-i="1">
+    <p class="chart-tip-head">
+      11. Dez. 2026
+    </p>
+    <ul class="chart-tip-rows">
+      <li class="chart-tip-row s-1" data-s="0">
+        <svg aria-hidden="true" class="chart-swatch" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          Alpha
+        </span>
+        <span class="chart-tip-value">
+          +0.8 %
+        </span>
+      </li>
+      <li class="chart-tip-row s-2" data-s="1">
+        <svg aria-hidden="true" class="chart-swatch dash-dashed" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          Beta
+        </span>
+        <span class="chart-tip-value">
+          -0.4 %
+        </span>
+      </li>
+    </ul>
+  </template>
+  <template data-i="2">
+    <p class="chart-tip-head">
+      12. Dez. 2026
+    </p>
+    <ul class="chart-tip-rows">
+      <li class="chart-tip-row s-1" data-s="0">
+        <svg aria-hidden="true" class="chart-swatch" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          Alpha
+        </span>
+        <span class="chart-tip-value">
+          +1.4 %
+        </span>
+      </li>
+      <li class="chart-tip-row s-2" data-s="1">
+        <svg aria-hidden="true" class="chart-swatch dash-dashed" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          Beta
+        </span>
+        <span class="chart-tip-value">
+          +0.2 %
+        </span>
+      </li>
+    </ul>
+  </template>
+  <template data-i="3">
+    <p class="chart-tip-head">
+      13. Dez. 2026
+    </p>
+    <ul class="chart-tip-rows">
+      <li class="chart-tip-row s-1" data-s="0">
+        <svg aria-hidden="true" class="chart-swatch" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          Alpha
+        </span>
+        <span class="chart-tip-value">
+          +1.1 %
+        </span>
+      </li>
+      <li class="chart-tip-row s-2" data-s="1">
+        <svg aria-hidden="true" class="chart-swatch dash-dashed" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          Beta
+        </span>
+        <span class="chart-tip-value">
+          +0.9 %
+        </span>
+      </li>
+    </ul>
+  </template>
+  <template data-i="4">
+    <p class="chart-tip-head">
+      14. Dez. 2026
+    </p>
+    <ul class="chart-tip-rows">
+      <li class="chart-tip-row s-1" data-s="0">
+        <svg aria-hidden="true" class="chart-swatch" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          Alpha
+        </span>
+        <span class="chart-tip-value">
+          +1.9 %
+        </span>
+      </li>
+      <li class="chart-tip-row s-2" data-s="1">
+        <svg aria-hidden="true" class="chart-swatch dash-dashed" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          Beta
+        </span>
+        <span class="chart-tip-value">
+          +0.7 %
+        </span>
+      </li>
+    </ul>
+  </template>
+  <template data-i="5">
+    <p class="chart-tip-head">
+      15. Dez. 2026
+    </p>
+    <ul class="chart-tip-rows">
+      <li class="chart-tip-row s-1" data-s="0">
+        <svg aria-hidden="true" class="chart-swatch" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          Alpha
+        </span>
+        <span class="chart-tip-value">
+          +2.4 %
+        </span>
+      </li>
+      <li class="chart-tip-row s-2" data-s="1">
+        <svg aria-hidden="true" class="chart-swatch dash-dashed" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          Beta
+        </span>
+        <span class="chart-tip-value">
+          +1.2 %
+        </span>
+      </li>
+    </ul>
+  </template>
+  <template data-i="6">
+    <p class="chart-tip-head">
+      16. Dez. 2026
+    </p>
+    <ul class="chart-tip-rows">
+      <li class="chart-tip-row s-1" data-s="0">
+        <svg aria-hidden="true" class="chart-swatch" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          Alpha
+        </span>
+        <span class="chart-tip-value">
+          +2.1 %
+        </span>
+      </li>
+      <li class="chart-tip-row s-2" data-s="1">
+        <svg aria-hidden="true" class="chart-swatch dash-dashed" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          Beta
+        </span>
+        <span class="chart-tip-value">
+          +1.0 %
+        </span>
+      </li>
+    </ul>
+  </template>
+  <details class="chart-values disclosure">
+    <summary>
+      Werte
+    </summary>
+    <div class="disclosure-body">
+      <div aria-labelledby="{{id}}-values" class="table-wrap" role="region" tabindex="0">
+        <table class="table">
+          <caption class="sr-only" id="{{id}}-values">
+            Erträge
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">
+                Wann
+              </th>
+              <th class="num" scope="col">
+                Alpha
+              </th>
+              <th class="num" scope="col">
+                Beta
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                10. Dez. 2026
+              </td>
+              <td class="num">
+                0.0 %
+              </td>
+              <td class="num">
+                0.0 %
+              </td>
+            </tr>
+            <tr>
+              <td>
+                11. Dez. 2026
+              </td>
+              <td class="num">
+                +0.8 %
+              </td>
+              <td class="num">
+                -0.4 %
+              </td>
+            </tr>
+            <tr>
+              <td>
+                12. Dez. 2026
+              </td>
+              <td class="num">
+                +1.4 %
+              </td>
+              <td class="num">
+                +0.2 %
+              </td>
+            </tr>
+            <tr>
+              <td>
+                13. Dez. 2026
+              </td>
+              <td class="num">
+                +1.1 %
+              </td>
+              <td class="num">
+                +0.9 %
+              </td>
+            </tr>
+            <tr>
+              <td>
+                14. Dez. 2026
+              </td>
+              <td class="num">
+                +1.9 %
+              </td>
+              <td class="num">
+                +0.7 %
+              </td>
+            </tr>
+            <tr>
+              <td>
+                15. Dez. 2026
+              </td>
+              <td class="num">
+                +2.4 %
+              </td>
+              <td class="num">
+                +1.2 %
+              </td>
+            </tr>
+            <tr>
+              <td>
+                16. Dez. 2026
+              </td>
+              <td class="num">
+                +2.1 %
+              </td>
+              <td class="num">
+                +1.0 %
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </details>
+</figure>
