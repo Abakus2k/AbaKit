@@ -956,6 +956,11 @@ html {
   margin: 0 auto;
 }
 
+/* A tool page with a large view (Page wide, 0.6.0): the room of a wide screen. */
+.page.wide {
+  max-width: 1600px;
+}
+
 .nav {
   position: fixed;
   inset-inline: 0;
@@ -1050,6 +1055,76 @@ html {
   display: none;
 }
 
+/* The More pattern (0.6.0): an entry marked "more" is in the list twice. On a phone the last tab,
+   "More" (a native details), opens the list of those entries above the bar and the entries
+   themselves (.nav-extra) are hidden; from 900 px the side navigation lists the entries
+   themselves and the More tab is hidden. A hidden copy is not in the accessibility tree. */
+.nav-extra {
+  display: none;
+}
+
+.nav-more {
+  min-width: 0;
+}
+
+.nav-more-menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.nav-more-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.nav-more-menu[open] > summary,
+.nav-more-menu > summary[aria-current] {
+  color: var(--primary-strong);
+}
+
+.nav-more-menu > summary[aria-current] .icon {
+  background: var(--primary-soft);
+}
+
+/* The list stands on the bar (the fixed .nav is its containing block), at the end of the line. */
+.nav-more-list {
+  position: absolute;
+  inset-inline-end: 8px;
+  bottom: calc(100% + 8px);
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  width: 240px;
+  max-width: calc(100vw - 16px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+.nav-more-list .nav-link {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+}
+
+.nav-more-list .nav-label {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.nav-more-list .nav-link .icon {
+  padding: 0;
+  background: none;
+}
+
+.nav-more-list .nav-link[aria-current="page"] {
+  background: var(--primary-soft);
+}
+
 .nav-heading {
   display: block;
   padding: 4px 12px 0;
@@ -1110,6 +1185,14 @@ html {
   .nav-section {
     display: block;
     margin-top: 8px;
+  }
+
+  .nav-extra {
+    display: block;
+  }
+
+  .nav-more {
+    display: none;
   }
 
   .nav-sep {
@@ -1458,8 +1541,8 @@ html[data-density="compact"] body {
 
 /* The kinds: a soft fill and its strong text; the word (and an icon) says it, not the colour. */
 .badge.ok {
-  background: var(--primary-soft);
-  color: var(--primary-strong);
+  background: var(--ok-bg);
+  color: var(--ok-text);
 }
 
 .badge.warn {
@@ -1473,9 +1556,9 @@ html[data-density="compact"] body {
 }
 
 .badge.info {
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--border);
-  color: var(--text);
+  background: var(--info-bg);
+  box-shadow: inset 0 0 0 1px var(--info);
+  color: var(--info-text);
 }
 
 .note {
@@ -3222,12 +3305,12 @@ a.chip[aria-current="page"]::before {
 }
 
 .notice.ok {
-  border-color: var(--primary);
-  background: var(--primary-soft);
+  border-color: var(--ok);
+  background: var(--ok-bg);
 }
 
 .notice.ok > .icon {
-  color: var(--primary-strong);
+  color: var(--ok);
 }
 
 .notice.warn {
@@ -4872,6 +4955,64 @@ label.chart-key {
 .file-btn:has(input:disabled) {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+/* FileDrop: a drop zone that is also a picker (a label around a hidden file input, so the
+   keyboard and the screen reader work as for any file field). `.over` is a file being dragged
+   above it. The children ignore the pointer so a drag leaves the zone only once. */
+
+.file-drop {
+  margin: 0 0 12px;
+}
+
+.file-drop-zone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 96px;
+  padding: 16px;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-align: center;
+  cursor: pointer;
+}
+
+.file-drop-zone > * {
+  pointer-events: none;
+}
+
+.file-drop.over .file-drop-zone {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.file-drop-zone:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.file-drop-zone:has(input:disabled) {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.file-drop-label {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.file-drop-hint {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.file-drop-problems {
+  margin-top: 8px;
 }
 
 /* ConfirmInline: the button, then "Sure?" with the action and Cancel in its place. */
