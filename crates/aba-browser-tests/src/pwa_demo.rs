@@ -6,6 +6,7 @@
 //! | `/pwa-demo` | the app's page: a heading `#live` and a form that posts to `/pwa-demo/save` |
 //! | `/pwa-demo/save` | the form's answer (POST): a page with `#saved` |
 //! | `/pwa-demo/down`, `/pwa-demo/up` | stop and start the app: while it is down every other path of the demo answers 502, as a sign-on proxy does when its app is not running |
+//! | `/pwa-demo/worker-under-test.js` | the kit's worker source as a function of its `self`, `caches`, `fetch`, `importScripts` and config, for tests/pwa_worker_logic.rs (a page under the production CSP may not `eval`, so the server writes the wrapper) |
 //! | `/manifest.webmanifest`, `/sw.js`, `/aba/pwa.js`, `/aba/offline.html` | `Pwa::router` |
 
 use aba_kit::{
@@ -85,6 +86,7 @@ where
             "/pwa-demo/save",
             axum::routing::post(|| async { page(html! { h1 id="saved" { "Saved" } }) }),
         )
+        .route("/pwa-demo/worker-under-test.js", get(worker_under_test))
         .merge(pwa().router())
         // The layer covers the routes above; the two switches below stay reachable.
         .layer(middleware::from_fn_with_state(
@@ -93,6 +95,32 @@ where
         ))
         .route("/pwa-demo/down", switch(&down, true))
         .route("/pwa-demo/up", switch(&down, false))
+}
+
+/// The kit's worker source with its settings line replaced by a parameter, inside a function: a
+/// test runs it against stubs and fake events.
+async fn worker_under_test() -> impl IntoResponse {
+    let source = aba_kit::pwa::WORKER_JS;
+    let body: String = source
+        .lines()
+        .map(|line| {
+            if line.starts_with("const CONFIG = ") {
+                "const CONFIG = config;"
+            } else {
+                line
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    (
+        [(
+            axum::http::header::CONTENT_TYPE,
+            "text/javascript; charset=utf-8",
+        )],
+        format!(
+            "window.abaWorkerUnderTest = function (self, caches, fetch, importScripts, config) {{\n{body}\n}};\n"
+        ),
+    )
 }
 
 /// A route that sets the "app is down" flag.

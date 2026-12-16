@@ -39,7 +39,11 @@ Widgets that apps drew by hand until now.
   (offline page after 3.5 s without the network, "not saved" for a form sent offline, a versioned
   cache, Web Push by kind word), its register script (`window.AbaPwa`) and the offline page in
   German and English, as a router or as the plain files in `assets/pwa/`. `serde_json` is now a
-  normal dependency of aba-kit. Guide: docs/pwa.md; gallery page `flows/pwa-offline`.
+  normal dependency of aba-kit. A worker without a version asks the network first for its shell
+  files; a tap on a notification opens a new window when the open one cannot be navigated;
+  `AbaPwa.push.enable` replaces a subscription of another server key and drops its own when the
+  post to the app fails. The worker's logic is tested against fake events
+  (tests/pwa_worker_logic.rs). Guide: docs/pwa.md; gallery page `flows/pwa-offline`.
 - Markdown options for an app that renders its own files (both twins, one renderer in
   `aba_core::markdown`): an address hook (`Markdown` `address_hook`, maud `Markdown::address_hook`,
   `aba_core::markdown::{AddressHook, to_html_with_address}`) that checks and rewrites the address of

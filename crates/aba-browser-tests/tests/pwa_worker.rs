@@ -7,8 +7,8 @@ use aba_browser_tests::{Session, View};
 
 // The test server stays up; "the app is stopped" is what a sign-on proxy shows then: 502 on
 // every path (the worker's own fetch is not the page's, so DevTools' offline switch does not
-// reach it). A failed connection and a hanging one are the same branch of the worker: its
-// logic is checked against fake events in the kit's own tests.
+// reach it). A refused connection, a hanging one, push and the tap on a notification are
+// driven against fake events in tests/pwa_worker_logic.rs.
 fn stop_the_app(s: &Session) {
     let _: String = s.eval("fetch('/pwa-demo/down').then((r) => r.text())");
 }

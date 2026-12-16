@@ -131,9 +131,24 @@ async function storeClientShell(cache, index) {
   }
 }
 
-// A stored file of the shell: the copy, else the network.
+// A stored file of the shell: the copy, else the network. An app that never set a version
+// ("dev") gets a worker whose bytes never change, so its install never reruns: there the
+// network comes first and the copy only answers when the network cannot.
 async function shellFile(request) {
   const cache = await caches.open(CACHE);
+  if (CONFIG.version === 'dev') {
+    try {
+      const fresh = await fetch(request);
+      if (usable(fresh)) {
+        const url = new URL(request.url);
+        await cache.put(url.pathname + url.search, fresh.clone());
+        return fresh;
+      }
+    } catch (error) {
+      // Offline: the copy below.
+    }
+    return (await cache.match(request, { ignoreVary: true })) || fetch(request);
+  }
   const stored = await cache.match(request, { ignoreVary: true });
   return stored || fetch(request);
 }
@@ -223,8 +238,19 @@ if (CONFIG.push || CONFIG.pushScript) {
       const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const client of open) {
         if (new URL(client.url).origin === self.location.origin && 'navigate' in client) {
-          const moved = await client.navigate(target);
-          return (moved || client).focus();
+          let shown;
+          try {
+            shown = (await client.navigate(target)) || client;
+          } catch (error) {
+            // A window the worker may not navigate: open a new one below.
+            break;
+          }
+          try {
+            await shown.focus();
+          } catch (error) {
+            // The page is at the path; the browser may refuse to raise it.
+          }
+          return undefined;
         }
       }
       return self.clients.openWindow(target);

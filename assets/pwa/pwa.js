@@ -57,11 +57,24 @@
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') return permission;
       const registration = await ready;
-      const subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: keyBytes(key),
-      });
-      await post(url, subscription.toJSON());
+      const options = { userVisibleOnly: true, applicationServerKey: keyBytes(key) };
+      let subscription;
+      try {
+        subscription = await registration.pushManager.subscribe(options);
+      } catch (error) {
+        // A subscription made with another server key blocks a new one: drop it, try once more.
+        if (!error || error.name !== 'InvalidStateError') throw error;
+        const old = await registration.pushManager.getSubscription();
+        if (old) await old.unsubscribe();
+        subscription = await registration.pushManager.subscribe(options);
+      }
+      try {
+        await post(url, subscription.toJSON());
+      } catch (error) {
+        // The server never learned of it: do not keep one it cannot use.
+        await subscription.unsubscribe().catch(() => {});
+        throw error;
+      }
       return permission;
     },
     async disable({ url }) {

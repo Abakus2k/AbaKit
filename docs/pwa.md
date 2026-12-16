@@ -60,8 +60,13 @@ changes them), and an icon list with the maskable icon on its own file (never `a
 - A form sent while offline gets the offline page with its "Not saved" line, and is not retried.
 - Never stored or answered from the cache: `/api/*`, every non-GET request, every page of a
   server-rendered app, everything the shell list does not name.
-- The cache name carries the version; older caches of this worker go on activate (an app's own
-  caches stay); `skipWaiting` and `clients.claim`.
+- A heavy page (a report, an import) that needs more than 3.5 seconds on a healthy network sets a
+  larger `navigation_timeout_ms`, or it gets the offline page while the server is still answering.
+  A form that fails with a 502 to 504 is told "Not saved" although the app may have received it.
+- The cache name carries the version, and shell files are answered from it first. `.version(...)`
+  must change with every build (a commit hash); an app that leaves the default `dev` gets the
+  network first for shell files and the copy only offline, so it never serves a stale stylesheet.
+- Older caches of this worker go on activate (an app's own caches stay); `skipWaiting` and `clients.claim`.
 
 ## Web Push
 
@@ -89,7 +94,8 @@ listeners of its own.
 **The page side** is in `/aba/pwa.js`, as `window.AbaPwa`: `push.supported`, `push.subscribed()`,
 `push.enable({ key, url })` (call it from a click handler: it asks the permission, subscribes with
 the server's public VAPID key and posts the subscription JSON to `url`) and
-`push.disable({ url })` (posts `{ endpoint }`, then unsubscribes). The server side (VAPID keys,
+`push.disable({ url })` (posts `{ endpoint }`, then unsubscribes). `enable` replaces a subscription made with
+another server key and unsubscribes again when the post to the app fails. The server side (VAPID keys,
 encrypting and sending) stays the app's.
 
 ## Plain files
@@ -109,4 +115,6 @@ CSP; with `default-src 'self'` (the kit's) nothing is needed.
 offline page in both languages and both wordings, plain files against the served ones);
 `cargo test -p aba-browser-tests --test pwa_worker` (headless Chrome: the worker registers under
 the production CSP, the stopped app shows the offline page and the live page returns, a form
-sent while the app is stopped gets "Not saved").
+sent while the app is stopped gets "Not saved"; and the worker's logic itself: its source runs against
+fake events, a fake cache and a fake network for push, notification taps, the kind table, the
+timeout and a refused connection).
