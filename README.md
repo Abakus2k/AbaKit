@@ -39,7 +39,7 @@ repeats in the apps (settings, export and import, delete everything, confirm in 
 unsaved-changes guard, loading and errors, message pages, ...) lives here, in aba-ui and as a maud
 twin, tested in the gallery and in headless Chrome, so a UI bug fixed here is fixed in every app.
 [docs/adopt-v0.4.md](docs/adopt-v0.4.md) moves an app onto the kit in one
-change and [docs/adopt-v0.6.md](docs/adopt-v0.6.md) onto the 0.6.0 charts and data widgets; [docs/conventions.md](docs/conventions.md) is the rule book for a widget,
+change, [docs/adopt-v0.6.md](docs/adopt-v0.6.md) onto the 0.6.0 charts and data widgets and [docs/adopt-v0.7.md](docs/adopt-v0.7.md) onto the 0.7.0 widgets and the pwa module; [docs/conventions.md](docs/conventions.md) is the rule book for a widget,
 [docs/markup-contract.md](docs/markup-contract.md) its markup, [docs/themes.md](docs/themes.md)
 the theme system.
 
@@ -59,7 +59,7 @@ check) are under Feather's MIT licence; its copyright line and permission notice
 
 ```toml
 [dependencies]
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.6.0" }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.7.0" }
 ```
 
 A Leptos client takes `aba-ui` from the same tag in its own crate (see
@@ -90,7 +90,7 @@ names no feature gets everything, as before. A server that keeps no database, ab
 for musl without a C toolchain (a gate, a static site's server), leaves it out:
 
 ```toml
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.6.0", default-features = false }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.7.0", default-features = false }
 ```
 
 What stays is pure Rust: identity (the id rule, `AbaUser`), http (security headers, the CSRF
@@ -884,7 +884,7 @@ tag and serves `/aba/` (`theme::router()`, under "theme" above):
 
 ```toml
 [dependencies]
-aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.6.0" }
+aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.7.0" }
 leptos = { version = "0.8.23", features = ["csr"] }
 ```
 
@@ -1115,7 +1115,9 @@ tree, timers, the history layer, forced colours and reduced motion. The files: `
 (every gallery and maud page in Ember light and dark at the three widths) and data section
 without export in `v053.rs`; those of 0.6.0 in `v060_charts.rs`, `v060_data.rs`, `v060_files.rs`
 and `v060_nav.rs` (hover, tap and keys on the charts, no overflow at 320, 390 and 1280 px, a picked
-and a dropped file, the More tab). A page load that never finishes fails after 30 s with its address
+and a dropped file, the More tab); those of 0.7.0 in `v070_rows.rs`, `v070_sheets.rs`,
+`v070_buttons.rs`, `v070_shown.rs`, `v070_dock.rs`, `v070_frames.rs`, `number_input.rs` and
+`pwa_worker.rs`. A page load that never finishes fails after 30 s with its address
 instead of hanging the run. The helpers are
 in docs/conventions.md, section 10. Since 0.5.1 a click lands only on the element it names: one
 that something else covers (a phone's fixed tab bar) is scrolled to the middle of the window first,

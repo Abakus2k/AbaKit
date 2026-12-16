@@ -1,4 +1,4 @@
-# The markup contract (0.5.0, 0.5.2, 0.5.3, 0.6.0)
+# The markup contract (0.5.0, 0.5.2, 0.5.3, 0.6.0, 0.7.0)
 
 What each widget, flow and maud twin renders: elements, classes, ARIA and data attributes for its
 main states. The fixtures in `tests/contract/<area>/<name>.html` are the exact form (each starts
