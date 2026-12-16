@@ -836,6 +836,9 @@ headers, `FileDrop` and `FileButton`, `download_bytes`, a navigation with sectio
 and a strict CSP constant for an app without WebAssembly (`http::CONTENT_SECURITY_POLICY_STRICT`).
 A maud page with a chart loads `/aba/aba-chart.js` (`theme::CHART_PATH`, served by
 `theme::router`) for the styled read-out and the keys; without it the chart still works.
+A maud page with a stepping number field (`Field::number(..).step(..)`, `min`, `max`) loads
+`/aba/aba-number.js` (`theme::NUMBER_PATH`, `defer`) for the arrow keys; without it the field is
+a plain text field.
 [docs/charts.md](docs/charts.md) is their markup and behaviour,
 [docs/adopt-v0.6.md](docs/adopt-v0.6.md) what an app deletes and calls per widget.
 

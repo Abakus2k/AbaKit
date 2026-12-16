@@ -8,7 +8,12 @@
 //! ([`Row::current`], `aria-current="step"`; `widgets/row-list-current`) and a quiet one
 //! ([`Row::quiet`], `li.row.quiet`; `widgets/row-list-quiet`); a disclosure with a heading and an
 //! id ([`Disclosure`]; `widgets/disclosure-heading`).
+//!
+//! 0.7.0, the same as aba-ui's `Row`: a picture before the title ([`Row::lead`], `span.row-lead`;
+//! `widgets/row-lead`) and the whole row as one link ([`Row::link`], `a.row-main`;
+//! `widgets/row-link`; [`Row::link_external`], `widgets/row-link-external`).
 
+use aba_core::{Lang, fill, texts};
 use maud::{Markup, Render, html};
 
 use super::util::{class_list, rendered};
@@ -61,6 +66,17 @@ pub struct Row {
     below: Option<Markup>,
     current: bool,
     quiet: bool,
+    lead: Option<Markup>,
+    link: Option<RowLink>,
+}
+
+/// The whole row as one link ([`Row::link`]).
+#[derive(Debug, Clone)]
+struct RowLink {
+    href: String,
+    /// The words a screen reader hears after the text of a link that opens a new tab: set by
+    /// [`Row::link_external`].
+    external_hint: Option<&'static str>,
 }
 
 impl Row {
@@ -84,7 +100,42 @@ impl Row {
             below: None,
             current: false,
             quiet: false,
+            lead: None,
+            link: None,
         }
+    }
+
+    /// A picture before the title (`span.row-lead` first in `.row-main`; 0.7.0): a thumbnail,
+    /// an avatar. It must be phrasing content (a `span`, an `img`), since it sits inside the
+    /// link when the row is one. Twin of aba-ui's `Row` with `lead`.
+    pub fn lead(mut self, lead: impl Render) -> Row {
+        self.lead = Some(rendered(lead));
+        self
+    }
+
+    /// The whole row is one link (0.7.0): `.row-main` becomes `a.row-main[href]` and the
+    /// stylesheet stretches it over the whole row, at least 44 px high. The row's actions and
+    /// fold stay their own targets (so a form there is fine, a link is not nested in the link).
+    /// Twin of aba-ui's `Row` with `link`. A server-rendered page has no script, so a row that
+    /// acts instead of going somewhere is a [`button_form`](super::button_form) in
+    /// [`Row::actions`].
+    pub fn link(mut self, href: impl Into<String>) -> Row {
+        self.link = Some(RowLink {
+            href: href.into(),
+            external_hint: None,
+        });
+        self
+    }
+
+    /// [`Row::link`] to another site or page that opens in a new tab (`target="_blank"`,
+    /// `rel="noopener noreferrer"`), with the screen-reader words "(opens in a new tab)" after
+    /// the text, in the page's `lang` (0.7.0).
+    pub fn link_external(mut self, lang: Lang, href: impl Into<String>) -> Row {
+        self.link = Some(RowLink {
+            href: href.into(),
+            external_hint: Some(texts(lang).flows.opens_in_new_tab),
+        });
+        self
     }
 
     /// A second, quieter line under the title.
@@ -139,9 +190,22 @@ pub fn rows(items: impl IntoIterator<Item = Row>) -> Markup {
             @for row in items {
                 li class=(if row.quiet { "row quiet" } else { "row" })
                     aria-current=[row.current.then_some("step")] {
-                    div class="row-main" {
+                    @let inside = html! {
+                        @if let Some(lead) = &row.lead { span class="row-lead" { (lead) } }
                         span class="row-title" { (row.title) }
                         @if let Some(meta) = &row.meta { span class="row-meta" { (meta) } }
+                    };
+                    @match &row.link {
+                        Some(RowLink { href, external_hint: Some(hint) }) => {
+                            a class="row-main" href=(href) target="_blank" rel="noopener noreferrer" {
+                                (inside)
+                                span class="sr-only" { (hint) }
+                            }
+                        }
+                        Some(RowLink { href, external_hint: None }) => {
+                            a class="row-main" href=(href) { (inside) }
+                        }
+                        None => { div class="row-main" { (inside) } }
                     }
                     @if let Some(value) = &row.value { span class="row-value" { (value) } }
                     @if let Some(actions) = &row.actions { div class="row-actions" { (actions) } }
@@ -239,6 +303,99 @@ pub fn chips<T: Render>(items: impl IntoIterator<Item = T>) -> Markup {
     }
 }
 
+/// Static chips with a highlighted set (0.7.0): the twin of aba-ui's `Chips` with `highlighted`
+/// (fixture `widgets/chips-highlighted`). One list holds two kinds, for example primary and
+/// secondary muscles. A highlighted chip has a heavier border and, for a screen reader, one more
+/// word after its text ([`Chips::highlight_label`]; the built-in "highlighted" in the page's
+/// language without it): the look never says it alone.
+///
+/// ```
+/// use aba_kit::{Lang, ui::Chips};
+/// use maud::Render;
+///
+/// let html = Chips::new(Lang::English)
+///     .highlighted_chip("Chest")
+///     .chip("Triceps")
+///     .highlight_label("primary")
+///     .render()
+///     .into_string();
+/// assert_eq!(
+///     html,
+///     r#"<ul class="chips"><li class="chip highlighted">Chest<span class="sr-only"> primary</span></li><li class="chip">Triceps</li></ul>"#
+/// );
+/// ```
+#[derive(Debug, Clone)]
+pub struct Chips {
+    lang: Lang,
+    items: Vec<(Markup, bool)>,
+    label: Option<String>,
+    highlight_label: Option<String>,
+    class: Option<String>,
+}
+
+impl Chips {
+    /// No chips yet; `lang` is the page's language (the built-in word after a highlighted chip).
+    pub fn new(lang: Lang) -> Chips {
+        Chips {
+            lang,
+            items: Vec::new(),
+            label: None,
+            highlight_label: None,
+            class: None,
+        }
+    }
+
+    /// A plain chip.
+    pub fn chip(mut self, content: impl Render) -> Chips {
+        self.items.push((rendered(content), false));
+        self
+    }
+
+    /// A chip that stands out from the plain ones.
+    pub fn highlighted_chip(mut self, content: impl Render) -> Chips {
+        self.items.push((rendered(content), true));
+        self
+    }
+
+    /// Names the list for a screen reader ("Muscles").
+    pub fn label(mut self, label: impl Into<String>) -> Chips {
+        self.label = Some(label.into());
+        self
+    }
+
+    /// The word a screen reader reads after a highlighted chip's text ("primary"); the built-in
+    /// word without it.
+    pub fn highlight_label(mut self, label: impl Into<String>) -> Chips {
+        self.highlight_label = Some(label.into());
+        self
+    }
+
+    /// Extra classes of the app, for layout only.
+    pub fn class(mut self, class: impl Into<String>) -> Chips {
+        self.class = Some(class.into());
+        self
+    }
+}
+
+impl Render for Chips {
+    fn render(&self) -> Markup {
+        let word = self
+            .highlight_label
+            .as_deref()
+            .unwrap_or(texts(self.lang).widgets.highlighted);
+        html! {
+            ul class=(class_list("chips", &[self.class.as_deref()])) aria-label=[self.label.as_deref()] {
+                @for (item, on) in &self.items {
+                    li class=(if *on { "chip highlighted" } else { "chip" }) {
+                        (item)
+                        @if *on { span class="sr-only" { " " (word) } }
+                    }
+                }
+            }
+        }
+    }
+}
+
 // ---- disclosure -------------------------------------------------------------------------------
 
 /// A disclosure (`details.disclosure`): a native `details`, so it opens with a click, Enter or
@@ -284,6 +441,8 @@ pub struct Disclosure {
     open: bool,
     heading: Option<u8>,
     id: Option<String>,
+    count: Option<u32>,
+    count_label: Option<String>,
     class: Option<String>,
 }
 
@@ -296,8 +455,41 @@ impl Disclosure {
             open: false,
             heading: None,
             id: None,
+            count: None,
+            count_label: None,
             class: None,
         }
+    }
+
+    /// A count after the title (a number of items inside), as a badge.
+    pub fn count(mut self, count: u32) -> Disclosure {
+        self.count = Some(count);
+        self
+    }
+
+    /// What the count means, for a screen reader (0.7.0): a text with `{n}` where the number
+    /// goes ("{n} active filters"). The badge then shows the number to the eye only
+    /// (`aria-hidden`) and the text follows it in `.sr-only`, so the summary reads "Filters, 2
+    /// active filters" and not "Filters 2". Pass the singular or plural text the count needs.
+    /// Without it the badge is the bare number. Twin of aba-ui's `count_label` (fixture
+    /// `widgets/disclosure-count-label`).
+    ///
+    /// ```
+    /// use aba_kit::ui::Disclosure;
+    /// use maud::{Render, html};
+    ///
+    /// let html = Disclosure::new("Filters", html! {})
+    ///     .count(2)
+    ///     .count_label("{n} active filters")
+    ///     .render()
+    ///     .into_string();
+    /// assert!(html.contains(
+    ///     r#"<span class="badge"><span aria-hidden="true">2</span><span class="sr-only">2 active filters</span></span>"#
+    /// ));
+    /// ```
+    pub fn count_label(mut self, template: impl Into<String>) -> Disclosure {
+        self.count_label = Some(template.into());
+        self
     }
 
     /// Open (`open`) or closed.
@@ -339,6 +531,16 @@ impl Render for Disclosure {
                         Some(6) => { h6 { (summary) } }
                         Some(_) => { h2 { (summary) } }
                         None => { (summary) }
+                    }
+                    @if let Some(n) = self.count {
+                        @if let Some(template) = &self.count_label {
+                            span class="badge" {
+                                span aria-hidden="true" { (n) }
+                                span class="sr-only" { (fill(template, &[("n", &n.to_string())])) }
+                            }
+                        } @else {
+                            span class="badge" { (n) }
+                        }
                     }
                 }
                 div class="disclosure-body" { (self.body) }

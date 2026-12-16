@@ -13,6 +13,8 @@ pub mod widgets;
 // Since 0.5.0 `blocks.rs` and `choice.rs` add pages to any area.
 pub mod blocks;
 pub mod choice;
+// Since 0.7.0 `shown.rs` adds the values that show (a signal's maximum, highlighted chips).
+pub mod shown;
 // Since 0.6.0 the charts and the data widgets have an area each.
 pub mod charts;
 pub mod data;
@@ -82,6 +84,7 @@ impl Area {
             Area::Charts | Area::Data => Vec::new(),
         };
         pages.extend(choice::pages(self));
+        pages.extend(shown::pages(self));
         pages.extend(blocks::pages(self));
         pages.extend(charts::pages(self));
         pages.extend(data::pages(self));

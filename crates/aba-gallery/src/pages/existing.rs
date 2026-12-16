@@ -28,8 +28,8 @@ pub fn pages() -> Vec<PageDef> {
         },
         PageDef {
             slug: "sheets",
-            title: "Sheet and confirm sheet",
-            about: "The modal sheet on a native dialog and the question built on it.",
+            title: "Sheet, confirm sheet and choice sheet",
+            about: "The modal sheet on a native dialog (with an optional footer) and the questions built on it.",
             frame: Frame::Gallery,
             view: sheets,
         },
@@ -223,6 +223,12 @@ fn sheets() -> AnyView {
     let busy = RwSignal::new(false);
     let back = RwSignal::new(false);
     let long = RwSignal::new(false);
+    let footed = RwSignal::new(false);
+    let saved = RwSignal::new(false);
+    let leaving = RwSignal::new(false);
+    let answer = RwSignal::new("No answer yet.");
+    let asking = RwSignal::new(false);
+    let choice_busy = RwSignal::new(false);
     view! {
         {state(
             "sheet",
@@ -315,6 +321,111 @@ fn sheets() -> AnyView {
                         .map(|n| view! { <p>{format!("Line {n} of the long body.")}</p> })
                         .collect_view()}
                 </Sheet>
+            },
+        )}
+        {state(
+            "sheet-footer",
+            view! {
+                <button class="btn" type="button" data-open="footer" on:click=move |_| footed.set(true)>
+                    "Open a long sheet with a footer"
+                </button>
+                <p class="muted">
+                    {move || if saved.get() { "The long list was saved." } else { "Nothing saved yet." }}
+                </p>
+                <Sheet
+                    open=footed
+                    title="A long list"
+                    footer=move || {
+                        view! {
+                            <div class="btn-row">
+                                <button
+                                    class="btn primary"
+                                    type="button"
+                                    autofocus
+                                    on:click=move |_| {
+                                        saved.set(true);
+                                        footed.set(false);
+                                    }
+                                >
+                                    "Save the list"
+                                </button>
+                            </div>
+                        }
+                    }
+                >
+                    {(1..=30)
+                        .map(|n| view! { <p>{format!("Entry {n} of the long list.")}</p> })
+                        .collect_view()}
+                </Sheet>
+            },
+        )}
+        {state(
+            "choice-sheet",
+            view! {
+                <button class="btn" type="button" data-open="choice" on:click=move |_| leaving.set(true)>
+                    "Leave the session"
+                </button>
+                <p class="muted">{move || answer.get()}</p>
+                <ChoiceSheet
+                    open=leaving
+                    title="Leave the session?"
+                    text="The sets so far are kept unless you discard them."
+                    back_closes=true
+                    choices=vec![
+                        (
+                            "Keep going".into(),
+                            ButtonKind::Default,
+                            Callback::new(move |_| {
+                                answer.set("Kept going.");
+                                leaving.set(false);
+                            }),
+                        ),
+                        (
+                            "Finish now".into(),
+                            ButtonKind::Primary,
+                            Callback::new(move |_| {
+                                answer.set("Finished.");
+                                leaving.set(false);
+                            }),
+                        ),
+                        (
+                            "Discard the session".into(),
+                            ButtonKind::Danger,
+                            Callback::new(move |_| {
+                                answer.set("Discarded.");
+                                leaving.set(false);
+                            }),
+                        ),
+                    ]
+                />
+            },
+        )}
+        {state(
+            "choice-busy",
+            view! {
+                <button class="btn" type="button" data-open="choice-busy" on:click=move |_| {
+                    choice_busy.set(false);
+                    asking.set(true);
+                }>"Leave and upload"</button>
+                <ChoiceSheet
+                    open=asking
+                    title="Leave and upload the session?"
+                    text="The upload runs while you stay on this page."
+                    safe=1
+                    busy=choice_busy
+                    choices=vec![
+                        (
+                            "Upload and leave".into(),
+                            ButtonKind::Primary,
+                            Callback::new(move |_| choice_busy.set(true)),
+                        ),
+                        (
+                            "Stay".into(),
+                            ButtonKind::Default,
+                            Callback::new(move |_| asking.set(false)),
+                        ),
+                    ]
+                />
             },
         )}
         // The app's own toast area (after its shell in an app): it hides while a sheet is open.
@@ -506,7 +617,24 @@ fn stepper() -> AnyView {
     let weight = RwSignal::new(2.5);
     let full = RwSignal::new(12.0);
     let dough = RwSignal::new(1.5);
+    let plate = RwSignal::new(21.3);
     view! {
+        // 0.7.0: every result lands on the grid (plates of a quarter kilogram).
+        {state(
+            "stepper-grid",
+            view! {
+                <Stepper
+                    value=plate
+                    min=0.0
+                    max=300.0
+                    step=2.5
+                    grid=0.25
+                    unit="kg"
+                    label="Bar"
+                    on_change=Callback::new(move |v| plate.set(v))
+                />
+            },
+        )}
         {state(
             "stepper",
             view! {
@@ -641,6 +769,10 @@ fn fields() -> AnyView {
     let added = RwSignal::new(Vec::<String>::new());
     let amount = RwSignal::new("1,5".to_string());
     let change = RwSignal::new("-2,5".to_string());
+    let plates = RwSignal::new("20".to_string());
+    let ratio = RwSignal::new("2,5".to_string());
+    let rounds = RwSignal::new("3".to_string());
+    let stepped = RwSignal::new(0_u32);
     let servings = RwSignal::new(String::new());
     let height = RwSignal::new("172".to_string());
     let weight = RwSignal::new("68,5".to_string());
@@ -774,6 +906,57 @@ fn fields() -> AnyView {
                     id="change-field"
                     help="A loss is negative."
                 />
+            },
+        )}
+        // 0.7.0: a step and a range make the arrow keys step the number (Shift: ten steps),
+        // through the bind and kept within the range; the range shows in the help line.
+        {state(
+            "number-step",
+            view! {
+                <NumberField
+                    label="Plate weight"
+                    bind=plates
+                    decimal=true
+                    unit="kg"
+                    step=2.5
+                    min=0.0
+                    max=300.0
+                    show_range=true
+                    id="plates-field"
+                />
+                <p class="muted" id="plates-value">{move || plates.get()}</p>
+            },
+        )}
+        // The comma the person typed stays a comma; the step has two decimals.
+        {state(
+            "number-step-comma",
+            view! {
+                <NumberField
+                    label="Ratio"
+                    bind=ratio
+                    decimal=true
+                    step=0.25
+                    min=0.0
+                    id="ratio-field"
+                    help="Steps of a quarter."
+                />
+                <p class="muted" id="ratio-value">{move || ratio.get()}</p>
+            },
+        )}
+        // A whole number with a range only: a step of one; on_change runs for every key.
+        {state(
+            "number-step-whole",
+            view! {
+                <NumberField
+                    label="Rounds"
+                    bind=rounds
+                    min=1.0
+                    max=12.0
+                    show_range=true
+                    id="rounds-field"
+                    on_change=Callback::new(move |_: String| stepped.update(|n| *n += 1))
+                />
+                <p class="muted" id="rounds-changes">{move || stepped.get()}</p>
             },
         )}
         {state(

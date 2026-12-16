@@ -14,6 +14,7 @@
 //! | `stars_of` | `Stars`: the name of a shown rating |
 //! | `favourite` | `Heart`: the name and tooltip |
 //! | `percent` | `ProgressBar`: the value text when the app gives none |
+//! | `highlighted` | `Chips` with `highlighted` (0.7.0): the word a screen reader reads after a highlighted chip, when the app names none |
 //! | `no_rows` | `DataTable`: the line of a table without rows |
 //!
 //! `remove` is the bare word, for an app's own use next to a widget.
@@ -31,6 +32,7 @@ crate::strings! {
         stars_of: "{n} of {max} stars", "{n} von {max} Sternen";
         favourite: "Favourite", "Favorit";
         percent: "{n}\u{a0}%", "{n}\u{a0}%";
+        highlighted: "highlighted", "hervorgehoben";
         no_rows: "Nothing to show", "Nichts zu zeigen";
     }
 }

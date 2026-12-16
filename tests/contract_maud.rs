@@ -42,6 +42,9 @@ mod choice;
 mod fields;
 #[path = "contract_maud/flows.rs"]
 mod flows;
+// 0.7.0: values that show (highlighted chips, a count's words).
+#[path = "contract_maud/shown.rs"]
+mod shown;
 // 0.6.0: the charts, the data widgets and the value widgets, one module each.
 #[path = "contract_maud/charts.rs"]
 mod charts;
@@ -57,6 +60,7 @@ fn all_tested() -> Vec<&'static str> {
         .chain(fields::TESTED)
         .chain(choice::TESTED)
         .chain(blocks::TESTED)
+        .chain(shown::TESTED)
         .chain(flows::TESTED)
         .chain(charts::TESTED)
         .chain(data::TESTED)

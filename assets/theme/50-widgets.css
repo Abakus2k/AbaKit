@@ -257,6 +257,15 @@
   text-decoration: none;
 }
 
+/* A plain chip that stands out from the others (Chips with a highlighted set, 0.7.0): a ring in
+   the accent colour inside the border and a heavier text; the words for a screen reader come
+   from the markup, the look never says it alone. */
+.chip.highlighted {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+  font-weight: 700;
+}
+
 label.chip,
 a.chip {
   min-height: 44px;

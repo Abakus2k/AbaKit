@@ -5,6 +5,35 @@ Each release is a tag (`vX.Y.Z`) that is never moved. An app moves to a new one 
 client), then its own tests. From 0.3.0 the repo holds two crates with one version and one tag:
 aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
+## Unreleased (0.7.0)
+
+Widgets that apps drew by hand until now.
+
+**Added:**
+
+- `Row`: a picture before the title (`lead`, maud `Row::lead`) and the whole row as one target:
+  `link` and `external` (maud `Row::link`, `Row::link_external(lang, href)`) make `.row-main` an
+  `a.row-main`, `on_click` a `button.row-main`. The target is at least 44 px and stretched over
+  the row; the row's actions stay their own targets.
+- `Sheet` `footer` (outside the scrolling body, so the main action stays in view) and `ChoiceSheet`:
+  a question with several answers, with `ConfirmSheet`'s focus, back and busy rules (Leptos only).
+- `Button` children as its face (a pressed toggle with `aria-pressed`), `autofocus`; `Button`,
+  `IconButton` and `LinkButton` `icon` follows a signal; `Segmented` `options` as a signal and
+  `option_disabled`; maud `Button::autofocus`, `pressed`, `label_markup`.
+- `ProgressBar` and `Meter` `max` as a signal; `Chips` `highlighted` and `highlight_label` (maud
+  `Chips` builder); `Disclosure` `count_label` (maud `Disclosure` `count`, `count_label`).
+- `NumberField` `step`, `min`, `max`, `show_range`: ArrowUp and ArrowDown step the number (Shift:
+  ten steps) within the range; `Stepper` `grid`; maud `Field::step`, `Field::range_hint`, loading
+  `/aba/aba-number.js` (`theme::NUMBER_PATH`, `defer`, like the chart script);
+  `aba_core::format::range`; `aba_ui::form::step_text`, `aba_ui::stepper::step_on_grid`.
+- Fixtures `widgets/row-lead`, `row-link`, `row-link-external`, `row-button` (the last Leptos
+  only), `widgets/chips-highlighted`, `widgets/disclosure-count-label`, `existing/field-number-step`,
+  `buttons/button-face`, `button-face-named`, `button-autofocus`.
+
+**Changed (small break):** `Segmented`'s `options` is a `Signal<Vec<..>>`; `options=vec![..]` still
+works, a variable made by `.collect()` without a type needs `Vec<_>`. `IconButton`'s `icon` is a
+`MaybeProp<Icon>`; `icon=Icon::X` still works.
+
 ## 0.6.0 (2026-12-16)
 
 The data release: charts and data widgets in both twins, built on one geometry core, with money

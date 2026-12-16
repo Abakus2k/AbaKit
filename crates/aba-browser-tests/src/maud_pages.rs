@@ -230,6 +230,10 @@ mod flows;
 mod patch;
 // The 0.6.0 chart family and data widgets.
 mod charts;
+// The 0.7.0 values that show.
+mod shown;
+// The 0.7.0 number field with a step and a range.
+mod numbers;
 
 /// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
@@ -241,6 +245,8 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(flows::PAGES)
         .chain(patch::PAGES)
         .chain(charts::PAGES)
+        .chain(shown::PAGES)
+        .chain(numbers::PAGES)
 }
 
 /// The routes of the maud gallery (absolute paths, merged into the test server).

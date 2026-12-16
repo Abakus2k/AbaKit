@@ -78,11 +78,26 @@ pub fn toggled<T: Clone + PartialEq>(list: &[T], value: &T, on: bool) -> Vec<T> 
     next
 }
 
+/// The classes of a plain chip: `chip`, and `highlighted` when its text is in the highlighted set.
+pub(crate) fn plain_chip_class(highlighted: bool) -> &'static str {
+    if highlighted {
+        "chip highlighted"
+    } else {
+        "chip"
+    }
+}
+
 /// Plain chips that only show their texts (tags). They do nothing when tapped; use the other
 /// kinds for a choice, a link or a removal.
 ///
+/// 0.7.0: `highlighted` names the items (by their text) that stand out from the rest, so one
+/// list holds two kinds ("primary" and "secondary" muscles). A highlighted chip has a heavier
+/// border and, for a screen reader, one more word after its text (`highlight_label`; the
+/// built-in "highlighted" / "hervorgehoben" without it): the look never says it alone.
+///
 /// ```ignore
 /// <Chips items=vec!["Basil".to_string(), "Thyme".to_string()] />
+/// <Chips items=muscles highlighted=primary highlight_label="primary" />
 /// ```
 #[component]
 pub fn Chips(
@@ -90,15 +105,33 @@ pub fn Chips(
     /// Names the list for a screen reader ("Tags"); none by default.
     #[prop(optional, into)]
     label: MaybeProp<String>,
+    /// The items that stand out (0.7.0), by their text; an item that is not in `items` is
+    /// ignored.
+    #[prop(optional, into)]
+    highlighted: Signal<Vec<String>>,
+    /// The word a screen reader reads after a highlighted chip's text (0.7.0): "primary". The
+    /// built-in word without it.
+    #[prop(optional, into)]
+    highlight_label: MaybeProp<String>,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
+    let word = text_or(highlight_label, |t| t.widgets.highlighted);
     view! {
         <ul class=class_attr("chips", class) aria-label=move || label.get()>
             {move || {
+                let marked = highlighted.get();
                 items
                     .get()
                     .into_iter()
-                    .map(|item| view! { <li class="chip">{item}</li> })
+                    .map(|item| {
+                        let on = marked.contains(&item);
+                        view! {
+                            <li class=plain_chip_class(on)>
+                                {item}
+                                {on.then(|| view! { <span class="sr-only">{move || format!(" {}", word.get())}</span> })}
+                            </li>
+                        }
+                    })
                     .collect_view()
             }}
         </ul>
@@ -431,6 +464,12 @@ mod tests {
     #[test]
     fn a_value_that_was_in_the_list_keeps_its_place() {
         assert_eq!(toggled(&["b", "a", "c"], &"a", true), vec!["b", "a", "c"]);
+    }
+
+    #[test]
+    fn a_highlighted_plain_chip_has_a_second_class() {
+        assert_eq!(plain_chip_class(false), "chip");
+        assert_eq!(plain_chip_class(true), "chip highlighted");
     }
 
     #[test]

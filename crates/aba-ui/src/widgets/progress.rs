@@ -18,6 +18,10 @@
 //! inside a link whose text already says the numbers; Chrome would still put a referenced hidden
 //! label into the link's name) and `announce` (`aria-live="polite"` on the label: a label that
 //! changes, "3 of 11 done", is read out).
+//!
+//! 0.7.0: `max` is a signal (`max=500.0` still works): a bar whose range changes, the points to
+//! the next level, follows it and is not drawn again. The maud twins take their numbers once, as
+//! a server-rendered page has no change to follow.
 
 use aba_core::fill;
 use leptos::prelude::*;
@@ -92,7 +96,10 @@ pub fn ProgressBar(
     /// How far it is, between 0 and `max`; without a value the bar is indeterminate.
     #[prop(optional, into)]
     value: MaybeProp<f64>,
-    #[prop(default = 100.0)] max: f64,
+    /// The top of the range (default 100). A signal since 0.7.0: a bar whose maximum changes
+    /// (the points to the next level) follows it and is not drawn again.
+    #[prop(into, default = Signal::stored(100.0))]
+    max: Signal<f64>,
     /// The value as text, instead of the percentage ("12 of 40").
     #[prop(optional, into)]
     value_text: MaybeProp<String>,
@@ -124,7 +131,7 @@ pub fn ProgressBar(
         Some(value_text.get().unwrap_or_else(|| {
             fill(
                 &percent.get(),
-                &[("n", &percent_of(value, max).to_string())],
+                &[("n", &percent_of(value, max.get()).to_string())],
             )
         }))
     };
@@ -141,7 +148,7 @@ pub fn ProgressBar(
                 class=progress_classes(tone, thin)
                 aria-labelledby=(!decorative).then_some(id)
                 aria-valuetext=shown
-                max=move || value.get().map(|_| max.to_string())
+                max=move || value.get().map(|_| max.get().to_string())
                 value=move || value.get().map(|v| v.to_string())
             ></progress>
             {move || {
@@ -164,7 +171,9 @@ pub fn Meter(
     #[prop(into)] label: Signal<String>,
     #[prop(into)] value: Signal<f64>,
     #[prop(optional)] min: f64,
-    #[prop(default = 100.0)] max: f64,
+    /// The top of the range (default 100); a signal since 0.7.0, as on [`ProgressBar`].
+    #[prop(into, default = Signal::stored(100.0))]
+    max: Signal<f64>,
     #[prop(optional)] low: Option<f64>,
     #[prop(optional)] high: Option<f64>,
     #[prop(optional)] optimum: Option<f64>,
@@ -198,7 +207,7 @@ pub fn Meter(
                 class="meter"
                 aria-labelledby=(!decorative).then_some(id)
                 min=min.to_string()
-                max=max.to_string()
+                max=move || max.get().to_string()
                 low=low.map(|v| v.to_string())
                 high=high.map(|v| v.to_string())
                 optimum=optimum.map(|v| v.to_string())

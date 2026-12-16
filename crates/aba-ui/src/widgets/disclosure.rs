@@ -11,7 +11,11 @@
 //! outline and a screen reader's list of headings hold it), an `id` on the `details` (an anchor),
 //! and an open state the app controls (`bind`: the app closes it after a save). Fixture
 //! `widgets/disclosure-heading`; the maud twin is `aba_kit::ui::Disclosure`.
+//!
+//! 0.7.0: `count_label`, what the count means for a screen reader ("{n} active filters"); the
+//! number in the badge is then for the eye only. Fixture `widgets/disclosure-count-label`.
 
+use aba_core::fill;
 use leptos::prelude::*;
 
 use super::common::class_attr;
@@ -37,6 +41,10 @@ pub(crate) fn heading_level(level: u8) -> u8 {
 /// <Disclosure title="Nutrition" count=3 on_toggle=Callback::new(move |open| remember(open))>
 ///     <p>"Per serving."</p>
 /// </Disclosure>
+/// // A count a screen reader hears with its meaning ("Filters, 2 active filters"):
+/// <Disclosure title="Filters" count=2_u32 count_label="{n} active filters">
+///     <FilterForm />
+/// </Disclosure>
 /// // A heading, an anchor and an open state the app closes after a save:
 /// <Disclosure title="Rename" heading=3 id="rename" bind=editing>
 ///     <RenameForm on_saved=move || editing.set(false) />
@@ -53,6 +61,13 @@ pub fn Disclosure(
     /// A count after the title (a number of items inside), as a badge.
     #[prop(optional, into)]
     count: MaybeProp<u32>,
+    /// What the count means, for a screen reader (0.7.0): a text with `{n}` where the number
+    /// goes ("{n} active filters"). The badge then shows the number to the eye only
+    /// (`aria-hidden`) and the text follows it in `.sr-only`, so the summary reads "Filters, 2
+    /// active filters" and not "Filters 2". Pass the singular or plural text the count needs; it
+    /// follows a signal. Without it the badge is the bare number, as before.
+    #[prop(optional, into)]
+    count_label: MaybeProp<String>,
     /// Runs after the person opened or closed it, with the new state (not when `bind` changed
     /// it).
     #[prop(optional)]
@@ -111,7 +126,23 @@ pub fn Disclosure(
         >
             <summary>
                 {summary_text}
-                {move || count.get().map(|n| view! { <span class="badge">{n}</span> })}
+                {move || {
+                    count
+                        .get()
+                        .map(|n| match count_label.get() {
+                            Some(template) => {
+                                let said = fill(&template, &[("n", &n.to_string())]);
+                                view! {
+                                    <span class="badge">
+                                        <span aria-hidden="true">{n}</span>
+                                        <span class="sr-only">{said}</span>
+                                    </span>
+                                }
+                                    .into_any()
+                            }
+                            None => view! { <span class="badge">{n}</span> }.into_any(),
+                        })
+                }}
             </summary>
             <div class="disclosure-body">{children()}</div>
         </details>

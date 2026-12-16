@@ -38,6 +38,9 @@ fn text(s: &str) -> String {
 mod blocks;
 #[path = "contract_widgets/choice.rs"]
 mod choice;
+// 0.7.0: values that show (a signal's maximum, highlighted chips, a count's words).
+#[path = "contract_widgets/shown.rs"]
+mod shown;
 // 0.6.0: the data widgets and the value widgets (fixtures in tests/contract/data/).
 #[path = "contract_widgets/data.rs"]
 mod data;
@@ -986,6 +989,7 @@ fn every_fixture_is_compared() {
         .iter()
         .chain(choice::TESTED)
         .chain(blocks::TESTED)
+        .chain(shown::TESTED)
         .chain(TESTED_FILES)
         .copied()
         .collect();

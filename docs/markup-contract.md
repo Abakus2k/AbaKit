@@ -51,8 +51,18 @@ Behaviour without a fixture of its own (tested in the browser):
   also says so in text (`span.sr-only`), not by colour alone.
 - Segmented: as in 0.3 (`fieldset.segmented > legend + div.segmented-options > button[aria-pressed]`),
   each option button may carry an extra class (`class` per option).
+  0.7.0: the options may be data (a signal) and one option may be switched off (`option_disabled`): its
+  button is `disabled`, is never the Tab stop (the chosen option, else the first one that is on) and the
+  arrow keys, Home and End skip it.
 - ConfirmSheet: opens with the focus on the safe button (cancel); Escape and the back gesture
   cancel.
+- Sheet footer (0.7.0, Leptos only; a maud page cannot have a sheet): `div.sheet-foot` after
+  `div.sheet-body` inside `div.sheet-inner`, outside the scrolling body, built only while the sheet
+  is open; absent without a `footer`. ChoiceSheet: the question is `p#sheet-text-N` in the body
+  (it describes the dialog), the answers are `div.sheet-foot > div.btn-row.choices > button.btn`
+  (`primary` or `danger` per kind, the safe one `autofocus`); while busy every one but the safe
+  one is `disabled` with `aria-busy="true"`. Tested in `crates/aba-ui/tests/sheet_footer.rs` and
+  the browser (`v070_sheets.rs`).
 - Leptos Shell: sets `document.title` (`<title> · <app>`, the maud shell's form) and
   `<html lang>`, moves the focus to `main#main` after a navigation; the navigation may hold section
   headings and separators: `li.nav-section > span.nav-heading` (a heading text, not a link) and
@@ -64,7 +74,7 @@ Behaviour without a fixture of its own (tested in the browser):
 
 | Widget | Fixtures | Notes |
 |---|---|---|
-| Button | `widgets/button`, `button-primary-icon`, `button-busy`, `button-submit-danger`, `button-pressed` | `button.btn` + kind class (`primary`, `danger`, `ghost`, `danger-text`, size `big`); the label in a `span`, an optional icon before it; `type="button"` unless it submits; busy: `disabled aria-busy="true"` and `span.spinner.small` in place of the icon; a toggle has `aria-pressed` |
+| Button | `widgets/button`, `button-primary-icon`, `button-busy`, `button-submit-danger`, `button-pressed` | `button.btn` + kind class (`primary`, `danger`, `ghost`, `danger-text`, size `big`); the label in a `span`, an optional icon before it; `type="button"` unless it submits; busy: `disabled aria-busy="true"` and `span.spinner.small` in place of the icon; a toggle has `aria-pressed`. 0.7.0 (`buttons/button-face`, `button-face-named`, `button-autofocus`): the app's own face (aba-ui children, maud `label_markup`) sits in the same `span` and the button gets the class `face`; the face has no text, so `aria-label` is always written (the `aria_label`, else the label); `autofocus` is the attribute (one per page; a link may have it, only a button is a toggle) |
 | IconButton | `widgets/icon-button` | `button.icon-btn` with `aria-label` and the same `title` |
 | LinkButton | `widgets/link-button` | `a.btn` + kind class, `href`; the same inside as a Button |
 | ProgressBar | `widgets/progress`, `progress-indeterminate` | `div.progress-row > span.progress-label[id] + progress.progress[max][value][aria-labelledby] + span.progress-value[aria-hidden]`; without a value: no `value` attribute and no value text. The native element: the maud twin needs no style |
@@ -103,6 +113,8 @@ Added in 0.5.0:
 | RadioGroup | `widgets/radio-group-row` | the row form `fieldset.radio-group.inline` (the legend shown); the same cards |
 | RowList with Row | `widgets/row-list-actions`, `row-list-current`, `row-list-quiet` | after `row-main` and the value: `div.row-actions` (the row's buttons or forms) and `div.row-below` (a fold the row wide); the current row `li.row[aria-current=step]`, a quiet one `li.row.quiet`; maud: `Row::titled` has no `span.row-value` |
 | Disclosure | `widgets/disclosure-heading` | `details.disclosure[id]` with `summary > h2..h6` (the title as a heading; no class) |
+| Disclosure with a count label (0.7.0) | `widgets/disclosure-count-label` | `span.badge > span[aria-hidden=true] + span.sr-only`: the number is for the eye, the app's text with `{n}` filled in ("2 active filters") is for a screen reader; a count without a label stays the bare `span.badge` |
+| Chips with a highlighted set (0.7.0) | `widgets/chips-highlighted` | a highlighted `li.chip.highlighted` ends with `span.sr-only` holding a space and one word (the app's, or the built-in "highlighted" / "hervorgehoben"); the look is a heavier border and weight, never colour alone |
 | DataTable | `widgets/table-footer`, `table-row-class`, `table-stacked` | `tfoot` rows drawn by the same columns; a body `tr` may carry the app's class; stacked: `div.table-wrap.stacked`, `role` on `table`, `thead`/`tbody`/`tfoot` (`rowgroup`), `tr` (`row`), `th` (`columnheader`), `td` (`cell`), every data cell `td[data-label=<column title>]` |
 | Notice | `widgets/notice-flash`, `notice-info` | `div.notice.<kind>.flash`; Info draws the Info icon (the fixture writes its paths out) |
 | Avatar | `widgets/avatar-fill`, `avatar-whole`, `avatar-crop` | sizes `.xlarge` (96 px) and `.fill`; `img.avatar.whole`; a crop is `span.avatar.crop[role=img][aria-label] > img.avatar-picture[alt=""][width][height]` (position and zoom through CSSOM, no markup); a colour is CSSOM only (no markup) |
@@ -184,9 +196,9 @@ More list closing on Escape (Leptos), and a page at 320, 390 and 1280 px with no
 | card head, row list, tiles | `widgets/card-head`, `widgets/row-list`, `widgets/row-list-actions`, `widgets/row-list-current`, `widgets/row-list-quiet`, `widgets/tiles` |
 | notice | `widgets/notice-warn`, `widgets/notice-error-announced`, `widgets/notice-flash`, `widgets/notice-info` |
 | empty state | `widgets/empty-state` |
-| disclosure | `widgets/disclosure`, `widgets/disclosure-open`, `widgets/disclosure-heading` |
+| disclosure | `widgets/disclosure`, `widgets/disclosure-open`, `widgets/disclosure-heading`, `widgets/disclosure-count-label` |
 | badge | `widgets/badge`, `widgets/badge-ok-icon`, `widgets/badge-title`, `widgets/badge-breaks` |
-| chips (static) | `widgets/chips-static` |
+| chips (static) | `widgets/chips-static`, `widgets/chips-highlighted` |
 | chips that act | `widgets/chips-check-options`, `widgets/chips-radio-options` |
 | radio group | `widgets/radio-group-row`, `widgets/radio-group-quiet` |
 | buttons | `widgets/button-named`, `widgets/link-button-named` |
