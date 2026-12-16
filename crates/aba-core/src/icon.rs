@@ -17,6 +17,34 @@
 //! and joins, no fill). The names say what is drawn; [`Icon::Back`] is the long chevron of a
 //! "back" link (kept under its 0.3 name), [`Icon::ChevronLeft`] the short one of a pager.
 //!
+//! The 23 icons of 0.8.0 (food and kitchen: utensils, soup, carrot, sandwich, coffee, ice cream,
+//! cake, wheat, cup, droplet, shield check, snowflake, fridge, package, basket, apple, fish,
+//! drumstick, milk, egg, nut, bean, mushroom) follow Lucide (<https://lucide.dev>): Feather has
+//! none of them. Of Lucide's drawings apple, basket (shopping-basket), bean, cake, carrot, coffee,
+//! cup (cup-soda), droplet, drumstick, egg, fish, fridge (refrigerator), ice cream
+//! (ice-cream-cone), milk, nut, package, sandwich, shield check, snowflake, soup, utensils and wheat
+//! are taken with their lines written as one set of paths (a relative first move became an
+//! absolute one, a rect and a polyline became paths), the same drawing on the same 24 px grid with
+//! a 2 px round stroke. Lucide has no mushroom: it is drawn for the set in the same style. None of
+//! the Lucide icons used here is one of those Lucide took from Feather, so Lucide's own licence
+//! applies, kept here as it asks:
+//!
+//! > ISC License
+//! >
+//! > Copyright (c) 2026 Lucide Icons and Contributors
+//! >
+//! > Permission to use, copy, modify, and/or distribute this software for any
+//! > purpose with or without fee is hereby granted, provided that the above
+//! > copyright notice and this permission notice appear in all copies.
+//! >
+//! > THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+//! > WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+//! > MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+//! > ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+//! > WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+//! > ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+//! > OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+//!
 //! Feather's licence (<https://github.com/feathericons/feather/blob/main/LICENSE>), as it asks to
 //! be kept with copies of its drawings, its copyright line as it states it:
 //!
@@ -42,6 +70,8 @@
 /// Every icon of the set. The name says what is drawn, not what an app uses it for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Icon {
+    /// An apple with its stalk (0.8.0).
+    Apple,
     ArrowDown,
     /// An arrow down onto two lines (0.5.0): what comes below goes, as "delete everything below".
     ArrowDownToLines,
@@ -49,6 +79,10 @@ pub enum Icon {
     ArrowRightToBar,
     ArrowUp,
     Back,
+    /// A shopping basket with a handle of slats (0.8.0).
+    Basket,
+    /// A bean (0.8.0): pulses.
+    Bean,
     Book,
     Bottle,
     /// A line that forks off another, each with a dot (0.5.0): a branch.
@@ -57,10 +91,14 @@ pub enum Icon {
     Broom,
     /// A light bulb (0.5.0): an idea, something remembered.
     Bulb,
+    /// A cake with three candles (0.8.0): dessert.
+    Cake,
     Calendar,
     /// A camera (0.5.0).
     Camera,
     Canister,
+    /// A carrot with its leaves (0.8.0): vegetables.
+    Carrot,
     Cart,
     Check,
     ChevronDown,
@@ -72,6 +110,10 @@ pub enum Icon {
     Clock,
     Close,
     CloudOff,
+    /// A cup with a handle and three wisps of steam (0.8.0): a hot drink.
+    Coffee,
+    /// A tall cup with a lid straw (0.8.0): a cold drink.
+    Cup,
     Database,
     /// Three dots in a row (0.5.0): a menu of more actions.
     DotsHorizontal,
@@ -79,15 +121,27 @@ pub enum Icon {
     DotsVertical,
     /// An arrow down onto a tray (0.6.0): download, save a file.
     Download,
+    /// A drop (0.8.0): liquid, water.
+    Droplet,
+    /// A drumstick (0.8.0): poultry, meat on the bone.
+    Drumstick,
     Edit,
+    /// An egg (0.8.0).
+    Egg,
     External,
+    /// A fish (0.8.0).
+    Fish,
     /// A flame (0.6.0): a streak.
     Flame,
+    /// A refrigerator with a freezer door and a handle (0.8.0): cold storage.
+    Fridge,
     /// A gear (0.6.0): settings (Feather's settings).
     Gear,
     /// A cut gem (0.6.0): a diamond.
     Gem,
     Heart,
+    /// A scoop on a cone (0.8.0): ice cream.
+    IceCream,
     Image,
     Info,
     Leaf,
@@ -99,7 +153,15 @@ pub enum Icon {
     MessageSquare,
     /// A microphone (0.5.0).
     Microphone,
+    /// A milk carton with a wave on it (0.8.0): dairy.
+    Milk,
     Minus,
+    /// A mushroom (0.8.0).
+    Mushroom,
+    /// A nut in its shell (0.8.0).
+    Nut,
+    /// A parcel, a box (0.8.0): packaged goods.
+    Package,
     Pause,
     /// A pen writing on a line (0.5.0); [`Icon::Edit`] is the pencil.
     Pen,
@@ -112,16 +174,24 @@ pub enum Icon {
     Refresh,
     /// The refresh arrow turning around a check mark (0.5.0): done again, rewritten.
     RefreshCheck,
+    /// A sandwich (0.8.0): bread, a snack.
+    Sandwich,
     /// A balance scale (0.6.0): weight, weighing.
     Scale,
     Search,
     Send,
     Shaker,
+    /// A shield with a check mark (0.8.0): kept safe, verified.
+    ShieldCheck,
     /// A triangle pointing right at a bar (0.6.0): skip ahead (Feather's skip-forward).
     SkipForward,
     Sliders,
+    /// A snowflake (0.8.0): frozen.
+    Snowflake,
     /// A page with a folded corner and sound bars on it (0.5.0): a sound file.
     SoundFile,
+    /// A bowl of soup with steam and a spoon (0.8.0).
+    Soup,
     /// A four-pointed spark with a small one beside it (0.5.0): made for you, generated.
     Spark,
     /// A loudspeaker with two sound waves (0.5.0): read aloud.
@@ -134,27 +204,36 @@ pub enum Icon {
     Trash,
     /// A medal on two ribbons (0.6.0): a record, an award (Feather's award).
     Trophy,
+    /// A fork and a knife (0.8.0): a meal.
+    Utensils,
     /// A loudspeaker crossed out (0.6.0): sound off (Feather's volume-x).
     VolumeOff,
     Warning,
+    /// An ear of wheat (0.8.0): grain.
+    Wheat,
 }
 
 impl Icon {
     /// Every icon, in the order of the enum.
-    pub const ALL: [Icon; 70] = [
+    pub const ALL: [Icon; 93] = [
+        Icon::Apple,
         Icon::ArrowDown,
         Icon::ArrowDownToLines,
         Icon::ArrowRightToBar,
         Icon::ArrowUp,
         Icon::Back,
+        Icon::Basket,
+        Icon::Bean,
         Icon::Book,
         Icon::Bottle,
         Icon::Branch,
         Icon::Broom,
         Icon::Bulb,
+        Icon::Cake,
         Icon::Calendar,
         Icon::Camera,
         Icon::Canister,
+        Icon::Carrot,
         Icon::Cart,
         Icon::Check,
         Icon::ChevronDown,
@@ -165,16 +244,24 @@ impl Icon {
         Icon::Clock,
         Icon::Close,
         Icon::CloudOff,
+        Icon::Coffee,
+        Icon::Cup,
         Icon::Database,
         Icon::DotsHorizontal,
         Icon::DotsVertical,
         Icon::Download,
+        Icon::Droplet,
+        Icon::Drumstick,
         Icon::Edit,
+        Icon::Egg,
         Icon::External,
+        Icon::Fish,
         Icon::Flame,
+        Icon::Fridge,
         Icon::Gear,
         Icon::Gem,
         Icon::Heart,
+        Icon::IceCream,
         Icon::Image,
         Icon::Info,
         Icon::Leaf,
@@ -184,7 +271,11 @@ impl Icon {
         Icon::MessageCircle,
         Icon::MessageSquare,
         Icon::Microphone,
+        Icon::Milk,
         Icon::Minus,
+        Icon::Mushroom,
+        Icon::Nut,
+        Icon::Package,
         Icon::Pause,
         Icon::Pen,
         Icon::People,
@@ -195,13 +286,17 @@ impl Icon {
         Icon::Pot,
         Icon::Refresh,
         Icon::RefreshCheck,
+        Icon::Sandwich,
         Icon::Scale,
         Icon::Search,
         Icon::Send,
         Icon::Shaker,
+        Icon::ShieldCheck,
         Icon::SkipForward,
         Icon::Sliders,
+        Icon::Snowflake,
         Icon::SoundFile,
+        Icon::Soup,
         Icon::Spark,
         Icon::Speaker,
         Icon::Star,
@@ -210,13 +305,20 @@ impl Icon {
         Icon::Timer,
         Icon::Trash,
         Icon::Trophy,
+        Icon::Utensils,
         Icon::VolumeOff,
         Icon::Warning,
+        Icon::Wheat,
     ];
 
     /// The path data: one or more `d` values of `<path>` elements.
     pub fn paths(self) -> &'static [&'static str] {
         match self {
+            // Lucide's apple.
+            Icon::Apple => &[
+                "M12 6.528V3a1 1 0 0 1 1-1",
+                "M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21",
+            ],
             Icon::ArrowDown => &["M12 5v14M19 12l-7 7-7-7"],
             // The arrow stops above the first of the two lines.
             Icon::ArrowDownToLines => &["M12 3v10", "M8 9l4 4 4-4", "M5 17h14", "M5 21h14"],
@@ -225,6 +327,21 @@ impl Icon {
             Icon::ArrowUp => &["M12 19V5M5 12l7-7 7 7"],
             // A long chevron: the way back to the page before.
             Icon::Back => &["M15 5l-7 7 7 7"],
+            // Lucide's shopping-basket.
+            Icon::Basket => &[
+                "M15 11l-1 9",
+                "M19 11l-4-7",
+                "M2 11h20",
+                "M3.5 11l1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4",
+                "M4.5 15.5h15",
+                "M5 11l4-7",
+                "M9 11l1 9",
+            ],
+            // Lucide's bean.
+            Icon::Bean => &[
+                "M10.165 6.598C9.954 7.478 9.64 8.36 9 9s-1.521.954-2.402 1.165A6 6 0 0 0 8 22c7.732 0 14-6.268 14-14a6 6 0 0 0-11.835-1.402",
+                "M5.341 10.62a4 4 0 1 0 5.279-5.28",
+            ],
             Icon::Book => &[
                 "M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5M9 8h7M9 12h5",
             ],
@@ -252,6 +369,18 @@ impl Icon {
                 "M9 19.5h6",
                 "M10 22h4",
             ],
+            // Lucide's cake.
+            Icon::Cake => &[
+                "M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8",
+                "M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1",
+                "M2 21h20",
+                "M7 8v3",
+                "M12 8v3",
+                "M17 8v3",
+                "M7 4h.01",
+                "M12 4h.01",
+                "M17 4h.01",
+            ],
             Icon::Calendar => &[
                 "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4",
             ],
@@ -263,6 +392,12 @@ impl Icon {
             Icon::Canister => {
                 &["M8 3h8M7 6h10M6 6v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V6M9 11h6M9 15h6"]
             }
+            // Lucide's carrot.
+            Icon::Carrot => &[
+                "M15 16a1 1 0 0 0-7-7q-4 4-5.987 12.385a.5.5 0 0 0 .602.602Q11 20 15 16l-3-3",
+                "M15 9q4 4 7 0-3-4-7 0 4-4 0-7-4 3 0 7",
+                "M8 15l-2.58-2.58",
+            ],
             Icon::Cart => &[
                 "M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L21 8H6M8.5 20.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0zM15.5 20.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0z",
             ],
@@ -278,6 +413,20 @@ impl Icon {
             Icon::Close => &["M18 6L6 18M6 6l12 12"],
             Icon::CloudOff => &[
                 "M22.6 16.9A5 5 0 0 0 18 10h-1.3a8 8 0 0 0-7-6M5 5a8 8 0 0 0 4 15h9a5 5 0 0 0 1.7-.3M1 1l22 22",
+            ],
+            // Lucide's coffee.
+            Icon::Coffee => &[
+                "M10 2v2",
+                "M14 2v2",
+                "M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1",
+                "M6 2v2",
+            ],
+            // Lucide's cup-soda.
+            Icon::Cup => &[
+                "M6 8l1.75 12.28a2 2 0 0 0 2 1.72h4.54a2 2 0 0 0 2-1.72L18 8",
+                "M5 8h14",
+                "M7 15a6.47 6.47 0 0 1 5 0 6.47 6.47 0 0 0 5 0",
+                "M12 8l1-6h2",
             ],
             Icon::Database => &[
                 "M12 4c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3z",
@@ -301,14 +450,40 @@ impl Icon {
                 "M7 10l5 5 5-5",
                 "M12 15V3",
             ],
+            // Lucide's droplet.
+            Icon::Droplet => &[
+                "M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5S5 13 5 15a7 7 0 0 0 7 7",
+            ],
+            // Lucide's drumstick.
+            Icon::Drumstick => &[
+                "M15.4 15.63a7.875 6 135 1 1 6.23-6.23 4.5 3.43 135 0 0-6.23 6.23",
+                "M8.29 12.71l-2.6 2.6a2.5 2.5 0 1 0-1.65 4.65A2.5 2.5 0 1 0 8.7 18.3l2.59-2.59",
+            ],
             // A pencil.
             Icon::Edit => &["M4 20h4L19 9l-4-4L4 16z", "M13.5 6.5l4 4"],
+            // Lucide's egg.
+            Icon::Egg => &["M12 2C8 2 4 8 4 14a8 8 0 0 0 16 0c0-6-4-12-8-12"],
             Icon::External => {
                 &["M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"]
             }
+            // Lucide's fish.
+            Icon::Fish => &[
+                "M6.5 12c.94-3.46 4.94-6 8.5-6s6.06 2.54 7 6c-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6",
+                "M18 12v.5",
+                "M16 17.93a9.77 9.77 0 0 1 0-11.86",
+                "M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33",
+                "M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4",
+                "M16.01 17.93l-.23 1.4A2 2 0 0 1 13.8 21H9.5a5.96 5.96 0 0 0 1.49-3.98",
+            ],
             // A flame: a rounded body and a notch on its left, drawn for the set.
             Icon::Flame => &[
                 "M12 2c.5 4 5 6.5 5 12a5 5 0 0 1-10 0c0-2.2.9-3.8 2-5c.2 1.6.9 2.5 2 3c-.5-3.5-.5-6.5 1-10z",
+            ],
+            // Lucide's refrigerator.
+            Icon::Fridge => &[
+                "M5 6a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z",
+                "M5 10h14",
+                "M15 7v6",
             ],
             // Feather's settings: a gear with eight teeth around a round hub.
             Icon::Gear => &[
@@ -323,6 +498,12 @@ impl Icon {
             ],
             Icon::Heart => &[
                 "M20.8 4.6a5.5 5.5 0 0 0-7.7 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.7 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z",
+            ],
+            // Lucide's ice-cream-cone.
+            Icon::IceCream => &[
+                "M7 11l4.08 10.35a1 1 0 0 0 1.84 0L17 11",
+                "M17 7A5 5 0 0 0 7 7",
+                "M17 7a2 2 0 0 1 0 4H7a2 2 0 0 1 0-4",
             ],
             Icon::Image => &[
                 "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8.5 7a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3zM21 15l-5-5L5 21",
@@ -359,7 +540,34 @@ impl Icon {
                 "M12 19v4",
                 "M8 23h8",
             ],
+            // Lucide's milk.
+            Icon::Milk => &[
+                "M8 2h8",
+                "M9 2v2.789a4 4 0 0 1-.672 2.219l-.656.984A4 4 0 0 0 7 10.212V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-9.789a4 4 0 0 0-.672-2.219l-.656-.984A4 4 0 0 1 15 4.788V2",
+                "M7 15a6.47 6.47 0 0 1 5 0 6.47 6.47 0 0 0 5 0",
+            ],
             Icon::Minus => &["M5 12h14"],
+            // Drawn for the set (Lucide has none): a dome with two spots, on a stem.
+            Icon::Mushroom => &[
+                "M3 12a9 9 0 0 1 18 0z",
+                "M9 12v5a3 3 0 0 0 6 0v-5",
+                "M8 8.5h.01",
+                "M13 6.5h.01",
+                "M16 9.5h.01",
+            ],
+            // Lucide's nut.
+            Icon::Nut => &[
+                "M16.847 5.847L20 9a7.23 7.23 0 0 1 1.551 7.516C21.241 17.352 21 17.932 21 19v1a1 1 0 0 1-1 1h-1c-1.069 0-1.648.242-2.485.552A7.2 7.2 0 0 1 9.002 20l-3.155-3.153",
+                "M18.21 5.43c-1.71.69-5.07 1.07-6.71 1.07.46 1.38.91 2.74.61 4.88a.88.88 0 0 1-.73.74c-1.78.28-3.54-.17-4.88-.62 0 1.64-.38 5-1.07 6.71-.21.52-.82.55-1.17.12A10 10 0 0 1 18.33 4.26c.43.35.4.97-.12 1.17",
+                "M4.93 4.93L3 3a.7.7 0 0 1 0-1",
+            ],
+            // Lucide's package (its polyline written as a path).
+            Icon::Package => &[
+                "M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z",
+                "M12 22V12",
+                "M3.29 7L12 12l8.71-5",
+                "M7.5 4.27l9 5.15",
+            ],
             Icon::Pause => &["M8 5.5v13", "M16 5.5v13"],
             // Feather's edit-3: a pen and the line it writes.
             Icon::Pen => &[
@@ -386,6 +594,14 @@ impl Icon {
                 "M19.2 14.6a7.7 7.7 0 1 1-1.8-8L21.4 10.3",
                 "M8.8 12.2l2.2 2.2 4.2-4.2",
             ],
+            // Lucide's sandwich (its rect written as a path).
+            Icon::Sandwich => &[
+                "M2.37 11.223l8.372-6.777a2 2 0 0 1 2.516 0l8.371 6.777",
+                "M21 15a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-5.25",
+                "M3 15a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h9",
+                "M6.67 15l6.13 4.6a2 2 0 0 0 2.8-.4l3.15-4.2",
+                "M3 11h18a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1z",
+            ],
             // A balance scale: the post and its foot, the beam, and a pan on each side.
             Icon::Scale => &[
                 "M12 3v18",
@@ -398,12 +614,32 @@ impl Icon {
             Icon::Send => &["M4 12l16-8-6 16-2.5-6.5z", "M11.5 13.5L20 4"],
             // A shaker: lid, shoulders, a body with a label line.
             Icon::Shaker => &["M9 3h6v3l2 3v11a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V9l2-3zM7 13h10"],
+            // Lucide's shield-check.
+            Icon::ShieldCheck => &[
+                "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
+                "M9 12l2 2 4-4",
+            ],
             // Feather's skip-forward: a triangle and the bar it runs into.
             Icon::SkipForward => &["M5 4l10 8-10 8z", "M19 5v14"],
             // Three sliders: options, settings of one thing.
             Icon::Sliders => &[
                 "M4 6h9", "M17 6h3", "M15 4v4", "M4 12h3", "M11 12h9", "M9 10v4", "M4 18h11",
                 "M19 18h1", "M17 16v4",
+            ],
+            // Lucide's snowflake.
+            Icon::Snowflake => &[
+                "M10 20l-1.25-2.5L6 18",
+                "M10 4L8.75 6.5 6 6",
+                "M14 20l1.25-2.5L18 18",
+                "M14 4l1.25 2.5L18 6",
+                "M17 21l-3-6h-4",
+                "M17 3l-3 6 1.5 3",
+                "M2 12h6.5L10 9",
+                "M20 10l-1.5 2 1.5 2",
+                "M22 12h-6.5L14 15",
+                "M4 10l1.5 2L4 14",
+                "M7 21l3-6-1.5-3",
+                "M7 3l3 6h4",
             ],
             // Feather's file (a page with a folded corner) with four sound bars on it.
             Icon::SoundFile => &[
@@ -413,6 +649,15 @@ impl Icon {
                 "M10.7 13v6",
                 "M13.3 14v4",
                 "M16 15v2",
+            ],
+            // Lucide's soup.
+            Icon::Soup => &[
+                "M11.248 3c.273.1.808.53.747 1.36-.05.83-.938 1.2-.989 2.02-.06.78.333 1.24.727 1.62",
+                "M16.252 3c.268.1.794.53.745 1.36-.06.83-.923 1.2-.993 2.02-.05.78.338 1.24.725 1.62",
+                "M19.5 12L22 6",
+                "M4 12a1 1 0 0 0-.99 1.133A9 9 0 0 0 12 21a9 9 0 0 0 8.99-7.867A1 1 0 0 0 20 12z",
+                "M6.252 3c.268.1.794.53.745 1.36-.06.83-.923 1.2-.993 2.02-.05.78.338 1.24.735 1.62",
+                "M7 21h10",
             ],
             // A four-pointed spark with curved sides, and a small twinkle at its upper right.
             Icon::Spark => &[
@@ -443,10 +688,27 @@ impl Icon {
                 "M12 1a7 7 0 1 0 0 14a7 7 0 1 0 0-14z",
                 "M8.21 13.89L7 23l5-3 5 3-1.21-9.12",
             ],
+            // Lucide's utensils.
+            Icon::Utensils => &[
+                "M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2",
+                "M7 2v20",
+                "M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7",
+            ],
             // Feather's volume-x: the speaker and a cross.
             Icon::VolumeOff => &["M11 5L6 9H2v6h4l5 4V5z", "M23 9l-6 6", "M17 9l6 6"],
             Icon::Warning => &[
                 "M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01",
+            ],
+            // Lucide's wheat.
+            Icon::Wheat => &[
+                "M2 22L16 8",
+                "M3.47 12.53L5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94",
+                "M7.47 8.53L9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94",
+                "M11.47 4.53L13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94",
+                "M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4",
+                "M11.47 17.47L13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0",
+                "M15.47 13.47L17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0",
+                "M19.47 9.47L21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0",
             ],
         }
     }
@@ -462,76 +724,99 @@ mod tests {
     /// listed here, which makes the completeness test below see it.
     fn place(icon: Icon) -> usize {
         match icon {
-            Icon::ArrowDown => 0,
-            Icon::ArrowDownToLines => 1,
-            Icon::ArrowRightToBar => 2,
-            Icon::ArrowUp => 3,
-            Icon::Back => 4,
-            Icon::Book => 5,
-            Icon::Bottle => 6,
-            Icon::Branch => 7,
-            Icon::Broom => 8,
-            Icon::Bulb => 9,
-            Icon::Calendar => 10,
-            Icon::Camera => 11,
-            Icon::Canister => 12,
-            Icon::Cart => 13,
-            Icon::Check => 14,
-            Icon::ChevronDown => 15,
-            Icon::ChevronLeft => 16,
-            Icon::ChevronRight => 17,
-            Icon::ChevronsRight => 18,
-            Icon::Clear => 19,
-            Icon::Clock => 20,
-            Icon::Close => 21,
-            Icon::CloudOff => 22,
-            Icon::Database => 23,
-            Icon::DotsHorizontal => 24,
-            Icon::DotsVertical => 25,
-            Icon::Download => 26,
-            Icon::Edit => 27,
-            Icon::External => 28,
-            Icon::Flame => 29,
-            Icon::Gear => 30,
-            Icon::Gem => 31,
-            Icon::Heart => 32,
-            Icon::Image => 33,
-            Icon::Info => 34,
-            Icon::Leaf => 35,
-            Icon::Lock => 36,
-            Icon::MapPin => 37,
-            Icon::Menu => 38,
-            Icon::MessageCircle => 39,
-            Icon::MessageSquare => 40,
-            Icon::Microphone => 41,
-            Icon::Minus => 42,
-            Icon::Pause => 43,
-            Icon::Pen => 44,
-            Icon::People => 45,
-            Icon::Person => 46,
-            Icon::Pin => 47,
-            Icon::Play => 48,
-            Icon::Plus => 49,
-            Icon::Pot => 50,
-            Icon::Refresh => 51,
-            Icon::RefreshCheck => 52,
-            Icon::Scale => 53,
-            Icon::Search => 54,
-            Icon::Send => 55,
-            Icon::Shaker => 56,
-            Icon::SkipForward => 57,
-            Icon::Sliders => 58,
-            Icon::SoundFile => 59,
-            Icon::Spark => 60,
-            Icon::Speaker => 61,
-            Icon::Star => 62,
-            Icon::Stop => 63,
-            Icon::Swap => 64,
-            Icon::Timer => 65,
-            Icon::Trash => 66,
-            Icon::Trophy => 67,
-            Icon::VolumeOff => 68,
-            Icon::Warning => 69,
+            Icon::Apple => 0,
+            Icon::ArrowDown => 1,
+            Icon::ArrowDownToLines => 2,
+            Icon::ArrowRightToBar => 3,
+            Icon::ArrowUp => 4,
+            Icon::Back => 5,
+            Icon::Basket => 6,
+            Icon::Bean => 7,
+            Icon::Book => 8,
+            Icon::Bottle => 9,
+            Icon::Branch => 10,
+            Icon::Broom => 11,
+            Icon::Bulb => 12,
+            Icon::Cake => 13,
+            Icon::Calendar => 14,
+            Icon::Camera => 15,
+            Icon::Canister => 16,
+            Icon::Carrot => 17,
+            Icon::Cart => 18,
+            Icon::Check => 19,
+            Icon::ChevronDown => 20,
+            Icon::ChevronLeft => 21,
+            Icon::ChevronRight => 22,
+            Icon::ChevronsRight => 23,
+            Icon::Clear => 24,
+            Icon::Clock => 25,
+            Icon::Close => 26,
+            Icon::CloudOff => 27,
+            Icon::Coffee => 28,
+            Icon::Cup => 29,
+            Icon::Database => 30,
+            Icon::DotsHorizontal => 31,
+            Icon::DotsVertical => 32,
+            Icon::Download => 33,
+            Icon::Droplet => 34,
+            Icon::Drumstick => 35,
+            Icon::Edit => 36,
+            Icon::Egg => 37,
+            Icon::External => 38,
+            Icon::Fish => 39,
+            Icon::Flame => 40,
+            Icon::Fridge => 41,
+            Icon::Gear => 42,
+            Icon::Gem => 43,
+            Icon::Heart => 44,
+            Icon::IceCream => 45,
+            Icon::Image => 46,
+            Icon::Info => 47,
+            Icon::Leaf => 48,
+            Icon::Lock => 49,
+            Icon::MapPin => 50,
+            Icon::Menu => 51,
+            Icon::MessageCircle => 52,
+            Icon::MessageSquare => 53,
+            Icon::Microphone => 54,
+            Icon::Milk => 55,
+            Icon::Minus => 56,
+            Icon::Mushroom => 57,
+            Icon::Nut => 58,
+            Icon::Package => 59,
+            Icon::Pause => 60,
+            Icon::Pen => 61,
+            Icon::People => 62,
+            Icon::Person => 63,
+            Icon::Pin => 64,
+            Icon::Play => 65,
+            Icon::Plus => 66,
+            Icon::Pot => 67,
+            Icon::Refresh => 68,
+            Icon::RefreshCheck => 69,
+            Icon::Sandwich => 70,
+            Icon::Scale => 71,
+            Icon::Search => 72,
+            Icon::Send => 73,
+            Icon::Shaker => 74,
+            Icon::ShieldCheck => 75,
+            Icon::SkipForward => 76,
+            Icon::Sliders => 77,
+            Icon::Snowflake => 78,
+            Icon::SoundFile => 79,
+            Icon::Soup => 80,
+            Icon::Spark => 81,
+            Icon::Speaker => 82,
+            Icon::Star => 83,
+            Icon::Stop => 84,
+            Icon::Swap => 85,
+            Icon::Timer => 86,
+            Icon::Trash => 87,
+            Icon::Trophy => 88,
+            Icon::Utensils => 89,
+            Icon::VolumeOff => 90,
+            Icon::Warning => 91,
+            Icon::Wheat => 92,
         }
     }
 
@@ -566,6 +851,33 @@ mod tests {
         Icon::Scale,
         Icon::Gear,
         Icon::Gem,
+    ];
+
+    /// The icons of 0.8.0: named by what is drawn.
+    const NEW_IN_0_8: [Icon; 23] = [
+        Icon::Utensils,
+        Icon::Soup,
+        Icon::Carrot,
+        Icon::Sandwich,
+        Icon::Coffee,
+        Icon::IceCream,
+        Icon::Cake,
+        Icon::Wheat,
+        Icon::Cup,
+        Icon::Droplet,
+        Icon::ShieldCheck,
+        Icon::Snowflake,
+        Icon::Fridge,
+        Icon::Package,
+        Icon::Basket,
+        Icon::Apple,
+        Icon::Fish,
+        Icon::Drumstick,
+        Icon::Milk,
+        Icon::Egg,
+        Icon::Nut,
+        Icon::Bean,
+        Icon::Mushroom,
     ];
 
     /// The end points a path's commands reach (absolute and relative moves, lines and curves;
@@ -675,6 +987,28 @@ mod tests {
     }
 
     #[test]
+    fn the_icons_of_0_8_are_in_the_set_and_on_the_grid() {
+        for icon in NEW_IN_0_8 {
+            assert!(Icon::ALL.contains(&icon), "{icon:?} not in ALL");
+            assert!(
+                !NEW_IN_0_5.contains(&icon) && !NEW_IN_0_6.contains(&icon),
+                "{icon:?} is older"
+            );
+            for d in icon.paths() {
+                for (x, y) in end_points(d) {
+                    assert!(
+                        (0.0..=24.0).contains(&x) && (0.0..=24.0).contains(&y),
+                        "{icon:?} leaves the 24 px grid at ({x}, {y}): {d}"
+                    );
+                }
+            }
+        }
+        let distinct: std::collections::HashSet<Icon> = NEW_IN_0_8.into_iter().collect();
+        assert_eq!(distinct.len(), NEW_IN_0_8.len(), "an icon listed twice");
+        assert_eq!(Icon::ALL.len(), 70 + NEW_IN_0_8.len());
+    }
+
+    #[test]
     fn the_grid_check_reads_paths() {
         assert_eq!(end_points("M12 5v14"), vec![(12.0, 5.0), (12.0, 19.0)]);
         assert_eq!(
@@ -719,6 +1053,32 @@ mod tests {
                 drawings.insert(paths.join(" ")),
                 "{icon:?} repeats a drawing"
             );
+        }
+    }
+
+    #[test]
+    fn lucides_notice_keeps_its_licence_and_names_the_icons_taken() {
+        let source = include_str!("icon.rs");
+        for line in [
+            "//! > ISC License",
+            "//! > Copyright (c) 2026 Lucide Icons and Contributors",
+            "//! > purpose with or without fee is hereby granted, provided that the above",
+            "//! > copyright notice and this permission notice appear in all copies.",
+        ] {
+            assert!(source.contains(line), "the module doc lost {line:?}");
+        }
+        let doc: Vec<&str> = source
+            .lines()
+            .filter_map(|line| line.strip_prefix("//!"))
+            .map(str::trim)
+            .collect();
+        let doc = doc.join(" ");
+        for name in [
+            "cup (cup-soda)",
+            "fridge (refrigerator)",
+            "Lucide has no mushroom",
+        ] {
+            assert!(doc.contains(name), "the Lucide list lost {name:?}");
         }
     }
 
