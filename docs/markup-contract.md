@@ -1,4 +1,4 @@
-# The markup contract (0.5.0, 0.5.2, 0.5.3, 0.6.0, 0.7.0)
+# The markup contract (0.5.0, 0.5.2, 0.5.3, 0.6.0, 0.7.0, 0.8.0)
 
 What each widget, flow and maud twin renders: elements, classes, ARIA and data attributes for its
 main states. The fixtures in `tests/contract/<area>/<name>.html` are the exact form (each starts
@@ -186,6 +186,25 @@ no test). The rest:
 Behaviour that the fixtures do not show (tested in the browser, `v060_*.rs`): the chart script's
 hover, tap and drag read-out and its keys, the legend toggles, the file input's pick and drop, the
 More list closing on Escape (Leptos), and a page at 320, 390 and 1280 px with no overflow.
+
+## 5c. Added in 0.8.0
+
+The chart tips and lead colours are in [charts.md](charts.md) (fixtures `charts/dot-pair-lead`,
+`bars-ranked-tips`, `heat-tiles-tips`). The rest:
+
+| Piece | Fixtures | Notes |
+|---|---|---|
+| Tooltip | `widgets/tooltip`, `tooltip-focusable`, `tooltip-below` | `span.tip-anchor[.tip-below]` holds the trigger and `span.tip[role=tooltip][id]`; `focusable` adds `tabindex="0"` and `aria-describedby` to the anchor; a control inside the trigger is described at run time (Leptos) or by the app (maud `Tooltip::id`); the maud twin shows the tip by CSS (hover, focus-within), the Leptos twin by `.open` and `hidden` (the markup on the host is the same) |
+| FactList | `widgets/fact-list` | `ul.fact-list > li.fact-item[.tone-ok\|.tone-warn\|.tone-danger\|.tone-info][title=LABEL]` > icon, `span.sr-only "LABEL: "`, `span.fact-text` |
+| Row tone | `widgets/row-tone` | `li.row.tone-ok\|tone-warn\|tone-danger\|tone-info`; no tone is the plain row |
+| CheckChips icons | `widgets/chips-icons`, `chips-icons-only` | `label.chip > input.chip-input + svg.icon + span`; icons only: `label.chip.icon-only` with `input[title]`, the icon and `span.sr-only` (Leptos only) |
+| ImageWithFallback icon | `widgets/image-fallback-icon` | the failed frame `span.img-fallback[role=img][aria-label]` holds the named icon |
+| Sheet pager | `flows/sheet-pager` | `dialog.sheet.sheet-paged`, in the header `div.sheet-pager` with two `button.icon-btn` (`aria-disabled` at an end) around `span.sheet-position`; a `role=status` live region for the title and the position (Leptos only) |
+
+Not a fixture (no state-independent markup): `ScrollMore` is `div.scroll-more >
+button.btn.ghost.scroll-more-btn` (`aria-busy` and `aria-disabled` while a load runs; nothing when
+done), asserted by the browser tests in `v080_browse.rs`. Behaviour the fixtures do not show is
+tested in `v080_tips.rs`, `v080_charts.rs` and `v080_browse.rs`.
 
 ## 6. Which fixture each maud twin matches
 

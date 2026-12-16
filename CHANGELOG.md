@@ -5,6 +5,110 @@ Each release is a tag (`vX.Y.Z`) that is never moved. An app moves to a new one 
 client), then its own tests. From 0.3.0 the repo holds two crates with one version and one tag:
 aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
+## 0.8.0 (2026-12-16)
+
+The release of tips, lead colours and browsing: a tip that a pointer, a finger and a keyboard all
+reach, a list of short facts, a tinted row, a dot pair that colours who is ahead, tips on three
+more charts, icon chips, a list that loads more as it scrolls, a sheet that steps to the next
+item, and 23 food and kitchen icons. Moving an app: docs/adopt-v0.8.md. How an app asks for a
+change of the kit: docs/kit-requests.md.
+
+**Breaking:**
+
+- `aba_core::chart::DotRow` has two new public fields, `lead: Option<Lead>` and
+  `delta_text: String`: a literal `DotRow { .. }` no longer compiles (add `lead: None,
+  delta_text: String::new()`, or call `dot_pair` / `dot_pair_by`, which fill them). An app that
+  only uses the `DotPair` builder or the Leptos `DotPair` is not affected.
+- `Icon` has 23 more variants (`Apple`, `Basket`, `Bean`, `Cake`, `Carrot`, `Coffee`, `Cup`,
+  `Droplet`, `Drumstick`, `Egg`, `Fish`, `Fridge`, `IceCream`, `Milk`, `Mushroom`, `Nut`,
+  `Package`, `Sandwich`, `ShieldCheck`, `Snowflake`, `Soup`, `Utensils`, `Wheat`) and is not
+  `#[non_exhaustive]`: an exhaustive `match` over it needs the new arms, and a type that names
+  `[Icon; 70]` becomes `[Icon; 93]` (`Icon::ALL`).
+- A chart legend key's swatch is now drawn in its series colour. Before, `.chart-key` took the
+  text colour for the whole key, so a swatch that follows `currentColor` was text-coloured in
+  some legends; the key's name and value keep the text colour. An app that set its own colour
+  on a swatch or a key can drop the rule.
+
+### Added
+
+- `Tooltip` (aba-ui, maud twin `ui::Tooltip`, `TipPlace`): a short extra on text, an icon or a
+  control. It opens after 150 ms of mouse hover, at once on keyboard focus, and on a tap; Escape
+  or a tap elsewhere closes it, the pointer may move onto it, and a screen reader hears it
+  (`aria-describedby`). The Leptos twin slides the tip into the window (8 px margin) and flips it
+  below when there is no room above; the maud twin is CSS only (no flip, no slide). `focusable`
+  puts a trigger that is no control in the tab order; maud `Tooltip::id`, `tip_id` for a control
+  that the app describes itself.
+- `FactList` and `Fact` (both twins): a row of short facts, each with an icon, a label for a
+  screen reader and as `title`, and a tone (`ok`, `warn`, `danger`, `info`); it wraps at 320 px.
+- `Row` `tone` (aba-ui prop, maud `Row::tone(BadgeKind)`): a tinted row with a 3 px bar at its
+  start, readable on every palette (forced colours draw the bar in the system colour).
+- DotPair lead (both twins): `DotPair::lead(Better)` / `lead: Option<Better>` colours the line
+  between the two dots of a row (`lead-second` ok, `lead-first` danger, `lead-even` neutral), adds
+  two legend keys and ends the row's accessible text with who is ahead and by how much;
+  `aba_core::chart::{Better, Lead, dot_pair_by}`, `DotRow::lead`, `DotRow::delta_text` (the
+  difference written by the unit with the row's digits, empty with a missing value). Two values
+  that are equal at the row's digits are `Even`, never "ahead by 0.0". `dot_pair` keeps its
+  signature and judges by `Better::Higher`.
+- Chart tips (both twins): tips on the DotPair (`tips`, `row_with_tip` / `row_tip`), on the ranked
+  BarChart (`tips`, `tip(id, extra)` / `tip`), and on HeatTiles (`tile_with_tip` / `tile_tip`,
+  `id`), with one tip box, one live region and one template per hit; pointer, tap, focus and keys
+  (Up, Down, Home, End, Escape) work as on the line chart, a tap on a tile that is a link follows
+  the link. The app's own markup goes into the tip as an extra (`div.chart-tip-extra`). Without
+  tips every chart's markup is byte for byte the old one. `BarChart::key(slot, label)` / `keys`
+  adds a static legend to a ranked chart. The Leptos callbacks return `Option<AnyView>`.
+- `CheckChips` `option_icon` (an icon before each option's text) and `icons_only` (a 44 px round
+  chip that shows the icon, with the text for a screen reader and as `title`); no check mark, the
+  chip is filled when on.
+- `ScrollMore` (aba-ui): the end of a list that asks for the next page when it comes within
+  `margin_px` (800) of the window, once per approach and never while `busy` or `done`; a quiet
+  button stays as the keyboard's way and the fallback where `IntersectionObserver` is missing;
+  `aria-busy` keeps the focus. The app appends the page before it clears `busy`.
+- `Sheet` pager: `on_prev`, `on_next`, `has_prev`, `has_next`, `position`: two arrow buttons and
+  "3 of 40" in the header, ArrowLeft and ArrowRight (not while a field, a slider or another
+  widget that owns the arrows has the focus; not on a sheet under another sheet) and a swipe
+  (touch and pen, 60 px, mostly sideways, under 600 ms) step to the previous or next item; the
+  body slides for 150 ms (not under reduced motion), the title and position are announced.
+- `ImageWithFallback` `fallback_icon` (default `Icon::Image`): the icon the frame shows after the
+  picture failed.
+- 23 icons (see Breaking), 22 of them Lucide's drawings (ISC licence, text in the module docs),
+  `Mushroom` drawn for the set.
+- Stylesheet partials `51-tips.css` and `56-browse.css`; chart CSS for the lead lines, the
+  tip hit areas and their `.on` states, `.chart-tip-extra`.
+- `aba_core::tokens` checks the pairs the new CSS uses: `--text` on `--warn-bg`, `--warn-text` on
+  `--bg` and on `--surface`, on every palette.
+- `aba-chart.js` shows the tips of the DotPair, the ranked BarChart and HeatTiles (placement,
+  clamp, live region, touch).
+- Fixtures `widgets/tooltip`, `tooltip-focusable`, `tooltip-below`, `fact-list`, `row-tone`,
+  `chips-icons`, `chips-icons-only`, `image-fallback-icon`, `flows/sheet-pager`,
+  `charts/dot-pair-lead`, `bars-ranked-tips`, `heat-tiles-tips`.
+
+### Changed
+
+- The chart legend swatches take their series colour (see Breaking).
+- The new widgets' classes (`tip-anchor`, `tip`, `fact-*`, `tone-*`, `scroll-more*`,
+  `sheet-pager`, `sheet-position`, `sheet-paged`, `slide-next`, `slide-prev`, `icon-only`,
+  `has-tips`, `heat-wrap`, `lead-*`, `chart-tip-extra`) are reserved: an app rule with one of these
+  names collides with the kit.
+- `aba-ui` enables web-sys `IntersectionObserver`, `IntersectionObserverEntry` and
+  `IntersectionObserverInit`.
+
+### Texts
+
+- German and English: `charts.ahead`, `ahead_by`, `even`; `widgets.load_more`, `loading_more`,
+  `previous`, `next`, `position`.
+
+### Tests and docs
+
+- Browser tests `v080_tips.rs`, `v080_charts.rs` and `v080_browse.rs` (hover, focus and tap tips
+  in both twins, no overflow at 320, 390 and 1280 px, contrast of every tone on every palette and
+  scheme, the pager's keys and swipes, ScrollMore's asks, the legend colours); host tests for the
+  tip placement, the lead rule and the swipe.
+- docs/adopt-v0.8.md, docs/kit-requests.md (how an app asks for a kit change and how the kit
+  releases it), docs/charts.md (tips and lead colours), docs/conventions.md (tips, facts, tone),
+  docs/markup-contract.md (the new rows).
+- Known follow-ups: maud twins of `ScrollMore`, the `Sheet` pager and the icon chips (a server
+  page has no use for them yet); browser-harness helpers for hover, tap and swipe in `Session`.
+
 ## 0.7.0 (2026-12-16)
 
 The release of the widgets that apps drew by hand: a row that is one target, a sheet with a footer
