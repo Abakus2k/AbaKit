@@ -1,0 +1,10 @@
+<!-- flows/markdown-footnotes: Markdown with footnotes of "Mix well.[^a] Then rest.[^b]\n\n[^a]: Stir slowly.\n[^b]: Cover it.": a reference sup.footnote-reference with the note's number, a note div.footnote-definition with its label; both ids are "md-fn-" and the number, never a label of the writer's, so they cannot meet an id of the page; no style attribute. The maud twin matches it (0.7.0). -->
+<div class="md">
+  <p>Mix well.<sup class="footnote-reference"><a href="#md-fn-1">1</a></sup> Then rest.<sup class="footnote-reference"><a href="#md-fn-2">2</a></sup></p>
+  <div class="footnote-definition" id="md-fn-1"><sup class="footnote-definition-label">1</sup>
+    <p>Stir slowly.</p>
+  </div>
+  <div class="footnote-definition" id="md-fn-2"><sup class="footnote-definition-label">2</sup>
+    <p>Cover it.</p>
+  </div>
+</div>

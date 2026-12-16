@@ -122,4 +122,28 @@
   scroll-margin-top: 1rem;
 }
 
+/* Footnotes (0.7.0, `footnotes`): the reference is a raised number, the note a small block
+   under its text that a link to it keeps clear of the top edge. */
+.md .footnote-reference {
+  font-size: 0.8em;
+  line-height: 0;
+}
+
+.md .footnote-definition {
+  margin-block: 0.5rem;
+  font-size: 0.9em;
+  color: var(--muted);
+  scroll-margin-top: 1rem;
+}
+
+.md .footnote-definition > p {
+  display: inline;
+  margin: 0;
+}
+
+.md .footnote-definition-label {
+  margin-inline-end: 0.4em;
+  font-weight: 600;
+}
+
 /* Motion: none of the flows animates; the armed confirm and the bar appear at once. */

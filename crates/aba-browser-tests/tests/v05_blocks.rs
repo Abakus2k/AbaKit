@@ -546,6 +546,10 @@ fn markdown_with_heading_ids_outside_links_task_lists_and_a_text_hook() {
     s.open("/flows/markdown-options", EN);
     for name in [
         "markdown-heading-ids",
+        "markdown-heading-links",
+        "markdown-footnotes",
+        "markdown-html-comments",
+        "markdown-address-hook",
         "markdown-external-links",
         "markdown-task-lists",
         "markdown-text-hook",
@@ -555,9 +559,12 @@ fn markdown_with_heading_ids_outside_links_task_lists_and_a_text_hook() {
     let all = at("markdown-everything", ".md");
 
     // A link to a heading's id leads to it; the second heading of the same name is numbered.
-    assert!(s.exists("#method") && s.exists("#method-1"));
-    s.click(&format!("{all} a[href='#method']"));
-    s.wait_until("location.hash === '#method'", 2_000);
+    // The headings' ids carry the `md-` prefix (they never meet an id of the page); the link in
+    // the text, written `#method`, points at it.
+    assert!(s.exists("#md-method") && s.exists("#md-method-1"));
+    assert!(!s.exists("#method"));
+    s.click(&format!("{all} a[href='#md-method']"));
+    s.wait_until("location.hash === '#md-method'", 2_000);
     let target: String = s.eval("document.getElementById(location.hash.slice(1)).textContent");
     assert_eq!(target, "Method");
 
@@ -625,6 +632,48 @@ fn markdown_with_heading_ids_outside_links_task_lists_and_a_text_hook() {
         "Erledigt:"
     );
     s.assert_clean();
+}
+
+#[test]
+fn markdown_footnotes_comments_and_addresses_work_in_a_browser() {
+    let mut s = Session::new();
+    s.open("/flows/markdown-options", EN);
+
+    // A footnote's reference leads to its note, whose id sits in the `md-fn-` namespace.
+    let notes = at("markdown-footnotes", ".md");
+    assert_eq!(s.text(&format!("{notes} .footnote-reference")), "1");
+    s.click(&format!("{notes} .footnote-reference a[href='#md-fn-2']"));
+    s.wait_until("location.hash === '#md-fn-2'", 2_000);
+    let note: String = s.eval("document.getElementById('md-fn-2').textContent");
+    assert!(note.contains("Cover it."), "{note}");
+    assert!(!s.exists("#a") && !s.exists("#b"));
+
+    // A heading link inside the block leads to the namespaced heading.
+    let links = at("markdown-heading-links", ".md");
+    s.click(&format!("{links} a[href='#md-tips']"));
+    s.wait_until("location.hash === '#md-tips'", 2_000);
+
+    // A dropped comment is not in the page at all, not even as text.
+    let comments = at("markdown-html-comments", ".md");
+    let shown = s.text(&comments);
+    assert!(shown.contains("Before after."), "{shown}");
+    assert!(
+        !shown.contains("<!--") && !shown.contains("many"),
+        "{shown}"
+    );
+
+    // The address hook's addresses are the ones in the page; a refused one is plain text.
+    let hooked = at("markdown-address-hook", ".md");
+    assert_eq!(
+        s.attr(&format!("{hooked} a"), "href").as_deref(),
+        Some("/view?path=notes/b.md")
+    );
+    assert_eq!(
+        s.attr(&format!("{hooked} img"), "src").as_deref(),
+        Some("/picture?path=cover.png")
+    );
+    assert_eq!(s.count(&format!("{hooked} a")), 1);
+    s.assert_clean_except_loads(&["/picture?path=cover.png"]);
 }
 
 // ---- the maud twins --------------------------------------------------------------------------
@@ -728,6 +777,22 @@ fn the_maud_twins_match_their_fixtures_in_the_browser() {
                     "markdown-external-links",
                     "> .md",
                     "flows/markdown-external-links",
+                ),
+                (
+                    "markdown-heading-links",
+                    "> .md",
+                    "flows/markdown-heading-links",
+                ),
+                ("markdown-footnotes", "> .md", "flows/markdown-footnotes"),
+                (
+                    "markdown-html-comments",
+                    "> .md",
+                    "flows/markdown-html-comments",
+                ),
+                (
+                    "markdown-address-hook",
+                    "> .md",
+                    "flows/markdown-address-hook",
                 ),
                 ("markdown-task-lists", "> .md", "flows/markdown-task-lists"),
                 ("markdown-text-hook", "> .md", "flows/markdown-text-hook"),

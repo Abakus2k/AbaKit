@@ -15,8 +15,12 @@ use aba_kit::ui::{Cell, CellTone, Disclosure, Markdown, Sort, markdown};
 /// others (the `maud/` folder must be covered completely).
 pub(super) const TESTED: &[&str] = &[
     "flows/markdown",
+    "flows/markdown-address-hook",
     "flows/markdown-external-links",
+    "flows/markdown-footnotes",
     "flows/markdown-heading-ids",
+    "flows/markdown-heading-links",
+    "flows/markdown-html-comments",
     "flows/markdown-task-lists",
     "flows/markdown-text-hook",
     "widgets/disclosure-heading",
@@ -265,6 +269,53 @@ fn markdown_matches_the_fixture_of_0_4() {
     check(
         "flows/markdown",
         markdown("## Steps\n\nMix **well**.\n\n<b>raw</b>"),
+    );
+}
+
+#[test]
+fn markdown_with_the_options_of_0_7_matches_their_fixtures() {
+    check(
+        "flows/markdown-heading-links",
+        Markdown::new(
+            EN,
+            "See [the prep](#prep) and [the tips](#tips), not [away](/log/b2#prep).\n\n## Prep\n\n## Tips",
+        )
+        .heading_ids()
+        .render(),
+    );
+    check(
+        "flows/markdown-footnotes",
+        Markdown::new(
+            EN,
+            "Mix well.[^a] Then rest.[^b]\n\n[^a]: Stir slowly.\n[^b]: Cover it.",
+        )
+        .footnotes()
+        .render(),
+    );
+    check(
+        "flows/markdown-html-comments",
+        Markdown::new(
+            EN,
+            "Before<!-- note --> after.\n\n<!-- a block -->\n\n<!--\nmany\nlines\n-->\n\n<b>raw</b>",
+        )
+        .drop_html_comments()
+        .render(),
+    );
+    let route = |url: &str, image: bool| -> Option<String> {
+        if url.contains(':') {
+            return None;
+        }
+        let page = if image { "/picture" } else { "/view" };
+        Some(format!("{page}?path={url}"))
+    };
+    check(
+        "flows/markdown-address-hook",
+        Markdown::new(
+            EN,
+            "[Notes](notes/b.md) ![Cover](cover.png) [Elsewhere](https://example.org)",
+        )
+        .address_hook(&route)
+        .render(),
     );
 }
 

@@ -313,6 +313,13 @@ fn markdown_page(ctx: &Ctx) -> Markup {
         text.contains("m_m")
             .then(|| text.replace("m_m", "m<sub>m</sub>"))
     };
+    let route = |url: &str, image: bool| -> Option<String> {
+        if url.contains(':') {
+            return None;
+        }
+        let page = if image { "/picture" } else { "/view" };
+        Some(format!("{page}?path={url}"))
+    };
     html! {
         (state("markdown-heading-ids", Markdown::new(ctx.lang, "## Steps\n\nMix.\n\n## Steps\n\n### Next time (B2)")
             .heading_ids()
@@ -325,6 +332,18 @@ fn markdown_page(ctx: &Ctx) -> Markup {
             .render()))
         (state("markdown-text-hook", Markdown::new(ctx.lang, "Set m_m, not `m_m`.")
             .text_hook(&symbols)
+            .render()))
+        (state("markdown-heading-links", Markdown::new(ctx.lang, "See [the prep](#prep) and [the tips](#tips), not [away](/log/b2#prep).\n\n## Prep\n\n## Tips")
+            .heading_ids()
+            .render()))
+        (state("markdown-footnotes", Markdown::new(ctx.lang, "Mix well.[^a] Then rest.[^b]\n\n[^a]: Stir slowly.\n[^b]: Cover it.")
+            .footnotes()
+            .render()))
+        (state("markdown-html-comments", Markdown::new(ctx.lang, "Before<!-- note --> after.\n\n<!-- a block -->\n\n<!--\nmany\nlines\n-->\n\n<b>raw</b>")
+            .drop_html_comments()
+            .render()))
+        (state("markdown-address-hook", Markdown::new(ctx.lang, "[Notes](notes/b.md) ![Cover](cover.png) [Elsewhere](https://example.org)")
+            .address_hook(&route)
             .render()))
         (state("markdown-everything", Markdown::new(ctx.lang, MD_EVERYTHING)
             .heading_ids()

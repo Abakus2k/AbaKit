@@ -833,6 +833,48 @@ fn markdown_options() -> AnyView {
             },
         )}
         {state(
+            "markdown-heading-links",
+            view! {
+                <Markdown
+                    text="See [the prep](#prep) and [the tips](#tips), not [away](/log/b2#prep).\n\n## Prep\n\n## Tips"
+                    heading_ids=true
+                />
+            },
+        )}
+        {state(
+            "markdown-footnotes",
+            view! {
+                <Markdown
+                    text="Mix well.[^a] Then rest.[^b]\n\n[^a]: Stir slowly.\n[^b]: Cover it."
+                    footnotes=true
+                />
+            },
+        )}
+        {state(
+            "markdown-html-comments",
+            view! {
+                <Markdown
+                    text="Before<!-- note --> after.\n\n<!-- a block -->\n\n<!--\nmany\nlines\n-->\n\n<b>raw</b>"
+                    drop_html_comments=true
+                />
+            },
+        )}
+        {state(
+            "markdown-address-hook",
+            view! {
+                <Markdown
+                    text="[Notes](notes/b.md) ![Cover](cover.png) [Elsewhere](https://example.org)"
+                    address_hook=Callback::new(|(url, image): (String, bool)| {
+                        if url.contains(':') {
+                            return None;
+                        }
+                        let page = if image { "/picture" } else { "/view" };
+                        Some(format!("{page}?path={url}"))
+                    })
+                />
+            },
+        )}
+        {state(
             "markdown-everything",
             view! {
                 <Markdown

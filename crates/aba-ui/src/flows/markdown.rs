@@ -3,14 +3,15 @@
 //! renderer this flow and aba-kit's maud twin `ui::markdown` share, so both twins show the same
 //! HTML; its module doc has the rules (raw HTML shown as text, safe addresses only) and what the
 //! options of 0.5.0 do (heading ids, links to another site in a new tab, task lists, the text
-//! hook).
+//! hook) and of 0.7.0 (the address hook, footnotes, HTML comments dropped).
 //!
 //! Markup: docs/markup-contract.md, section 3 (Markdown; fixtures `flows/markdown*`).
 
 use leptos::prelude::*;
 
 pub use aba_core::markdown::{
-    MarkdownOptions, TextHook, heading_id, safe_url, to_html, to_html_with,
+    AddressHook, MarkdownOptions, TextHook, heading_id, safe_url, to_html, to_html_with,
+    to_html_with_address,
 };
 
 use crate::lang::use_lang;
@@ -23,6 +24,8 @@ use crate::lang::use_lang;
 /// <Markdown text=notes />
 /// <Markdown text=log heading_ids=true external_links=true task_lists=true />
 /// <Markdown text=page text_hook=Callback::new(|text: String| symbols_html(&text)) />
+/// <Markdown text=file footnotes=true drop_html_comments=true
+///     address_hook=Callback::new(|(url, image): (String, bool)| route(&url, image)) />
 /// ```
 #[component]
 pub fn Markdown(
@@ -32,8 +35,9 @@ pub fn Markdown(
     /// The content's language (`de`, `en`) when it differs from the page's.
     #[prop(optional, into)]
     lang: MaybeProp<String>,
-    /// Headings get GitHub's ids (`## Next time` is `next-time`), unique in the block
-    /// (`steps`, `steps-1`, `steps-2`), so a link to `#next-time` finds its heading.
+    /// Headings get `md-` and GitHub's id (`## Next time` is `md-next-time`), unique in the
+    /// block (`md-steps`, `md-steps-1`, `md-steps-2`); the prefix (0.7.0) keeps them apart from
+    /// the page's own ids, and a link in the block to `#next-time` is pointed at its heading.
     #[prop(optional)]
     heading_ids: bool,
     /// A link to another site (`http:`, `https:`, `//`) opens in a new tab
@@ -49,6 +53,19 @@ pub fn Markdown(
     /// the text. Not called for code, a picture's alt text or raw HTML.
     #[prop(optional)]
     text_hook: Option<Callback<String, Option<String>>>,
+    /// Footnotes: `text[^a]` and `[^a]: the note`; the ids are `md-fn-1`, `md-fn-2`, ... in the
+    /// order the labels appear.
+    #[prop(optional)]
+    footnotes: bool,
+    /// HTML comments (`<!-- note -->`) are dropped instead of shown as text.
+    #[prop(optional)]
+    drop_html_comments: bool,
+    /// The app's check of every link's and picture's address: it gets the address and whether it
+    /// is a picture, and returns the address to use, or `None` to keep the link's text only (a
+    /// picture's alt text). The kit's own rule (`safe_url`) comes first and applies again to what
+    /// the hook returns.
+    #[prop(optional)]
+    address_hook: Option<Callback<(String, bool), Option<String>>>,
     /// More classes on the block, for layout only.
     #[prop(optional, into)]
     class: MaybeProp<String>,
@@ -59,13 +76,19 @@ pub fn Markdown(
             .heading_ids(heading_ids)
             .external_links(external_links)
             .task_lists(task_lists)
+            .footnotes(footnotes)
+            .drop_html_comments(drop_html_comments)
             .lang(page_lang.get());
-        text.with(|source| match text_hook {
-            Some(hook) => {
-                let pass = move |words: &str| hook.run(words.to_string());
-                to_html_with(source, options, Some(&pass))
-            }
-            None => to_html_with(source, options, None),
+        text.with(|source| {
+            let pass = text_hook.map(|hook| move |words: &str| hook.run(words.to_string()));
+            let route = address_hook
+                .map(|hook| move |url: &str, image: bool| hook.run((url.to_string(), image)));
+            to_html_with_address(
+                source,
+                options,
+                pass.as_ref().map(|hook| hook as TextHook<'_>),
+                route.as_ref().map(|hook| hook as AddressHook<'_>),
+            )
         })
     });
     let class = move || match class.get().filter(|c| !c.trim().is_empty()) {

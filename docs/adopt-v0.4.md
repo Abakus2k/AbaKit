@@ -105,7 +105,7 @@ person's own pick in the theme picker still wins over it.
    `<select>`, checkboxes, text areas and radio rows become `Select`, `Checkbox`, `TextArea`,
    `RadioGroup` or `RadioChips`; `.chip` markup becomes `CheckChips`, `RadioChips`, `LinkChips` or
    `RemovableChips`; `<details>` becomes `Disclosure`; a progress bar `ProgressBar` or `Meter`; a
-   table `DataTable`; Markdown `Markdown`; a debounce helper `debounced` or `Debounce`.
+   table `DataTable`; Markdown `Markdown` (since 0.7.0 its heading ids are `md-` and GitHub's id: a link inside the text to `#chocolate` is pointed at `#md-chocolate`, a link from another page or a stored link names the prefix, `/log/b2#md-chocolate`; its options also cover footnotes, dropped HTML comments and an address hook for an app that renders its own files); a debounce helper `debounced` or `Debounce`.
 
    **Every screen that can show a stored copy** (the app's offline data) has an `OfflineNote`
    and passes its `offline` prop: true while the screen shows the stored copy because the server

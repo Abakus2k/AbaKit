@@ -5,7 +5,7 @@
 //! it: raw HTML in the source is shown as text, a link keeps only safe addresses, a table
 //! column's alignment is a class (`md-left`, `md-center`, `md-right`), never a style attribute.
 
-use aba_core::markdown::{MarkdownOptions, TextHook, to_html_with};
+use aba_core::markdown::{AddressHook, MarkdownOptions, TextHook, to_html_with_address};
 use maud::{Markup, PreEscaped, Render, html};
 
 use super::util::class_list;
@@ -27,8 +27,9 @@ pub fn markdown(source: &str) -> Markup {
     Markdown::new(Lang::default(), source).render()
 }
 
-/// Markdown in a block (`div.md`), with the options of 0.5.0: heading ids, links to another site
-/// in a new tab, task lists and the app's own pass over the text outside code. `lang` is the
+/// Markdown in a block (`div.md`), with the options of 0.5.0 (heading ids, links to another site
+/// in a new tab, task lists, the app's own pass over the text outside code) and of 0.7.0
+/// (footnotes, HTML comments dropped, the app's check of every address). `lang` is the
 /// page's language (the words a screen reader hears after a link that opens a new tab and before
 /// a task item).
 ///
@@ -43,7 +44,7 @@ pub fn markdown(source: &str) -> Markup {
 ///     .external_links()
 ///     .render()
 ///     .into_string();
-/// assert!(page.contains("<h2 id=\"steps\">Steps</h2>"));
+/// assert!(page.contains("<h2 id=\"md-steps\">Steps</h2>"));
 /// assert!(page.contains(
 ///     "<input class=\"md-task\" type=\"checkbox\" disabled checked aria-hidden=\"true\">\
 ///      <span class=\"sr-only\">Done: </span>Flour"
@@ -56,6 +57,7 @@ pub struct Markdown<'a> {
     source: String,
     options: MarkdownOptions,
     text_hook: Option<TextHook<'a>>,
+    address_hook: Option<AddressHook<'a>>,
     content_lang: Option<String>,
     class: Option<String>,
 }
@@ -67,13 +69,15 @@ impl<'a> Markdown<'a> {
             source: source.into(),
             options: MarkdownOptions::new().lang(lang),
             text_hook: None,
+            address_hook: None,
             content_lang: None,
             class: None,
         }
     }
 
-    /// Headings get GitHub's ids (`## Next time` is `next-time`), unique in the block (`steps`,
-    /// `steps-1`, `steps-2`).
+    /// Headings get `md-` and GitHub's id (`## Next time` is `md-next-time`), unique in the
+    /// block (`md-steps`, `md-steps-1`, `md-steps-2`); the prefix (0.7.0) keeps them apart from
+    /// the page's own ids, and a link in the block to `#next-time` is pointed at its heading.
     pub fn heading_ids(mut self) -> Markdown<'a> {
         self.options = self.options.heading_ids(true);
         self
@@ -100,6 +104,28 @@ impl<'a> Markdown<'a> {
         self
     }
 
+    /// Footnotes: `text[^a]` and `[^a]: the note`; the ids are `md-fn-1`, `md-fn-2`, ... in the
+    /// order the labels appear.
+    pub fn footnotes(mut self) -> Markdown<'a> {
+        self.options = self.options.footnotes(true);
+        self
+    }
+
+    /// HTML comments (`<!-- note -->`) are dropped instead of shown as text.
+    pub fn drop_html_comments(mut self) -> Markdown<'a> {
+        self.options = self.options.drop_html_comments(true);
+        self
+    }
+
+    /// The app's check of every link's and picture's address
+    /// (`aba_core::markdown::AddressHook`): it gets the address and whether it is a picture, and
+    /// returns the address to use, or `None` to keep the link's text only (a picture's alt text).
+    /// The kit's own rule comes first and applies again to what the hook returns.
+    pub fn address_hook(mut self, hook: AddressHook<'a>) -> Markdown<'a> {
+        self.address_hook = Some(hook);
+        self
+    }
+
     /// The content's language (`de`, `en`) when it differs from the page's: the block's `lang`.
     pub fn content_lang(mut self, lang: impl Into<String>) -> Markdown<'a> {
         self.content_lang = Some(lang.into());
@@ -119,6 +145,7 @@ impl std::fmt::Debug for Markdown<'_> {
             .field("source", &self.source)
             .field("options", &self.options)
             .field("text_hook", &self.text_hook.is_some())
+            .field("address_hook", &self.address_hook.is_some())
             .field("content_lang", &self.content_lang)
             .field("class", &self.class)
             .finish()
@@ -127,7 +154,12 @@ impl std::fmt::Debug for Markdown<'_> {
 
 impl Render for Markdown<'_> {
     fn render(&self) -> Markup {
-        let inner = to_html_with(&self.source, self.options, self.text_hook);
+        let inner = to_html_with_address(
+            &self.source,
+            self.options,
+            self.text_hook,
+            self.address_hook,
+        );
         html! {
             div class=(class_list("md", &[self.class.as_deref()])) lang=[self.content_lang.as_deref()] {
                 (PreEscaped(inner))
@@ -162,6 +194,50 @@ mod tests {
         assert!(de.contains("(öffnet in einem neuen Tab)"), "{de}");
         let plain = markdown("[Shop](https://example.org)").into_string();
         assert!(!plain.contains("target"), "{plain}");
+    }
+
+    #[test]
+    fn footnotes_comments_and_addresses_are_options_of_the_block() {
+        let route = |url: &str, image: bool| -> Option<String> {
+            (!url.contains(':'))
+                .then(|| format!("{}?path={url}", if image { "/pic" } else { "/view" }))
+        };
+        let html = Markdown::new(
+            Lang::English,
+            "A[^1] <!-- hidden --> [x](a.md) ![y](b.png) [z](https://example.org)\n\n[^1]: Note.",
+        )
+        .footnotes()
+        .drop_html_comments()
+        .address_hook(&route)
+        .render()
+        .into_string();
+        for part in [
+            "<sup class=\"footnote-reference\"><a href=\"#md-fn-1\">1</a></sup>",
+            "<div class=\"footnote-definition\" id=\"md-fn-1\">",
+            "<a href=\"/view?path=a.md\">x</a>",
+            "<img src=\"/pic?path=b.png\" alt=\"y\" />",
+            " z",
+        ] {
+            assert!(html.contains(part), "{part} in {html}");
+        }
+        assert!(
+            !html.contains("hidden") && !html.contains("example.org"),
+            "{html}"
+        );
+        let plain = Markdown::new(Lang::English, "A[^1] <!-- c -->")
+            .render()
+            .into_string();
+        assert!(
+            plain.contains("[^1]") && plain.contains("&lt;!-- c --&gt;"),
+            "{plain}"
+        );
+        assert!(
+            format!(
+                "{:?}",
+                Markdown::new(Lang::English, "x").address_hook(&route)
+            )
+            .contains("address_hook: true")
+        );
     }
 
     #[test]

@@ -16,8 +16,9 @@
 //! What 0.5.0 adds, each switched on in [`MarkdownOptions`] (all off: exactly the HTML of 0.4,
 //! [`to_html`]):
 //!
-//! - heading ids the way GitHub makes them (`## Next time (B2)` is `next-time-b2`), made unique
-//!   in the document with `-1`, `-2`, so a link to `#steps` finds its heading;
+//! - heading ids: `md-` and the id GitHub makes (`## Next time (B2)` is `md-next-time-b2`), made
+//!   unique in the document with `-1`, `-2`; the prefix (0.7.0) keeps them apart from the page's
+//!   own ids, and a link inside the document to `#steps` is pointed at `#md-steps`;
 //! - links to another site (`http`, `https`, `//`) open in a new tab
 //!   (`target="_blank" rel="noopener noreferrer"`) and say so to a screen reader in the page's
 //!   language (`span.sr-only` with `texts.flows.opens_in_new_tab` at the end of the link);
@@ -26,6 +27,15 @@
 //!   the page's language instead (`span.sr-only` with `texts.flows.task_done` or `task_open`);
 //! - a text hook ([`to_html_with`]'s `text`): the app's own pass over the text outside code
 //!   (symbols, units), on whole runs of text.
+//!
+//! What 0.7.0 adds, for an app that renders its own files:
+//!
+//! - an address hook ([`to_html_with_address`]'s `address`, [`AddressHook`]): the app checks and
+//!   rewrites the address of every link and picture; `None` keeps a link's text only (a
+//!   picture's alt text);
+//! - footnotes ([`MarkdownOptions::footnotes`]): `[^a]` and `[^a]: text`, written as pulldown-cmark
+//!   writes them, with the ids in the `md-fn-` namespace and no inline style;
+//! - HTML comments dropped ([`MarkdownOptions::drop_html_comments`]) instead of shown as text.
 //!
 //! Markup: docs/markup-contract.md, section 3 (Markdown; fixtures `flows/markdown*`).
 
@@ -71,13 +81,15 @@ pub fn safe_url(url: &str, image: bool) -> bool {
 /// use aba_core::markdown::{MarkdownOptions, to_html_with};
 ///
 /// let options = MarkdownOptions::new().heading_ids(true).lang(Lang::English);
-/// assert_eq!(to_html_with("## Steps", options, None), "<h2 id=\"steps\">Steps</h2>\n");
+/// assert_eq!(to_html_with("## Steps", options, None), "<h2 id=\"md-steps\">Steps</h2>\n");
 /// ```
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct MarkdownOptions {
     heading_ids: bool,
     external_links: bool,
     task_lists: bool,
+    footnotes: bool,
+    drop_html_comments: bool,
     lang: Lang,
 }
 
@@ -88,23 +100,32 @@ impl MarkdownOptions {
             heading_ids: false,
             external_links: false,
             task_lists: false,
+            footnotes: false,
+            drop_html_comments: false,
             lang: Lang::German,
         }
     }
 
-    /// Everything on: heading ids, links to another site in a new tab, task lists.
+    /// Everything on: heading ids, links to another site in a new tab, task lists, footnotes,
+    /// HTML comments dropped. (The address hook is a function, not an option.)
     pub const fn all() -> Self {
         MarkdownOptions::new()
             .heading_ids(true)
             .external_links(true)
             .task_lists(true)
+            .footnotes(true)
+            .drop_html_comments(true)
     }
 
-    /// Headings get GitHub's ids (`## Next time (B2)` is `next-time-b2`), unique in the document
-    /// (a second `## Steps` is `steps-1`, a third `steps-2`) and never one of the shell's own
-    /// ([`RESERVED_IDS`]: `# Main` is `main-1`, as `main#main` is the skip link's target). A
-    /// heading without a letter or a digit gets none. The app's own ids on the same page (a
-    /// field's) are not known here: keep them apart from the headings' words, or leave this off.
+    /// Headings get ids in a namespace of their own: `md-` and GitHub's id of the heading
+    /// ([`heading_id`]: `## Next time (B2)` is `md-next-time-b2`), unique in the document (a
+    /// second `## Steps` is `md-steps-1`, a third `md-steps-2`). The prefix keeps them apart from
+    /// every id of the page around the Markdown: the shell's `main` ([`RESERVED_IDS`]), a
+    /// field's, a widget's (0.7.0; before, a heading "Title" took the id `title` and could
+    /// collide with a field's). A link inside the document to a heading as GitHub writes it
+    /// (`[see](#next-time-b2)`) is pointed at the heading's id (`#md-next-time-b2`); a link from
+    /// another page names the id with its prefix (`/log/b2#md-next-time-b2`). A heading without
+    /// a letter or a digit gets none.
     pub const fn heading_ids(mut self, on: bool) -> Self {
         self.heading_ids = on;
         self
@@ -127,6 +148,24 @@ impl MarkdownOptions {
         self
     }
 
+    /// Footnotes: `text[^a]` and `[^a]: the note` (pulldown-cmark's footnotes). The reference is
+    /// `sup.footnote-reference > a[href=#md-fn-1]` with the note's number, the note
+    /// `div.footnote-definition#md-fn-1` with `sup.footnote-definition-label`, both without an
+    /// inline style. The ids are numbered in the order the labels first appear and start with
+    /// `md-fn-`, so a label never takes an id of the page (`[^main]` is no `main`).
+    pub const fn footnotes(mut self, on: bool) -> Self {
+        self.footnotes = on;
+        self
+    }
+
+    /// HTML comments (`<!-- note -->`, one line or several, as a block or inside a line) are
+    /// dropped instead of shown as text: a file that keeps notes to itself in comments does not
+    /// show them. Other raw HTML stays text.
+    pub const fn drop_html_comments(mut self, on: bool) -> Self {
+        self.drop_html_comments = on;
+        self
+    }
+
     /// The page's language, for the words a screen reader hears after a link that opens a new
     /// tab and before a task item (German by default, as every built-in text).
     pub const fn lang(mut self, lang: Lang) -> Self {
@@ -143,6 +182,14 @@ impl MarkdownOptions {
 /// alt text of a picture, or for raw HTML (which is shown as text).
 pub type TextHook<'a> = &'a dyn Fn(&str) -> Option<String>;
 
+/// The app's check of an address (0.7.0): it gets the address of a link or a picture as written
+/// (`is_image` tells which) and returns the address to use, or `None` to keep the link's text
+/// only (a picture: its alt text). The kit's own rule ([`safe_url`]) comes first (an address it
+/// refuses is dropped and the hook is not asked) and applies again to what the hook returns, so a
+/// hook cannot let `javascript:` in. It sees an in-document link too (`#steps`): return it as it
+/// is to keep it. What it returns is escaped as every address is.
+pub type AddressHook<'a> = &'a dyn Fn(&str, bool) -> Option<String>;
+
 /// Markdown to HTML with the rules of this module (raw HTML as text, safe addresses only): the
 /// HTML of 0.4, unchanged. [`to_html_with`] has the options of 0.5.0.
 pub fn to_html(src: &str) -> String {
@@ -150,8 +197,16 @@ pub fn to_html(src: &str) -> String {
 }
 
 /// The ids of the page around the Markdown that a heading id must not repeat: the shell's
-/// `main#main` (both shells; the skip link's target). A heading "Main" gets `main-1`.
+/// `main#main` (both shells; the skip link's target). Since 0.7.0 every heading id starts with
+/// `md-` (a heading "Main" is `md-main`), so none can be one of these, nor any other id of the
+/// page.
 pub const RESERVED_IDS: &[&str] = &["main"];
+
+/// The namespace of the heading ids (0.7.0): `md-` and the heading's GitHub id.
+const ID_PREFIX: &str = "md-";
+
+/// The namespace of the footnote ids (0.7.0): `md-fn-` and the label's number.
+const FOOTNOTE_PREFIX: &str = "md-fn-";
 
 /// What an open link or picture became.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -180,39 +235,115 @@ enum Open {
 /// assert_eq!(html, "<p>Set m<sub>m</sub>, not <code>m_m</code>.</p>\n");
 /// ```
 pub fn to_html_with(src: &str, options: MarkdownOptions, text: Option<TextHook<'_>>) -> String {
+    to_html_with_address(src, options, text, None)
+}
+
+/// [`to_html_with`] and an address hook (0.7.0): `address` (when given) checks and rewrites the
+/// address of every link and picture, see [`AddressHook`]. With `None` it is [`to_html_with`].
+///
+/// ```
+/// use aba_core::markdown::{MarkdownOptions, to_html_with_address};
+///
+/// // Links go into /view?path=, pictures through /pic?path=; anything with a scheme is dropped.
+/// let route = |url: &str, image: bool| -> Option<String> {
+///     if url.contains(':') {
+///         return None;
+///     }
+///     let page = if image { "/pic" } else { "/view" };
+///     Some(format!("{page}?path={url}"))
+/// };
+/// let html = to_html_with_address(
+///     "[a](notes/b.md) ![c](c.png) [d](https://example.org)",
+///     MarkdownOptions::new(),
+///     None,
+///     Some(&route),
+/// );
+/// assert_eq!(
+///     html,
+///     "<p><a href=\"/view?path=notes/b.md\">a</a> <img src=\"/pic?path=c.png\" alt=\"c\" /> d</p>\n"
+/// );
+/// ```
+pub fn to_html_with_address(
+    src: &str,
+    options: MarkdownOptions,
+    text: Option<TextHook<'_>>,
+    address: Option<AddressHook<'_>>,
+) -> String {
     let mut parse = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH;
     if options.task_lists {
         parse |= Options::ENABLE_TASKLISTS;
+    }
+    if options.footnotes {
+        parse |= Options::ENABLE_FOOTNOTES;
     }
     let mut events: Vec<Event<'_>> = Vec::new();
     // Every open link or picture, innermost last.
     let mut open: Vec<Open> = Vec::new();
     // The heading being read: where its start is in `events`, and its text so far.
     let mut heading: Option<(usize, String)> = None;
-    // The ids the page has already: a heading never takes one of them.
-    let mut ids: HashSet<String> = RESERVED_IDS.iter().map(|id| id.to_string()).collect();
+    // The headings' GitHub ids so far (without the prefix): a second "Steps" is "steps-1".
+    let mut ids: HashSet<String> = HashSet::new();
+    // The footnote labels in the order they first appear: a label's id is `md-fn-` and its place.
+    let mut notes: Vec<String> = Vec::new();
+    // Dropping HTML comments: inside a comment that goes on in the next piece of raw HTML, and
+    // where the paragraph that stands for the current HTML block starts in `events`.
+    let mut in_comment = false;
+    let mut html_block: Option<usize> = None;
     let mut in_code_block = 0_usize;
     let in_picture = |open: &[Open]| open.contains(&Open::Image);
 
     for event in TextMergeStream::new(Parser::new_ext(src, parse)) {
         match event {
             Event::Html(raw) | Event::InlineHtml(raw) => {
-                if let Some((_, words)) = heading.as_mut() {
-                    words.push_str(&raw);
+                let raw = if options.drop_html_comments {
+                    // A comment inside a line is one piece; one of a block may run over lines.
+                    if html_block.is_none() {
+                        in_comment = false;
+                    }
+                    CowStr::from(without_comments(&raw, &mut in_comment))
+                } else {
+                    raw
+                };
+                if !raw.is_empty() {
+                    if let Some((_, words)) = heading.as_mut() {
+                        words.push_str(&raw);
+                    }
+                    events.push(Event::Text(raw));
                 }
-                events.push(Event::Text(raw));
             }
-            Event::Start(Tag::HtmlBlock) => events.push(Event::Start(Tag::Paragraph)),
-            Event::End(TagEnd::HtmlBlock) => events.push(Event::End(TagEnd::Paragraph)),
+            Event::Start(Tag::HtmlBlock) => {
+                html_block = Some(events.len());
+                in_comment = false;
+                events.push(Event::Start(Tag::Paragraph));
+            }
+            Event::End(TagEnd::HtmlBlock) => {
+                match html_block.take() {
+                    // A block that was only comments leaves nothing, not an empty paragraph.
+                    Some(at) if options.drop_html_comments && events.len() == at + 1 => {
+                        events.truncate(at);
+                    }
+                    _ => events.push(Event::End(TagEnd::Paragraph)),
+                }
+            }
+            Event::Start(Tag::FootnoteDefinition(label)) => {
+                let id = footnote_id(&label, &mut notes);
+                events.push(Event::Start(Tag::FootnoteDefinition(CowStr::from(id))));
+            }
+            Event::FootnoteReference(label) => {
+                let id = footnote_id(&label, &mut notes);
+                events.push(Event::FootnoteReference(CowStr::from(id)));
+            }
             Event::Start(Tag::Link {
                 link_type,
                 dest_url,
                 title,
                 id,
             }) => {
-                if !safe_url(&dest_url, false) {
+                let Some(dest_url) = routed(dest_url, false, address) else {
                     open.push(Open::Dropped);
-                } else if options.external_links && !in_picture(&open) && is_external(&dest_url) {
+                    continue;
+                };
+                if options.external_links && !in_picture(&open) && is_external(&dest_url) {
                     // pulldown-cmark's own start tag (its escaping), with the two attributes.
                     let mut tag = String::new();
                     html::push_html(
@@ -240,14 +371,23 @@ pub fn to_html_with(src: &str, options: MarkdownOptions, text: Option<TextHook<'
                     open.push(Open::Link);
                 }
             }
-            Event::Start(Tag::Image { ref dest_url, .. }) => {
-                if safe_url(dest_url, true) {
+            Event::Start(Tag::Image {
+                link_type,
+                dest_url,
+                title,
+                id,
+            }) => match routed(dest_url, true, address) {
+                Some(dest_url) => {
                     open.push(Open::Image);
-                    events.push(event);
-                } else {
-                    open.push(Open::Dropped);
+                    events.push(Event::Start(Tag::Image {
+                        link_type,
+                        dest_url,
+                        title,
+                        id,
+                    }));
                 }
-            }
+                None => open.push(Open::Dropped),
+            },
             Event::End(TagEnd::Link) | Event::End(TagEnd::Image) => match open.pop() {
                 Some(Open::Dropped) => {}
                 Some(Open::External) => {
@@ -278,7 +418,7 @@ pub fn to_html_with(src: &str, options: MarkdownOptions, text: Option<TextHook<'
                     if let (Some(id), Event::Start(Tag::Heading { id: slot, .. })) =
                         (id, &mut events[at])
                     {
-                        *slot = Some(CowStr::from(id));
+                        *slot = Some(CowStr::from(format!("{ID_PREFIX}{id}")));
                     }
                 }
                 events.push(event);
@@ -320,6 +460,22 @@ pub fn to_html_with(src: &str, options: MarkdownOptions, text: Option<TextHook<'
         }
     }
 
+    // A link to a heading of this document as GitHub writes it (`#steps`, or `#%C3%BCber` for
+    // "Über") goes to the heading's id in the namespace (`#md-steps`).
+    if options.heading_ids {
+        for event in &mut events {
+            if let Event::Start(Tag::Link { dest_url, .. }) = event {
+                let target = dest_url
+                    .strip_prefix('#')
+                    .filter(|fragment| ids.contains(&percent_decoded(fragment)))
+                    .map(|fragment| format!("#{ID_PREFIX}{fragment}"));
+                if let Some(target) = target {
+                    *dest_url = CowStr::from(target);
+                }
+            }
+        }
+    }
+
     let mut out = String::with_capacity(src.len() * 3 / 2);
     html::push_html(&mut out, events.into_iter());
     // A table column's alignment comes as a style attribute, which the CSP refuses: a class of
@@ -337,6 +493,73 @@ pub fn to_html_with(src: &str, options: MarkdownOptions, text: Option<TextHook<'
     out
 }
 
+/// The address of a link or picture after the rules: `None` when the kit refuses it or the app's
+/// hook (when given) drops it or returns an address the kit refuses; else the address to write.
+fn routed<'a>(
+    url: CowStr<'a>,
+    image: bool,
+    address: Option<AddressHook<'_>>,
+) -> Option<CowStr<'a>> {
+    if !safe_url(&url, image) {
+        return None;
+    }
+    let Some(hook) = address else {
+        return Some(url);
+    };
+    hook(&url, image)
+        .filter(|own| safe_url(own, image))
+        .map(CowStr::from)
+}
+
+/// The id of footnote `label`: `md-fn-` and its place among the labels so far (a label's number
+/// is the order it first appears, as pulldown-cmark counts), so it holds only safe characters.
+fn footnote_id(label: &str, notes: &mut Vec<String>) -> String {
+    let place = match notes.iter().position(|known| known == label) {
+        Some(at) => at,
+        None => {
+            notes.push(label.to_string());
+            notes.len() - 1
+        }
+    };
+    format!("{FOOTNOTE_PREFIX}{}", place + 1)
+}
+
+/// `raw` HTML without its comments (`<!-- .. -->`); `in_comment` carries a comment that is still
+/// open at the end of this piece into the next one. Nothing is left when only whitespace is.
+fn without_comments(raw: &str, in_comment: &mut bool) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut rest = raw;
+    let mut removed = false;
+    loop {
+        if *in_comment {
+            removed = true;
+            match rest.find("-->") {
+                Some(end) => {
+                    rest = &rest[end + 3..];
+                    *in_comment = false;
+                }
+                None => break,
+            }
+        } else {
+            match rest.find("<!--") {
+                Some(start) => {
+                    out.push_str(&rest[..start]);
+                    rest = &rest[start + 4..];
+                    *in_comment = true;
+                }
+                None => {
+                    out.push_str(rest);
+                    break;
+                }
+            }
+        }
+    }
+    if removed && out.trim().is_empty() {
+        out.clear();
+    }
+    out
+}
+
 /// A link to another site: `http:`, `https:` (any case) or `//` (another host, no scheme).
 fn is_external(url: &str) -> bool {
     let url = url.trim();
@@ -348,7 +571,10 @@ fn is_external(url: &str) -> bool {
 }
 
 /// A heading's id the way GitHub makes it: lower case, a space is `-`, letters, digits, `-` and
-/// `_` stay, everything else goes ("Next time (B2)" is "next-time-b2").
+/// `_` stay, everything else goes ("Next time (B2)" is "next-time-b2"). The id on the page is
+/// `md-` and this (`md-next-time-b2`, since 0.7.0), made unique in the document: this is what a
+/// link inside the document names (`#next-time-b2`) and what the renderer points at the prefixed
+/// id; a link from another page names the prefix.
 pub fn heading_id(text: &str) -> String {
     text.trim()
         .to_lowercase()
@@ -373,6 +599,33 @@ fn unique_id(base: &str, ids: &mut HashSet<String>) -> Option<String> {
         n += 1;
     }
     Some(id)
+}
+
+/// `text` with its `%XX` escapes decoded as UTF-8 (a fragment as a browser compares it with an
+/// id); `text` as written when the escapes are not UTF-8.
+fn percent_decoded(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let escaped = (bytes[i] == b'%')
+            .then(|| bytes.get(i + 1..i + 3))
+            .flatten()
+            .filter(|hex| hex.iter().all(u8::is_ascii_hexdigit))
+            .and_then(|hex| std::str::from_utf8(hex).ok())
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        match escaped {
+            Some(byte) => {
+                out.push(byte);
+                i += 3;
+            }
+            None => {
+                out.push(bytes[i]);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8(out).unwrap_or_else(|_| text.to_string())
 }
 
 /// A built-in text for the HTML body.
@@ -531,12 +784,12 @@ mod tests {
             None,
         );
         for part in [
-            "<h1 id=\"steps\">Steps</h1>",
-            "<h2 id=\"steps-1\">Steps</h2>",
-            "<h3 id=\"steps-2\">Steps</h3>",
+            "<h1 id=\"md-steps\">Steps</h1>",
+            "<h2 id=\"md-steps-1\">Steps</h2>",
+            "<h3 id=\"md-steps-2\">Steps</h3>",
             // A heading that reads like a made id gets a number of its own.
-            "<h2 id=\"steps-1-1\">Steps-1</h2>",
-            "<h2 id=\"x--y--z\"><code>x &lt; y</code> &amp; <em>z</em></h2>",
+            "<h2 id=\"md-steps-1-1\">Steps-1</h2>",
+            "<h2 id=\"md-x--y--z\"><code>x &lt; y</code> &amp; <em>z</em></h2>",
             "<h2>?!</h2>",
         ] {
             assert!(h.contains(part), "{part} in {h}");
@@ -544,7 +797,7 @@ mod tests {
         // Raw HTML in a heading is its text, and part of its id.
         let raw = to_html_with("## A <b>bold</b> move", ids, None);
         assert!(
-            raw.contains("<h2 id=\"a-bboldb-move\">A &lt;b&gt;bold&lt;/b&gt; move</h2>"),
+            raw.contains("<h2 id=\"md-a-bboldb-move\">A &lt;b&gt;bold&lt;/b&gt; move</h2>"),
             "{raw}"
         );
         // Each document counts on its own.
@@ -555,19 +808,61 @@ mod tests {
     }
 
     #[test]
-    fn a_heading_never_takes_the_shells_main_id() {
+    fn a_heading_never_takes_an_id_of_the_page_around_it() {
         let ids = MarkdownOptions::new().heading_ids(true);
-        let h = to_html_with("# Main\n\n## main\n\n## Main-1", ids, None);
+        // The shell's main, a field's and a widget's id: a heading of the same words gets its own
+        // namespace (0.7.0; before, "Title" was `title`, a field's id).
+        let h = to_html_with("# Main\n\n## main\n\n## Title\n\n## Main-1", ids, None);
         for part in [
-            "<h1 id=\"main-1\">Main</h1>",
-            "<h2 id=\"main-2\">main</h2>",
-            "<h2 id=\"main-1-1\">Main-1</h2>",
+            "<h1 id=\"md-main\">Main</h1>",
+            "<h2 id=\"md-main-1\">main</h2>",
+            "<h2 id=\"md-title\">Title</h2>",
+            "<h2 id=\"md-main-1-1\">Main-1</h2>",
         ] {
             assert!(h.contains(part), "{part} in {h}");
         }
-        assert!(!h.contains("id=\"main\""), "{h}");
+        for id in RESERVED_IDS.iter().chain(&["title"]) {
+            assert!(!h.contains(&format!("id=\"{id}\"")), "{id} in {h}");
+        }
         // Only with heading ids on: no id at all without them.
         assert_eq!(to_html("# Main"), "<h1>Main</h1>\n");
+    }
+
+    #[test]
+    fn a_link_to_a_heading_of_the_document_finds_its_namespaced_id() {
+        let ids = MarkdownOptions::new().heading_ids(true);
+        let h = to_html_with(
+            "[Steps](#steps) [second](#steps-1) [Über](#%C3%BCber-uns) [raw](#über-uns) \
+             [none](#nowhere) [other page](/log/b2#steps) [main](#main)\n\n\
+             ## Steps\n\n## Steps\n\n## Über uns",
+            ids,
+            None,
+        );
+        for part in [
+            "<a href=\"#md-steps\">Steps</a>",
+            "<a href=\"#md-steps-1\">second</a>",
+            "<a href=\"#md-%C3%BCber-uns\">Über</a>",
+            // Not a heading of the document, or another page: as written.
+            "<a href=\"#nowhere\">none</a>",
+            "<a href=\"/log/b2#steps\">other page</a>",
+            // The shell's main is no heading here: the skip link's target stays.
+            "<a href=\"#main\">main</a>",
+            "<h2 id=\"md-steps\">Steps</h2>",
+            "<h2 id=\"md-steps-1\">Steps</h2>",
+            "<h2 id=\"md-über-uns\">Über uns</h2>",
+        ] {
+            assert!(h.contains(part), "{part} in {h}");
+        }
+        // pulldown-cmark escapes the raw "ü" in the address; it still finds the heading.
+        assert!(h.contains("<a href=\"#md-%C3%BCber-uns\">raw</a>"), "{h}");
+        // Without heading ids no link changes.
+        assert_eq!(
+            to_html("[Steps](#steps)\n\n## Steps"),
+            "<p><a href=\"#steps\">Steps</a></p>\n<h2>Steps</h2>\n"
+        );
+        assert_eq!(percent_decoded("%C3%BCber%2"), "über%2");
+        assert_eq!(percent_decoded("%+1%zz"), "%+1%zz");
+        assert_eq!(percent_decoded("%FF"), "%FF");
     }
 
     #[test]
@@ -681,12 +976,170 @@ mod tests {
         assert!(h.contains("alt=\"m_m\""), "{h}");
         assert!(h.contains("<a href=\"/m\">m<sub>m</sub></a>"), "{h}");
         // The heading's id comes from the text as written.
-        assert!(h.contains("<h2 id=\"m_m\">m<sub>m</sub></h2>"), "{h}");
+        assert!(h.contains("<h2 id=\"md-m_m\">m<sub>m</sub></h2>"), "{h}");
         let seen = seen.into_inner();
         // A run that pulldown-cmark splits at `_` comes joined.
         assert!(seen.contains(&"Set m_m & ".to_string()), "{seen:?}");
         assert!(!seen.iter().any(|t| t.contains("<b>")), "{seen:?}");
         assert!(!seen.iter().any(|t| t.contains("m_m\n")), "{seen:?}");
+    }
+
+    #[test]
+    fn the_address_hook_checks_and_rewrites_every_link_and_picture() {
+        let seen = std::cell::RefCell::new(Vec::<(String, bool)>::new());
+        let route = |url: &str, image: bool| -> Option<String> {
+            seen.borrow_mut().push((url.to_string(), image));
+            if url.starts_with("https:") || url.starts_with("secret") {
+                return None;
+            }
+            if url == "evil" {
+                return Some("javascript:alert(1)".to_string());
+            }
+            let page = if image { "/md/image" } else { "/md" };
+            Some(format!("{page}?path={url}"))
+        };
+        let h = to_html_with_address(
+            "[a](notes/b.md \"T\") ![c](c.png) [out](https://example.org) [no](secret.md) \
+             ![gone](secret.png) [js](evil) [bad](javascript:x()) [![p](p.png)](q.md)",
+            MarkdownOptions::new(),
+            None,
+            Some(&route),
+        );
+        for part in [
+            "<a href=\"/md?path=notes/b.md\" title=\"T\">a</a>",
+            "<img src=\"/md/image?path=c.png\" alt=\"c\" />",
+            // None keeps the text only: a link its words, a picture its alt text.
+            " out ",
+            " no ",
+            " gone ",
+            // The kit's rule applies again to what the hook returns.
+            " js ",
+            "<a href=\"/md?path=q.md\"><img src=\"/md/image?path=p.png\" alt=\"p\" /></a>",
+        ] {
+            assert!(h.contains(part), "{part} in {h}");
+        }
+        assert!(
+            !h.contains("javascript") && !h.contains("example.org"),
+            "{h}"
+        );
+        assert!(!h.contains("secret"), "{h}");
+        // The kit refuses first: the hook is not asked about `javascript:`.
+        let seen = seen.into_inner();
+        assert!(seen.contains(&("c.png".to_string(), true)), "{seen:?}");
+        assert!(
+            seen.contains(&("notes/b.md".to_string(), false)),
+            "{seen:?}"
+        );
+        assert!(
+            !seen.iter().any(|(url, _)| url.starts_with("javascript")),
+            "{seen:?}"
+        );
+        // No hook: to_html_with.
+        let plain = to_html_with("[a](x.md)", MarkdownOptions::new(), None);
+        assert_eq!(
+            plain,
+            to_html_with_address("[a](x.md)", MarkdownOptions::new(), None, None)
+        );
+        // The hook's address is the one that counts for the other options.
+        let outside = |url: &str, _: bool| Some(format!("https://example.org/{url}"));
+        let ext = to_html_with_address(
+            "[a](x.md)",
+            MarkdownOptions::new()
+                .external_links(true)
+                .lang(Lang::English),
+            None,
+            Some(&outside),
+        );
+        assert!(
+            ext.contains("href=\"https://example.org/x.md\" target=\"_blank\""),
+            "{ext}"
+        );
+        let anchors = to_html_with_address(
+            "[s](#steps)\n\n## Steps",
+            MarkdownOptions::new().heading_ids(true),
+            None,
+            Some(&|url: &str, _: bool| Some(url.to_string())),
+        );
+        assert!(anchors.contains("<a href=\"#md-steps\">s</a>"), "{anchors}");
+    }
+
+    #[test]
+    fn footnotes_are_references_and_notes_in_their_own_namespace() {
+        let src =
+            "One[^b] two[^a] again[^b].\n\n[^a]: Note A.\n[^b]: Note **B**.\n\nNo[^main] one.";
+        let off = to_html(src);
+        assert!(!off.contains("footnote"), "{off}");
+        assert!(off.contains("[^b]"), "{off}");
+        let on = to_html_with(src, MarkdownOptions::new().footnotes(true), None);
+        for part in [
+            "<sup class=\"footnote-reference\"><a href=\"#md-fn-1\">1</a></sup>",
+            "<sup class=\"footnote-reference\"><a href=\"#md-fn-2\">2</a></sup>",
+            "<div class=\"footnote-definition\" id=\"md-fn-1\"><sup class=\"footnote-definition-label\">1</sup>",
+            "<div class=\"footnote-definition\" id=\"md-fn-2\"><sup class=\"footnote-definition-label\">2</sup>",
+            "Note <strong>B</strong>.",
+        ] {
+            assert!(on.contains(part), "{part} in {on}");
+        }
+        // A label is never an id of the page, and nothing is styled inline.
+        assert!(
+            !on.contains("id=\"main\"") && !on.contains("href=\"#main\""),
+            "{on}"
+        );
+        assert!(!on.contains("style="), "{on}");
+        // A label with odd characters still makes a safe id.
+        let odd = to_html_with(
+            "x[^a b\"<]\n\n[^a b\"<]: n",
+            MarkdownOptions::new().footnotes(true),
+            None,
+        );
+        assert!(!odd.contains('<') || !odd.contains("a b"), "{odd}");
+        assert!(odd.contains("id=\"md-fn-1\""), "{odd}");
+    }
+
+    #[test]
+    fn html_comments_are_dropped_when_asked() {
+        let src = "Before <!-- inline --> after.\n\n<!-- one line -->\n\n<!--\nmany\nlines\n-->\n\n\
+                   <b>kept</b>\n\n## Head <!-- x --> ing\n\nEnd";
+        let off = to_html(src);
+        assert!(off.contains("&lt;!-- inline --&gt;"), "{off}");
+        assert!(off.contains("&lt;!-- one line --&gt;"), "{off}");
+        let on = to_html_with(
+            src,
+            MarkdownOptions::new()
+                .drop_html_comments(true)
+                .heading_ids(true),
+            None,
+        );
+        assert!(!on.contains("&lt;!--") && !on.contains("--&gt;"), "{on}");
+        assert!(
+            !on.contains("one line") && !on.contains("many") && !on.contains("lines"),
+            "{on}"
+        );
+        assert!(on.contains("<p>Before  after.</p>"), "{on}");
+        // A block of only comments leaves no empty paragraph; other raw HTML stays text.
+        assert!(!on.contains("<p></p>"), "{on}");
+        assert!(on.contains("<p>&lt;b&gt;kept&lt;/b&gt;</p>"), "{on}");
+        // A heading's id comes from what is shown.
+        assert!(
+            on.contains("<h2 id=\"md-head--ing\">Head  ing</h2>"),
+            "{on}"
+        );
+        assert!(on.ends_with("<p>End</p>\n"), "{on}");
+        // A comment inside code is code.
+        let code = to_html_with(
+            "`<!-- x -->`\n\n```\n<!-- y -->\n```",
+            MarkdownOptions::new().drop_html_comments(true),
+            None,
+        );
+        assert!(code.contains("<code>&lt;!-- x --&gt;</code>"), "{code}");
+        assert!(code.contains("&lt;!-- y --&gt;"), "{code}");
+        // Text after a comment on the same line stays.
+        let tail = to_html_with(
+            "<!-- a --> tail",
+            MarkdownOptions::new().drop_html_comments(true),
+            None,
+        );
+        assert_eq!(tail, "<p> tail</p>\n");
     }
 
     #[test]
@@ -696,10 +1149,16 @@ mod tests {
             MarkdownOptions::all().lang(Lang::English),
             None,
         );
-        assert!(h.contains("<h1 id=\"a\">A</h1>"), "{h}");
-        assert!(h.contains("<h1 id=\"a-1\">A</h1>"), "{h}");
+        assert!(h.contains("<h1 id=\"md-a\">A</h1>"), "{h}");
+        assert!(h.contains("<h1 id=\"md-a-1\">A</h1>"), "{h}");
         assert!(h.contains("class=\"md-task\""), "{h}");
         assert!(h.contains("rel=\"noopener noreferrer\""), "{h}");
         assert_eq!(MarkdownOptions::default(), MarkdownOptions::new());
+        let all = to_html_with(
+            "<!-- c -->\n\n# A[^n]\n\n[^n]: Note.",
+            MarkdownOptions::all(),
+            None,
+        );
+        assert!(all.contains("md-fn-1") && !all.contains("&lt;!--"), "{all}");
     }
 }
