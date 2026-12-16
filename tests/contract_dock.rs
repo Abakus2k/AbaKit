@@ -115,3 +115,22 @@ fn the_apps_class_is_added_after_the_widgets_own() {
     assert!(html.contains(r#"class="fab wide""#), "{html}");
     assert!(html.contains(r#"class="dock wide""#), "{html}");
 }
+
+#[test]
+fn a_disabled_link_leaves_the_tab_order_and_says_it_is_disabled() {
+    let html = FloatingButton::new("New recipe", Icon::Plus)
+        .href("/recipes/new")
+        .disabled()
+        .render()
+        .into_string();
+    assert!(html.contains(r#"aria-disabled="true""#), "{html}");
+    assert!(html.contains(r#"tabindex="-1""#), "{html}");
+    let live = FloatingButton::new("New recipe", Icon::Plus)
+        .href("/recipes/new")
+        .render()
+        .into_string();
+    assert!(
+        !live.contains("tabindex") && !live.contains("aria-disabled"),
+        "{live}"
+    );
+}

@@ -133,7 +133,15 @@ pub fn FloatingButton(
                 aria-label=name
                 title=name
                 aria-disabled=move || disabled.get().then_some("true")
-                on:click=click
+                tabindex=move || disabled.get().then_some("-1")
+                on:click=move |ev: leptos::ev::MouseEvent| {
+                    // A disabled link does not navigate and does nothing.
+                    if disabled.get_untracked() {
+                        ev.prevent_default();
+                    } else {
+                        click(ev);
+                    }
+                }
             >
                 {draw(icon)}
                 {words}

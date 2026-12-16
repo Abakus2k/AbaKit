@@ -35,6 +35,9 @@ Widgets that apps drew by hand until now.
   page keeps room for the button. New text `widgets.dock_label`. They replace the hand-made `.dock`
   classes an app wrote around a `Button` and a `Disclosure`. Fixtures `dock/fab`, `fab-extended`,
   `fab-link`, `fab-submit-disabled`, `dock`, `dock-start`; gallery page `widgets/floating-dock`.
+  A disabled link button leaves the tab order (`tabindex="-1"`, `aria-disabled`) and does not
+  navigate; the toasts rise with a discard bar; a full-screen shell has no side-bar room at the
+  start corner; a dock is not printed.
 - `aba_kit::pwa` (`Manifest`, `Pwa`, `Push`): the manifest, the head tags, one service worker
   (offline page after 3.5 s without the network, "not saved" for a form sent offline, a versioned
   cache, Web Push by kind word), its register script (`window.AbaPwa`) and the offline page in

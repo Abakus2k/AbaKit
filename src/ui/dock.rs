@@ -144,7 +144,8 @@ impl Render for FloatingButton {
         match &self.href {
             Some(href) => html! {
                 a id=[self.id.as_deref()] class=(class) href=(href) aria-label=[name] title=[name]
-                    aria-disabled=[self.disabled.then_some("true")] { (inside) }
+                    aria-disabled=[self.disabled.then_some("true")]
+                    tabindex=[self.disabled.then_some("-1")] { (inside) }
             },
             None => html! {
                 button id=[self.id.as_deref()] class=(class)

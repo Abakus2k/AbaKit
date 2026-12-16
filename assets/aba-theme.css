@@ -5478,6 +5478,7 @@ html:has(.discard-bar) {
 .fab[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
+  pointer-events: none;
 }
 
 .dock {
@@ -5497,7 +5498,7 @@ html:has(.discard-bar) {
 
 /* The toasts above the floating button, not over it. */
 :root:has(.fab) .toasts:not(.top):not(.in-sheet) {
-  bottom: calc(var(--nav-h) + var(--safe-b) + 12px + 56px + 12px);
+  bottom: calc(var(--nav-h) + var(--safe-b) + 12px + 56px + 12px + var(--dock-extra, 0px));
 }
 
 /* Room at the end of the page and in the scroll padding: the button's 56 px, 12 px of air above
@@ -5534,6 +5535,12 @@ html:has(.fab) {
     --dock-bottom: calc(24px + var(--dock-extra, 0px));
   }
 
+  /* No side bar in a full-screen shell: the start corner is 24 px from the edge. */
+  :root:has(.shell.full-screen) .fab.start,
+  :root:has(.shell.full-screen) .dock.start {
+    --dock-inline: 24px;
+  }
+
   :root:has(.discard-bar) {
     --dock-extra: var(--discard-h, 64px);
   }
@@ -5554,7 +5561,7 @@ html:has(.fab) {
   }
 
   :root:has(.fab) .toasts:not(.top):not(.in-sheet) {
-    bottom: calc(24px + 56px + 12px);
+    bottom: calc(24px + 56px + 12px + var(--dock-extra, 0px));
   }
 
   :root:has(.fab) .shell:not(.full-screen) > .main {
@@ -5567,7 +5574,8 @@ html:has(.fab) {
 }
 
 @media print {
-  .fab {
+  .fab,
+  .dock {
     display: none;
   }
 }

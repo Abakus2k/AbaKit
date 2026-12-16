@@ -212,6 +212,24 @@ fn toasts_stand_above_the_button_and_never_cover_it() {
              return !!e && !!e.closest('.fab'); })()"
         ));
     }
+    // While a discard bar raises the button, the toasts rise with it and still stand above it.
+    for view in [PHONE, DESKTOP] {
+        s.open(PAGE, view);
+        flip(&s, "t-discard");
+        s.wait_for(".discard-bar", 3000);
+        s.wait_until(
+            "getComputedStyle(document.documentElement).getPropertyValue('--discard-h').trim() !== ''",
+            3000,
+        );
+        s.click("#t-toast");
+        s.wait_for(".toasts .toast", 3000);
+        let toast = rect(&s, ".toasts .toast");
+        let fab = rect(&s, ".fab");
+        assert!(
+            toast[3] <= fab[1],
+            "{view:?}: with a discard bar the toast {toast:?} ends above the button {fab:?}"
+        );
+    }
     // Without the button the toasts keep their place (the lift is for the button only).
     s.open(PAGE, PHONE);
     flip(&s, "t-button");
@@ -386,5 +404,22 @@ fn the_maud_twin_stands_where_the_leptos_widget_does() {
     // The page's last line is clear of the buttons, as on the Leptos page.
     scroll_to_end(&s);
     assert!(rect(&s, "#page-end")[3] <= rect(&s, ".fab:not(.start)")[1]);
+    s.assert_clean();
+}
+
+#[test]
+fn without_a_side_bar_the_start_corner_is_24_px_from_the_edge() {
+    let mut s = Session::new();
+    s.open(PAGE, DESKTOP);
+    flip(&s, "t-button-start");
+    s.wait_for(".fab.start", 3000);
+    // A full-screen shell has no navigation: the corner takes no room for a bar beside it.
+    let _: bool = s.eval("(document.querySelector('.shell').classList.add('full-screen'), true)");
+    s.wait_until(
+        "document.querySelector('.fab').getBoundingClientRect().left < 100",
+        3000,
+    );
+    let at = rect(&s, ".fab");
+    assert!(close(at[0], 24.0), "{at:?}");
     s.assert_clean();
 }
