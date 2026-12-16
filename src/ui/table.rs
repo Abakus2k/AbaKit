@@ -40,6 +40,7 @@ pub struct Table {
     stacked: bool,
     id: Option<String>,
     class: Option<String>,
+    hidden_caption: bool,
 }
 
 impl Table {
@@ -53,6 +54,7 @@ impl Table {
             stacked: false,
             id: None,
             class: None,
+            hidden_caption: false,
         }
     }
 
@@ -113,6 +115,13 @@ impl Table {
         self
     }
 
+    /// The caption is for screen readers only (a heading above the table, or a chart's title,
+    /// says it already): aba-ui's `hide_caption`.
+    pub fn hidden_caption(mut self) -> Table {
+        self.hidden_caption = true;
+        self
+    }
+
     /// Extra classes of the app on the frame, for layout only.
     pub fn class(mut self, class: impl Into<String>) -> Table {
         self.class = Some(class.into());
@@ -166,7 +175,7 @@ impl Render for Table {
         html! {
             div class=(class) role="region" aria-labelledby=(id) tabindex="0" {
                 table class="table" role=[role("table")] {
-                    caption id=(id) { (self.caption) }
+                    caption id=(id) class=[self.hidden_caption.then_some("sr-only")] { (self.caption) }
                     thead role=[role("rowgroup")] {
                         tr role=[role("row")] {
                             @for (title, num) in &self.columns {
@@ -224,6 +233,21 @@ mod tests {
             html.contains(r#"role="region""#) && html.contains(r#"tabindex="0""#),
             "{html}"
         );
+    }
+
+    #[test]
+    fn a_hidden_caption_still_names_the_region() {
+        let html = Table::new("T")
+            .id("cap")
+            .hidden_caption()
+            .column("A")
+            .render()
+            .into_string();
+        assert!(
+            html.contains(r#"<caption id="cap" class="sr-only">T</caption>"#),
+            "{html}"
+        );
+        assert!(html.contains(r#"aria-labelledby="cap""#), "{html}");
     }
 
     #[test]

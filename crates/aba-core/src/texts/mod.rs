@@ -12,15 +12,21 @@
 //! | `flows.rs` | app frame, settings sections, confirm inline, editor, load view, message pages, ... |
 //! | `maud.rs` | texts only a server-rendered page has |
 //! | `themes.rs` | the theme picker: schemes, palettes |
+//! | `charts.rs` | the charts: summary, "no values", day and month labels (0.6.0) |
+//! | `data.rs` | the data widgets: Stat, FilterBar, MonthStepper, RangePresets, DayGroups (0.6.0) |
+//! | `value.rs` | the value widgets: Delta, MoneyText (0.6.0) |
 //!
 //! Declare a key in its area's table with [`strings!`](crate::strings):
 //! `key: "English", "Deutsch";`. Placeholders are `{name}` ([`fill`](crate::fill)); counts are
 //! two keys `*_one` and `*_other` ([`plural`](crate::plural)). The test below checks every table.
 
+pub mod charts;
+pub mod data;
 pub mod existing;
 pub mod flows;
 pub mod maud;
 pub mod themes;
+pub mod value;
 pub mod widgets;
 
 use crate::Lang;
@@ -33,6 +39,9 @@ pub struct Texts {
     pub flows: &'static flows::Flows,
     pub maud: &'static maud::Maud,
     pub themes: &'static themes::Themes,
+    pub charts: &'static charts::Charts,
+    pub data: &'static data::Data,
+    pub value: &'static value::Value,
 }
 
 /// The English tables.
@@ -42,6 +51,9 @@ pub static EN: Texts = Texts {
     flows: &flows::EN,
     maud: &maud::EN,
     themes: &themes::EN,
+    charts: &charts::EN,
+    data: &data::EN,
+    value: &value::EN,
 };
 
 /// The German tables.
@@ -51,6 +63,9 @@ pub static DE: Texts = Texts {
     flows: &flows::DE,
     maud: &maud::DE,
     themes: &themes::DE,
+    charts: &charts::DE,
+    data: &data::DE,
+    value: &value::DE,
 };
 
 /// The tables of `lang`.
@@ -63,12 +78,15 @@ pub fn texts(lang: Lang) -> &'static Texts {
 
 /// Every area's entries, for the completeness test (and for an app's own test that wants to
 /// list every built-in text).
-pub const AREAS: [(&str, crate::lang::Entries); 5] = [
+pub const AREAS: [(&str, crate::lang::Entries); 8] = [
     ("existing", existing::ENTRIES),
     ("widgets", widgets::ENTRIES),
     ("flows", flows::ENTRIES),
     ("maud", maud::ENTRIES),
     ("themes", themes::ENTRIES),
+    ("charts", charts::ENTRIES),
+    ("data", data::ENTRIES),
+    ("value", value::ENTRIES),
 ];
 
 #[cfg(test)]

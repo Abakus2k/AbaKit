@@ -1,0 +1,274 @@
+# Charts and data widgets (0.6.0)
+
+The chart family (LineChart, BarChart, Sparkline, DotPair, ShareBar, HeatTiles) and the data
+widgets (Stat, Delta, MoneyText, FilterBar, MonthStepper, RangePresets, DayGroups, the compact
+density). This document is their markup contract, the names of their colour tokens and the
+recipe: which files each part owns and which functions it calls. Rules for every widget are in
+docs/conventions.md; how a fixture is compared is in docs/markup-contract.md.
+
+## 1. One geometry, two twins
+
+`aba_core::chart` computes every number a chart draws; the maud twin (`aba_kit::ui`, files
+`src/ui/chart.rs`) and the Leptos twin (`aba_ui`, files `crates/aba-ui/src/chart/`) only turn
+the result into markup. So both write the same SVG, byte for byte, and one fixture in
+`tests/contract/charts/` checks both.
+
+| Function | In | Out |
+|---|---|---|
+| `chart::line(&LineSpec)` | x axis (`XAxis::Labels` or `XAxis::Days`), series, `Unit`, `Size`, digits, area, gaps, zero | `LineGeom`: `y_ticks`, `x_ticks`, `series` (path `d`, `area`), `ends` and `ends_width`, `slots` (one per x: band, crosshair x, read-out rows high to low, `<title>` text), `summary` |
+| `chart::bars(&BarSpec)` | `BarLayout::Grouped { categories, series }` or `BarLayout::Ranked { rows }` | `BarGeom`: `ticks`, `zero`, `bars` (path `d`, marker, title), `categories`, `summary` |
+| `chart::spark(values, w, h)` | values | `SparkGeom`: `d`, `last`, `view_box` |
+| `chart::dot_pair(rows, domain)` | `(a, b)` per row | `DotPairGeom`: ticks, zero and dots in percent |
+| `chart::share(parts)` | parts | `ShareSeg` per part above zero, in percent |
+| `chart::heat_step(v, max_abs)`, `chart::heat_level(v, max)` | value | -3..=3, 0..=4 |
+| `chart::coord(v)` | a number | the one way a coordinate is written: a tenth at most, never `-0` |
+| `chart::moving_average(values, n)` | values | the average line's values |
+| `chart::{day_label, day_label_long, date_tick_label}` | `Lang`, `Day` | "16 Dec", "16 Dec 2026"; "16. Dez.", "16. Dez. 2026" |
+
+Every number in the markup is written with `coord()` (`LineGeom::view_box()`,
+`BarGeom::view_box()` and `SparkGeom::view_box` already are); every text a chart writes itself
+comes from `aba_core::texts(lang).charts` (the summary, "No values yet.", "Values", the month
+names). A value that is not finite counts as missing everywhere.
+
+The plot of a line or bar chart is one SVG with `viewBox="0 0 1000 H"` that stretches to its
+box (`preserveAspectRatio="none"`, every stroke `vector-effect: non-scaling-stroke` in the CSS):
+x is in view-box units (0 to 1000), y in px. Its axis labels sit in SVGs that keep their size,
+placed in percent (`XTick::pct`). A hover marker is a zero-length `line` with a round cap, so it
+stays round however the plot stretches. A bar's rounded end is 4 units in both directions, so
+in a stretched plot its corner is a little elliptic.
+
+## 2. Markup
+
+`{{id}}` is the chart's id (the maud twin's `.id(..)`, else `uid("chart")`); `H` the plot height,
+`X`, `Y` coordinates from the geometry, `TEXT` a text from it. No `style` attribute anywhere; a
+script positions only through CSS custom properties (section 4).
+
+### LineChart
+
+```html
+<figure class="chart chart-line" id="{{id}}" tabindex="0" aria-labelledby="{{id}}-title">
+  <figcaption class="chart-title" id="{{id}}-title">TITLE</figcaption>
+  <p class="sr-only" id="{{id}}-sum">SUMMARY</p>
+  <!-- two series or more: the legend, one checkbox per series -->
+  <fieldset class="chart-legend">
+    <legend class="sr-only">Shown lines</legend>
+    <label class="chart-key s-1" data-s="0">
+      <input type="checkbox" class="chart-toggle" checked>
+      <svg class="chart-swatch dash-dashed" viewBox="0 0 16 8" aria-hidden="true" focusable="false"><line x1="0" y1="4" x2="16" y2="4"></line></svg>
+      <span class="chart-key-name">LABEL</span>
+      <span class="chart-key-value">LAST</span>   <!-- only when the chart has end labels -->
+    </label>
+  </fieldset>
+  <div class="chart-grid">
+    <svg class="chart-y" width="52" height="H" aria-hidden="true">
+      <text x="46" y="Y" dy="0.32em" text-anchor="end">TICK</text>
+    </svg>
+    <div class="chart-plot">
+      <svg class="chart-lines" viewBox="0 0 1000 H" preserveAspectRatio="none" width="100%" height="H" role="img" aria-labelledby="{{id}}-title {{id}}-sum">
+        <line class="chart-gridline" x1="0" x2="1000" y1="Y" y2="Y"></line>          <!-- + chart-zero on the zero tick -->
+        <g class="chart-series s-1 dash-dashed" data-s="0">
+          <path class="chart-area" d="AREA"></path>                                     <!-- only with area -->
+          <path class="chart-path" d="D"></path>
+        </g>
+        <g class="chart-hit" data-i="0">
+          <rect class="chart-band" x="X0" y="0" width="X1-X0" height="H"><title>TITLE TEXT</title></rect>
+          <line class="chart-cross" x1="X" x2="X" y1="0" y2="H"></line>
+          <line class="chart-dot s-1" data-s="0" x1="X" x2="X" y1="Y" y2="Y"></line>  <!-- one per read-out row -->
+        </g>
+      </svg>
+      <div class="chart-tip" aria-hidden="true" hidden></div>
+    </div>
+    <svg class="chart-ends" width="ENDS_WIDTH" height="H" aria-hidden="true">       <!-- only with end labels -->
+      <text class="chart-end s-1" data-s="0" x="6" y="Y" dy="0.32em">TEXT</text>
+    </svg>
+    <svg class="chart-x" width="100%" height="18" aria-hidden="true">
+      <text class="chart-minor" x="PCT%" y="13" text-anchor="start|middle|end">TEXT</text>  <!-- chart-minor only where XTick::phone -->
+    </svg>
+  </div>
+  <div class="chart-live sr-only" role="status" aria-live="polite"></div>
+  <template data-i="0">
+    <p class="chart-tip-head">LONG X LABEL</p>
+    <ul class="chart-tip-rows">
+      <li class="chart-tip-row s-1" data-s="0"><svg class="chart-swatch ..."></svg><span class="chart-tip-name">LABEL</span><span class="chart-tip-value">TEXT</span></li>
+    </ul>
+  </template>
+  <details class="disclosure chart-values"><summary>Values</summary>TABLE</details>
+</figure>
+```
+
+- `data-s` is the series' index in the spec (0-based), `s-N` its colour slot (`Slot::class()`),
+  `data-i` the x's index. Order: series in spec order, hit groups and templates in x order, rows
+  as `HoverSlot::rows` (highest first).
+- The legend appears for two series or more. End labels (`LineGeom::ends`) appear for at most
+  four series; below 600 px `.chart-ends` hides and `.chart-key-value` shows (the CSS).
+- The Values table is the kit `Table` with `.hidden_caption()` (caption: the title), first
+  column the x (`texts.charts.when` on a time axis, else the app's word), one numeric column per
+  series, a missing value as `–`.
+- An empty chart (`LineGeom::empty`) is the figure with its caption and
+  `<p class="chart-empty">SUMMARY</p>` instead of the legend, grid, templates and table.
+
+### BarChart
+
+Ranked (horizontal bars from the zero line, one row of 20 px each):
+
+```html
+<figure class="chart chart-bars ranked" id="{{id}}" aria-labelledby="{{id}}-title">
+  <figcaption class="chart-title" id="{{id}}-title">TITLE</figcaption>
+  <p class="sr-only" id="{{id}}-sum">SUMMARY</p>
+  <div class="chart-board">
+    <ol class="chart-names">
+      <li class="chart-name" data-i="0"><span class="chart-name-text">LABEL</span><span class="chart-name-value">TEXT</span></li>
+    </ol>
+    <div class="chart-plot">
+      <svg class="chart-bars-plot" viewBox="0 0 1000 H" preserveAspectRatio="none" width="100%" height="H" role="img" aria-labelledby="{{id}}-title {{id}}-sum">
+        <line class="chart-gridline" x1="X" x2="X" y1="0" y2="H"></line>      <!-- + chart-zero -->
+        <g class="chart-series s-1" data-s="0" data-i="0">
+          <path class="chart-bar" d="D"><title>TITLE TEXT</title></path>
+          <line class="chart-marker" x1="M" x2="M" y1="ROW_TOP" y2="ROW_BOTTOM"></line>  <!-- only with a marker -->
+        </g>
+      </svg>
+      <svg class="chart-x" width="100%" height="18" aria-hidden="true"><text x="PCT%" y="13" text-anchor="...">TICK</text></svg>
+    </div>
+  </div>
+  <details class="disclosure chart-values">...</details>
+</figure>
+```
+
+Grouped (vertical bars, a group per category): the figure has class `chart chart-bars grouped`, a
+static legend for two series or more (`<ul class="chart-legend"><li class="chart-key s-1"
+data-s="0">SWATCH<span class="chart-key-name">LABEL</span></li></ul>`), then `.chart-grid` with
+`.chart-y`, `.chart-plot` holding `svg.chart-bars-plot` with the gridlines and one
+`<g class="chart-hit" data-i="I">` per category (`rect.chart-band` with the `<title>`, then
+`path.chart-bar.s-N[data-s]` per series), and `.chart-x` with the category labels
+(`chart-minor` where `CategoryLabel::phone`). A bar without a value or at zero writes no path.
+
+### Sparkline, DotPair, ShareBar, HeatTiles
+
+```html
+<svg class="spark" viewBox="VIEW_BOX" preserveAspectRatio="none" width="W" height="H" aria-hidden="true" focusable="false">
+  <path class="spark-line" d="D"></path><line class="spark-dot" x1="X" x2="X" y1="Y" y2="Y"></line>
+</svg>
+
+<figure class="chart dot-pair" id="{{id}}" aria-labelledby="{{id}}-title">
+  <figcaption class="chart-title" id="{{id}}-title">TITLE</figcaption>
+  <ul class="chart-legend">...</ul>                                     <!-- slots 1 and 2 -->
+  <ul class="dot-rows">
+    <li class="dot-row"><span class="dot-label">LABEL</span>
+      <svg class="dot-track" width="100%" height="22" role="img" aria-label="LABEL: A_NAME A, B_NAME B">
+        <line class="dot-zero" x1="Z%" x2="Z%" y1="0" y2="22"></line>
+        <line class="dot-link" x1="LO%" x2="HI%" y1="11" y2="11"></line>
+        <circle class="dot s-1" cx="A%" cy="11" r="6"></circle><circle class="dot s-2" cx="B%" cy="11" r="6"></circle>
+      </svg></li>
+  </ul>
+  <svg class="chart-x" ...>ticks</svg>
+</figure>
+
+<figure class="chart share-bar" id="{{id}}" aria-labelledby="{{id}}-title">
+  <figcaption class="chart-title" id="{{id}}-title">TITLE</figcaption>
+  <svg class="share" width="100%" height="16" role="img" aria-labelledby="{{id}}-title {{id}}-sum">
+    <rect class="share-seg s-1" data-s="0" x="X%" y="0" width="W%" height="16"><title>LABEL: TEXT</title></rect>
+  </svg>
+  <p class="sr-only" id="{{id}}-sum">LABEL TEXT, LABEL TEXT</p>
+  <ul class="chart-legend"><li class="chart-key s-1" data-s="0">SWATCH<span class="chart-key-name">LABEL</span><span class="chart-key-value">TEXT</span></li></ul>
+</figure>
+
+<ul class="heat-tiles signed">                       <!-- or "heat-tiles level" -->
+  <li class="heat-tile step-p2"><a href="HREF"><span class="heat-label">LABEL</span><span class="heat-value">TEXT</span></a></li>
+</ul>
+```
+
+- The spark's value is always text beside it (it is `aria-hidden`).
+- The share bar's 2 px gaps are the CSS: each `.share-seg` has a 2 px stroke in `--surface`.
+- HeatTiles: signed classes `step-m3`, `step-m2`, `step-m1`, `step-0`, `step-p1`, `step-p2`,
+  `step-p3` (`heat_step`); level classes `level-0` to `level-4` (`heat_level`). A tile without a
+  link is a `span` in place of the `a`. The text keeps the sign (never colour alone).
+
+### Data widgets (fixtures in `tests/contract/data/`)
+
+The data package fixes their markup in its fixtures; these names are reserved so the chart and
+data CSS cannot collide: `stat`, `stats`, `stat-label`, `stat-value`, `stat-note`, `stat-spark`,
+`delta` (with `up`, `down`, `flat`), `money`, `filter-bar`, `month-stepper`, `range-presets`,
+`day-groups`, `day-group`, `[data-density="compact"]` on `<html>` or the shell. A Stat's note, its
+Delta and its spark are slots: the app passes rendered markup (`delta(..)`, `sparkline(..)`).
+
+## 3. Colour tokens
+
+Written by `cargo xtask css` from `aba_core::tokens`, per palette times scheme:
+
+| Token | What |
+|---|---|
+| `--series-1` to `--series-8` | the categorical colours, the same order in every palette (a series keeps its colour in every look); at least 3:1 on every surface |
+| `--series-0` | the neutral context line (a ninth series and beyond, a reference line) |
+| `--seq-0` to `--seq-4` | HeatTiles level: one hue, five steps (0 is no value) |
+| `--div-m3` to `--div-m1`, `--div-0`, `--div-p1` to `--div-p3` | HeatTiles signed: the `--danger` side, a grey middle, the `--ok` side |
+
+The chart CSS maps a slot once: `.s-N { --c: var(--series-N) }` for N 0 to 8, and every stroke
+and fill of a series reads `var(--c)`. Text stays in the text tokens, never in a series colour.
+Up and down are `--ok` and `--danger` with the sign and an arrow. Forced colours: lines and bars
+become `CanvasText` and keep their dash. No animation.
+
+## 4. Behaviour
+
+- Legend toggles without a script: for each index K from 0 to 15,
+  `.chart:has(.chart-key[data-s="K"] .chart-toggle:not(:checked)) [data-s="K"]:not(.chart-key)`
+  hides that series' path, dots, end label and read-out row. A chart of more than 16 series
+  toggles the first 16.
+- Hover without a script: `.chart-hit:hover` shows its `.chart-cross` and `.chart-dot`s; the
+  band's `<title>` is the read-out.
+- `/aba/aba-chart.js` (`aba_kit::theme::CHART_PATH`, loaded with `defer`): on hover, tap and drag
+  it finds the nearest `data-i`, clones that `<template>`'s content into `.chart-tip`
+  (`cloneNode`, never `innerHTML`), places it with `el.style.setProperty('--tip-x', ..)` and
+  `--tip-y` (CSSOM, which `style-src 'self'` allows; never a `style` attribute), and marks the
+  hit group `.on`. Keys on the focused figure: Left and Right step, Home and End jump, Escape
+  hides. It writes the read-out's text into `.chart-live`. It does nothing on a page without a
+  chart. The Leptos twin does the same in Rust with the same markup; it loads no script.
+- A hit band is at least 24 px wide where the points allow; on a dense axis the script snaps to
+  the nearest x. Tap targets stay 44 px under `(pointer: coarse)`, also in the compact density.
+
+## 5. Recipe
+
+Each package edits only its own files; a file not listed is read only. Run the checks of
+README "Checks" on your files; compile errors in another package's files are left to the
+integration pass.
+
+**Format and colour tokens.** Owns `crates/aba-core/src/format.rs`, `tokens.rs`, `contrast.rs`,
+`texts/value.rs`, `assets/theme/00-tokens.css` (generated), `src/ui/value.rs`,
+`crates/aba-ui/src/widgets/value.rs`, `tests/contract/data/value-*.html`,
+`tests/contract_maud/value.rs`, `crates/aba-ui/tests/contract_widgets/value.rs`. Writes
+`Money { cents: i64, currency }`, `money`, `parse_money` (never `f64`), `number`, `percent`,
+`signed` (U+2212), `duration`, `clock`; the tokens of section 3 and their contrast and colour
+vision gates; Delta and MoneyText in both twins. A chart's unit is then
+`Unit::new(move |v, d| format::percent(lang, v, d))`.
+
+**Maud charts.** Owns `src/ui/chart.rs`, `assets/theme/58-charts.css`, `tests/contract/charts/*.html`,
+`tests/contract_maud/charts.rs`, `crates/aba-core/src/texts/charts.rs` (new keys only). Builds
+`LineChart`, `BarChart`, `sparkline`, `DotPair`, `ShareBar`, `HeatTiles` on `chart::line`,
+`chart::bars`, `chart::spark`, `chart::dot_pair`, `chart::share`, `chart::heat_step`,
+`chart::heat_level`, writing every number with `chart::coord`; the Values table with
+`ui::Table::hidden_caption()` inside `ui::Disclosure`. Lists every fixture in its `TESTED`
+(`contract_maud.rs` checks the `charts/` folder is covered).
+
+**Leptos charts.** Owns `crates/aba-ui/src/chart/mod.rs`, `chart/line.rs`, `chart/bars.rs`,
+`chart/small.rs`, `crates/aba-ui/tests/contract_charts.rs`. The same geometry calls, the same
+fixtures (its test binary checks the `charts/` folder with `assert_every_fixture_tested`); `spec`
+and `visible` are signals; hover, tap and keys in Rust. `chart/mod.rs` declares its files and
+re-exports their public names (`pub use line::LineChart;`); the crate root takes them through
+`src/api/charts.rs`. Reads `texts().charts`.
+
+**Data widgets.** Owns `src/ui/data.rs`, `crates/aba-ui/src/widgets/data.rs`,
+`assets/theme/57-data.css`, `assets/theme/20-shell.css` (density tokens only), `src/theme.rs`
+(`Shell::density` only), `crates/aba-ui/src/flows/frame.rs` (the `density` prop only),
+`tests/contract/data/*.html` (not `value-*`), `tests/contract_maud/data.rs`,
+`crates/aba-ui/tests/contract_widgets/data.rs`, `crates/aba-core/src/texts/data.rs`. Reads
+`aba_core::chart::Day`, `day_label` and `month_short` for MonthStepper.
+
+**Tables.** Owns `src/ui/table.rs`, `crates/aba-ui/src/widgets/table.rs`,
+`assets/theme/55-blocks.css` (table rules only), `src/http.rs`, the table fixtures. The maud
+`Table::hidden_caption()` exists already (the charts use it); keep its markup.
+
+Shared files that are already in place, so no package edits them: `crates/aba-core/src/lib.rs`,
+`chart/*`, `texts/mod.rs`, `src/ui/mod.rs`, `crates/aba-ui/src/lib.rs`,
+`crates/aba-ui/src/api/*.rs`, `crates/aba-ui/src/widgets/mod.rs`, `tests/contract_maud.rs`,
+`crates/aba-ui/tests/contract_widgets.rs`, `crates/xtask/**`. The empty modules' glob re-exports
+carry `#[allow(unused_imports)]`, which can stay. A gap in the geometry goes into the package's
+report, not into `chart/*`.

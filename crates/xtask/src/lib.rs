@@ -12,6 +12,8 @@
 //! | `40-existing.css` | fields | the widgets of 0.3 |
 //! | `50-widgets.css` | choice | progress and meter, chips, slider, radio group, stars and heart |
 //! | `55-blocks.css` | blocks | disclosure, notice, card head, rows, tiles, avatar and image, data table |
+//! | `57-data.css` | data widgets | stat, delta, money, filter bar, month stepper, range presets, day groups, density |
+//! | `58-charts.css` | charts | the chart family (docs/charts.md) |
 //! | `60-flows.css` | flows | the flows |
 //! | `65-markdown.css` | blocks | the Markdown block |
 //! | `70-themes.css` | shared | theme picker, palette rules, forced colours |

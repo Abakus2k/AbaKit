@@ -50,13 +50,18 @@
 //! | `field`, `toast` | fields |
 //! | `button`, `choice`, `progress`, `badge` (moved out of `blocks` in 0.5.0) | choice |
 //! | `blocks`, `table`, `notice` (moved out of `feedback` in 0.5.0), `markdown` (new) | blocks |
+//! | `chart` (0.6.0) | charts |
+//! | `data` (0.6.0) | data widgets |
+//! | `value` (0.6.0) | value widgets |
 //! | `feedback`, `settings` (new) | flows |
 //! | `icon`, `theme_picker`, `util`, this file | shared |
 
 mod badge;
 mod blocks;
 mod button;
+mod chart;
 mod choice;
+mod data;
 mod feedback;
 mod field;
 mod icon;
@@ -68,6 +73,7 @@ mod table;
 mod theme_picker;
 mod toast;
 mod util;
+mod value;
 
 pub use aba_core::theme::{Palette, Scheme};
 // `texts(lang)` is how a page reads the built-in words ("Save", "Cancel") for a button of its own.
@@ -75,7 +81,12 @@ pub use aba_core::{Icon, Texts, texts};
 pub use badge::*;
 pub use blocks::*;
 pub use button::*;
+// (allowed while a module is still empty: its widgets come in 0.6.0)
+#[allow(unused_imports)]
+pub use chart::*;
 pub use choice::*;
+#[allow(unused_imports)]
+pub use data::*;
 pub use feedback::*;
 pub use field::*;
 pub use icon::icon;
@@ -87,3 +98,5 @@ pub use table::*;
 pub use theme_picker::{THEME_PATH, theme_picker};
 pub use toast::*;
 pub use util::uid;
+#[allow(unused_imports)]
+pub use value::*;

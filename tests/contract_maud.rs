@@ -42,8 +42,15 @@ mod choice;
 mod fields;
 #[path = "contract_maud/flows.rs"]
 mod flows;
+// 0.6.0: the charts, the data widgets and the value widgets, one module each.
+#[path = "contract_maud/charts.rs"]
+mod charts;
+#[path = "contract_maud/data.rs"]
+mod data;
+#[path = "contract_maud/value.rs"]
+mod value;
 
-/// Every fixture the tests compare: this file's and the 0.5.0 modules'.
+/// Every fixture the tests compare: this file's and the modules'.
 fn all_tested() -> Vec<&'static str> {
     TESTED
         .iter()
@@ -51,8 +58,18 @@ fn all_tested() -> Vec<&'static str> {
         .chain(choice::TESTED)
         .chain(blocks::TESTED)
         .chain(flows::TESTED)
+        .chain(charts::TESTED)
+        .chain(data::TESTED)
+        .chain(value::TESTED)
         .copied()
         .collect()
+}
+
+#[test]
+fn every_chart_and_data_fixture_is_tested() {
+    let tested = all_tested();
+    assert_every_fixture_tested("charts", &tested);
+    assert_every_fixture_tested("data", &tested);
 }
 
 // ---- maud only: the fixtures of its own folder ------------------------------------

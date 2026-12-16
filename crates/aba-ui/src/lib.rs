@@ -16,6 +16,7 @@
 //! | [`shell`] | [`Shell`], [`NavLink`] and [`Page`]: the twin of aba-kit's maud page shell |
 //! | [`util`] | [`uid`] and [`Load`] |
 //! | [`widgets`] | buttons, progress, chips, disclosure, empty state, notice, card head, rows, tiles, avatar, slider, radio group, rating, badge, table |
+//! | [`chart`] | the charts on `aba_core::chart`: line, bars, sparkline, dot pair, share bar, heat tiles (0.6.0) |
 //! | [`flows`] | app frame, settings sections, confirm inline, editor frame, load view, message page, offline note, shortcuts, image picker, Markdown, debounce |
 //! | [`theme`] | the theme: scheme and palette, [`ThemeSwitch`] and the theme picker |
 //!
@@ -47,6 +48,9 @@ pub mod util;
 // The new widgets.
 pub mod widgets;
 
+// The charts (0.6.0).
+pub mod chart;
+
 // The flows.
 pub mod flows;
 
@@ -56,10 +60,17 @@ pub mod theme;
 // What each area puts at the crate root: one file each (src/api/).
 mod api;
 pub use api::blocks::*;
+// (allowed while a module is still empty: its widgets come in 0.6.0)
+#[allow(unused_imports)]
+pub use api::charts::*;
 pub use api::choice::*;
+#[allow(unused_imports)]
+pub use api::data::*;
 pub use api::existing::*;
 pub use api::flows::*;
 pub use api::themes::*;
+#[allow(unused_imports)]
+pub use api::value::*;
 pub use api::widgets::*;
 
 pub use aba_core::{check_entries, fill, plural, strings};

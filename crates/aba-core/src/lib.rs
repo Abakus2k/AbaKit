@@ -9,6 +9,8 @@
 //! | [`theme`] | the palettes, the schemes and the `aba_theme` cookie value |
 //! | [`tokens`] | the token table and the token CSS generated from it |
 //! | [`contrast`] | the contrast ratio of two colours |
+//! | [`chart`] | the chart geometry both chart twins share: scales, ticks, paths, line and bar layouts (0.6.0) |
+//! | [`format`] | numbers, money, percent and durations as a page writes them, in both languages (0.6.0) |
 //! | `markdown` | `to_html` and `safe_url`: the Markdown renderer of both twins (feature `markdown`) |
 //!
 //! No dependencies without features: it builds for `wasm32-unknown-unknown` and for the host.
@@ -17,7 +19,9 @@
 //! [aba-kit]: https://github.com/Abakus2k/AbaKit
 //! [aba-ui]: https://github.com/Abakus2k/AbaKit/tree/main/crates/aba-ui
 
+pub mod chart;
 pub mod contrast;
+pub mod format;
 pub mod icon;
 pub mod lang;
 #[cfg(feature = "markdown")]

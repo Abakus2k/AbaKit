@@ -16,6 +16,8 @@
 //! | `rating` | [`StarRating`](rating::StarRating), [`Heart`](rating::Heart) |
 //! | `badge` | [`Badge`](badge::Badge), [`Badges`](badge::Badges) |
 //! | `table` | [`DataTable`](table::DataTable) and [`Column`](table::Column) |
+//! | `data` | Stat, Stats, FilterBar, MonthStepper, RangePresets (0.6.0) |
+//! | `value` | Delta, MoneyText (0.6.0) |
 //!
 //! Their crate-root names are in `src/api/widgets.rs`; the markup is fixed in
 //! docs/markup-contract.md and the fixtures `tests/contract/widgets/`; the classes are in
@@ -27,6 +29,7 @@ pub mod button;
 pub mod card;
 pub mod chips;
 mod common;
+pub mod data;
 pub mod disclosure;
 pub mod empty;
 pub mod notice;
@@ -35,3 +38,4 @@ pub mod radio;
 pub mod rating;
 pub mod slider;
 pub mod table;
+pub mod value;

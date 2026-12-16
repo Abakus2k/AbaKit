@@ -10,10 +10,16 @@
 //! | `blocks.rs` | the new rows, disclosure, table, notice, avatar, Markdown |
 //! | `flows.rs` | the flows |
 //! | `themes.rs` | the theme |
+//! | `charts.rs` | the charts (0.6.0) |
+//! | `data.rs` | the data widgets (0.6.0) |
+//! | `value.rs` | the value widgets (0.6.0) |
 
 pub mod blocks;
+pub mod charts;
 pub mod choice;
+pub mod data;
 pub mod existing;
 pub mod flows;
 pub mod themes;
+pub mod value;
 pub mod widgets;

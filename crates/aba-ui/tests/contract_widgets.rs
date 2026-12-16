@@ -38,6 +38,17 @@ fn text(s: &str) -> String {
 mod blocks;
 #[path = "contract_widgets/choice.rs"]
 mod choice;
+// 0.6.0: the data widgets and the value widgets (fixtures in tests/contract/data/).
+#[path = "contract_widgets/data.rs"]
+mod data;
+#[path = "contract_widgets/value.rs"]
+mod value;
+
+#[test]
+fn every_data_fixture_is_compared() {
+    let tested: Vec<&str> = data::TESTED.iter().chain(value::TESTED).copied().collect();
+    aba_contract::assert_every_fixture_tested("data", &tested);
+}
 
 // ---- buttons ---------------------------------------------------------------------------------
 
@@ -762,7 +773,13 @@ fn hex_colour(css: &str) -> Option<String> {
 #[test]
 fn the_partials_of_the_widgets_use_tokens_only() {
     let dir = aba_contract::repo_root().join("assets").join("theme");
-    for name in ["30-blocks.css", "50-widgets.css", "55-blocks.css"] {
+    for name in [
+        "30-blocks.css",
+        "50-widgets.css",
+        "55-blocks.css",
+        "57-data.css",
+        "58-charts.css",
+    ] {
         let text = std::fs::read_to_string(dir.join(name)).expect("a partial");
         assert!(text.starts_with("/* Owner: "), "{name} says whose it is");
         let css = without_comments(&text);

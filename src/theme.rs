@@ -1,7 +1,8 @@
 //! The shared look: `aba-theme.css`, the theme boot script, the person's theme and the page
 //! shell for maud.
 //!
-//! - [`router`] serves the stylesheet at [`CSS_PATH`] and the boot script at [`BOOT_PATH`], and
+//! - [`router`] serves the stylesheet at [`CSS_PATH`], the boot script at [`BOOT_PATH`] and the
+//!   chart script at [`CHART_PATH`], and
 //!   answers [`THEME_PATH`]: `POST` stores the person's theme (the form of the theme picker, with
 //!   no script) and `GET` is a theme page every app gets. A Leptos app links the stylesheet and
 //!   the boot script from its `index.html`; a maud app gets both from [`Shell::page`].
@@ -113,12 +114,24 @@ pub const BOOT_JS: &str = include_str!("../assets/aba-boot.js");
 /// Where [`router`] serves [`BOOT_JS`].
 pub const BOOT_PATH: &str = "/aba/aba-boot.js";
 
+/// The chart script: the read-out (tooltip, crosshair, keys) of the server-rendered charts
+/// (docs/charts.md). A page with a chart loads it with `<script src=CHART_PATH defer>`; without
+/// it every chart still works. A static app copies it next to the stylesheet.
+pub const CHART_JS: &str = include_str!("../assets/aba-chart.js");
+
+/// Where [`router`] serves [`CHART_JS`].
+pub const CHART_PATH: &str = "/aba/aba-chart.js";
+
 /// Changes with the stylesheet, so a browser revalidates with one cheap request.
 static ETAG: LazyLock<String> = LazyLock::new(|| format!("\"{:016x}\"", fnv1a(CSS.as_bytes())));
 
 /// The same for the boot script.
 static BOOT_ETAG: LazyLock<String> =
     LazyLock::new(|| format!("\"{:016x}\"", fnv1a(BOOT_JS.as_bytes())));
+
+/// The same for the chart script.
+static CHART_ETAG: LazyLock<String> =
+    LazyLock::new(|| format!("\"{:016x}\"", fnv1a(CHART_JS.as_bytes())));
 
 /// FNV-1a, 64 bit: a content hash for the ETag (not for anything security related).
 fn fnv1a(bytes: &[u8]) -> u64 {
@@ -127,7 +140,8 @@ fn fnv1a(bytes: &[u8]) -> u64 {
     })
 }
 
-/// `GET /aba/aba-theme.css` (the stylesheet) and `GET /aba/aba-boot.js` (the boot script), each
+/// `GET /aba/aba-theme.css` (the stylesheet), `GET /aba/aba-boot.js` (the boot script) and
+/// `GET /aba/aba-chart.js` (the chart script), each
 /// `Cache-Control: no-cache` with an ETag (the browser asks every time and gets a 304 while the
 /// file is the same), and [`THEME_PATH`]: `POST` stores the person's theme in the `aba_theme`
 /// cookie and answers `303 See Other` back to the form's `back` (a path of this app); `GET` is a
@@ -140,6 +154,7 @@ where
     Router::new()
         .route(CSS_PATH, get(css))
         .route(BOOT_PATH, get(boot_js))
+        .route(CHART_PATH, get(chart_js))
         .route(THEME_PATH, get(theme_page).post(store_theme))
 }
 
@@ -153,6 +168,15 @@ async fn boot_js(headers: HeaderMap) -> Response {
         BOOT_ETAG.as_str(),
         "text/javascript; charset=utf-8",
         BOOT_JS,
+    )
+}
+
+async fn chart_js(headers: HeaderMap) -> Response {
+    revalidated(
+        &headers,
+        CHART_ETAG.as_str(),
+        "text/javascript; charset=utf-8",
+        CHART_JS,
     )
 }
 
@@ -836,6 +860,48 @@ mod tests {
         );
         assert_eq!(header_of(&response, "cache-control"), "no-cache");
         assert_eq!(body_string(response).await, BOOT_JS);
+    }
+
+    #[tokio::test]
+    async fn the_chart_script_is_served_as_javascript() {
+        let response = router::<()>()
+            .oneshot(
+                Request::builder()
+                    .uri(CHART_PATH)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            header_of(&response, "content-type"),
+            "text/javascript; charset=utf-8"
+        );
+        assert_eq!(header_of(&response, "cache-control"), "no-cache");
+        let etag = header_of(&response, "etag").to_owned();
+        assert_eq!(body_string(response).await, CHART_JS);
+        let again = router::<()>()
+            .oneshot(
+                Request::builder()
+                    .uri(CHART_PATH)
+                    .header(header::IF_NONE_MATCH, &etag)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(again.status(), StatusCode::NOT_MODIFIED);
+        // It never writes HTML and never sets a style attribute (the CSP).
+        for forbidden in [
+            "innerHTML",
+            "outerHTML",
+            "document.write",
+            "setAttribute(\"style\"",
+            "setAttribute('style'",
+        ] {
+            assert!(!CHART_JS.contains(forbidden), "{forbidden}");
+        }
     }
 
     #[test]

@@ -3443,6 +3443,13 @@ img.avatar.whole {
   }
 }
 
+/* Owner: data widgets. Stat and Stats, Delta, MoneyText, FilterBar, MonthStepper, RangePresets,
+   DayGroups and the compact density (0.6.0); tokens only, docs/charts.md names the classes. */
+
+/* Owner: charts. The chart family on aba_core::chart (0.6.0): the figure, legend toggles,
+   plot, axes, hover band, crosshair, read-out, bars, sparkline, dot pair, share bar and heat
+   tiles. Tokens only; the markup contract and the class names are in docs/charts.md. */
+
 /* Owner: flows. The classes of the flows: settings sections, the
    file button, confirm inline, editor frame and discard bar, message page, offline note,
    keyboard shortcuts and the key hint, image picker. The Markdown block moved to
