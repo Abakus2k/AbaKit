@@ -22,7 +22,11 @@ pub(super) const TESTED: &[&str] = &[
     "widgets/row-list-current",
     "widgets/row-list-quiet",
     "widgets/table-footer",
+    "widgets/table-hidden-caption",
     "widgets/table-row-class",
+    "widgets/table-row-header",
+    "widgets/table-signed",
+    "widgets/table-span",
     "widgets/table-stacked",
 ];
 
@@ -179,6 +183,128 @@ fn a_stacked_table_labels_every_cell_and_keeps_its_roles() {
         aba_contract::norm(&sorted).contains(r#"<td class="table-empty" colspan="2" role="cell">"#),
         "{sorted}"
     );
+}
+
+#[derive(Clone)]
+struct Bot {
+    name: &'static str,
+    trades: u32,
+    win: &'static str,
+    reference: bool,
+}
+
+#[test]
+fn a_table_cell_can_span_the_columns_after_it() {
+    check("widgets/table-span", || {
+        let columns = vec![
+            Column::text("Name", |b: &Bot| b.name.to_string()),
+            Column::text("Trades", |b: &Bot| {
+                if b.reference {
+                    "no trades".to_string()
+                } else {
+                    b.trades.to_string()
+                }
+            })
+            .numeric()
+            .span_when(2, |b: &Bot| b.reference),
+            Column::text("Win", |b: &Bot| b.win.to_string()).numeric(),
+        ];
+        let rows = vec![
+            Bot {
+                name: "Alpha",
+                trades: 12,
+                win: "58 %",
+                reference: false,
+            },
+            Bot {
+                name: "Reference",
+                trades: 0,
+                win: "",
+                reference: true,
+            },
+        ];
+        view! { <DataTable caption="Bots" columns=columns rows=rows /> }
+    });
+    // A span wider than the table is cut at the last column; a span of 0 is 1.
+    let html = render(Lang::English, || {
+        let columns = vec![
+            Column::text("A", |_: &Bot| "a".to_string()).span_when(0, |_| true),
+            Column::text("B", |_: &Bot| "b".to_string()).span_when(9, |_| true),
+            Column::text("C", |_: &Bot| "c".to_string()),
+        ];
+        let rows = vec![Bot {
+            name: "x",
+            trades: 0,
+            win: "",
+            reference: false,
+        }];
+        view! { <DataTable caption="Bots" columns=columns rows=rows /> }
+    });
+    let html = aba_contract::norm(&html);
+    assert!(html.contains(r#"<td colspan="2">b</td>"#), "{html}");
+    assert!(!html.contains(">c<"), "{html}");
+}
+
+#[test]
+fn a_row_header_column_writes_th_scope_row() {
+    check("widgets/table-row-header", || {
+        let columns = vec![
+            Column::text("Day", |r: &(&'static str, u32)| r.0.to_string()).row_header(),
+            Column::text("Minutes", |r: &(&'static str, u32)| r.1.to_string()).numeric(),
+        ];
+        view! {
+            <DataTable
+                caption="Training"
+                columns=columns
+                rows=vec![("Monday", 45), ("Tuesday", 30)]
+                footer=vec![("Total", 75)]
+            />
+        }
+    });
+    // Stacked: the row header keeps its role and its label.
+    let html = render(Lang::English, || {
+        let columns =
+            vec![Column::text("Day", |r: &(&'static str, u32)| r.0.to_string()).row_header()];
+        view! { <DataTable caption="T" columns=columns rows=vec![("Monday", 1)] stacked=true /> }
+    });
+    let html = aba_contract::norm(&html);
+    assert!(
+        html.contains(r#"<th data-label="Day" role="rowheader" scope="row">Monday</th>"#),
+        "{html}"
+    );
+}
+
+#[test]
+fn a_signed_column_takes_the_tone_of_its_cell() {
+    check("widgets/table-signed", || {
+        let columns = vec![
+            Column::text(
+                "Name",
+                |r: &(&'static str, &'static str, Option<CellTone>)| r.0.to_string(),
+            ),
+            Column::text(
+                "Change",
+                |r: &(&'static str, &'static str, Option<CellTone>)| r.1.to_string(),
+            )
+            .numeric()
+            .signed(|r| r.2),
+        ];
+        let rows = vec![
+            ("Alpha", "+2.1 %", Some(CellTone::Up)),
+            ("Beta", "\u{2212}0.4 %", Some(CellTone::Down)),
+            ("Gamma", "0.0 %", Some(CellTone::Flat)),
+            ("Delta", "n/a", None),
+        ];
+        view! { <DataTable caption="Returns" columns=columns rows=rows /> }
+    });
+}
+
+#[test]
+fn a_hidden_caption_keeps_naming_the_frame() {
+    check("widgets/table-hidden-caption", || {
+        let rows: Vec<Nutrient> = nutrients().into_iter().take(1).collect();
+        view! { <DataTable caption="Nutrition" columns=plain_columns() rows=rows hide_caption=true /> }
+    });
 }
 
 // ---- notice ----------------------------------------------------------------------------------

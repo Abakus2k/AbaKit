@@ -4,17 +4,138 @@
 //! `div.table-wrap[role=region][aria-labelledby][tabindex=0] > table.table`: a focusable
 //! scrolling frame named by the table's caption (a table wider than a phone scrolls inside its
 //! frame, never the page, and a keyboard can scroll it), numeric columns right-aligned. A page
-//! that sorts does it on the server (a link per header in the cell's own markup); the sortable
+//! that sorts does it on the server ([`Table::sort_column`]: a link per header); the sortable
 //! header buttons of the Leptos table need its script.
 //!
 //! 0.5.0, the same as aba-ui's `DataTable`: footer rows ([`Table::footer_row`], `tfoot`),
 //! a class on a body row ([`Table::row_with_class`], the twin of `row_class`) and the stacked
 //! phone layout ([`Table::stacked`]: below 700 px each row is a block of its cells, each
 //! `td[data-label]` with its column's title above it, and every part carries its role).
+//!
+//! 0.6.0: a column sorted on the server ([`Table::sort_column`]: `th[aria-sort] > a.th-sort`,
+//! the same look and ARIA as the Leptos header button), a cell that spans columns
+//! ([`Table::row_cells`] with [`Cell::span`]; `Column::span_when` in aba-ui), a row header column
+//! ([`Table::row_header`]: `th[scope=row]` in the body and the foot) and a signed cell
+//! ([`Cell::tone`], the tones of a Delta: `up`, `down`, `flat`). The caption stays within the
+//! frame's visible width (it is as wide as the frame and sticks to its start while the table is
+//! scrolled) and a hidden caption leaves no band.
 
+use aba_core::Icon;
 use maud::{Markup, PreEscaped, Render, html};
 
+use super::icon::icon;
 use super::util::{class_list, rendered, uid};
+
+/// The direction a server-sorted column ([`Table::sort_column`]) is sorted in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sort {
+    Ascending,
+    Descending,
+}
+
+impl Sort {
+    /// The value of `aria-sort`.
+    pub const fn aria(self) -> &'static str {
+        match self {
+            Sort::Ascending => "ascending",
+            Sort::Descending => "descending",
+        }
+    }
+}
+
+/// The tone of a signed cell: the tones of a Delta. The cell's text always carries the sign (or
+/// an arrow); the colour only repeats it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CellTone {
+    /// A rise, a gain (`--ok`).
+    Up,
+    /// A fall, a loss (`--danger`).
+    Down,
+    /// No change (`--muted`).
+    Flat,
+}
+
+impl CellTone {
+    /// The class on the cell.
+    pub const fn class(self) -> &'static str {
+        match self {
+            CellTone::Up => "up",
+            CellTone::Down => "down",
+            CellTone::Flat => "flat",
+        }
+    }
+}
+
+/// One cell of a row given to [`Table::row_cells`]: its content, how many columns it spans and
+/// its tone.
+///
+/// ```
+/// use aba_kit::ui::{Cell, Table};
+/// use maud::{Render, html};
+///
+/// let table = Table::new("Bots")
+///     .column("Name")
+///     .numeric_column("Trades")
+///     .numeric_column("Win")
+///     .row_cells([Cell::new("Reference"), Cell::new("no trades").span(2)])
+///     .render()
+///     .into_string();
+/// assert!(table.contains(r#"<td class="num" colspan="2">no trades</td>"#));
+/// ```
+#[derive(Debug, Clone)]
+pub struct Cell {
+    content: Markup,
+    span: usize,
+    tone: Option<CellTone>,
+}
+
+impl Cell {
+    /// A cell of one column.
+    pub fn new(content: impl Render) -> Cell {
+        Cell {
+            content: rendered(content),
+            span: 1,
+            tone: None,
+        }
+    }
+
+    /// The cell spans `columns` columns (at least one; no further than the last column). The
+    /// columns it covers have no cells of their own in the row. It looks like its first column's
+    /// cells (numeric, row header).
+    pub fn span(mut self, columns: usize) -> Cell {
+        self.span = columns.max(1);
+        self
+    }
+
+    /// A signed cell: the text takes the tone's colour (always with its sign, never by colour
+    /// alone).
+    pub fn tone(mut self, tone: CellTone) -> Cell {
+        self.tone = Some(tone);
+        self
+    }
+}
+
+/// One column: its title and how its cells look.
+#[derive(Debug, Clone)]
+struct Col {
+    title: Markup,
+    numeric: bool,
+    /// The body cells are `th[scope=row]`.
+    row_header: bool,
+    /// A server-sorted column: the link and the state.
+    sort: Option<(String, Option<Sort>)>,
+}
+
+impl Col {
+    fn new(title: Markup) -> Col {
+        Col {
+            title,
+            numeric: false,
+            row_header: false,
+            sort: None,
+        }
+    }
+}
 
 /// A table: a caption, columns and rows of cells.
 ///
@@ -34,9 +155,9 @@ use super::util::{class_list, rendered, uid};
 #[derive(Debug, Clone)]
 pub struct Table {
     caption: Markup,
-    columns: Vec<(Markup, bool)>,
-    rows: Vec<(Option<String>, Vec<Markup>)>,
-    footer: Vec<Vec<Markup>>,
+    columns: Vec<Col>,
+    rows: Vec<(Option<String>, Vec<Cell>)>,
+    footer: Vec<Vec<Cell>>,
     stacked: bool,
     id: Option<String>,
     class: Option<String>,
@@ -60,13 +181,54 @@ impl Table {
 
     /// A column of text.
     pub fn column(mut self, title: impl Render) -> Table {
-        self.columns.push((rendered(title), false));
+        self.columns.push(Col::new(rendered(title)));
         self
     }
 
     /// A column of numbers: right-aligned, in tabular figures.
     pub fn numeric_column(mut self, title: impl Render) -> Table {
-        self.columns.push((rendered(title), true));
+        let mut column = Col::new(rendered(title));
+        column.numeric = true;
+        self.columns.push(column);
+        self
+    }
+
+    /// A column whose cells name their row: `th[scope=row]` in the body and the foot, with a
+    /// readable minimum width. Use it for the column that says what a row is (a name, a day).
+    pub fn row_header(mut self, title: impl Render) -> Table {
+        let mut column = Col::new(rendered(title));
+        column.row_header = true;
+        self.columns.push(column);
+        self
+    }
+
+    /// A column the server sorts: its header is a link (`th > a.th-sort`, 44 px high, with the
+    /// kit's arrow) to `href`, the page sorted by this column. `sort` is the state: `None` when
+    /// the table is sorted by another column, else the direction; the header then carries
+    /// `aria-sort`, as the Leptos table's sortable header does.
+    pub fn sort_column(
+        mut self,
+        title: impl Render,
+        href: impl Into<String>,
+        sort: Option<Sort>,
+    ) -> Table {
+        let mut column = Col::new(rendered(title));
+        column.sort = Some((href.into(), sort));
+        self.columns.push(column);
+        self
+    }
+
+    /// [`Table::sort_column`] for numbers: right-aligned, in tabular figures.
+    pub fn numeric_sort_column(
+        mut self,
+        title: impl Render,
+        href: impl Into<String>,
+        sort: Option<Sort>,
+    ) -> Table {
+        let mut column = Col::new(rendered(title));
+        column.numeric = true;
+        column.sort = Some((href.into(), sort));
+        self.columns.push(column);
         self
     }
 
@@ -74,7 +236,14 @@ impl Table {
     /// dropped).
     pub fn row<C: Render>(mut self, cells: impl IntoIterator<Item = C>) -> Table {
         self.rows
-            .push((None, cells.into_iter().map(rendered).collect()));
+            .push((None, cells.into_iter().map(Cell::new).collect()));
+        self
+    }
+
+    /// A row of [`Cell`]s: a cell may span columns and carry a tone. The columns a cell covers
+    /// have none of their own; a missing cell at the end is an empty one.
+    pub fn row_cells(mut self, cells: impl IntoIterator<Item = Cell>) -> Table {
+        self.rows.push((None, cells.into_iter().collect()));
         self
     }
 
@@ -89,14 +258,20 @@ impl Table {
         let class = class.into();
         let class = (!class.trim().is_empty()).then_some(class);
         self.rows
-            .push((class, cells.into_iter().map(rendered).collect()));
+            .push((class, cells.into_iter().map(Cell::new).collect()));
         self
     }
 
     /// A row at the foot of the table (`tfoot`): a total, a sum. One cell per column, as
     /// [`Table::row`].
     pub fn footer_row<C: Render>(mut self, cells: impl IntoIterator<Item = C>) -> Table {
-        self.footer.push(cells.into_iter().map(rendered).collect());
+        self.footer.push(cells.into_iter().map(Cell::new).collect());
+        self
+    }
+
+    /// A row at the foot of the table made of [`Cell`]s, as [`Table::row_cells`].
+    pub fn footer_cells(mut self, cells: impl IntoIterator<Item = Cell>) -> Table {
+        self.footer.push(cells.into_iter().collect());
         self
     }
 
@@ -116,7 +291,7 @@ impl Table {
     }
 
     /// The caption is for screen readers only (a heading above the table, or a chart's title,
-    /// says it already): aba-ui's `hide_caption`.
+    /// says it already): aba-ui's `hide_caption`. It leaves no padded band.
     pub fn hidden_caption(mut self) -> Table {
         self.hidden_caption = true;
         self
@@ -128,15 +303,70 @@ impl Table {
         self
     }
 
-    /// The cells of one row, one per column.
-    fn cells(&self, row: &[Markup], labels: &[Option<PreEscaped<String>>]) -> Markup {
-        let empty = html! {};
-        let role = self.stacked.then_some("cell");
+    /// The cells of one row: a cell per column it covers, as the row gives them (a missing
+    /// cell at the end is an empty one, an extra one is dropped).
+    fn cells(&self, row: &[Cell], labels: &[Option<PreEscaped<String>>]) -> Markup {
+        let empty = Cell::new(html! {});
+        let count = self.columns.len();
+        let mut placed: Vec<(usize, &Cell, usize)> = Vec::new();
+        let mut at = 0;
+        for cell in row {
+            if at >= count {
+                break;
+            }
+            let span = cell.span.min(count - at);
+            placed.push((at, cell, span));
+            at += span;
+        }
+        while at < count {
+            placed.push((at, &empty, 1));
+            at += 1;
+        }
+        let role = |name: &'static str| self.stacked.then_some(name);
         html! {
-            @for (at, (_, numeric)) in self.columns.iter().enumerate() {
-                td class=[numeric.then_some("num")] role=[role]
-                    data-label=[labels.get(at).cloned().flatten()] {
-                    (row.get(at).unwrap_or(&empty))
+            @for (at, cell, span) in placed {
+                @let column = &self.columns[at];
+                @let class = class_list(
+                    "",
+                    &[column.numeric.then_some("num"), cell.tone.map(CellTone::class)],
+                );
+                @let class = (!class.is_empty()).then_some(class);
+                @let colspan = (span > 1).then(|| span.to_string());
+                @let label = labels.get(at).cloned().flatten();
+                @if column.row_header {
+                    th scope="row" class=[class] colspan=[colspan] role=[role("rowheader")]
+                        data-label=[label] {
+                        (cell.content)
+                    }
+                } @else {
+                    td class=[class] colspan=[colspan] role=[role("cell")] data-label=[label] {
+                        (cell.content)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The header cell of one column.
+    fn header(&self, column: &Col) -> Markup {
+        let role = self.stacked.then_some("columnheader");
+        let aria = column
+            .sort
+            .as_ref()
+            .and_then(|(_, sort)| sort.map(Sort::aria));
+        html! {
+            th scope="col" class=[column.numeric.then_some("num")] role=[role] aria-sort=[aria] {
+                @if let Some((href, sort)) = &column.sort {
+                    a class="th-sort" href=(href) {
+                        (column.title) " "
+                        (icon(match sort {
+                            Some(Sort::Ascending) => Icon::ArrowUp,
+                            Some(Sort::Descending) => Icon::ArrowDown,
+                            None => Icon::Swap,
+                        }))
+                    }
+                } @else {
+                    (column.title)
                 }
             }
         }
@@ -170,7 +400,7 @@ impl Render for Table {
         let labels: Vec<Option<PreEscaped<String>>> = self
             .columns
             .iter()
-            .map(|(title, _)| self.stacked.then(|| text_of(title)))
+            .map(|column| self.stacked.then(|| text_of(&column.title)))
             .collect();
         html! {
             div class=(class) role="region" aria-labelledby=(id) tabindex="0" {
@@ -178,8 +408,8 @@ impl Render for Table {
                     caption id=(id) class=[self.hidden_caption.then_some("sr-only")] { (self.caption) }
                     thead role=[role("rowgroup")] {
                         tr role=[role("row")] {
-                            @for (title, num) in &self.columns {
-                                th scope="col" class=[num.then_some("num")] role=[role("columnheader")] { (title) }
+                            @for column in &self.columns {
+                                (self.header(column))
                             }
                         }
                     }
@@ -288,5 +518,142 @@ mod tests {
         for part in ["data-label", "role=\"row\"", "<tfoot", "stacked"] {
             assert!(!plain.contains(part), "{part} in {plain}");
         }
+    }
+
+    #[test]
+    fn a_spanning_cell_covers_columns_and_never_more_than_there_are() {
+        let table = || {
+            Table::new("T")
+                .column("A")
+                .numeric_column("B")
+                .numeric_column("C")
+        };
+        let html = table()
+            .row_cells([Cell::new("x"), Cell::new("y").span(2)])
+            .render()
+            .into_string();
+        assert_eq!(html.matches("<td").count(), 2, "{html}");
+        assert!(
+            html.contains(r#"<td class="num" colspan="2">y</td>"#),
+            "{html}"
+        );
+        // Too wide: cut at the last column; a span of 0 is 1; the row after it is filled.
+        let html = table()
+            .row_cells([
+                Cell::new("x").span(0),
+                Cell::new("y").span(9),
+                Cell::new("z"),
+            ])
+            .row_cells([Cell::new("only")])
+            .render()
+            .into_string();
+        assert!(
+            html.contains(r#"<td class="num" colspan="2">y</td>"#),
+            "{html}"
+        );
+        assert!(!html.contains(">z<"), "{html}");
+        assert_eq!(html.matches("<td").count(), 2 + 3, "{html}");
+        // A spanning cell in the stacked layout keeps its roles and its first column's label.
+        let html = table()
+            .stacked()
+            .row_cells([Cell::new("x"), Cell::new("y").span(2)])
+            .render()
+            .into_string();
+        assert!(
+            html.contains(r#"<td class="num" colspan="2" role="cell" data-label="B">y</td>"#),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn a_row_header_column_writes_th_scope_row_in_the_body_and_the_foot() {
+        let html = Table::new("T")
+            .row_header("Day")
+            .numeric_column("Sum")
+            .row(["Monday", "3"])
+            .footer_row(["Total", "3"])
+            .render()
+            .into_string();
+        assert_eq!(html.matches(r#"<th scope="row">"#).count(), 2, "{html}");
+        assert!(html.contains(r#"<th scope="col">Day</th>"#), "{html}");
+        assert!(html.contains(r#"<td class="num">3</td>"#), "{html}");
+        let stacked = Table::new("T")
+            .row_header("Day")
+            .row(["Monday"])
+            .stacked()
+            .render()
+            .into_string();
+        assert!(
+            stacked.contains(r#"<th scope="row" role="rowheader" data-label="Day">Monday</th>"#),
+            "{stacked}"
+        );
+    }
+
+    #[test]
+    fn a_signed_cell_takes_its_tone_next_to_the_numeric_class() {
+        let html = Table::new("T")
+            .numeric_column("Change")
+            .row_cells([Cell::new("+2.1 %").tone(CellTone::Up)])
+            .row_cells([Cell::new("\u{2212}0.4 %").tone(CellTone::Down)])
+            .row_cells([Cell::new("0.0 %").tone(CellTone::Flat)])
+            .render()
+            .into_string();
+        for (class, text) in [
+            ("up", "+2.1 %"),
+            ("down", "\u{2212}0.4 %"),
+            ("flat", "0.0 %"),
+        ] {
+            assert!(
+                html.contains(&format!(r#"<td class="num {class}">{text}</td>"#)),
+                "{html}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_server_sorted_header_is_a_link_with_aria_sort_and_the_arrow() {
+        let html = Table::new("T")
+            .sort_column("Name", "/?sort=name", Some(Sort::Ascending))
+            .numeric_sort_column("Fees", "/?sort=fees", None)
+            .numeric_sort_column("Trades", "/?sort=trades", Some(Sort::Descending))
+            .render()
+            .into_string();
+        assert!(
+            html.contains(r#"<th scope="col" aria-sort="ascending"><a class="th-sort" href="/?sort=name">Name "#),
+            "{html}"
+        );
+        assert!(html.contains(r#"aria-sort="descending""#), "{html}");
+        assert_eq!(html.matches("aria-sort").count(), 2, "{html}");
+        assert_eq!(html.matches(r#"<a class="th-sort""#).count(), 3, "{html}");
+        // Never a button: a sorted page is a link.
+        assert!(!html.contains("<button"), "{html}");
+        assert_eq!(html.matches("<svg").count(), 3, "{html}");
+        assert!(html.contains(r#"<th scope="col" class="num">"#), "{html}");
+    }
+
+    #[test]
+    fn the_caption_is_a_plain_caption_inside_the_frame() {
+        // The caption is a child of the table inside the frame, and the stylesheet keeps it as
+        // wide as the frame (a container unit) and at the frame's start while the table scrolls.
+        let html = Table::new("A very long caption that must wrap at the width of the frame")
+            .column("A")
+            .render()
+            .into_string();
+        let frame = html.find("table-wrap").expect("frame");
+        let caption = html.find("<caption").expect("caption");
+        let table = html.find("<table").expect("table");
+        assert!(frame < table && table < caption, "{html}");
+        assert!(!html.contains("style="), "{html}");
+        let css = crate::theme::CSS;
+        let rule = |selector: &str| {
+            let at = css.find(selector).unwrap_or_else(|| panic!("{selector}"));
+            let rest = &css[at..];
+            &rest[..rest.find('}').expect("end of rule")]
+        };
+        assert!(rule(".table-wrap {").contains("container-type: inline-size"));
+        let caption = rule(".table caption:not(.sr-only) {");
+        assert!(caption.contains("width: 100cqw") && caption.contains("position: sticky"));
+        // A hidden caption keeps no padding.
+        assert!(rule(".table caption.sr-only {").contains("padding: 0"));
     }
 }

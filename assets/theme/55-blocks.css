@@ -530,6 +530,8 @@ img.avatar.whole {
   border-radius: var(--radius);
   background: var(--surface);
   overflow-x: auto;
+  /* The frame is the container the caption measures itself against (0.6.0, below). */
+  container-type: inline-size;
 }
 
 .table {
@@ -542,6 +544,22 @@ img.avatar.whole {
   padding: 10px 12px;
   font-weight: 700;
   text-align: start;
+}
+
+/* The caption stays inside the frame's visible width (0.6.0): as wide as the frame, not as the
+   table, so a long title wraps at the phone's edge instead of being cut mid-word until the reader
+   scrolls, and it sticks to the frame's start while a wide table scrolls under it. */
+.table caption:not(.sr-only) {
+  position: sticky;
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  width: 100cqw;
+}
+
+/* A hidden caption (hidden_caption, hide_caption) is for screen readers only and leaves no band:
+   the caption's padding above would otherwise be kept next to .sr-only's own. */
+.table caption.sr-only {
+  padding: 0;
 }
 
 .table th,
@@ -562,8 +580,27 @@ img.avatar.whole {
   text-align: end;
 }
 
-.table tbody th {
+.table tbody th,
+.table tfoot th {
   background: transparent;
+}
+
+/* A row header (0.6.0, th[scope=row]): the cell that names its row, wide enough to read. */
+.table th[scope="row"] {
+  min-width: 7rem;
+}
+
+/* A signed cell (0.6.0): the tones of a Delta, always next to the sign or arrow in its text. */
+.table td.up {
+  color: var(--ok);
+}
+
+.table td.down {
+  color: var(--danger);
+}
+
+.table td.flat {
+  color: var(--muted);
 }
 
 .table-empty {
@@ -573,6 +610,7 @@ img.avatar.whole {
 
 .th-sort {
   display: inline-flex;
+  text-decoration: none;
   align-items: center;
   gap: 4px;
   min-height: 44px;
@@ -689,7 +727,9 @@ img.avatar.whole {
     border-top-width: 2px;
   }
 
-  .table-wrap.stacked .table td {
+  .table-wrap.stacked .table td,
+  .table-wrap.stacked .table tbody th[scope="row"],
+  .table-wrap.stacked .table tfoot th[scope="row"] {
     display: block;
     min-width: 0;
     padding: 0;
@@ -700,12 +740,19 @@ img.avatar.whole {
     text-align: start;
   }
 
+  /* A cell that spans columns takes the whole row of the block. */
+  .table-wrap.stacked .table td[colspan],
+  .table-wrap.stacked .table th[colspan] {
+    grid-column: 1 / -1;
+  }
+
   .table-wrap.stacked .table td.table-empty {
     grid-column: 1 / -1;
     text-align: center;
   }
 
-  .table-wrap.stacked .table td[data-label]::before {
+  .table-wrap.stacked .table td[data-label]::before,
+  .table-wrap.stacked .table th[scope="row"][data-label]::before {
     content: attr(data-label);
     display: block;
     color: var(--muted);

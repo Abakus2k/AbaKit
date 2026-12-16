@@ -9,7 +9,7 @@
 
 use super::*;
 
-use aba_kit::ui::{Disclosure, Markdown, markdown};
+use aba_kit::ui::{Cell, CellTone, Disclosure, Markdown, Sort, markdown};
 
 /// Every fixture this file compares, as `<folder>/<name>`; `contract_maud.rs` joins it with the
 /// others (the `maud/` folder must be covered completely).
@@ -26,8 +26,13 @@ pub(super) const TESTED: &[&str] = &[
     "widgets/row-list-current",
     "widgets/row-list-quiet",
     "widgets/table-footer",
+    "widgets/table-hidden-caption",
     "widgets/table-row-class",
+    "widgets/table-row-header",
+    "widgets/table-signed",
+    "widgets/table-span",
     "widgets/table-stacked",
+    "maud/table-sort-link",
 ];
 
 // ---- rows ------------------------------------------------------------------------------------
@@ -118,6 +123,76 @@ fn a_stacked_table_matches_its_fixture() {
             .row(["Protein", "12 g"])
             .row(["Fat", "8 g"])
             .stacked()
+            .render(),
+    );
+}
+
+#[test]
+fn a_table_row_may_have_a_cell_that_spans_columns() {
+    check(
+        "widgets/table-span",
+        Table::new("Bots")
+            .column("Name")
+            .numeric_column("Trades")
+            .numeric_column("Win")
+            .row(["Alpha", "12", "58 %"])
+            .row_cells([Cell::new("Reference"), Cell::new("no trades").span(2)])
+            .render(),
+    );
+}
+
+#[test]
+fn a_row_header_column_matches_its_fixture() {
+    check(
+        "widgets/table-row-header",
+        Table::new("Training")
+            .row_header("Day")
+            .numeric_column("Minutes")
+            .row(["Monday", "45"])
+            .row(["Tuesday", "30"])
+            .footer_row(["Total", "75"])
+            .render(),
+    );
+}
+
+#[test]
+fn a_signed_cell_matches_its_fixture() {
+    check(
+        "widgets/table-signed",
+        Table::new("Returns")
+            .column("Name")
+            .numeric_column("Change")
+            .row_cells([Cell::new("Alpha"), Cell::new("+2.1 %").tone(CellTone::Up)])
+            .row_cells([
+                Cell::new("Beta"),
+                Cell::new("\u{2212}0.4 %").tone(CellTone::Down),
+            ])
+            .row_cells([Cell::new("Gamma"), Cell::new("0.0 %").tone(CellTone::Flat)])
+            .row(["Delta", "n/a"])
+            .render(),
+    );
+}
+
+#[test]
+fn a_hidden_caption_matches_its_fixture() {
+    check(
+        "widgets/table-hidden-caption",
+        nutrition()
+            .hidden_caption()
+            .row(["Protein", "12 g"])
+            .render(),
+    );
+}
+
+#[test]
+fn a_server_sorted_header_matches_its_fixture() {
+    check(
+        "maud/table-sort-link",
+        Table::new("Bots")
+            .sort_column("Name", "/bots?sort=name", Some(Sort::Descending))
+            .numeric_sort_column("Trades", "/bots?sort=trades", None)
+            .row(["Beta", "3"])
+            .row(["Alpha", "12"])
             .render(),
     );
 }

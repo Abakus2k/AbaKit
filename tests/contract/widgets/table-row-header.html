@@ -1,0 +1,12 @@
+<!-- widgets/table-row-header: a row header column: its body and foot cells are th[scope=row] (the cell names its row), its column header stays th[scope=col]. Leptos: Column::row_header; maud: Table::row_header. Twin (0.6.0). -->
+<div class="table-wrap" role="region" aria-labelledby="{{t}}" tabindex="0">
+  <table class="table">
+    <caption id="{{t}}">Training</caption>
+    <thead><tr><th scope="col">Day</th><th scope="col" class="num">Minutes</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Monday</th><td class="num">45</td></tr>
+      <tr><th scope="row">Tuesday</th><td class="num">30</td></tr>
+    </tbody>
+    <tfoot><tr><th scope="row">Total</th><td class="num">75</td></tr></tfoot>
+  </table>
+</div>

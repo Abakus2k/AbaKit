@@ -51,6 +51,42 @@ pub const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self'
 style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; base-uri 'self'; \
 form-action 'self'; frame-ancestors 'none'";
 
+/// The strict Content-Security-Policy of an app that runs no WebAssembly (a maud-only app: server
+/// pages, the kit's static script, no Leptos client): [`CONTENT_SECURITY_POLICY`] without
+/// `'wasm-unsafe-eval'`, so no script of the page can compile anything. An app chooses it with
+/// [`security_headers_strict`]; a Leptos client keeps [`CONTENT_SECURITY_POLICY`].
+pub const CONTENT_SECURITY_POLICY_STRICT: &str = "default-src 'self'; script-src 'self'; \
+style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; base-uri 'self'; \
+form-action 'self'; frame-ancestors 'none'";
+
+/// The files a static app (no Rust server of its own to serve the kit) copies next to its pages,
+/// as `(file name, the kit's contents)`: the stylesheet and the boot script. An app's copy check
+/// is [`check_static_copy`].
+pub const STATIC_APP_FILES: [(&str, &str); 2] = [
+    ("aba-theme.css", crate::theme::CSS),
+    ("aba-boot.js", crate::theme::BOOT_JS),
+];
+
+/// Checks that the static app's folder `dir` holds both [`STATIC_APP_FILES`], equal to the kit's
+/// (a checkout's CRLF line ends do not count). `Err` names each file that is missing or differs,
+/// so an app's test is one line: `aba_kit::http::check_static_copy("static").unwrap()`.
+pub fn check_static_copy(dir: impl AsRef<std::path::Path>) -> Result<(), String> {
+    let dir = dir.as_ref();
+    let mut wrong = Vec::new();
+    for (name, kit) in STATIC_APP_FILES {
+        match std::fs::read_to_string(dir.join(name)) {
+            Ok(copy) if copy.replace("\r\n", "\n") == kit.replace("\r\n", "\n") => {}
+            Ok(_) => wrong.push(format!("{name} differs from the kit's")),
+            Err(error) => wrong.push(format!("{name} cannot be read: {error}")),
+        }
+    }
+    if wrong.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("{}: {}", dir.display(), wrong.join("; ")))
+    }
+}
+
 /// Where [`health_router`] answers `ok`.
 pub const HEALTH_PATH: &str = "/healthz";
 
@@ -62,11 +98,23 @@ const NO_STORE: [(HeaderName, &str); 1] = [(header::CACHE_CONTROL, "no-store")];
 /// Middleware (`axum::middleware::from_fn`): the security headers on every response, whatever
 /// its status. Put it outermost, so that it also covers what other layers answer.
 pub async fn security_headers(request: Request, next: Next) -> Response {
-    let mut response = next.run(request).await;
+    let response = next.run(request).await;
+    with_security_headers(response, CONTENT_SECURITY_POLICY)
+}
+
+/// [`security_headers`] with [`CONTENT_SECURITY_POLICY_STRICT`]: the middleware of an app that
+/// runs no WebAssembly (`axum::middleware::from_fn(security_headers_strict)`).
+pub async fn security_headers_strict(request: Request, next: Next) -> Response {
+    let response = next.run(request).await;
+    with_security_headers(response, CONTENT_SECURITY_POLICY_STRICT)
+}
+
+/// The security headers of both middlewares, `csp` being the policy.
+fn with_security_headers(mut response: Response, csp: &'static str) -> Response {
     let headers = response.headers_mut();
     headers.insert(
         header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static(CONTENT_SECURITY_POLICY),
+        HeaderValue::from_static(csp),
     );
     headers.insert(
         header::X_CONTENT_TYPE_OPTIONS,
@@ -472,6 +520,53 @@ mod tests {
         assert!(!CONTENT_SECURITY_POLICY.contains("'unsafe-inline'"));
         assert!(!CONTENT_SECURITY_POLICY.contains("'unsafe-eval'"));
         assert!(!CONTENT_SECURITY_POLICY.contains("http"));
+    }
+
+    #[tokio::test]
+    async fn the_strict_policy_is_the_standard_one_without_wasm_and_is_chosen_by_its_middleware() {
+        assert_eq!(
+            CONTENT_SECURITY_POLICY_STRICT,
+            CONTENT_SECURITY_POLICY.replace(" 'wasm-unsafe-eval'", "")
+        );
+        assert!(CONTENT_SECURITY_POLICY_STRICT.contains("script-src 'self';"));
+        assert!(!CONTENT_SECURITY_POLICY_STRICT.contains("unsafe-"));
+        let strict = Router::new()
+            .route("/", get(|| async { "page" }))
+            .layer(middleware::from_fn(security_headers_strict));
+        let response = send_to(strict, Method::GET, "/", &[]).await;
+        assert_eq!(
+            header_of(&response, "content-security-policy"),
+            CONTENT_SECURITY_POLICY_STRICT
+        );
+        // The other headers are the standard ones.
+        assert_eq!(header_of(&response, "x-frame-options"), "DENY");
+        assert_eq!(
+            header_of(&response, "cross-origin-resource-policy"),
+            "same-origin"
+        );
+    }
+
+    #[test]
+    fn a_static_copy_is_checked_in_one_call() {
+        let dir = std::env::temp_dir().join(format!("aba-static-copy-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let missing = check_static_copy(&dir).unwrap_err();
+        assert!(
+            missing.contains("aba-theme.css") && missing.contains("aba-boot.js"),
+            "{missing}"
+        );
+        // A checkout with CRLF line ends is the same file.
+        for (name, kit) in STATIC_APP_FILES {
+            std::fs::write(dir.join(name), kit.replace('\n', "\r\n")).unwrap();
+        }
+        assert_eq!(check_static_copy(&dir), Ok(()));
+        std::fs::write(dir.join("aba-boot.js"), "// old copy").unwrap();
+        let stale = check_static_copy(&dir).unwrap_err();
+        assert!(
+            stale.contains("aba-boot.js differs") && !stale.contains("aba-theme.css"),
+            "{stale}"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[tokio::test]

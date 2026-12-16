@@ -1,0 +1,10 @@
+<!-- widgets/table-hidden-caption: a caption only a screen reader reads (a heading or a chart title says it already): caption.sr-only still names the frame; the stylesheet leaves it no padded band. Leptos: hide_caption; maud: Table::hidden_caption. Twin (0.6.0). -->
+<div class="table-wrap" role="region" aria-labelledby="{{t}}" tabindex="0">
+  <table class="table">
+    <caption id="{{t}}" class="sr-only">Nutrition</caption>
+    <thead><tr><th scope="col">Name</th><th scope="col" class="num">Per serving</th></tr></thead>
+    <tbody>
+      <tr><td>Protein</td><td class="num">12 g</td></tr>
+    </tbody>
+  </table>
+</div>

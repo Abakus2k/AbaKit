@@ -12,4 +12,4 @@ pub use crate::widgets::progress::{Meter, ProgressBar};
 pub use crate::widgets::radio::{RadioGroup, RadioOption};
 pub use crate::widgets::rating::{Heart, StarRating, Stars};
 pub use crate::widgets::slider::Slider;
-pub use crate::widgets::table::{Column, DataTable, SortDir};
+pub use crate::widgets::table::{CellTone, Column, DataTable, SortDir};

@@ -1,0 +1,14 @@
+<!-- maud/table-sort-link: a column the server sorts: th[aria-sort] > a.th-sort (the title and the kit's arrow), the same look and ARIA as DataTable's header button; the column the page is not sorted by has the link and the two-arrow icon, no aria-sort. Maud only (Table::sort_column; the Leptos table sorts by its own script). Added 0.6.0. -->
+<div class="table-wrap" role="region" aria-labelledby="{{t}}" tabindex="0">
+  <table class="table">
+    <caption id="{{t}}">Bots</caption>
+    <thead><tr>
+      <th scope="col" aria-sort="descending"><a class="th-sort" href="/bots?sort=name">Name <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></a></th>
+      <th scope="col" class="num"><a class="th-sort" href="/bots?sort=trades">Trades <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></a></th>
+    </tr></thead>
+    <tbody>
+      <tr><td>Beta</td><td class="num">3</td></tr>
+      <tr><td>Alpha</td><td class="num">12</td></tr>
+    </tbody>
+  </table>
+</div>

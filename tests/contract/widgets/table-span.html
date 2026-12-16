@@ -1,0 +1,11 @@
+<!-- widgets/table-span: a row whose cell spans columns (colspan): the covered columns have no cell of their own, the spanning cell keeps its first column's look (numeric). Leptos: Column::span_when; maud: Table::row_cells with Cell::span. Twin (0.6.0). -->
+<div class="table-wrap" role="region" aria-labelledby="{{t}}" tabindex="0">
+  <table class="table">
+    <caption id="{{t}}">Bots</caption>
+    <thead><tr><th scope="col">Name</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Win</th></tr></thead>
+    <tbody>
+      <tr><td>Alpha</td><td class="num">12</td><td class="num">58 %</td></tr>
+      <tr><td>Reference</td><td class="num" colspan="2">no trades</td></tr>
+    </tbody>
+  </table>
+</div>

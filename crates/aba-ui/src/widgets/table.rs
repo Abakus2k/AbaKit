@@ -15,6 +15,13 @@
 //! 700 px each row is a block of its cells, each `td[data-label]` with its column's title above
 //! it; the table, its row groups, rows, header cells and cells carry their roles, which a browser
 //! may drop when the stylesheet changes their `display`; fixture `widgets/table-stacked`).
+//!
+//! 0.6.0: a cell that spans columns ([`Column::span_when`]; fixture `widgets/table-span`), a row
+//! header column ([`Column::row_header`]: `th[scope=row]` in the body and the foot; fixture
+//! `widgets/table-row-header`) and a signed cell ([`Column::signed`], the tones of a Delta;
+//! fixture `widgets/table-signed`). The maud `Table` writes the same markup (and a column sorted
+//! by the server, which this table does itself with its header buttons); the caption stays within
+//! the frame's visible width in the stylesheet.
 
 use std::cmp::Ordering;
 use std::sync::Arc;
@@ -76,8 +83,33 @@ pub fn sorted_rows<R: Clone>(
     list
 }
 
+/// The tone of a signed cell ([`Column::signed`]): the tones of a Delta. The cell's text always
+/// carries the sign (or an arrow); the colour only repeats it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CellTone {
+    /// A rise, a gain (`--ok`).
+    Up,
+    /// A fall, a loss (`--danger`).
+    Down,
+    /// No change (`--muted`).
+    Flat,
+}
+
+impl CellTone {
+    /// The class on the cell.
+    pub const fn class(self) -> &'static str {
+        match self {
+            CellTone::Up => "up",
+            CellTone::Down => "down",
+            CellTone::Flat => "flat",
+        }
+    }
+}
+
 type CellFn<R> = Arc<dyn Fn(&R) -> AnyView + Send + Sync>;
 type CompareFn<R> = Arc<dyn Fn(&R, &R) -> Ordering + Send + Sync>;
+type ToneFn<R> = Arc<dyn Fn(&R) -> Option<CellTone> + Send + Sync>;
+type WhenFn<R> = Arc<dyn Fn(&R) -> bool + Send + Sync>;
 
 /// One column of a [`DataTable`]: its title, how a row's cell looks and, when the column can be
 /// sorted, how two rows compare.
@@ -91,6 +123,9 @@ type CompareFn<R> = Arc<dyn Fn(&R, &R) -> Ordering + Send + Sync>;
 pub struct Column<R> {
     title: Signal<String>,
     numeric: bool,
+    row_header: bool,
+    tone: Option<ToneFn<R>>,
+    span: Option<(usize, WhenFn<R>)>,
     cell: CellFn<R>,
     compare: Option<CompareFn<R>>,
 }
@@ -100,6 +135,9 @@ impl<R> Clone for Column<R> {
         Column {
             title: self.title,
             numeric: self.numeric,
+            row_header: self.row_header,
+            tone: self.tone.clone(),
+            span: self.span.clone(),
             cell: self.cell.clone(),
             compare: self.compare.clone(),
         }
@@ -115,6 +153,9 @@ impl<R: 'static> Column<R> {
         Column {
             title: title.into(),
             numeric: false,
+            row_header: false,
+            tone: None,
+            span: None,
             cell: Arc::new(cell),
             compare: None,
         }
@@ -131,6 +172,34 @@ impl<R: 'static> Column<R> {
     /// Numbers: the column is aligned to the right, with tabular figures.
     pub fn numeric(mut self) -> Self {
         self.numeric = true;
+        self
+    }
+
+    /// The cells of this column name their row: `th[scope=row]` in the body and the foot, with a
+    /// readable minimum width. Use it for the column that says what a row is (a name, a day).
+    pub fn row_header(mut self) -> Self {
+        self.row_header = true;
+        self
+    }
+
+    /// A signed column: `tone` gives a row's tone (`None` for none), and the cell's text takes
+    /// its colour (`up`, `down`, `flat`, the tones of a Delta). The text must carry the sign or
+    /// an arrow itself; colour is never the only sign.
+    pub fn signed(mut self, tone: impl Fn(&R) -> Option<CellTone> + Send + Sync + 'static) -> Self {
+        self.tone = Some(Arc::new(tone));
+        self
+    }
+
+    /// For the rows `when` is true of, this column's cell spans `columns` columns (cut at the
+    /// last one), and the columns it covers have no cell of their own in that row: a reference
+    /// row with one note in place of three empty cells. The cell keeps this column's look
+    /// (numeric, row header) and shows this column's cell.
+    pub fn span_when(
+        mut self,
+        columns: usize,
+        when: impl Fn(&R) -> bool + Send + Sync + 'static,
+    ) -> Self {
+        self.span = Some((columns.max(1), Arc::new(when)));
         self
     }
 
@@ -331,24 +400,69 @@ where
     }
 }
 
-/// The cells of one row: `td` per column (`.num` for numbers); in the stacked layout each with
-/// its column's title as `data-label` and the cell role.
+/// The cells of one row: `td` per column (`.num` for numbers; a row header column writes
+/// `th[scope=row]`); a column's cell may span the columns after it (`span_when`) and carry a tone
+/// (`signed`); in the stacked layout each cell has its column's title as `data-label` and its
+/// role.
 fn row_cells<R: 'static>(columns: &[Column<R>], row: &R, stacked: bool) -> impl IntoView + use<R> {
-    columns
-        .iter()
-        .map(|column| {
-            let title = column.title;
+    let mut cells: Vec<AnyView> = Vec::new();
+    let mut covered = 0;
+    for (at, column) in columns.iter().enumerate() {
+        if covered > 0 {
+            covered -= 1;
+            continue;
+        }
+        let span = column
+            .span
+            .as_ref()
+            .filter(|(_, when)| when(row))
+            .map(|(count, _)| (*count).min(columns.len() - at))
+            .filter(|count| *count > 1);
+        covered = span.map_or(0, |count| count - 1);
+        let class = [
+            column.numeric.then_some("num"),
+            column
+                .tone
+                .as_ref()
+                .and_then(|tone| tone(row))
+                .map(CellTone::class),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" ");
+        let class = (!class.is_empty()).then_some(class);
+        let colspan = span.map(|count| count.to_string());
+        let title = column.title;
+        let label = move || stacked.then(|| title.get());
+        cells.push(if column.row_header {
+            view! {
+                <th
+                    scope="row"
+                    class=class
+                    colspan=colspan
+                    role=stacked.then_some("rowheader")
+                    data-label=label
+                >
+                    {(column.cell)(row)}
+                </th>
+            }
+            .into_any()
+        } else {
             view! {
                 <td
-                    class=column.numeric.then_some("num")
+                    class=class
+                    colspan=colspan
                     role=stacked.then_some("cell")
-                    data-label=move || stacked.then(|| title.get())
+                    data-label=label
                 >
                     {(column.cell)(row)}
                 </td>
             }
-        })
-        .collect_view()
+            .into_any()
+        });
+    }
+    cells
 }
 
 #[cfg(test)]
