@@ -285,6 +285,219 @@ fn the_side_navigation_takes_section_headings_and_lines() {
     assert_has(&page, r#"<nav class="nav" aria-label="Main navigation">"#);
 }
 
+/// The `<nav>` element of a shell's markup.
+fn nav_of(shell: &str) -> String {
+    let start = shell.find("<nav").expect("a nav");
+    let end = shell.find("</nav>").expect("the nav's end") + "</nav>".len();
+    shell[start..end].to_string()
+}
+
+/// `nav` in a Leptos shell at `path`, in English, in the contract's canonical form.
+fn shell_nav_en(nav: Vec<NavLink>, path: &'static str) -> String {
+    let page = raw_en(move || {
+        view! {
+            <Shell app="Planner" nav=nav path=path.to_string()>
+                <Page>"x"</Page>
+            </Shell>
+        }
+    });
+    aba_contract::norm(&nav_of(&page))
+}
+
+#[test]
+fn the_navigation_with_sections_is_the_fixture() {
+    let nav = shell_nav_en(
+        vec![
+            NavLink::new("/", "Today"),
+            NavLink::new("/lists", "Lists").with_heading("Planning"),
+            NavLink::new("/notes", "Notes"),
+            NavLink::new("/settings", "Settings").with_separator(),
+        ],
+        "/notes",
+    );
+    aba_contract::assert_fixture("existing/shell-nav-sections", &nav);
+    aba_contract::assert_csp_clean(&nav);
+    aba_contract::assert_styled(&nav, maud_theme::CSS, &[]);
+}
+
+#[test]
+fn the_more_tab_is_the_fixture_and_only_exists_with_an_entry_behind_it() {
+    let nav = shell_nav_en(
+        vec![
+            NavLink::new("/", "Today"),
+            NavLink::new("/bots", "Bots"),
+            NavLink::new("/sectors", "Sectors")
+                .with_heading("Explore")
+                .in_more(),
+            NavLink::new("/stocks", "Stocks").in_more(),
+            NavLink::new("/how", "How it works").in_more(),
+        ],
+        "/stocks/7",
+    );
+    aba_contract::assert_fixture("existing/shell-nav-more", &nav);
+    aba_contract::assert_csp_clean(&nav);
+    aba_contract::assert_styled(&nav, maud_theme::CSS, &[]);
+    // The tab bar without an entry behind More is what it was.
+    let plain = shell_nav_en(vec![NavLink::new("/", "Today")], "/");
+    assert!(
+        !plain.contains("nav-more") && !plain.contains("nav-extra"),
+        "{plain}"
+    );
+    // German: the built-in text of the tab.
+    let german = nav_of(&html(|| {
+        view! {
+            <Shell app="Planner" nav=vec![NavLink::new("/a", "A").in_more()] path="/".to_string()>
+                <Page>"x"</Page>
+            </Shell>
+        }
+    }));
+    assert!(
+        german.contains(r#"<span class="nav-label">Mehr</span>"#),
+        "{german}"
+    );
+    // With signs the tab has one too; the More list keeps each entry's sign.
+    let signs = nav_of(&html_en(|| {
+        view! {
+            <Shell
+                app="Planner"
+                nav=vec![
+                    NavLink::new("/", "Today").with_icon(Icon::Calendar),
+                    NavLink::new("/a", "A").with_icon(Icon::Check).in_more(),
+                ]
+                path="/".to_string()
+            >
+                <Page>"x"</Page>
+            </Shell>
+        }
+    }));
+    let dots = html(|| icon(Icon::DotsHorizontal));
+    assert_has(
+        &signs,
+        &format!(
+            r#"<summary class="nav-link">{dots}<span class="nav-label">More</span></summary>"#
+        ),
+    );
+    assert_eq!(
+        signs.matches(&html(|| icon(Icon::Check))).count(),
+        2,
+        "{signs}"
+    );
+    // An own label for the tab.
+    let own = nav_of(&html(|| {
+        view! {
+            <Shell
+                app="Planner"
+                nav=vec![NavLink::new("/a", "A").in_more()]
+                path="/".to_string()
+                more_label="Weiteres"
+            >
+                <Page>"x"</Page>
+            </Shell>
+        }
+    }));
+    assert!(
+        own.contains(r#"<span class="nav-label">Weiteres</span>"#),
+        "{own}"
+    );
+}
+
+#[test]
+fn an_entry_takes_a_parent_path_or_a_rule_of_its_own() {
+    fn view_b(path: &str) -> bool {
+        path == "/stonks?view=b"
+    }
+    fn view_a(path: &str) -> bool {
+        path == "/stonks?view=a"
+    }
+    let nav = shell_nav_en(
+        vec![
+            NavLink::new("/tasks", "Tasks").current_under("/archive"),
+            NavLink::new("/stonks?view=a", "View A").current_when(view_a),
+            NavLink::new("/stonks?view=b", "View B").current_when(view_b),
+        ],
+        "/stonks?view=b",
+    );
+    aba_contract::assert_fixture("existing/shell-nav-current", &nav);
+    // A sub-page marks its parent tab; the tab's own path still does.
+    for path in ["/tasks", "/tasks/4", "/archive", "/archive/3"] {
+        let nav = shell_nav_en(
+            vec![
+                NavLink::new("/", "Today"),
+                NavLink::new("/tasks", "Tasks").current_under("/archive"),
+            ],
+            path,
+        );
+        assert!(
+            nav.contains(r#"<a aria-current="page" class="nav-link" href="/tasks">"#),
+            "{path}: {nav}"
+        );
+        assert_eq!(nav.matches("aria-current").count(), 1, "{path}");
+    }
+    let elsewhere = shell_nav_en(
+        vec![NavLink::new("/tasks", "Tasks").current_under("/archive")],
+        "/archived",
+    );
+    assert!(!elsewhere.contains("aria-current"), "{elsewhere}");
+    // An entry's rule beats the shell's: here `/` would match nothing else.
+    let own = shell_nav_en(vec![NavLink::new("/", "Today").current_when(view_a)], "/");
+    assert!(!own.contains("aria-current"), "{own}");
+}
+
+#[test]
+fn both_twins_write_the_navigation_alike_in_both_languages() {
+    const MENU: &[maud_theme::NavItem] = &[
+        maud_theme::NavItem::new("/", "Today"),
+        maud_theme::NavItem::new("/lists", "Lists").heading("Planning"),
+        maud_theme::NavItem::new("/tasks", "Tasks").current_under(&["/archive"]),
+        maud_theme::NavItem::new("/settings", "Settings")
+            .separator()
+            .in_more(),
+        maud_theme::NavItem::new("/about", "About").in_more(),
+    ];
+    const SHELL: maud_theme::DenseShell = (maud_theme::Shell {
+        app: "Planner",
+        nav: &[],
+        head: maud::PreEscaped(""),
+    })
+    .menu(MENU);
+    let leptos = |path: &'static str| {
+        move || {
+            view! {
+                <Shell
+                    app="Planner"
+                    nav=vec![
+                        NavLink::new("/", "Today"),
+                        NavLink::new("/lists", "Lists").with_heading("Planning"),
+                        NavLink::new("/tasks", "Tasks").current_under("/archive"),
+                        NavLink::new("/settings", "Settings").with_separator().in_more(),
+                        NavLink::new("/about", "About").in_more(),
+                    ]
+                    path=path.to_string()
+                >
+                    <Page>"x"</Page>
+                </Shell>
+            }
+        }
+    };
+    for path in ["/", "/archive/2", "/about", "/settings/x", "/nowhere"] {
+        let content = || maud::html! { "x" };
+        let german = SHELL.page("T", path, content()).into_string();
+        assert_eq!(
+            html(leptos(path)),
+            norm(maud_body(&german)),
+            "German, {path}"
+        );
+        let english = SHELL
+            .page_in(Language::English, "T", path, content())
+            .into_string();
+        assert_eq!(
+            html_en(leptos(path)),
+            norm(maud_body(&english)),
+            "English, {path}"
+        );
+    }
+}
+
 #[test]
 fn an_icon_is_inline_svg_with_one_path_per_stroke_group() {
     assert_eq!(
@@ -1545,8 +1758,23 @@ fn every_fixture_of_the_existing_widgets_is_compared() {
             "existing/field-text-native-required",
             "existing/field-textarea",
             "existing/page-class",
+            "existing/shell-nav-current",
+            "existing/shell-nav-more",
+            "existing/shell-nav-sections",
             "existing/spinner",
             "existing/toast-area",
         ],
     );
+}
+
+#[test]
+fn a_wide_page_is_the_page_with_one_more_class() {
+    let wide = html_en(|| view! { <Page wide=true>"x"</Page> });
+    assert_eq!(wide, norm(r#"<div class="page wide">x</div>"#));
+    let both = html_en(|| view! { <Page wide=true class="tool">"x"</Page> });
+    assert_eq!(both, norm(r#"<div class="page wide tool">x</div>"#));
+    // Not wide: what it was.
+    let plain = html_en(|| view! { <Page wide=false>"x"</Page> });
+    assert_eq!(plain, norm(r#"<div class="page">x</div>"#));
+    aba_contract::assert_styled(&wide, maud_theme::CSS, &[]);
 }

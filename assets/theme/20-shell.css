@@ -49,6 +49,11 @@ html {
   margin: 0 auto;
 }
 
+/* A tool page with a large view (Page wide, 0.6.0): the room of a wide screen. */
+.page.wide {
+  max-width: 1600px;
+}
+
 .nav {
   position: fixed;
   inset-inline: 0;
@@ -143,6 +148,76 @@ html {
   display: none;
 }
 
+/* The More pattern (0.6.0): an entry marked "more" is in the list twice. On a phone the last tab,
+   "More" (a native details), opens the list of those entries above the bar and the entries
+   themselves (.nav-extra) are hidden; from 900 px the side navigation lists the entries
+   themselves and the More tab is hidden. A hidden copy is not in the accessibility tree. */
+.nav-extra {
+  display: none;
+}
+
+.nav-more {
+  min-width: 0;
+}
+
+.nav-more-menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.nav-more-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.nav-more-menu[open] > summary,
+.nav-more-menu > summary[aria-current] {
+  color: var(--primary-strong);
+}
+
+.nav-more-menu > summary[aria-current] .icon {
+  background: var(--primary-soft);
+}
+
+/* The list stands on the bar (the fixed .nav is its containing block), at the end of the line. */
+.nav-more-list {
+  position: absolute;
+  inset-inline-end: 8px;
+  bottom: calc(100% + 8px);
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  width: 240px;
+  max-width: calc(100vw - 16px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+.nav-more-list .nav-link {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+}
+
+.nav-more-list .nav-label {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.nav-more-list .nav-link .icon {
+  padding: 0;
+  background: none;
+}
+
+.nav-more-list .nav-link[aria-current="page"] {
+  background: var(--primary-soft);
+}
+
 .nav-heading {
   display: block;
   padding: 4px 12px 0;
@@ -203,6 +278,14 @@ html {
   .nav-section {
     display: block;
     margin-top: 8px;
+  }
+
+  .nav-extra {
+    display: block;
+  }
+
+  .nav-more {
+    display: none;
   }
 
   .nav-sep {

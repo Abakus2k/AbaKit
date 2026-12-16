@@ -555,6 +555,144 @@ fn nav_active(href: &str, path: &str) -> bool {
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
+/// One entry of a navigation with sections and a "More" tab ([`Shell::menu`], 0.6.0): the
+/// builder methods are `const`, so a menu is a `const` as the shell is. The Leptos twin is
+/// `aba_ui::NavLink`.
+///
+/// ```
+/// use aba_kit::theme::NavItem;
+///
+/// const MENU: &[NavItem] = &[
+///     NavItem::new("/", "Today"),
+///     NavItem::new("/lists", "Lists").heading("Planning"),
+///     NavItem::new("/archive", "Archive").separator().in_more(),
+/// ];
+/// assert!(MENU[2].more);
+/// ```
+#[derive(Debug, Clone, Copy)]
+pub struct NavItem<'a> {
+    /// Where it leads, for example `/aufgaben`.
+    pub href: &'a str,
+    /// The text of the tab.
+    pub label: &'a str,
+    /// A section heading before this entry, in the side navigation only.
+    pub heading: Option<&'a str>,
+    /// A line before this entry, in the side navigation only.
+    pub separator: bool,
+    /// The entry sits behind the "More" tab on a phone; a wide screen lists it like the others.
+    pub more: bool,
+    /// Paths below which the entry is the current one as well (a sub-page marks its parent tab).
+    pub under: &'a [&'a str],
+    /// The entry's own rule for being the current one, given the request's path; it replaces the
+    /// prefix rule and `under` for this entry (a nav that keeps its query).
+    pub current: Option<fn(&str) -> bool>,
+}
+
+impl<'a> NavItem<'a> {
+    /// A plain entry, as [`NavLink`] is.
+    pub const fn new(href: &'a str, label: &'a str) -> Self {
+        NavItem {
+            href,
+            label,
+            heading: None,
+            separator: false,
+            more: false,
+            under: &[],
+            current: None,
+        }
+    }
+
+    /// The same entry with a section heading before it.
+    pub const fn heading(mut self, heading: &'a str) -> Self {
+        self.heading = Some(heading);
+        self
+    }
+
+    /// The same entry with a line before it.
+    pub const fn separator(mut self) -> Self {
+        self.separator = true;
+        self
+    }
+
+    /// The same entry behind the "More" tab on a phone. Put these entries last.
+    pub const fn in_more(mut self) -> Self {
+        self.more = true;
+        self
+    }
+
+    /// The same entry, also the current one on these paths and below them.
+    pub const fn current_under(mut self, paths: &'a [&'a str]) -> Self {
+        self.under = paths;
+        self
+    }
+
+    /// The same entry with its own rule for being the current one.
+    pub const fn current_when(mut self, rule: fn(&str) -> bool) -> Self {
+        self.current = Some(rule);
+        self
+    }
+
+    /// Whether the entry is the current one for `path`.
+    fn is_current(&self, path: &str) -> bool {
+        if let Some(own) = self.current {
+            return own(path);
+        }
+        nav_active(self.href, path) || self.under.iter().any(|under| nav_active(under, path))
+    }
+}
+
+impl<'a> From<NavLink<'a>> for NavItem<'a> {
+    fn from(link: NavLink<'a>) -> Self {
+        NavItem::new(link.href, link.label)
+    }
+}
+
+/// One entry's link: `a.nav-link`, `aria-current="page"` while it is the current entry.
+fn nav_anchor(item: &NavItem, path: &str) -> Markup {
+    html! {
+        a class="nav-link" href=(item.href)
+            aria-current=[item.is_current(path).then_some("page")] {
+            span class="nav-label" { (item.label) }
+        }
+    }
+}
+
+/// The navigation's list (docs/markup-contract.md, section 1, Shell). An entry behind "More"
+/// is listed in place for the side navigation (`li.nav-extra`) and again in the list of the last
+/// tab, `li.nav-more > details > summary.nav-link + ul.nav-more-list` (a phone's bar); the
+/// stylesheet shows one of the two.
+fn nav_list(items: &[NavItem], path: &str, language: Language) -> Markup {
+    let more: Vec<&NavItem> = items.iter().filter(|item| item.more).collect();
+    html! {
+        ul class="nav-list" {
+            @for item in items {
+                @if item.separator {
+                    li class="nav-sep" role="separator" aria-hidden="true" {}
+                }
+                @if let Some(heading) = item.heading {
+                    li class="nav-section" { span class="nav-heading" { (heading) } }
+                }
+                li class=[item.more.then_some("nav-extra")] { (nav_anchor(item, path)) }
+            }
+            @if !more.is_empty() {
+                li class="nav-more" {
+                    details class="nav-more-menu" {
+                        summary class="nav-link"
+                            aria-current=[more.iter().any(|item| item.is_current(path)).then_some("true")] {
+                            span class="nav-label" { (aba_core::texts(language).existing.nav_more) }
+                        }
+                        ul class="nav-more-list" {
+                            @for item in more {
+                                li { (nav_anchor(item, path)) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 impl<'a> Shell<'a> {
     /// The whole HTML page: `content` inside the shell, titled `<title> · <app>`. `path` is the
     /// path of the request; it marks the current navigation entry. The three texts the shell
@@ -568,7 +706,7 @@ impl<'a> Shell<'a> {
     /// attribute of `<html>`, the skip link and the `aria-label` of the navigation. The app's
     /// own texts (`app`, the labels, `content`) are written as they are given.
     pub fn page_in(&self, language: Language, title: &str, path: &str, content: Markup) -> Markup {
-        self.document(Density::Comfortable, language, None, title, path, content)
+        self.document(Variant::PLAIN, language, None, title, path, content)
     }
 
     /// The same shell in the data apps' `density` ([`Density::Compact`] writes
@@ -580,6 +718,21 @@ impl<'a> Shell<'a> {
         DenseShell {
             shell: self,
             density,
+            menu: None,
+        }
+    }
+
+    /// The same shell with a navigation of [`NavItem`]s in place of `nav`: section headings and
+    /// lines in the side navigation, entries behind a "More" tab on a phone, an entry that is also
+    /// the current one below other paths or by its own rule (0.6.0). `nav` is not drawn then
+    /// (give `&[]`). Its pages are written with the same four methods as the shell's own
+    /// ([`DenseShell`], in the comfortable density; [`DenseShell::density`] changes that): an app's
+    /// `const SHELL: DenseShell = Shell { .. }.menu(MENU);` is the only change.
+    pub const fn menu(self, menu: &'a [NavItem<'a>]) -> DenseShell<'a> {
+        DenseShell {
+            shell: self,
+            density: Density::Comfortable,
+            menu: Some(menu),
         }
     }
 
@@ -595,14 +748,7 @@ impl<'a> Shell<'a> {
         path: &str,
         content: Markup,
     ) -> Markup {
-        self.document(
-            Density::Comfortable,
-            language,
-            Some(look),
-            title,
-            path,
-            content,
-        )
+        self.document(Variant::PLAIN, language, Some(look), title, path, content)
     }
 
     /// [`Shell::page_in`] in the look of the request being answered ([`current_look`]): inside
@@ -618,7 +764,7 @@ impl<'a> Shell<'a> {
         content: Markup,
     ) -> Markup {
         self.document(
-            Density::Comfortable,
+            Variant::PLAIN,
             language,
             current_look(),
             title,
@@ -629,14 +775,19 @@ impl<'a> Shell<'a> {
 
     fn document(
         &self,
-        density: Density,
+        variant: Variant<'_, '_>,
         language: Language,
         look: Option<Look>,
         title: &str,
         path: &str,
         content: Markup,
     ) -> Markup {
+        let Variant { density, menu } = variant;
         let full_title = format!("{title} · {}", self.app);
+        let items: Vec<NavItem> = match menu {
+            Some(menu) => menu.to_vec(),
+            None => self.nav.iter().copied().map(NavItem::from).collect(),
+        };
         let head = match look {
             Some(look) => themed_head(look, &full_title),
             None => html! {
@@ -670,16 +821,7 @@ impl<'a> Shell<'a> {
                             a class="brand" href="/" {
                                 span { (self.app) }
                             }
-                            ul class="nav-list" {
-                                @for link in self.nav {
-                                    li {
-                                        a class="nav-link" href=(link.href)
-                                            aria-current=[nav_active(link.href, path).then_some("page")] {
-                                            span class="nav-label" { (link.label) }
-                                        }
-                                    }
-                                }
-                            }
+                            (nav_list(&items, path, language))
                         }
                         main id="main" class="main" tabindex="-1" {
                             div class="page" { (content) }
@@ -691,15 +833,51 @@ impl<'a> Shell<'a> {
     }
 }
 
-/// A [`Shell`] in a [`Density`] ([`Shell::density`]): the same four page methods, with
-/// `data-density` on `<html>`. A `const`, as the shell is.
+/// What a page of a [`Shell`] has besides the shell: the density and the navigation menu.
+#[derive(Clone, Copy)]
+struct Variant<'s, 'a> {
+    density: Density,
+    menu: Option<&'s [NavItem<'a>]>,
+}
+
+impl Variant<'_, '_> {
+    /// The comfortable density and the shell's own `nav`.
+    const PLAIN: Self = Variant {
+        density: Density::Comfortable,
+        menu: None,
+    };
+}
+
+/// A [`Shell`] in a [`Density`] ([`Shell::density`]) and/or with a navigation of [`NavItem`]s
+/// ([`Shell::menu`]): the same four page methods, with `data-density` on `<html>`. A `const`, as the
+/// shell is.
 #[derive(Debug, Clone, Copy)]
 pub struct DenseShell<'a> {
     shell: Shell<'a>,
     density: Density,
+    menu: Option<&'a [NavItem<'a>]>,
 }
 
-impl DenseShell<'_> {
+impl<'a> DenseShell<'a> {
+    fn variant(&self) -> Variant<'_, 'a> {
+        Variant {
+            density: self.density,
+            menu: self.menu,
+        }
+    }
+
+    /// The same shell in `density` ([`Shell::density`]); keeps its [`Shell::menu`].
+    pub const fn density(mut self, density: Density) -> Self {
+        self.density = density;
+        self
+    }
+
+    /// The same shell with `menu` in place of its navigation ([`Shell::menu`]); keeps its density.
+    pub const fn menu(mut self, menu: &'a [NavItem<'a>]) -> Self {
+        self.menu = Some(menu);
+        self
+    }
+
     /// [`Shell::page`] in this shell's density.
     pub fn page(&self, title: &str, path: &str, content: Markup) -> Markup {
         self.page_in(Language::default(), title, path, content)
@@ -708,7 +886,7 @@ impl DenseShell<'_> {
     /// [`Shell::page_in`] in this shell's density.
     pub fn page_in(&self, language: Language, title: &str, path: &str, content: Markup) -> Markup {
         self.shell
-            .document(self.density, language, None, title, path, content)
+            .document(self.variant(), language, None, title, path, content)
     }
 
     /// [`Shell::page_themed`] in this shell's density.
@@ -721,7 +899,7 @@ impl DenseShell<'_> {
         content: Markup,
     ) -> Markup {
         self.shell
-            .document(self.density, language, Some(look), title, path, content)
+            .document(self.variant(), language, Some(look), title, path, content)
     }
 
     /// [`Shell::page_current`] in this shell's density.
@@ -732,8 +910,14 @@ impl DenseShell<'_> {
         path: &str,
         content: Markup,
     ) -> Markup {
-        self.shell
-            .document(self.density, language, current_look(), title, path, content)
+        self.shell.document(
+            self.variant(),
+            language,
+            current_look(),
+            title,
+            path,
+            content,
+        )
     }
 }
 
@@ -1708,5 +1892,127 @@ mod tests {
         for class in &classes {
             assert!(aba_contract::styled(CSS, class), "{class}");
         }
+    }
+
+    /// The `<nav>` element of a page.
+    fn nav_of(page: &str) -> &str {
+        let start = page.find("<nav").expect("a nav");
+        let end = page.find("</nav>").expect("the nav's end") + "</nav>".len();
+        &page[start..end]
+    }
+
+    /// The navigation of a menu at `path`, in English.
+    fn menu_nav(menu: &'static [NavItem<'static>], path: &str) -> String {
+        let shell = Shell {
+            app: "Planner",
+            nav: &[],
+            head: PreEscaped(""),
+        }
+        .menu(menu);
+        let page = shell
+            .page_in(Language::English, "T", path, html! { "x" })
+            .into_string();
+        nav_of(&page).to_string()
+    }
+
+    fn check_nav(fixture: &str, nav: &str) {
+        aba_contract::assert_fixture(fixture, nav);
+        aba_contract::assert_csp_clean(nav);
+        aba_contract::assert_styled(nav, CSS, &[]);
+    }
+
+    #[test]
+    fn the_navigation_takes_sections_a_more_tab_and_an_own_rule() {
+        const SECTIONS: &[NavItem] = &[
+            NavItem::new("/", "Today"),
+            NavItem::new("/lists", "Lists").heading("Planning"),
+            NavItem::new("/notes", "Notes"),
+            NavItem::new("/settings", "Settings").separator(),
+        ];
+        check_nav("existing/shell-nav-sections", &menu_nav(SECTIONS, "/notes"));
+
+        const MORE: &[NavItem] = &[
+            NavItem::new("/", "Today"),
+            NavItem::new("/bots", "Bots"),
+            NavItem::new("/sectors", "Sectors")
+                .heading("Explore")
+                .in_more(),
+            NavItem::new("/stocks", "Stocks").in_more(),
+            NavItem::new("/how", "How it works").in_more(),
+        ];
+        check_nav("existing/shell-nav-more", &menu_nav(MORE, "/stocks/7"));
+        // Another current entry: the More tab is not current, only the list holds a mark.
+        let other = menu_nav(MORE, "/bots");
+        assert!(other.contains(r#"<summary class="nav-link">"#), "{other}");
+        assert_eq!(other.matches("aria-current").count(), 1, "{other}");
+        // The tab's own text follows the language; no entry behind it, no tab.
+        let german = Shell {
+            app: "Planner",
+            nav: &[],
+            head: PreEscaped(""),
+        }
+        .menu(MORE)
+        .page("T", "/", html! { "x" })
+        .into_string();
+        assert!(
+            german.contains(r#"<span class="nav-label">Mehr</span>"#),
+            "{german}"
+        );
+        let plain = menu_nav(SECTIONS, "/");
+        assert!(
+            !plain.contains("nav-more") && !plain.contains("nav-extra"),
+            "{plain}"
+        );
+
+        fn view_a(path: &str) -> bool {
+            path == "/stonks?view=a"
+        }
+        fn view_b(path: &str) -> bool {
+            path == "/stonks?view=b"
+        }
+        const CURRENT: &[NavItem] = &[
+            NavItem::new("/tasks", "Tasks").current_under(&["/archive"]),
+            NavItem::new("/stonks?view=a", "View A").current_when(view_a),
+            NavItem::new("/stonks?view=b", "View B").current_when(view_b),
+        ];
+        check_nav(
+            "existing/shell-nav-current",
+            &menu_nav(CURRENT, "/stonks?view=b"),
+        );
+        for path in ["/tasks", "/tasks/4", "/archive", "/archive/3"] {
+            let nav = menu_nav(CURRENT, path);
+            assert!(
+                nav.contains(r#"<a class="nav-link" href="/tasks" aria-current="page">"#),
+                "{path}: {nav}"
+            );
+            assert_eq!(nav.matches("aria-current").count(), 1, "{path}");
+        }
+        assert!(!menu_nav(CURRENT, "/archived").contains("aria-current"));
+    }
+
+    #[test]
+    fn a_shell_without_a_menu_draws_its_nav_as_before_and_a_menu_keeps_the_density() {
+        let page = SHELL
+            .page("Heute", "/aufgaben", html! { "x" })
+            .into_string();
+        let nav = nav_of(&page);
+        assert!(nav.contains(
+            r#"<li><a class="nav-link" href="/aufgaben" aria-current="page"><span class="nav-label">Aufgaben</span></a></li>"#
+        ));
+        assert!(!nav.contains("nav-more") && !nav.contains("nav-extra"));
+        let dense = Shell {
+            app: "Planner",
+            nav: &[],
+            head: PreEscaped(""),
+        }
+        .menu(&[NavItem::new("/", "Today")])
+        .density(Density::Compact)
+        .page("T", "/", html! { "x" })
+        .into_string();
+        assert!(dense.contains(r#"data-density="compact""#), "{dense}");
+        assert!(
+            dense.contains(r#"href="/""#) && dense.contains("Today"),
+            "{dense}"
+        );
     }
 }

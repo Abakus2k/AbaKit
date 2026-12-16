@@ -47,7 +47,7 @@ use leptos::prelude::*;
 
 use crate::icon::Icon;
 use crate::lang::{Lang, provide_lang};
-use crate::shell::{NavLink, Shell, nav_active};
+use crate::shell::{NavLink, Shell, current_label, nav_active};
 use crate::theme::provide_theme;
 use crate::toast::{ToastArea, ToastPlace, Toasts};
 use crate::util::{in_browser, root_element};
@@ -70,8 +70,8 @@ pub fn AppFrame(
     #[prop(optional, into)]
     lang: Signal<Lang>,
     /// The current page's title; the document's title is `<title> · <app>`, the app's name
-    /// alone for an empty one. Without the prop the frame leaves the document's title alone
-    /// (the page's own `<title>`, or what a page sets itself).
+    /// alone for an empty one. Without the prop the title is the label of the current navigation
+    /// entry (0.6.0), and the document's own when no entry is current. An explicit title wins.
     #[prop(optional, into)]
     title: MaybeProp<String>,
     /// The app's palette while the person has chosen none.
@@ -131,8 +131,16 @@ pub fn AppFrame(
         crate::flows::keys::install();
     }
     // The shell writes `<title> · <app>`, the app's name alone for an empty title; without a
-    // title (None) it leaves the document's title alone, so it is passed on as it is.
+    // title (None) it leaves the document's title alone, so it is passed on as it is. Without
+    // the app's title the current entry's label is the page's (0.6.0); with no current entry
+    // there is none either.
     let current = current.unwrap_or(nav_active);
+    let title: MaybeProp<String> = Signal::derive(move || {
+        title
+            .get()
+            .or_else(|| nav.with(|links| current_label(links, current, &path.get())))
+    })
+    .into();
     let shell = match brand_icon {
         Some(brand_icon) => view! {
             <Shell app nav path current brand_icon class title>

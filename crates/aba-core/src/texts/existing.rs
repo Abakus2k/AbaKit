@@ -19,6 +19,7 @@ crate::strings! {
         increase: "Increase", "Mehr";
         skip_to_content: "Skip to content", "Zum Inhalt springen";
         main_navigation: "Main navigation", "Hauptnavigation";
+        nav_more: "More", "Mehr";
         tab_marked: "(marked)", "(markiert)";
         whole_number: "Enter a whole number, without a comma or point.", "Bitte eine ganze Zahl eingeben, ohne Komma oder Punkt.";
     }

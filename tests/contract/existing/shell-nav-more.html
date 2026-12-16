@@ -1,0 +1,22 @@
+<!-- existing/shell-nav-more: entries behind the More tab (English, current entry /stocks/7). Each is listed in place (li.nav-extra, the side navigation) and again in the list of the last tab (li.nav-more > details, a phone's bar); the stylesheet shows one of the two. The More summary is aria-current while one of its entries is. -->
+<nav class="nav" aria-label="Main navigation">
+  <a class="brand" href="/"><span>Planner</span></a>
+  <ul class="nav-list">
+    <li><a class="nav-link" href="/"><span class="nav-label">Today</span></a></li>
+    <li><a class="nav-link" href="/bots"><span class="nav-label">Bots</span></a></li>
+    <li class="nav-section"><span class="nav-heading">Explore</span></li>
+    <li class="nav-extra"><a class="nav-link" href="/sectors"><span class="nav-label">Sectors</span></a></li>
+    <li class="nav-extra"><a class="nav-link" href="/stocks" aria-current="page"><span class="nav-label">Stocks</span></a></li>
+    <li class="nav-extra"><a class="nav-link" href="/how"><span class="nav-label">How it works</span></a></li>
+    <li class="nav-more">
+      <details class="nav-more-menu">
+        <summary class="nav-link" aria-current="true"><span class="nav-label">More</span></summary>
+        <ul class="nav-more-list">
+          <li><a class="nav-link" href="/sectors"><span class="nav-label">Sectors</span></a></li>
+          <li><a class="nav-link" href="/stocks" aria-current="page"><span class="nav-label">Stocks</span></a></li>
+          <li><a class="nav-link" href="/how"><span class="nav-label">How it works</span></a></li>
+        </ul>
+      </details>
+    </li>
+  </ul>
+</nav>

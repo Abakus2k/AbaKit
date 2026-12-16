@@ -323,7 +323,8 @@ fn app_frame_own_title() -> AnyView {
         document.set_title(OWN_TITLE);
     }
     let location = use_location();
-    let nav = vec![NavLink::new("/flows/app-frame-own-title", say(|d| d.start))];
+    // No entry is the current one here, so the frame has no label to name the document with.
+    let nav = vec![NavLink::new("/flows/app-frame-start", say(|d| d.start))];
     view! {
         <AppFrame
             app=say(|d| d.app)

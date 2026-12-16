@@ -13,6 +13,11 @@
 //! ([`NavLink::with_heading`]) and a line between groups ([`NavLink::with_separator`]); the
 //! phone's tab bar shows neither.
 //!
+//! More tabs than a phone's bar holds (0.6.0): an entry marked [`NavLink::in_more`] sits behind a
+//! last tab, "More", on a phone (a native `<details>` that opens a list above the bar; no
+//! script) and is an ordinary entry of the side navigation from 900 px, so a wide screen lists
+//! every entry. Without such an entry the markup is what it was.
+//!
 //! The maud shell wraps the content in `<div class="page">`; here each page does that itself with
 //! [`Page`], because a Leptos app swaps pages inside `<main>` and some page needs its own frame.
 //! `<Shell ..><Page>{content}</Page></Shell>` is the maud shell's body, element for element.
@@ -36,6 +41,13 @@ pub struct NavLink {
     pub heading: Option<Signal<String>>,
     /// A line before this entry, in the side navigation only: it sets a group apart.
     pub separator: bool,
+    /// The entry sits behind the "More" tab on a phone ([`NavLink::in_more`]).
+    pub more: bool,
+    /// Paths below which the entry is the current one as well ([`NavLink::current_under`]).
+    pub under: Vec<String>,
+    /// The entry's own rule for being the current one ([`NavLink::current_when`]); it wins over
+    /// the shell's rule and over `under`.
+    pub current: Option<fn(&str) -> bool>,
 }
 
 impl NavLink {
@@ -46,7 +58,33 @@ impl NavLink {
             icon: None,
             heading: None,
             separator: false,
+            more: false,
+            under: Vec::new(),
+            current: None,
         }
+    }
+
+    /// The same entry behind the "More" tab on a phone (0.6.0); on a wide screen it is listed
+    /// like any other entry. Put these entries last: the "More" tab ends the bar.
+    pub fn in_more(mut self) -> Self {
+        self.more = true;
+        self
+    }
+
+    /// The same entry, also the current one on `path` and below it (0.6.0): a sub-page that marks
+    /// its parent tab. May be called more than once.
+    pub fn current_under(mut self, path: impl Into<String>) -> Self {
+        self.under.push(path.into());
+        self
+    }
+
+    /// The same entry with its own rule for being the current one (0.6.0), given the shell's
+    /// `path`: a nav that keeps its query passes the path with the query and matches on it. The
+    /// rule replaces [`nav_active`], the shell's `current` and [`NavLink::current_under`] for
+    /// this entry.
+    pub fn current_when(mut self, rule: fn(&str) -> bool) -> Self {
+        self.current = Some(rule);
+        self
     }
 
     /// The same entry with a sign.
@@ -76,6 +114,27 @@ pub fn nav_active(href: &str, path: &str) -> bool {
     }
     path.strip_prefix(href)
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+/// Whether `link` is the current entry for `path`: its own rule when it has one, else the
+/// shell's `rule` on its `href`, else a path of [`NavLink::current_under`].
+pub(crate) fn entry_active(link: &NavLink, rule: fn(&str, &str) -> bool, path: &str) -> bool {
+    if let Some(own) = link.current {
+        return own(path);
+    }
+    rule(&link.href, path) || link.under.iter().any(|under| nav_active(under, path))
+}
+
+/// The label of the first entry that is the current one for `path`: the document's title when the
+/// app gives none ([`AppFrame`](crate::AppFrame)).
+pub(crate) fn current_label(
+    nav: &[NavLink],
+    rule: fn(&str, &str) -> bool,
+    path: &str,
+) -> Option<String> {
+    nav.iter()
+        .find(|link| entry_active(link, rule, path))
+        .map(|link| link.label.get())
 }
 
 /// The document's title for a page: `<title> · <app>` as the maud shell writes it, or the app's
@@ -122,11 +181,27 @@ pub fn Shell(
     /// The navigation's accessible name; the built-in `existing.main_navigation` by default.
     #[prop(optional, into)]
     nav_label: MaybeProp<String>,
+    /// The text of the "More" tab (entries marked [`NavLink::in_more`]); the built-in
+    /// `existing.nav_more` by default.
+    #[prop(optional, into)]
+    more_label: MaybeProp<String>,
     children: Children,
 ) -> impl IntoView {
     let current = current.unwrap_or(nav_active);
     let skip_label = text_or(skip_label, |t| t.existing.skip_to_content);
     let nav_label = text_or(nav_label, |t| t.existing.main_navigation);
+    let more_label = text_or(more_label, |t| t.existing.nav_more);
+    // The "More" list on a phone: open while the person has it open, closed again after a
+    // navigation and on Escape (a native `<details>`, so the tab works without a script too).
+    let more_open = RwSignal::new(false);
+    let more_summary = NodeRef::<leptos::html::Summary>::new();
+    Effect::new(move |before: Option<String>| {
+        let now = path.get();
+        if before.is_some_and(|b| b != now) {
+            more_open.set(false);
+        }
+        now
+    });
     let lang = use_lang();
     let main = NodeRef::<leptos::html::Main>::new();
     // <html lang> follows the app's language.
@@ -159,12 +234,12 @@ pub fn Shell(
         None => "shell".to_string(),
     };
     let entries = move || {
-        nav.get()
+        let links = nav.get();
+        let more_links: Vec<NavLink> = links.iter().filter(|l| l.more).cloned().collect();
+        let with_icons = links.iter().any(|l| l.icon.is_some());
+        let items = links
             .into_iter()
             .map(|link| {
-                let href = link.href.clone();
-                let label = link.label;
-                let is_current = move || current(&href, &path.get()).then_some("page");
                 let separator = link.separator.then(|| {
                     view! { <li class="nav-sep" role="separator" aria-hidden="true"></li> }
                 });
@@ -175,18 +250,77 @@ pub fn Shell(
                         </li>
                     }
                 });
+                // An entry behind "More" is listed here as well, for the side navigation; the
+                // phone's stylesheet hides it there.
+                let more = link.more;
+                let anchor = nav_anchor(link, current, path);
+                let item = if more {
+                    view! { <li class="nav-extra">{anchor}</li> }.into_any()
+                } else {
+                    view! { <li>{anchor}</li> }.into_any()
+                };
                 view! {
                     {separator}
                     {heading}
-                    <li>
-                        <a class="nav-link" href=link.href aria-current=is_current>
-                            {link.icon.map(icon)}
-                            <span class="nav-label">{move || label.get()}</span>
-                        </a>
-                    </li>
+                    {item}
                 }
             })
-            .collect_view()
+            .collect_view();
+        let more_tab = (!more_links.is_empty()).then(|| {
+            let any_current = {
+                let more_links = more_links.clone();
+                move || {
+                    let now = path.get();
+                    more_links
+                        .iter()
+                        .any(|link| entry_active(link, current, &now))
+                        .then_some("true")
+                }
+            };
+            let panel = more_links
+                .into_iter()
+                .map(|link| view! { <li>{nav_anchor(link, current, path)}</li> })
+                .collect_view();
+            let sign = with_icons.then(|| icon(Icon::DotsHorizontal));
+            let on_toggle = move |ev: leptos::ev::Event| {
+                use leptos::wasm_bindgen::JsCast;
+                let open = ev
+                    .target()
+                    .and_then(|t| t.dyn_into::<web_sys::HtmlDetailsElement>().ok())
+                    .is_some_and(|d| d.open());
+                more_open.set(open);
+            };
+            let on_key = move |ev: leptos::ev::KeyboardEvent| {
+                if ev.key() == "Escape" && more_open.get_untracked() {
+                    more_open.set(false);
+                    if let Some(summary) = more_summary.get_untracked() {
+                        let _ = summary.focus();
+                    }
+                }
+            };
+            view! {
+                <li class="nav-more">
+                    <details
+                        class="nav-more-menu"
+                        open=move || more_open.get()
+                        on:toggle=on_toggle
+                        on:keydown=on_key
+                    >
+                        <summary class="nav-link" node_ref=more_summary aria-current=any_current>
+                            {sign}
+                            <span class="nav-label">{move || more_label.get()}</span>
+                        </summary>
+                        <ul class="nav-more-list">{panel}</ul>
+                    </details>
+                </li>
+            }
+            .into_any()
+        });
+        view! {
+            {items}
+            {more_tab}
+        }
+        .into_any()
     };
     // The skip link moves the focus itself: a client-side router takes the click on `#main`
     // over (it changes the address and leaves the focus on the link).
@@ -215,18 +349,45 @@ pub fn Shell(
     }
 }
 
+/// One entry's link: `a.nav-link` with its sign and label, `aria-current="page"` while it is the
+/// current entry for the shell's `path`.
+fn nav_anchor(
+    link: NavLink,
+    rule: fn(&str, &str) -> bool,
+    path: Signal<String>,
+) -> impl IntoView + use<> {
+    let label = link.label;
+    let sign = link.icon.map(icon);
+    let href = link.href.clone();
+    let is_current = move || entry_active(&link, rule, &path.get()).then_some("page");
+    view! {
+        <a class="nav-link" href=href aria-current=is_current>
+            {sign}
+            <span class="nav-label">{move || label.get()}</span>
+        </a>
+    }
+}
+
 /// The frame of a page's content inside the shell's main element (its width). `class` adds the
-/// app's classes for one screen's own styles (`<Page class="recipes">`: `div.page.recipes`).
+/// app's classes for one screen's own styles (`<Page class="recipes">`: `div.page.recipes`);
+/// `wide` (0.6.0) gives a tool page with a large view the room of a wide screen
+/// (`div.page.wide`).
 #[component]
 pub fn Page(
     /// More classes on the page, for the screen's own styles.
     #[prop(optional, into)]
     class: MaybeProp<String>,
+    /// A larger maximum width, for a page whose content wants it (a 3D view, a wide table).
+    #[prop(optional, into)]
+    wide: Signal<bool>,
     children: Children,
 ) -> impl IntoView {
-    let page_class = move || match class.get().filter(|c| !c.trim().is_empty()) {
-        Some(more) => format!("page {more}"),
-        None => "page".to_string(),
+    let page_class = move || {
+        let base = if wide.get() { "page wide" } else { "page" };
+        match class.get().filter(|c| !c.trim().is_empty()) {
+            Some(more) => format!("{base} {more}"),
+            None => base.to_string(),
+        }
     };
     view! { <div class=page_class>{children()}</div> }
 }
@@ -268,6 +429,68 @@ mod tests {
             );
             assert!(grouped.separator);
             assert_eq!(grouped.icon, Some(Icon::Pot));
+        });
+    }
+
+    #[test]
+    fn an_entry_is_current_by_its_own_rule_a_parent_path_or_the_shells_rule() {
+        fn only_b(path: &str) -> bool {
+            path == "/x?view=b"
+        }
+        let plain = NavLink::new("/tasks", "Tasks");
+        assert!(entry_active(&plain, nav_active, "/tasks/4"));
+        assert!(!entry_active(&plain, nav_active, "/archive"));
+        let parent = NavLink::new("/tasks", "Tasks")
+            .current_under("/archive")
+            .current_under("/done");
+        assert!(entry_active(&parent, nav_active, "/archive"));
+        assert!(entry_active(&parent, nav_active, "/done/7"));
+        assert!(entry_active(&parent, nav_active, "/tasks"));
+        assert!(!entry_active(&parent, nav_active, "/archived"));
+        let own = NavLink::new("/x?view=b", "B")
+            .current_under("/tasks")
+            .current_when(only_b);
+        assert!(entry_active(&own, nav_active, "/x?view=b"));
+        // The rule of one entry replaces the shell's and the parent path.
+        assert!(!entry_active(&own, nav_active, "/x?view=a"));
+        assert!(!entry_active(&own, nav_active, "/tasks"));
+        // The shell's rule is the entry's when it has none of its own.
+        fn never(_: &str, _: &str) -> bool {
+            false
+        }
+        assert!(!entry_active(&plain, never, "/tasks"));
+    }
+
+    #[test]
+    fn the_title_without_one_of_the_apps_is_the_current_entrys_label() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let nav = vec![
+                NavLink::new("/", "Today"),
+                NavLink::new("/tasks", "Tasks").current_under("/archive"),
+                NavLink::new("/notes", "Notes").in_more(),
+            ];
+            let label = |path: &str| current_label(&nav, nav_active, path);
+            assert_eq!(label("/").as_deref(), Some("Today"));
+            assert_eq!(label("/tasks/3").as_deref(), Some("Tasks"));
+            assert_eq!(label("/archive").as_deref(), Some("Tasks"));
+            // An entry behind More names the page as well.
+            assert_eq!(label("/notes").as_deref(), Some("Notes"));
+            // No entry is current: no title (the document keeps its own).
+            assert_eq!(label("/elsewhere"), None);
+            assert_eq!(current_label(&[], nav_active, "/"), None);
+        });
+    }
+
+    #[test]
+    fn an_entry_takes_more_a_parent_path_and_a_rule() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let plain = NavLink::new("/a", "A");
+            assert!(!plain.more && plain.under.is_empty() && plain.current.is_none());
+            let tab = NavLink::new("/b", "B").in_more().current_under("/c");
+            assert!(tab.more);
+            assert_eq!(tab.under, vec!["/c".to_string()]);
         });
     }
 }
