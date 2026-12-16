@@ -10,6 +10,7 @@
 //! | `/__harness/csp-violation` | a page that breaks the CSP on purpose: the harness's own check |
 //! | `/__harness/covered` | the click check's page: a free link, a covered one, one in a frame scrolled away from it, one under a fixed bar (0.5.1) |
 //! | `/__harness/sw`, `/__harness/sw.js` | a page that registers a service worker, which answers `/__harness/sw-page` itself (0.5.1) |
+//! | `/pwa-demo`, `/sw.js`, `/manifest.webmanifest`, `/aba/pwa.js`, `/aba/offline.html` | an app on `aba_kit::pwa` (src/pwa_demo.rs, tests/pwa_worker.rs) |
 //! | `/__harness/slow` | a page sent in two parts 800 ms apart (0.5.1) |
 //! | `/__harness/hyphens` | prose whose hyphenated words break after their hyphens (0.5.1) |
 //!
@@ -191,6 +192,7 @@ pub fn router(dist: PathBuf) -> Router {
     Router::new()
         .merge(aba_kit::theme::router())
         .merge(maud_pages::router())
+        .merge(crate::pwa_demo::router())
         .route(
             "/__harness/csp-violation",
             get(|| async { Html(CSP_VIOLATION_PAGE) }),

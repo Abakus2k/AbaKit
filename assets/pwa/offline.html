@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- The offline page of an app on aba-kit (aba_kit::pwa), served at /aba/offline.html and stored by
+the service worker: it is what a page shows when the server cannot be reached. A site that cannot
+link the crate copies this file and edits the lines between the aba:settings markers (language,
+title, words); the reload link needs no script. -->
+<!-- aba:settings:begin -->
+<html lang="en">
+<!-- aba:settings:end -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="/aba/aba-theme.css">
+<script src="/aba/aba-boot.js"></script>
+<!-- aba:settings:begin -->
+<title>Offline</title>
+<main class="page">
+<div class="empty">
+<h1 class="empty-title">Offline</h1>
+<p class="empty-text">App runs on abaserver and is reachable only over Tailscale. Turn Tailscale on, then reload.</p>
+<p class="empty-text" data-not-saved hidden>Not saved. The change was not sent.</p>
+<a class="btn primary" href="">Reload</a>
+</div>
+</main>
+<!-- aba:settings:end -->

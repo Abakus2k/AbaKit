@@ -29,6 +29,7 @@
 //! `<target>/aba-screens/<checkout>/<test>/`).
 
 pub mod maud_pages;
+pub mod pwa_demo;
 pub mod server;
 
 use std::collections::BTreeMap;

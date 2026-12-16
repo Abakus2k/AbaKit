@@ -64,6 +64,8 @@ percent-encoding = "2.3"
 # `backup`: SQLite's online backup API, for backup_to and restore_from. Feature `sqlite`.
 rusqlite = { version = "0.43.0", features = ["bundled", "backup"], optional = true }
 serde = { version = "1", features = ["derive"] }
+# Already in axum's tree (its Json): the manifest and the worker's settings (`pwa`).
+serde_json = "1"
 # Already in axum's tree with `rt`: sqlite::Db runs its work on spawn_blocking. Feature `sqlite`.
 tokio = { version = "1.54.1", features = ["rt"], optional = true }
 tracing = "0.1.44"
@@ -73,7 +75,6 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
 # tests/contract_maud.rs: the maud twins against the markup contract's fixtures.
 aba-contract = { path = "crates/aba-contract" }
 http-body-util = "0.1.5"
-serde_json = "1"
 tempfile = "3.27.0"
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "net"] }
 tower = { version = "0.5.3", features = ["util"] }

@@ -6,6 +6,7 @@
 //! | [`identity`] | [`AbaUser`], the user the sign-on proxy names in `X-Aba-User` |
 //! | [`http`] | the security headers, the guard against cross-site writes, `/healthz` and `/api/version` |
 //! | [`theme`] | `aba-theme.css` at `/aba/aba-theme.css` and the page shell for maud |
+//! | [`pwa`] | the manifest, head tags, service worker (offline page, Web Push) and register script of an installable app |
 //! | [`telemetry`] | the `tracing` setup |
 //! | `sqlite` | the data layer: open and migrate a database, the `sqlite::Db` handle, backup and restore (feature `sqlite`, on by default) |
 //! | [`time`] | instants as UTC RFC 3339 text, calendar days as `YYYY-MM-DD` |
@@ -27,6 +28,7 @@
 pub mod http;
 pub mod identity;
 mod language;
+pub mod pwa;
 #[cfg(feature = "sqlite")]
 pub mod sqlite;
 pub mod telemetry;
