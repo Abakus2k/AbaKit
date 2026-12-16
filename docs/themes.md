@@ -1,4 +1,4 @@
-# Themes (0.4.0; 0.5.0 to 0.5.3 additions marked)
+# Themes (0.4.0; 0.5.0 to 0.6.0 additions marked)
 
 One look for every app, now with themes a person picks: a **palette** (the colours) times a
 **scheme** (light, dark or the system's). The choice is made once and every app under
@@ -67,11 +67,23 @@ is `--control-border` (dividers stay `--border`).
 `--info-text` are declared in every palette and scheme for an app's own rules, so its good and
 information colours follow the person's palette instead of literals of its own (a learning app's
 correct answer, a cooking app's fresh and cool tints, a chart's up and reference lines). The
-kit's own `ok` and `info` badges and notices keep their 0.5.2 colours (the accent's tint, the
-second surface) in 0.5.x; aba-kit's token test lists the six in `aba_core::tokens::FOR_THE_APP`,
-the tokens the theme declares and its own rules need not use. Like `--danger`, the word colour is
+kit's own `ok` and `info` badges and notices kept their 0.5.2 colours (the accent's tint, the
+second surface) in 0.5.x; from 0.6.0 they are drawn with these tokens (`.badge.ok`, `.notice.ok`,
+`.badge.info` with a 1 px `--info` ring), so `aba_core::tokens::FOR_THE_APP`, the list of tokens
+the theme declares and its own rules need not use, is empty. Like `--danger`, the word colour is
 for a word, a number or an icon (never colour alone: the word says it), the `-bg` and `-text`
 pair for a note or a box.
+
+**Chart and data colours (0.6.0).** `Tokens::data` holds 21 more tokens: `--series-0` (the neutral
+context line: a ninth series and beyond, a reference line) and `--series-1` to `--series-8` (the
+categorical colours of a chart, in the order the slots are used), `--seq-0` to `--seq-4` (a
+sequential ramp, light to strong) and `--div-m3` to `--div-p3` (a diverging ramp around
+`--div-0`). Each series is 3:1 on `--bg`, `--surface` and `--surface-2` (4.5:1 in `contrast`);
+adjacent series are at least 15 apart in OKLab distance (times 100) and at least 8 apart as a
+protan, deutan or tritan eye sees them; body text is 4.5:1 on every ramp step (7:1 in `contrast`,
+which has deeper series and tints of its own). The four other palettes share one set per scheme,
+so a chart keeps its colours when the person changes the palette. A new palette adds its `data:`
+set. docs/charts.md section 3 lists the values and how a widget uses them.
 
 A control on a tinted background (a button in a notice, the error box or a warning: `--warn-bg`,
 `--danger-soft`, `--primary-soft`) is not covered by the edge checks: there its `--control-border`

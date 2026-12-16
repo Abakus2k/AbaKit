@@ -870,7 +870,7 @@ fn the_helpers_that_read_the_stylesheet_work() {
     assert!(!outside.contains("Highlight") && inside.contains("Highlight"));
 }
 
-// ---- files and day groups (0.6.0, K9) ---------------------------------------------------------
+// ---- files and day groups (0.6.0) ---------------------------------------------------------
 
 /// The fixtures of the file widgets (and, in other folders, the day groups) compared below.
 const TESTED_FILES: &[&str] = &[

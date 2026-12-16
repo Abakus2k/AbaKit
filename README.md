@@ -39,7 +39,7 @@ repeats in the apps (settings, export and import, delete everything, confirm in 
 unsaved-changes guard, loading and errors, message pages, ...) lives here, in aba-ui and as a maud
 twin, tested in the gallery and in headless Chrome, so a UI bug fixed here is fixed in every app.
 [docs/adopt-v0.4.md](docs/adopt-v0.4.md) moves an app onto the kit in one
-change; [docs/conventions.md](docs/conventions.md) is the rule book for a widget,
+change and [docs/adopt-v0.6.md](docs/adopt-v0.6.md) onto the 0.6.0 charts and data widgets; [docs/conventions.md](docs/conventions.md) is the rule book for a widget,
 [docs/markup-contract.md](docs/markup-contract.md) its markup, [docs/themes.md](docs/themes.md)
 the theme system.
 
@@ -59,7 +59,7 @@ check) are under Feather's MIT licence; its copyright line and permission notice
 
 ```toml
 [dependencies]
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.3" }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.6.0" }
 ```
 
 A Leptos client takes `aba-ui` from the same tag in its own crate (see
@@ -90,7 +90,7 @@ names no feature gets everything, as before. A server that keeps no database, ab
 for musl without a C toolchain (a gate, a static site's server), leaves it out:
 
 ```toml
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.3", default-features = false }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.6.0", default-features = false }
 ```
 
 What stays is pure Rust: identity (the id rule, `AbaUser`), http (security headers, the CSRF
@@ -824,6 +824,21 @@ error type with its extractors, the shutdown signal, the app's icon files (favic
 the line icons of a Leptos page are aba-ui's), and the nightly timer (a server script, which runs
 the app's own `backup` subcommand).
 
+## Charts and data widgets (0.6.0)
+
+Both twins draw a chart from the same geometry (`aba_core::chart`), so one fixture checks both:
+`LineChart`, `BarChart`, `Sparkline`, `DotPair`, `ShareBar` and `HeatTiles` (`aba_kit::ui` and
+`aba_ui`), with the colour tokens `--series-*`, `--seq-*` and `--div-*` that every palette
+declares, and `aba_core::format` for money (integer cents), numbers, percentages and changes
+(`Delta`, `MoneyText`). Around them: `Stat` and `Stats`, `FilterBar`, `MonthStepper`,
+`RangePresets`, day groups, the compact density, server-sorted tables with spanning cells and row
+headers, `FileDrop` and `FileButton`, `download_bytes`, a navigation with sections and a More tab,
+and a strict CSP constant for an app without WebAssembly (`http::CONTENT_SECURITY_POLICY_STRICT`).
+A maud page with a chart loads `/aba/aba-chart.js` (`theme::CHART_PATH`, served by
+`theme::router`) for the styled read-out and the keys; without it the chart still works.
+[docs/charts.md](docs/charts.md) is their markup and behaviour,
+[docs/adopt-v0.6.md](docs/adopt-v0.6.md) what an app deletes and calls per widget.
+
 ## aba-ui: the Leptos widgets and flows
 
 The crate in `crates/aba-ui`: every widget and every repeating flow of the Leptos apps, built once.
@@ -852,7 +867,7 @@ tag and serves `/aba/` (`theme::router()`, under "theme" above):
 
 ```toml
 [dependencies]
-aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.5.3" }
+aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.6.0" }
 leptos = { version = "0.8.23", features = ["csr"] }
 ```
 
@@ -1081,7 +1096,10 @@ tree, timers, the history layer, forced colours and reduced motion. The files: `
 `w5_themes.rs`, the additions of 0.5.0 in `v05_fields.rs`, `v05_choice.rs`, `v05_blocks.rs`,
 `v05_flows.rs`, the fixes of 0.5.1 in `v051.rs`, those of 0.5.2 in `v052.rs`, and 0.5.3's Ember
 (every gallery and maud page in Ember light and dark at the three widths) and data section
-without export in `v053.rs`. The helpers are
+without export in `v053.rs`; those of 0.6.0 in `v060_charts.rs`, `v060_data.rs`, `v060_files.rs`
+and `v060_nav.rs` (hover, tap and keys on the charts, no overflow at 320, 390 and 1280 px, a picked
+and a dropped file, the More tab). A page load that never finishes fails after 30 s with its address
+instead of hanging the run. The helpers are
 in docs/conventions.md, section 10. Since 0.5.1 a click lands only on the element it names: one
 that something else covers (a phone's fixed tab bar) is scrolled to the middle of the window first,
 and when it is still covered the test fails and names the cover; since 0.5.2 a hit inside a form

@@ -4,7 +4,7 @@
 //! tooltip of `/aba/aba-chart.js` on hover, on a tap and on the keys, its rows sorted high to low;
 //! the legend toggle and the hover crosshair with the script off; the chart page in all ten looks
 //! (screenshots under `<target>/aba-screens/`); and the harness's own check that a page load that
-//! never finishes panics (T76).
+//! never finishes panics.
 //!
 //! Every state is a `section[data-state]` on its page; a chart is found by its id.
 

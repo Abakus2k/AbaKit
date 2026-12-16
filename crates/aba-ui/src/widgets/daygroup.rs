@@ -1,7 +1,7 @@
 //! DayGroupList: rows grouped under day headings (0.6.0), for a list that runs over days: the
 //! transactions of a month, the entries of a diary.
 //!
-//! The maud twin is `aba_kit::ui` `DayGroups` (K4); both write the markup of the fixture
+//! The maud twin is `aba_kit::ui` `DayGroups`; both write the markup of the fixture
 //! `tests/contract/maud/day-groups.html`:
 //! `div.day-groups > div.day-group > h3.day-heading > time[datetime] + ul.day-rows > li`.
 //! The heading is the day in the long form of the language ("16 Dec 2026", "16. Dez. 2026");

@@ -1,4 +1,4 @@
-//! 0.6.0, K9: FileDrop, FileButton, `download_bytes` and DayGroupList on the gallery page
+//! 0.6.0: FileDrop, FileButton, `download_bytes` and DayGroupList on the gallery page
 //! `/widgets/files`, in headless Chrome under the production CSP. A picked file and a dropped
 //! file reach the callback with their bytes (not text: the demo's files hold cp1252 umlauts), a
 //! file over the limit or of the wrong type is named and the rest of the batch goes through, the

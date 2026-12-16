@@ -166,7 +166,7 @@ pub(crate) fn cell_text(unit: &Unit, value: Option<f64>, digits: u8) -> String {
 ///
 /// The table is written here and not with `DataTable`, because the maud twin names its caption
 /// `<chart id>-values` and `DataTable` makes its own id; a `DataTable` that takes an id would
-/// replace this (Kit issues in the K3 report).
+/// replace this.
 pub(crate) fn values_disclosure(
     lang: Lang,
     id: &str,

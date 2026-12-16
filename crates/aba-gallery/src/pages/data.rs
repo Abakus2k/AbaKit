@@ -10,7 +10,7 @@
 //! | `/data/controls` | `FilterBar` (also sticky), `MonthStepper` (middle, at the ends, clamped, year turn), `RangePresets` |
 //! | `/data/tables` | `DataTable` with a row header, numeric and signed columns, a footer, a spanning cell, a hidden caption, the stacked layout and a sortable header |
 //!
-//! `DayGroupList` (the Leptos twin of the maud `DayGroups`) is K9's; its page comes with it.
+//! `DayGroupList` (the Leptos twin of the maud `DayGroups`) has its page under `/widgets/files`.
 //! The states carry the names of the maud twins' pages (`crates/aba-browser-tests/src/maud_pages/
 //! charts.rs`) and each section has the id `state-<name>`.
 

@@ -540,7 +540,7 @@ pub struct Session {
     _profile: tempfile::TempDir,
 }
 
-/// How long a page load may take before the test panics (T76): a load that never finishes
+/// How long a page load may take before the test panics: a load that never finishes
 /// fails with the address and the load count instead of hanging the test.
 const LOAD_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -698,7 +698,7 @@ impl Session {
         self.goto(url);
     }
 
-    /// How long a page load may take before it panics (30 s by default; T76).
+    /// How long a page load may take before it panics (30 s by default).
     pub fn set_load_timeout(&mut self, timeout: Duration) {
         self.load_timeout = timeout;
     }

@@ -1,4 +1,4 @@
-//! 0.6.0: the navigation (T69). A maud shell with seven entries, three of them behind the More
+//! 0.6.0: the navigation. A maud shell with seven entries, three of them behind the More
 //! tab: a wide screen lists all seven, with the section heading; a 320 px phone shows four tabs
 //! and More, opens the list above the bar (inside the window, every entry reachable) and marks
 //! More while one of its entries is the current one. The page is served by the test's own small

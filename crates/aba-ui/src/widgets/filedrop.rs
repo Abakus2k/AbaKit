@@ -1,4 +1,4 @@
-//! FileDrop and FileButton: picking files in the browser (0.6.0, T68).
+//! FileDrop and FileButton: picking files in the browser (0.6.0).
 //!
 //! | Widget | What it is |
 //! |---|---|

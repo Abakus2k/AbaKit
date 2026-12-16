@@ -18,8 +18,8 @@
 //! | `table` | [`DataTable`](table::DataTable) and [`Column`](table::Column) |
 //! | `data` | Stat, Stats, FilterBar, MonthStepper, RangePresets (0.6.0) |
 //! | `value` | Delta, MoneyText (0.6.0) |
-//! | `filedrop` | FileDrop (0.6.0, K9) |
-//! | `daygroup` | DayGroupList (0.6.0, K9) |
+//! | `filedrop` | FileDrop (0.6.0) |
+//! | `daygroup` | DayGroupList (0.6.0) |
 //!
 //! Their crate-root names are in `src/api/widgets.rs`; the markup is fixed in
 //! docs/markup-contract.md and the fixtures `tests/contract/widgets/`; the classes are in

@@ -5,6 +5,134 @@ Each release is a tag (`vX.Y.Z`) that is never moved. An app moves to a new one 
 client), then its own tests. From 0.3.0 the repo holds two crates with one version and one tag:
 aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
+## 0.6.0 (2026-12-16)
+
+The data release: charts and data widgets in both twins, built on one geometry core, with money
+and number formatting, series and heat colours, tables that sort on the server, file input,
+a navigation with sections and a More tab, ten icons, and the kit's own `ok` and `info` blocks
+on the status tokens. Moving an app: docs/adopt-v0.6.md. Every widget has fixtures that both
+twins compare (docs/markup-contract.md, docs/charts.md).
+
+**Breaking:**
+
+- `Icon` has ten more variants and is not `#[non_exhaustive]`: an exhaustive `match` over it needs
+  the new arms, and a type that names `[Icon; 60]` becomes `[Icon; 70]` (`Icon::ALL`).
+- `ok` and `info` badges and `ok` notices change what a person sees in every app that shows
+  them: they use `--ok`, `--ok-bg`, `--ok-text` and `--info`, `--info-bg`, `--info-text` instead
+  of the accent's tint and the second surface. An `ok` badge in Ember is no longer orange; an
+  `info` badge has a 1 px `--info` ring. `aba_core::tokens::FOR_THE_APP` is now empty (its type
+  is `[&str; 0]`): the kit draws all six status tokens itself, so an app that listed them as its own
+  drops them.
+- `aba_core::texts::AREAS` has 8 entries (its array type changed) and `Texts` has three more
+  fields (`charts`, `data`, `value`); an app's own completeness test over the areas needs no change
+  but a type that names the old length does.
+- `aba_core::tokens::Tokens` has a new field `data` (the series, sequential and diverging
+  colours) and `Tokens::entries()` returns 21 more pairs: a struct literal of `Tokens` needs it
+  (an app that only reads tokens is unaffected).
+- A table's frame (`.table-wrap`) is a size container (`container-type: inline-size`) and its
+  caption is `position: sticky` at the frame's width, so a caption wraps at the frame width and
+  stays in view while a wide table scrolls. A side effect of the containment: a frame that is an
+  item with an automatic width in a flex row or a grid has no intrinsic width of its own, so give
+  that item a width.
+
+### Added: charts (aba-core, aba-kit, aba-ui)
+
+- `aba_core::chart`: the geometry both twins share, pure Rust with no new dependency: linear
+  scales and nice ticks, `Day` (calendar days with their own civil maths) and date ticks (day,
+  week, month, year steps), label crowding, `coord` (the one way a coordinate is written: a tenth
+  at most, never `-0`), paths with gaps, line and bar layouts, `moving_average`, sparkline, dot
+  pair, share bar and heat steps. A value that is not finite counts as missing. Both twins write
+  the same SVG byte for byte.
+- Widgets, each in both twins: `LineChart` (up to 8 colour slots and neutral context lines for
+  more, end labels, legend toggles that work without script, hover read-out, crosshair, area, gaps,
+  a time axis or a label axis, a Values table in a disclosure), `BarChart` (grouped and ranked,
+  negatives, a marker), `Sparkline`, `DotPair`, `ShareBar` and `HeatTiles`. Charts name
+  themselves for a screen reader with a summary sentence, keys work on a focused figure, and
+  the text of every chart is German or English. The maud twin is `aba_kit::ui::{LineChart,
+  BarChart, sparkline, DotPair, ShareBar, HeatTiles, Legend, Part, Heat}`; the Leptos twin is
+  `aba_ui::{LineChart, BarChart, Sparkline, DotPair, ShareBar, HeatTiles}`.
+- `/aba/aba-chart.js` (`aba_kit::theme::CHART_JS`, `CHART_PATH`, served by `theme::router`): the
+  hover, tap and drag read-out and the keys of the server-rendered charts. Plain JavaScript, no
+  `innerHTML`, positions only through CSSOM custom properties (`--tip-x`, `--tip-y`), so the strict
+  CSP holds. Without it every chart still works (legend toggles, band titles). A static app copies
+  it next to the stylesheet. The Leptos twin does the same in Rust and loads no script.
+- Colour (docs/themes.md, docs/charts.md): 21 new tokens, `--series-0` (the neutral context
+  line) and `--series-1` to `--series-8` in every palette and
+  scheme (3:1 on the page, the surface and the second surface; adjacent series at least 15 apart in
+  OKLab distance and at least 8 apart for protan, deutan and tritan eyes; the `contrast` palette has deeper
+  sets), sequential `--seq-0` to `--seq-4` and diverging `--div-m3` to `--div-p3` steps for heat
+  tiles and cells (body text 4.5:1 on every step, 7:1 in `contrast`). The gates are tests, and a
+  test checks that the gate rejects a known bad reference.
+
+### Added: data widgets
+
+- `aba_core::format`: `Money { cents, currency }` (integer cents, never a float), `money`,
+  `parse_money` (German and English, `1.234,56`, `-0,05`, `EUR`, the euro sign; overflow and a part
+  of a cent are refused), `number`, `signed`, `percent`, `signed_percent`, `duration`, `clock`,
+  and the shared part of `Delta`. A real minus (U+2212) is written, never `-0`, and a value that
+  is not finite is an en dash.
+- `Delta` (an arrow, a sign and a text for a screen reader; `Better::{Higher, Lower}` says which way is
+  good) and `MoneyText` in both twins.
+- `Stat` and `Stats` (a label, a value, a delta, a note and a `Sparkline`), `FilterBar` (optionally
+  sticky), `MonthStepper` and `Month`, `RangePresets` (`range_presets` in maud), all in both twins
+  as links, so the month or range is part of the address; `DayGroups` (maud) and `DayGroupList`
+  (Leptos): rows under day headings that stick, empty days left out.
+- Compact density: `Shell::density(Density::Compact)` (maud) and `AppFrame`'s `density` prop write
+  `data-density="compact"` on `<html>`: 14 px base text, 33 px table rows, 32 px chips, a narrower side
+  navigation. Touch targets stay 44 px.
+- Tables: `Table::sort_column` and `numeric_sort_column` (maud: a header whose sort is a link
+  with `aria-sort`, so the server sorts), `Cell` and `Table::row_cells` and `footer_cells` (a cell
+  that spans columns, a tone), `Table::row_header` (a column whose cells are `th[scope=row]`);
+  `Column::span_when`, `Column::row_header` and `Column::signed` with `CellTone` on `DataTable`;
+  `td.up`, `td.down` and `td.flat` take the status tokens; `Table::hidden_caption()` drops the
+  padded band of a caption that only a screen reader reads.
+- Files: `FileDrop` (pick or drop, reads bytes not text, so a cp1252 bank file arrives intact; 1 to
+  n files, `max_bytes`, `accept` also held against dropped files, keyboard operable, a busy
+  state, refused files named in an alert while the rest go through), `FileButton` (the same
+  control as a button: `DataSection`'s import is one now, its markup unchanged) and `PickedFile`;
+  `download_bytes` and `try_download_bytes` next to `download_text`. aba-ui's web-sys feature
+  `DragEvent` is on.
+- Navigation: `NavLink::in_more`, `current_under` and `current_when` (aba-ui) and `NavItem` with
+  `Shell::menu` (maud: sections, separators, a More tab) show every entry in the side navigation
+  from 900 px and put the entries that do not fit the phone's bar behind a More tab (a `details`
+  menu without script; the Leptos list closes on Escape and after a navigation); the maud menu
+  does not close on Escape or an outside tap. `Page` takes `wide`. An `AppFrame` without a title
+  names the document after the current entry (an explicit title wins). `existing.nav_more` is
+  the built-in text.
+- Icons: Trophy, Flame, VolumeOff, SkipForward, Timer, Lock, Download, Scale, Gear and Gem, on the
+  24 px grid (`Icon::ALL` is `[Icon; 70]`).
+- `aba_kit::http`: `CONTENT_SECURITY_POLICY_STRICT` (the standard policy without
+  `'wasm-unsafe-eval'`) and `security_headers_strict` for an app that runs no WebAssembly;
+  `STATIC_APP_FILES` and `check_static_copy(dir)` for a static app's copy check (now also the chart
+  script).
+- Texts: German and English for everything above (`aba_core::texts` areas `charts`, `data`,
+  `value`, one key `existing.nav_more`, eight keys of the file drop).
+
+### Changed
+
+- The kit's `ok` and `info` badges and `ok` notices are on the status tokens (see Breaking).
+- `AppFrame` without a `title` sets the document title from the current navigation entry.
+- `DataSection`'s import button is a `FileButton`; the markup is the same.
+- The browser-test harness (`aba-browser-tests`) times a page load out after 30 s and says which
+  load of the session it was, instead of hanging: a headless Chrome tab that stopped answering after
+  about fifty loads hung a whole run. `Session::loads()` returns the count and
+  `Session::set_load_timeout` changes the limit. Its crate depends on aba-core now.
+
+### Tests and docs
+
+- 23 chart fixtures and the data, table, file and navigation fixtures in `tests/contract/`, each
+  compared by both twins (a test fails when a fixture file has no test); the contract and
+  coverage tests list them.
+- Gallery pages for every state of every new widget (`/charts`, `/data`, `/widgets/files`) and the
+  maud pages for the same, German and English, compact and comfortable, with and without the chart
+  script (`?script=off`); every state has an address (`#state-<name>`).
+- Browser tests (`v060_charts.rs`, `v060_data.rs`, `v060_files.rs`, `v060_nav.rs`): hover,
+  tap, keys, legend toggles, no overflow at 320, 390 and 1280 px, zero CSP violations,
+  a picked and a dropped file, seven entries at 1280 px and a More tab at 320 px.
+- docs/charts.md (the chart and data markup, colour tokens, behaviour), docs/adopt-v0.6.md (per
+  widget: what an app deletes and what it calls), docs/markup-contract.md (the new rows),
+  docs/themes.md (the new tokens).
+
 ## 0.5.3 (2026-12-05)
 
 The Ember palette becomes an app's former look, the data section works without export

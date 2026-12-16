@@ -1,4 +1,4 @@
-# The markup contract (0.5.0, 0.5.2, 0.5.3)
+# The markup contract (0.5.0, 0.5.2, 0.5.3, 0.6.0)
 
 What each widget, flow and maud twin renders: elements, classes, ARIA and data attributes for its
 main states. The fixtures in `tests/contract/<area>/<name>.html` are the exact form (each starts
@@ -17,7 +17,7 @@ Fixtures written in English are rendered in `in_lang(Lang::English, ...)` (Lepto
 option's `selected` as attributes as well as properties, so the server-rendered twin and the
 Leptos widget agree.
 
-Folders by area: `existing/` (the widgets of 0.3), `widgets/` (the new widgets), `flows/`,
+Folders by area: `existing/` (the widgets of 0.3), `widgets/` (the new widgets), `flows/`, `charts/` and `data/` (0.6.0, section 5b),
 `themes/`, `maud/` (markup only a server-rendered page has). A changed fixture changes the Leptos
 widget and its maud twin in the same commit; section 6 says which fixture each twin matches.
 
@@ -56,9 +56,9 @@ Behaviour without a fixture of its own (tested in the browser):
 - Leptos Shell: sets `document.title` (`<title> · <app>`, the maud shell's form) and
   `<html lang>`, moves the focus to `main#main` after a navigation; the navigation may hold section
   headings and separators: `li.nav-section > span.nav-heading` (a heading text, not a link) and
-  `li.nav-sep[role=separator][aria-hidden=true]`, shown from 900 px. The maud shell has no
-  sections yet (its `NavLink` is a plain struct of `href` and `label`); the shell without
-  sections is the same in both, which `markup.rs` checks in German and English.
+  `li.nav-sep[role=separator][aria-hidden=true]`, shown from 900 px. Since 0.6.0 the maud shell has
+  them too (`Shell::menu` with `NavItem`, section 5b); the shell without sections is the same in
+  both, which `markup.rs` checks in German and English.
 
 ## 2. New widgets
 
@@ -148,6 +148,31 @@ Added in 0.5.2:
 | Flash toast at the top | `maud/toast-flash-top` | `toasts_top`: `div.toasts.top`, the same toasts; below an app's own header with `--toasts-top` (0.5.0) |
 | Theme section, whole | `maud/settings-theme-german` | `theme_section` in German: the section and the picker's form in full (`flows/settings-theme` leaves the picker open) (0.5.0) |
 
+## 5b. Added in 0.6.0
+
+The chart family and the data widgets have their own contract in [charts.md](charts.md) (markup
+per widget, colour tokens, behaviour); the fixtures are in `tests/contract/charts/` and
+`tests/contract/data/`, and both twins compare each of them (a test fails when a fixture file has
+no test). The rest:
+
+| Piece | Fixtures | Notes |
+|---|---|---|
+| LineChart | `charts/line-two-series`, `line-german`, `line-legend-off`, `line-one-series-area`, `line-one-point`, `line-gaps-negative`, `line-empty`, `line-twelve-series`, `line-long-labels` | `figure.chart.chart-line`: legend `fieldset.chart-legend` (a checkbox per series for the first 16), `svg.chart-lines` with one `g.chart-series.s-N` per series and one `g.chart-hit` per x (band with `<title>`, crosshair, dots), `div.chart-tip[hidden]`, a `<template data-i>` per x for the script's read-out, `div.chart-live`, and the Values table in `details.disclosure.chart-values`. An empty chart is the caption and `p.chart-empty` |
+| BarChart | `charts/bars-ranked`, `bars-ranked-german`, `bars-grouped`, `bars-grouped-negative`, `bars-empty` | `figure.chart.chart-bars`; ranked (horizontal from zero, an optional marker) or grouped (vertical); a bar's data end is rounded |
+| Sparkline, DotPair, ShareBar, HeatTiles | `charts/spark-line`, `spark-one-point`, `spark-empty`, `dot-pair`, `dot-pair-empty`, `share-bar`, `share-empty`, `heat-signed`, `heat-level` | `svg.spark` is decorative (`aria-hidden`: the value is text beside it); the others are `figure.chart` with a text legend or the value as text, never colour alone |
+| Delta, MoneyText | `data/value-delta-up-pct`, `value-delta-down-pct`, `value-delta-flat`, `value-delta-cost-down`, `value-delta-money`, `value-delta-german`, `value-money`, `value-money-signed`, `value-money-negative-german` | `span.delta.up\|down\|flat[.ok\|.danger] > svg.icon + span[aria-hidden] + span.sr-only` (the sign and the arrow carry the meaning, the colour follows `Better`); `span.money[.neg]` |
+| Stat, Stats | `data/stat`, `stat-full`, `stats` | a tile: label, value, optional delta, note and sparkline; `Stats` is the wrapping row of tiles |
+| FilterBar | `data/filter-bar`, `filter-bar-sticky` | a labelled group of the page's filters; sticky below the shell's top (`--sticky-top`) |
+| MonthStepper, RangePresets | `data/month-stepper`, `month-stepper-max`, `range-presets` | links (the month or range is in the address); the step past the limit is clamped and the limit is not a link |
+| DayGroups, DayGroupList | `maud/day-groups` | rows under day headings that stick; a day without rows is left out |
+| DataTable, Table | `widgets/table-span`, `table-row-header`, `table-signed`, `table-hidden-caption`, `maud/table-sort-link` | a spanning cell is `td[colspan]` (stacked: the whole row); a row header is `th[scope=row]` (stacked: `role=rowheader`); a tone is `td.up`, `td.down` or `td.flat`; a hidden caption is `caption.sr-only` without a padded band; a server-sorted header is `th[aria-sort] > a.th-sort` (text and the arrow icon) |
+| FileButton, FileDrop | `widgets/file-button`, `file-button-icon`, `file-drop`, `file-drop-multiple`, `file-drop-busy` | a label around a hidden `input[type=file]` (a drop zone or a button look); `aria-busy` while reading; a refusal is named in `role=alert` under the control |
+| Shell navigation | `existing/shell-nav-sections`, `shell-nav-more`, `shell-nav-current` | entries behind More are listed twice: in place as `li.nav-extra` (the side navigation, from 900 px) and in the last tab `li.nav-more > details.nav-more-menu > summary.nav-link + ul.nav-more-list` (the phone's bar); the stylesheet shows one of them; the More summary is `aria-current` while one of its entries is. `Page` with `wide` is `div.page.wide` |
+
+Behaviour that the fixtures do not show (tested in the browser, `v060_*.rs`): the chart script's
+hover, tap and drag read-out and its keys, the legend toggles, the file input's pick and drop, the
+More list closing on Escape (Leptos), and a page at 320, 390 and 1280 px with no overflow.
+
 ## 6. Which fixture each maud twin matches
 
 | Twin | Fixtures |
@@ -173,3 +198,4 @@ Added in 0.5.2:
 | Markdown | `flows/markdown`, `flows/markdown-heading-ids`, `flows/markdown-external-links`, `flows/markdown-task-lists`, `flows/markdown-text-hook` |
 | settings section, theme section | `flows/settings-section`, `flows/settings-theme`, `maud/settings-theme-german` |
 | ThemePicker form | `themes/theme-picker` |
+

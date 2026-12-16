@@ -93,7 +93,7 @@ script positions only through CSS custom properties (section 4).
       <li class="chart-tip-row s-1" data-s="0"><svg class="chart-swatch ..."></svg><span class="chart-tip-name">LABEL</span><span class="chart-tip-value">TEXT</span></li>
     </ul>
   </template>
-  <details class="disclosure chart-values"><summary>Values</summary>TABLE</details>
+  <details class="disclosure chart-values"><summary>Values</summary><div class="disclosure-body">TABLE</div></details>
 </figure>
 ```
 
@@ -204,8 +204,8 @@ Written by `cargo xtask css` from `aba_core::tokens`, per palette times scheme:
 | `--seq-0` to `--seq-4` | HeatTiles level: one hue, five steps (0 is no value) |
 | `--div-m3` to `--div-m1`, `--div-0`, `--div-p1` to `--div-p3` | HeatTiles signed: the `--danger` side, a grey middle, the `--ok` side |
 
-The chart CSS maps a slot once: `.s-N { --c: var(--series-N) }` for N 0 to 8, and every stroke
-and fill of a series reads `var(--c)`. Text stays in the text tokens, never in a series colour.
+The chart CSS maps a slot once: `.s-N { color: var(--series-N) }` for N 0 to 8, and every stroke
+and fill of a series reads `currentColor`. Text stays in the text tokens, never in a series colour.
 Up and down are `--ok` and `--danger` with the sign and an arrow. Forced colours: lines and bars
 become `CanvasText` and keep their dash. No animation.
 
