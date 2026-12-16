@@ -67,6 +67,27 @@
   --info-bg: #e3eaf6;
   --info-text: #22406c;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 18px rgb(0 0 0 / 0.05);
+  --series-0: #767676;
+  --series-1: #257de0;
+  --series-2: #d86429;
+  --series-3: #00987a;
+  --series-4: #b57b00;
+  --series-5: #9c7aab;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-8: #ec4647;
+  --seq-0: #ebeff4;
+  --seq-1: #c8e0ff;
+  --seq-2: #9dc7fe;
+  --seq-3: #75aef5;
+  --seq-4: #5294e6;
+  --div-m3: #f49287;
+  --div-m2: #fbb7af;
+  --div-m1: #fedbd6;
+  --div-0: #ebeff4;
+  --div-p1: #d1edd4;
+  --div-p2: #a3dbaa;
+  --div-p3: #79c685;
 }
 
 /* aba: dark, as the system prefers */
@@ -98,6 +119,27 @@
     --info-bg: #1c2a3d;
     --info-text: #cfe0f7;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+    --series-0: #8a8a8a;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-7: #9887ef;
+    --series-8: #eb6263;
+    --seq-0: #24272a;
+    --seq-1: #213651;
+    --seq-2: #204674;
+    --seq-3: #255691;
+    --seq-4: #2b64a8;
+    --div-m3: #7e3731;
+    --div-m2: #66302a;
+    --div-m1: #4c2b27;
+    --div-0: #26292d;
+    --div-p1: #253c28;
+    --div-p2: #264c2c;
+    --div-p3: #2b5c34;
   }
 }
 
@@ -130,6 +172,27 @@
   --info-bg: #1c2a3d;
   --info-text: #cfe0f7;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  --series-0: #8a8a8a;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
+  --seq-0: #24272a;
+  --seq-1: #213651;
+  --seq-2: #204674;
+  --seq-3: #255691;
+  --seq-4: #2b64a8;
+  --div-m3: #7e3731;
+  --div-m2: #66302a;
+  --div-m1: #4c2b27;
+  --div-0: #26292d;
+  --div-p1: #253c28;
+  --div-p2: #264c2c;
+  --div-p3: #2b5c34;
 }
 
 /* ember: light */
@@ -161,6 +224,27 @@
   --info-bg: #e0e9fc;
   --info-text: #1c5cea;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 18px rgb(0 0 0 / 0.05);
+  --series-0: #767676;
+  --series-1: #257de0;
+  --series-2: #d86429;
+  --series-3: #00987a;
+  --series-4: #b57b00;
+  --series-5: #9c7aab;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-8: #ec4647;
+  --seq-0: #ebeff4;
+  --seq-1: #c8e0ff;
+  --seq-2: #9dc7fe;
+  --seq-3: #75aef5;
+  --seq-4: #5294e6;
+  --div-m3: #f49287;
+  --div-m2: #fbb7af;
+  --div-m1: #fedbd6;
+  --div-0: #ebeff4;
+  --div-p1: #d1edd4;
+  --div-p2: #a3dbaa;
+  --div-p3: #79c685;
 }
 
 /* ember: dark, as the system prefers */
@@ -191,6 +275,27 @@
     --info-bg: #223349;
     --info-text: #60a5fa;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+    --series-0: #8a8a8a;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-7: #9887ef;
+    --series-8: #eb6263;
+    --seq-0: #24272a;
+    --seq-1: #213651;
+    --seq-2: #204674;
+    --seq-3: #255691;
+    --seq-4: #2b64a8;
+    --div-m3: #7e3731;
+    --div-m2: #66302a;
+    --div-m1: #4c2b27;
+    --div-0: #26292d;
+    --div-p1: #253c28;
+    --div-p2: #264c2c;
+    --div-p3: #2b5c34;
   }
 }
 
@@ -222,6 +327,27 @@
   --info-bg: #223349;
   --info-text: #60a5fa;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  --series-0: #8a8a8a;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
+  --seq-0: #24272a;
+  --seq-1: #213651;
+  --seq-2: #204674;
+  --seq-3: #255691;
+  --seq-4: #2b64a8;
+  --div-m3: #7e3731;
+  --div-m2: #66302a;
+  --div-m1: #4c2b27;
+  --div-0: #26292d;
+  --div-p1: #253c28;
+  --div-p2: #264c2c;
+  --div-p3: #2b5c34;
 }
 
 /* ocean: light */
@@ -253,6 +379,27 @@
   --info-bg: #ddf1f4;
   --info-text: #0b4d59;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 18px rgb(0 0 0 / 0.05);
+  --series-0: #767676;
+  --series-1: #257de0;
+  --series-2: #d86429;
+  --series-3: #00987a;
+  --series-4: #b57b00;
+  --series-5: #9c7aab;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-8: #ec4647;
+  --seq-0: #ebeff4;
+  --seq-1: #c8e0ff;
+  --seq-2: #9dc7fe;
+  --seq-3: #75aef5;
+  --seq-4: #5294e6;
+  --div-m3: #f49287;
+  --div-m2: #fbb7af;
+  --div-m1: #fedbd6;
+  --div-0: #ebeff4;
+  --div-p1: #d1edd4;
+  --div-p2: #a3dbaa;
+  --div-p3: #79c685;
 }
 
 /* ocean: dark, as the system prefers */
@@ -283,6 +430,27 @@
     --info-bg: #123540;
     --info-text: #c2eef3;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+    --series-0: #8a8a8a;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-7: #9887ef;
+    --series-8: #eb6263;
+    --seq-0: #24272a;
+    --seq-1: #213651;
+    --seq-2: #204674;
+    --seq-3: #255691;
+    --seq-4: #2b64a8;
+    --div-m3: #7e3731;
+    --div-m2: #66302a;
+    --div-m1: #4c2b27;
+    --div-0: #26292d;
+    --div-p1: #253c28;
+    --div-p2: #264c2c;
+    --div-p3: #2b5c34;
   }
 }
 
@@ -314,6 +482,27 @@
   --info-bg: #123540;
   --info-text: #c2eef3;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  --series-0: #8a8a8a;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
+  --seq-0: #24272a;
+  --seq-1: #213651;
+  --seq-2: #204674;
+  --seq-3: #255691;
+  --seq-4: #2b64a8;
+  --div-m3: #7e3731;
+  --div-m2: #66302a;
+  --div-m1: #4c2b27;
+  --div-0: #26292d;
+  --div-p1: #253c28;
+  --div-p2: #264c2c;
+  --div-p3: #2b5c34;
 }
 
 /* plum: light */
@@ -345,6 +534,27 @@
   --info-bg: #e2eaf7;
   --info-text: #1d4479;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 18px rgb(0 0 0 / 0.05);
+  --series-0: #767676;
+  --series-1: #257de0;
+  --series-2: #d86429;
+  --series-3: #00987a;
+  --series-4: #b57b00;
+  --series-5: #9c7aab;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-8: #ec4647;
+  --seq-0: #ebeff4;
+  --seq-1: #c8e0ff;
+  --seq-2: #9dc7fe;
+  --seq-3: #75aef5;
+  --seq-4: #5294e6;
+  --div-m3: #f49287;
+  --div-m2: #fbb7af;
+  --div-m1: #fedbd6;
+  --div-0: #ebeff4;
+  --div-p1: #d1edd4;
+  --div-p2: #a3dbaa;
+  --div-p3: #79c685;
 }
 
 /* plum: dark, as the system prefers */
@@ -375,6 +585,27 @@
     --info-bg: #1e2a40;
     --info-text: #d0e1f9;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+    --series-0: #8a8a8a;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-7: #9887ef;
+    --series-8: #eb6263;
+    --seq-0: #24272a;
+    --seq-1: #213651;
+    --seq-2: #204674;
+    --seq-3: #255691;
+    --seq-4: #2b64a8;
+    --div-m3: #7e3731;
+    --div-m2: #66302a;
+    --div-m1: #4c2b27;
+    --div-0: #26292d;
+    --div-p1: #253c28;
+    --div-p2: #264c2c;
+    --div-p3: #2b5c34;
   }
 }
 
@@ -406,6 +637,27 @@
   --info-bg: #1e2a40;
   --info-text: #d0e1f9;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  --series-0: #8a8a8a;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
+  --seq-0: #24272a;
+  --seq-1: #213651;
+  --seq-2: #204674;
+  --seq-3: #255691;
+  --seq-4: #2b64a8;
+  --div-m3: #7e3731;
+  --div-m2: #66302a;
+  --div-m1: #4c2b27;
+  --div-0: #26292d;
+  --div-p1: #253c28;
+  --div-p2: #264c2c;
+  --div-p3: #2b5c34;
 }
 
 /* contrast: light */
@@ -437,6 +689,27 @@
   --info-bg: #e0f2ff;
   --info-text: #002a4d;
   --shadow: none;
+  --series-0: #666666;
+  --series-1: #1f6dc5;
+  --series-2: #b15120;
+  --series-3: #007c63;
+  --series-4: #936300;
+  --series-5: #a52f6f;
+  --series-6: #007f14;
+  --series-7: #6f47e6;
+  --series-8: #c6393a;
+  --seq-0: #eef2f7;
+  --seq-1: #d3e7ff;
+  --seq-2: #b0d4ff;
+  --seq-3: #92c1fd;
+  --seq-4: #79b1f9;
+  --div-m3: #f8a59b;
+  --div-m2: #fcc0b8;
+  --div-m1: #fbdcd8;
+  --div-0: #eef2f7;
+  --div-p1: #d4ecd6;
+  --div-p2: #b0dfb6;
+  --div-p3: #91d099;
 }
 
 /* contrast: dark, as the system prefers */
@@ -467,6 +740,27 @@
     --info-bg: #002838;
     --info-text: #c2efff;
     --shadow: none;
+    --series-0: #8a8a8a;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-7: #9887ef;
+    --series-8: #eb6263;
+    --seq-0: #181b1e;
+    --seq-1: #172a41;
+    --seq-2: #15365d;
+    --seq-3: #174276;
+    --seq-4: #1c508d;
+    --div-m3: #72302a;
+    --div-m2: #5c2924;
+    --div-m1: #422521;
+    --div-0: #1f2225;
+    --div-p1: #203322;
+    --div-p2: #204426;
+    --div-p3: #25532e;
   }
 }
 
@@ -498,6 +792,27 @@
   --info-bg: #002838;
   --info-text: #c2efff;
   --shadow: none;
+  --series-0: #8a8a8a;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
+  --seq-0: #181b1e;
+  --seq-1: #172a41;
+  --seq-2: #15365d;
+  --seq-3: #174276;
+  --seq-4: #1c508d;
+  --div-m3: #72302a;
+  --div-m2: #5c2924;
+  --div-m1: #422521;
+  --div-0: #1f2225;
+  --div-p1: #203322;
+  --div-p2: #204426;
+  --div-p3: #25532e;
 }
 
 /* Owner: base (shared by every area). The base rules: box sizing, the body, headings, links, the focus ring,
@@ -870,6 +1185,55 @@ html {
   .shell.full-screen > .nav {
     display: flex;
     height: 100%;
+  }
+}
+
+/* The compact density (0.6.0, Shell::density and AppFrame's density): `data-density="compact"` on
+   <html> (or on the shell). The base text is 14 px (the rem of the widgets follows it on
+   <html>), the side navigation narrower and its entries lower, the page padding smaller. The
+   rules for the table rows, the chips and the tiles are in 57-data.css. A touch screen keeps its
+   44 px targets: the navigation entries shrink only where the main pointer is not coarse. */
+html[data-density="compact"] {
+  font-size: 14px;
+}
+
+html[data-density="compact"] body {
+  font-size: 1rem;
+}
+
+.shell[data-density="compact"] {
+  font-size: 14px;
+}
+
+[data-density="compact"] .main {
+  padding-top: 12px;
+}
+
+@media (min-width: 900px) {
+  .shell[data-density="compact"],
+  [data-density="compact"] .shell {
+    grid-template-columns: 184px minmax(0, 1fr);
+  }
+
+  [data-density="compact"] .nav {
+    padding: 14px 8px;
+    gap: 10px;
+  }
+
+  [data-density="compact"] .main {
+    padding: 20px 24px 32px;
+  }
+
+  @media not all and (pointer: coarse) {
+    [data-density="compact"] .nav-link {
+      min-height: 36px;
+      padding: 0 10px;
+      gap: 10px;
+    }
+
+    [data-density="compact"] .nav-list {
+      gap: 2px;
+    }
   }
 }
 
@@ -3259,6 +3623,8 @@ img.avatar.whole {
   border-radius: var(--radius);
   background: var(--surface);
   overflow-x: auto;
+  /* The frame is the container the caption measures itself against (0.6.0, below). */
+  container-type: inline-size;
 }
 
 .table {
@@ -3271,6 +3637,22 @@ img.avatar.whole {
   padding: 10px 12px;
   font-weight: 700;
   text-align: start;
+}
+
+/* The caption stays inside the frame's visible width (0.6.0): as wide as the frame, not as the
+   table, so a long title wraps at the phone's edge instead of being cut mid-word until the reader
+   scrolls, and it sticks to the frame's start while a wide table scrolls under it. */
+.table caption:not(.sr-only) {
+  position: sticky;
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  width: 100cqw;
+}
+
+/* A hidden caption (hidden_caption, hide_caption) is for screen readers only and leaves no band:
+   the caption's padding above would otherwise be kept next to .sr-only's own. */
+.table caption.sr-only {
+  padding: 0;
 }
 
 .table th,
@@ -3291,8 +3673,27 @@ img.avatar.whole {
   text-align: end;
 }
 
-.table tbody th {
+.table tbody th,
+.table tfoot th {
   background: transparent;
+}
+
+/* A row header (0.6.0, th[scope=row]): the cell that names its row, wide enough to read. */
+.table th[scope="row"] {
+  min-width: 7rem;
+}
+
+/* A signed cell (0.6.0): the tones of a Delta, always next to the sign or arrow in its text. */
+.table td.up {
+  color: var(--ok);
+}
+
+.table td.down {
+  color: var(--danger);
+}
+
+.table td.flat {
+  color: var(--muted);
 }
 
 .table-empty {
@@ -3302,6 +3703,7 @@ img.avatar.whole {
 
 .th-sort {
   display: inline-flex;
+  text-decoration: none;
   align-items: center;
   gap: 4px;
   min-height: 44px;
@@ -3418,7 +3820,9 @@ img.avatar.whole {
     border-top-width: 2px;
   }
 
-  .table-wrap.stacked .table td {
+  .table-wrap.stacked .table td,
+  .table-wrap.stacked .table tbody th[scope="row"],
+  .table-wrap.stacked .table tfoot th[scope="row"] {
     display: block;
     min-width: 0;
     padding: 0;
@@ -3429,12 +3833,19 @@ img.avatar.whole {
     text-align: start;
   }
 
+  /* A cell that spans columns takes the whole row of the block. */
+  .table-wrap.stacked .table td[colspan],
+  .table-wrap.stacked .table th[colspan] {
+    grid-column: 1 / -1;
+  }
+
   .table-wrap.stacked .table td.table-empty {
     grid-column: 1 / -1;
     text-align: center;
   }
 
-  .table-wrap.stacked .table td[data-label]::before {
+  .table-wrap.stacked .table td[data-label]::before,
+  .table-wrap.stacked .table th[scope="row"][data-label]::before {
     content: attr(data-label);
     display: block;
     color: var(--muted);
@@ -3446,9 +3857,970 @@ img.avatar.whole {
 /* Owner: data widgets. Stat and Stats, Delta, MoneyText, FilterBar, MonthStepper, RangePresets,
    DayGroups and the compact density (0.6.0); tokens only, docs/charts.md names the classes. */
 
+/* Stat and Stats: a tile with the name, the figure, its change and a small line, and a spark
+   beside them. The row fills the width: as many tiles of at least 9.5rem as fit, so six tiles
+   stand in one row at 1280 px and two in a column on a phone. */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.stat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  gap: 2px 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.stat > * {
+  grid-column: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.stat-label {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.stat-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-note {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+.stat-spark {
+  grid-column: 2;
+  grid-row: 2 / span 3;
+  align-self: end;
+  line-height: 0;
+}
+
+/* Delta and MoneyText: the sign and an arrow carry the direction, the colour only repeats it. */
+
+.delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.delta .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.delta.up {
+  color: var(--ok);
+}
+
+.delta.down {
+  color: var(--danger);
+}
+
+.delta.flat {
+  color: var(--muted);
+}
+
+.money {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* FilterBar: one row of filters. It never wraps (a row that is too wide scrolls sideways); the
+   sticky one stays under the top of the page (an app with a header of its own sets the token
+   --sticky-top to its height) on an opaque background, so what scrolls under it is hidden. The
+   chips inside lose their bottom margin: the bar has its own. */
+
+.filter-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px 16px;
+  margin: 0 0 12px;
+  padding: 6px 4px;
+  overflow-x: auto;
+  background: var(--bg);
+}
+
+.filter-bar.sticky {
+  position: sticky;
+  top: var(--sticky-top, 0px);
+  z-index: 10;
+  border-bottom: 1px solid var(--border);
+}
+
+.filter-bar > * {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.filter-bar .chips,
+.filter-bar .segmented {
+  margin: 0;
+}
+
+/* MonthStepper: a step back, the month, a step forward. The steps are 44 px targets (links in
+   the maud twin, buttons in aba-ui); at the end of the range a step is dimmed and does nothing. */
+
+.month-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 12px;
+}
+
+.month-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--control-border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.month-step:hover {
+  background: var(--surface-2);
+}
+
+.month-step:disabled,
+.month-step[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.month-label {
+  min-width: 6.5em;
+  font-weight: 600;
+  text-align: center;
+}
+
+.month-select {
+  width: auto;
+  min-width: 8em;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* RangePresets: link chips (maud) or a segmented control (aba-ui) with the ranges of a page. */
+
+.range-presets {
+  margin: 0;
+}
+
+/* DayGroups: the rows of one day under the day's heading; with .sticky the heading of the day
+   being read stays at the top of the page while its rows scroll. */
+
+.day-groups {
+  margin: 0 0 12px;
+}
+
+.day-group {
+  margin: 0 0 8px;
+}
+
+.day-heading {
+  margin: 0;
+  padding: 8px 4px 4px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.day-groups.sticky .day-heading {
+  position: sticky;
+  top: var(--sticky-top, 0px);
+  z-index: 5;
+}
+
+.day-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-rows > li {
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* The compact density (`data-density="compact"` on <html>; 20-shell.css has the text size, the
+   side navigation and the page padding): a table row is 33 px (22 px line, 5 px above and
+   below, 1 px line), a chip is 32 px. A touch screen keeps its 44 px targets: the chip rule is
+   not applied to it. */
+
+[data-density="compact"] .table th,
+[data-density="compact"] .table td {
+  padding: 5px 10px;
+  line-height: 22px;
+}
+
+[data-density="compact"] .table caption {
+  padding: 6px 10px;
+}
+
+[data-density="compact"] .stats {
+  gap: 6px;
+}
+
+[data-density="compact"] .stat {
+  padding: 8px 10px;
+}
+
+[data-density="compact"] .day-rows > li {
+  padding: 5px 4px;
+}
+
+@media not all and (pointer: coarse) {
+  [data-density="compact"] label.chip,
+  [data-density="compact"] a.chip {
+    min-height: 32px;
+    padding-block: 2px;
+  }
+
+  [data-density="compact"] .segmented-options button {
+    min-height: 32px;
+  }
+
+  [data-density="compact"] .month-step {
+    width: 32px;
+    min-height: 32px;
+  }
+}
+
+/* Forced colours: the sticky bar and the tiles keep a border (the background goes), and the
+   delta keeps its sign and arrow. */
+@media (forced-colors: active) {
+  .stat,
+  .filter-bar.sticky {
+    border: 1px solid CanvasText;
+  }
+
+  .month-step {
+    border-color: ButtonText;
+  }
+}
+
 /* Owner: charts. The chart family on aba_core::chart (0.6.0): the figure, legend toggles,
    plot, axes, hover band, crosshair, read-out, bars, sparkline, dot pair, share bar and heat
-   tiles. Tokens only; the markup contract and the class names are in docs/charts.md. */
+   tiles. Tokens only; the markup contract and the class names are in docs/charts.md.
+
+   A series' colour is the `color` of its `s-N` class and every stroke and fill of it reads
+   currentColor, so a text inside such an element resets to a text token (a series colour is never
+   a text colour). The plot is one SVG that stretches (preserveAspectRatio none), so every stroke
+   is non-scaling. Forced colours: lines and bars become CanvasText and keep their dash. No
+   animation at all. */
+
+/* The colour of a slot: 0 is the neutral context line, 1 to 8 the categorical colours. */
+
+.s-0 { color: var(--series-0); }
+.s-1 { color: var(--series-1); }
+.s-2 { color: var(--series-2); }
+.s-3 { color: var(--series-3); }
+.s-4 { color: var(--series-4); }
+.s-5 { color: var(--series-5); }
+.s-6 { color: var(--series-6); }
+.s-7 { color: var(--series-7); }
+.s-8 { color: var(--series-8); }
+
+/* The figure: a caption, an optional legend, the grid of axes and plot, the Values table. */
+
+.chart {
+  position: relative;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  min-width: 0;
+}
+
+.chart:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.chart-title {
+  margin: 0 0 8px;
+  font-weight: 600;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.chart-empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+.chart-live {
+  margin: 0;
+}
+
+/* The legend: one real checkbox per line, visually hidden, so its key shows the focus and the
+   hidden state (struck through, never colour alone). */
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  list-style: none;
+}
+
+.chart-key {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  max-width: 100%;
+  padding: 2px 4px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 0.875rem;
+  cursor: default;
+}
+
+label.chart-key {
+  cursor: pointer;
+}
+
+.chart-toggle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.chart-key:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.chart-key:has(.chart-toggle:not(:checked)) {
+  opacity: 0.6;
+}
+
+.chart-key:has(.chart-toggle:not(:checked)) .chart-key-name {
+  text-decoration: line-through;
+}
+
+.chart-key-name {
+  min-width: 0;
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+/* The last value beside a name: on a phone the end labels move here (see the media query). */
+
+.chart-key-value {
+  display: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-swatch {
+  flex-shrink: 0;
+  width: 16px;
+  height: 8px;
+  overflow: visible;
+}
+
+.chart-swatch line {
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.chart-swatch rect,
+.chart-swatch circle {
+  fill: currentColor;
+}
+
+.swatch-box rect {
+  stroke: none;
+}
+
+.swatch-dot circle {
+  stroke: var(--surface);
+  stroke-width: 1;
+}
+
+.chart-swatch.dash-dashed line,
+.chart-series.dash-dashed .chart-path {
+  stroke-dasharray: 5 3;
+  stroke-linecap: butt;
+}
+
+.chart-swatch.dash-dotted line,
+.chart-series.dash-dotted .chart-path {
+  stroke-dasharray: 1 4;
+}
+
+/* Legend toggles without a script: an unchecked key hides everything of its series that carries
+   its data-s (the path and its area, the dots, the end label, the read-out rows). One rule per
+   index; a key from the 17th on has no checkbox. */
+
+.chart:has(.chart-key[data-s="0"] .chart-toggle:not(:checked)) [data-s="0"]:not(.chart-key),
+.chart:has(.chart-key[data-s="1"] .chart-toggle:not(:checked)) [data-s="1"]:not(.chart-key),
+.chart:has(.chart-key[data-s="2"] .chart-toggle:not(:checked)) [data-s="2"]:not(.chart-key),
+.chart:has(.chart-key[data-s="3"] .chart-toggle:not(:checked)) [data-s="3"]:not(.chart-key),
+.chart:has(.chart-key[data-s="4"] .chart-toggle:not(:checked)) [data-s="4"]:not(.chart-key),
+.chart:has(.chart-key[data-s="5"] .chart-toggle:not(:checked)) [data-s="5"]:not(.chart-key),
+.chart:has(.chart-key[data-s="6"] .chart-toggle:not(:checked)) [data-s="6"]:not(.chart-key),
+.chart:has(.chart-key[data-s="7"] .chart-toggle:not(:checked)) [data-s="7"]:not(.chart-key),
+.chart:has(.chart-key[data-s="8"] .chart-toggle:not(:checked)) [data-s="8"]:not(.chart-key),
+.chart:has(.chart-key[data-s="9"] .chart-toggle:not(:checked)) [data-s="9"]:not(.chart-key),
+.chart:has(.chart-key[data-s="10"] .chart-toggle:not(:checked)) [data-s="10"]:not(.chart-key),
+.chart:has(.chart-key[data-s="11"] .chart-toggle:not(:checked)) [data-s="11"]:not(.chart-key),
+.chart:has(.chart-key[data-s="12"] .chart-toggle:not(:checked)) [data-s="12"]:not(.chart-key),
+.chart:has(.chart-key[data-s="13"] .chart-toggle:not(:checked)) [data-s="13"]:not(.chart-key),
+.chart:has(.chart-key[data-s="14"] .chart-toggle:not(:checked)) [data-s="14"]:not(.chart-key),
+.chart:has(.chart-key[data-s="15"] .chart-toggle:not(:checked)) [data-s="15"]:not(.chart-key) {
+  display: none;
+}
+
+/* The grid: y labels, the plot, the end labels; the x labels under the plot. The axis labels keep
+   their size, the plot stretches. */
+
+.chart-grid {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: start;
+}
+
+.chart-y {
+  grid-column: 1;
+  grid-row: 1;
+  display: block;
+  overflow: visible;
+}
+
+.chart-plot {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.chart-ends {
+  grid-column: 3;
+  grid-row: 1;
+  display: block;
+  overflow: visible;
+}
+
+.chart-grid > .chart-x {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.chart-lines,
+.chart-bars-plot {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.chart-x {
+  display: block;
+  overflow: visible;
+}
+
+.chart-y text,
+.chart-x text {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: inherit;
+}
+
+.chart-end {
+  fill: var(--text);
+  font-size: 11px;
+  font-family: inherit;
+}
+
+.chart-gridline {
+  stroke: var(--border);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-gridline.chart-zero {
+  stroke: var(--muted);
+}
+
+/* Lines and areas. A one-point line is a zero-length segment: the round cap draws it as a dot. */
+
+.chart-path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-area {
+  fill: currentColor;
+  fill-opacity: 0.12;
+  stroke: none;
+}
+
+/* The hover: the band answers, its crosshair and the dots show. The band's title is the
+   read-out without a script. */
+
+.chart-band {
+  fill: transparent;
+  pointer-events: all;
+}
+
+.chart-cross {
+  stroke: var(--muted);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  visibility: hidden;
+}
+
+.chart-dot {
+  stroke: currentColor;
+  stroke-width: 9;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  visibility: hidden;
+}
+
+.chart-hit:hover .chart-cross,
+.chart-hit:hover .chart-dot,
+.chart-hit.on .chart-cross,
+.chart-hit.on .chart-dot {
+  visibility: visible;
+}
+
+/* The tooltip the chart script fills from the band's template and places with --tip-x and
+   --tip-y (set through the CSSOM, never a style attribute). Like --toasts-top they are set by
+   the page at run time, so the stylesheet reads them with a fallback and never declares them
+   (the list SET_BY_THE_APP in the tests of src/theme.rs names them). */
+
+.chart-tip {
+  position: absolute;
+  z-index: 2;
+  left: var(--tip-x, 0px);
+  top: var(--tip-y, 0px);
+  min-width: 8rem;
+  max-width: min(18rem, 90vw);
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 0.8125rem;
+  pointer-events: none;
+}
+
+.chart-tip-head {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+
+.chart-tip-rows {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chart-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-tip-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.chart-tip-value {
+  flex-shrink: 0;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bars: a bar is a path with a rounded data end and a square base. */
+
+.chart-bar {
+  fill: currentColor;
+  stroke: none;
+}
+
+.chart-marker {
+  stroke: var(--text);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-bars .chart-hit:hover .chart-band,
+.chart-bars .chart-hit.on .chart-band {
+  fill: var(--surface-2);
+}
+
+/* The two layouts: a ranked chart is a board of rows, a grouped one reads like a line chart (its
+   bands answer the pointer along the whole height). */
+
+.chart-bars.ranked .chart-bar {
+  cursor: default;
+}
+
+.chart-line .chart-band,
+.chart-bars.grouped .chart-band {
+  cursor: crosshair;
+}
+
+/* A ranked chart: the names (and their values) in a column, row for row with the bars. */
+
+.chart-board {
+  display: grid;
+  grid-template-columns: minmax(6rem, 40%) minmax(0, 1fr);
+  gap: 0 10px;
+  align-items: start;
+}
+
+.chart-board .chart-plot {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.chart-names {
+  grid-column: 1;
+  grid-row: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chart-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 20px;
+  font-size: 0.8125rem;
+  line-height: 20px;
+}
+
+.chart-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chart-name-value {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-board .chart-x {
+  margin-top: 2px;
+}
+
+/* A sparkline: a line and a dot at its end, in the colour of the text around it unless the app
+   gives it a slot. */
+
+.spark {
+  display: inline-block;
+  vertical-align: middle;
+  color: var(--series-1);
+  overflow: visible;
+}
+
+.spark-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.spark-dot {
+  stroke: currentColor;
+  stroke-width: 5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The dot pair: a label above its track, the two dots joined by a line. */
+
+.dot-pair {
+  padding-inline: 20px;
+}
+
+.dot-rows {
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.dot-row {
+  display: grid;
+  gap: 0;
+  padding: 4px 0;
+}
+
+.dot-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+}
+
+.dot-track {
+  display: block;
+  overflow: visible;
+}
+
+.dot-zero {
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+
+.dot-link {
+  stroke: var(--border);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.dot {
+  fill: currentColor;
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+/* The share bar: one 100 % bar, the 2 px gaps are a stroke in the surface colour. */
+
+.share {
+  display: block;
+  margin-bottom: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.share-seg {
+  fill: currentColor;
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.share-bar .chart-key-value {
+  display: inline;
+}
+
+/* Heat tiles: signed (seven steps, grey in the middle) or level (five steps of one hue). The text
+   keeps the sign, so the colour is never alone. */
+
+.heat-tiles {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.heat-tiles.signed {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr));
+}
+
+/* A strip of levels (a week) has more tiles of less to say. */
+
+.heat-tiles.level {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 4.5rem), 1fr));
+}
+
+.heat-tile {
+  display: flex;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.heat-tile > a,
+.heat-tile > span {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.heat-tile > a:hover {
+  text-decoration: underline;
+}
+
+.heat-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+}
+
+.heat-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.step-m3 { background: var(--div-m3); }
+.step-m2 { background: var(--div-m2); }
+.step-m1 { background: var(--div-m1); }
+.step-0 { background: var(--div-0); }
+.step-p1 { background: var(--div-p1); }
+.step-p2 { background: var(--div-p2); }
+.step-p3 { background: var(--div-p3); }
+
+.level-0 { background: var(--seq-0); }
+.level-1 { background: var(--seq-1); }
+.level-2 { background: var(--seq-2); }
+.level-3 { background: var(--seq-3); }
+.level-4 { background: var(--seq-4); }
+
+/* The Values table sits in a disclosure under the chart. */
+
+.chart-values {
+  margin: 10px 0 0;
+}
+
+/* A phone: the end labels have no room, so they move into the legend (name and last value), and
+   the labels of the axis that a phone cannot fit go. */
+
+@media (max-width: 599px) {
+  .chart {
+    padding-inline: 10px;
+  }
+
+  .chart-grid {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+
+  .chart-ends {
+    display: none;
+  }
+
+  .chart-key-value {
+    display: inline;
+  }
+
+  .chart-minor {
+    display: none;
+  }
+}
+
+/* A coarse pointer: 44 px targets, also in the compact density. */
+
+@media (pointer: coarse) {
+  .chart-key {
+    min-height: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  .chart-path,
+  .chart-marker,
+  .chart-swatch line,
+  .spark-line,
+  .spark-dot,
+  .chart-dot {
+    stroke: CanvasText;
+  }
+
+  .chart-area,
+  .chart-bar,
+  .chart-swatch rect,
+  .chart-swatch circle,
+  .dot,
+  .share-seg {
+    fill: CanvasText;
+  }
+
+  .chart-cross,
+  .chart-gridline,
+  .dot-zero,
+  .dot-link {
+    stroke: GrayText;
+  }
+
+  .share-seg,
+  .dot {
+    stroke: Canvas;
+  }
+
+  .chart-band {
+    fill: transparent;
+  }
+
+  .chart-bars .chart-hit:hover .chart-band,
+  .chart-bars .chart-hit.on .chart-band {
+    fill: Highlight;
+    fill-opacity: 0.25;
+  }
+
+  .heat-tile {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+}
 
 /* Owner: flows. The classes of the flows: settings sections, the
    file button, confirm inline, editor frame and discard bar, message page, offline note,

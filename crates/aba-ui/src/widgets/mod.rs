@@ -18,6 +18,8 @@
 //! | `table` | [`DataTable`](table::DataTable) and [`Column`](table::Column) |
 //! | `data` | Stat, Stats, FilterBar, MonthStepper, RangePresets (0.6.0) |
 //! | `value` | Delta, MoneyText (0.6.0) |
+//! | `filedrop` | FileDrop (0.6.0, K9) |
+//! | `daygroup` | DayGroupList (0.6.0, K9) |
 //!
 //! Their crate-root names are in `src/api/widgets.rs`; the markup is fixed in
 //! docs/markup-contract.md and the fixtures `tests/contract/widgets/`; the classes are in
@@ -30,8 +32,10 @@ pub mod card;
 pub mod chips;
 mod common;
 pub mod data;
+pub mod daygroup;
 pub mod disclosure;
 pub mod empty;
+pub mod filedrop;
 pub mod notice;
 pub mod progress;
 pub mod radio;
