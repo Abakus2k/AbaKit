@@ -6,7 +6,12 @@
 //! and the borders of controls; the `contrast` palette at least 7:1 and 4.5:1).
 //!
 //! A new token: a field in [`Tokens`], its value in every set, its name in [`Tokens::entries`],
-//! then `cargo xtask css`. A new palette: a [`Palette`] variant, its two sets in [`tokens`], its
+//! then `cargo xtask css`. The chart and data colours (0.6.0: `--series-0` to `--series-8`,
+//! `--seq-0` to `--seq-4`, `--div-m3` to `--div-p3`) are one [`DataColours`] per scheme
+//! (`DATA_LIGHT`, `DATA_DARK`, and `CONTRAST_DATA_LIGHT`, `CONTRAST_DATA_DARK`), which the sets
+//! point to; `contrast::tests` holds them to the colour vision, contrast and text gates.
+//!
+//! A new palette: a [`Palette`] variant, its two sets in [`tokens`], its
 //! texts (`texts/themes.rs`) and its name in `assets/aba-boot.js`.
 
 use crate::theme::{Look, Palette, Scheme};
@@ -65,10 +70,35 @@ pub struct Tokens {
     pub info_text: &'static str,
     /// The shadow of cards, toasts and sheets.
     pub shadow: &'static str,
+    /// The colours of the charts and the data widgets (0.6.0): the series, the sequential and
+    /// the diverging steps. The same in four palettes (a series keeps its colour in every
+    /// look); the `contrast` palette has its own deeper set.
+    pub data: &'static DataColours,
 }
 
-/// The number of tokens of one set.
-pub const TOKEN_COUNT: usize = 24;
+/// The colours the charts and the data widgets draw with (0.6.0; the table is
+/// docs/charts.md section 3). Every value is a `#rrggbb` colour. The gates of
+/// `contrast::tests` hold them: colour vision difference between neighbours, 3:1 marks on every
+/// surface (4.5:1 in the `contrast` palette), body text on every step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DataColours {
+    /// `--series-0` (the neutral context line: a ninth series and beyond, a reference line)
+    /// and `--series-1` to `--series-8` (the categorical colours, in the order that keeps them
+    /// apart under colour vision deficiency).
+    pub series: [&'static str; 9],
+    /// `--seq-0` (no value) to `--seq-4`: one hue, five steps; a heat tile's background.
+    pub seq: [&'static str; 5],
+    /// `--div-m3`, `--div-m2`, `--div-m1`, `--div-0`, `--div-p1`, `--div-p2`, `--div-p3`: the
+    /// danger side, a grey middle, the ok side; a heat tile's background.
+    pub div: [&'static str; 7],
+}
+
+/// The number of tokens of the base set (`bg` to `shadow`).
+pub const BASE_COUNT: usize = 24;
+
+/// The number of tokens of one set: the base set, the 9 series, 5 sequential and 7 diverging
+/// steps.
+pub const TOKEN_COUNT: usize = BASE_COUNT + 9 + 5 + 7;
 
 /// The status tokens the theme declares for an app's own rules (0.5.3): the kit's stylesheet
 /// itself keeps its `ok` and `info` badges and notices on the accent and the second surface.
@@ -107,6 +137,27 @@ const NAMES: [&str; TOKEN_COUNT] = [
     "--info-bg",
     "--info-text",
     "--shadow",
+    "--series-0",
+    "--series-1",
+    "--series-2",
+    "--series-3",
+    "--series-4",
+    "--series-5",
+    "--series-6",
+    "--series-7",
+    "--series-8",
+    "--seq-0",
+    "--seq-1",
+    "--seq-2",
+    "--seq-3",
+    "--seq-4",
+    "--div-m3",
+    "--div-m2",
+    "--div-m1",
+    "--div-0",
+    "--div-p1",
+    "--div-p2",
+    "--div-p3",
 ];
 
 impl Tokens {
@@ -140,9 +191,27 @@ impl Tokens {
         ];
         let mut out = [("", ""); TOKEN_COUNT];
         let mut i = 0;
-        while i < TOKEN_COUNT {
+        while i < BASE_COUNT {
             out[i] = (NAMES[i], values[i]);
             i += 1;
+        }
+        let mut k = 0;
+        while k < 9 {
+            out[i] = (NAMES[i], self.data.series[k]);
+            i += 1;
+            k += 1;
+        }
+        k = 0;
+        while k < 5 {
+            out[i] = (NAMES[i], self.data.seq[k]);
+            i += 1;
+            k += 1;
+        }
+        k = 0;
+        while k < 7 {
+            out[i] = (NAMES[i], self.data.div[k]);
+            i += 1;
+            k += 1;
         }
         out
     }
@@ -155,6 +224,64 @@ impl Tokens {
             .map(|(_, v)| v)
     }
 }
+
+/// The chart and data colours of aba, ember, ocean and plum in light (0.6.0). The series start
+/// from the validated reference order (`#257de0 #f47230 #00b894 #f2a600 #ee7fac #008a17
+/// #6a4ce2 #ec4647`); slots 2 to 5 are darkened until each is at least 3:1 on every light
+/// surface of the five palettes, and slot 5 (the pink) is moved towards lilac, because the
+/// darkened yellow and pink were 3.6 apart for a tritan eye (the gate wants 8). Slot 0 is a
+/// neutral grey. The sequential ramp is one blue (OKLCH hue 255) from a pale grey ("no
+/// value"), the diverging one red, grey, green; body text reads at least 4.5:1 on every step.
+pub const DATA_LIGHT: DataColours = DataColours {
+    series: [
+        "#767676", "#257de0", "#d86429", "#00987a", "#b57b00", "#9c7aab", "#008a17", "#6a4ce2",
+        "#ec4647",
+    ],
+    seq: ["#ebeff4", "#c8e0ff", "#9dc7fe", "#75aef5", "#5294e6"],
+    div: [
+        "#f49287", "#fbb7af", "#fedbd6", "#ebeff4", "#d1edd4", "#a3dbaa", "#79c685",
+    ],
+};
+
+/// The chart and data colours of aba, ember, ocean and plum in dark (0.6.0): the reference
+/// order as it is (every slot is at least 3.8:1 on every dark surface), a lighter neutral grey,
+/// the ramps as dark tints under light text.
+pub const DATA_DARK: DataColours = DataColours {
+    series: [
+        "#8a8a8a", "#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef",
+        "#eb6263",
+    ],
+    seq: ["#24272a", "#213651", "#204674", "#255691", "#2b64a8"],
+    div: [
+        "#7e3731", "#66302a", "#4c2b27", "#26292d", "#253c28", "#264c2c", "#2b5c34",
+    ],
+};
+
+/// The `contrast` palette in light: its own deeper series (4.5:1 on its surfaces), and tints
+/// light enough for black text at 7:1.
+pub const CONTRAST_DATA_LIGHT: DataColours = DataColours {
+    series: [
+        "#666666", "#1f6dc5", "#b15120", "#007c63", "#936300", "#a52f6f", "#007f14", "#6f47e6",
+        "#c6393a",
+    ],
+    seq: ["#eef2f7", "#d3e7ff", "#b0d4ff", "#92c1fd", "#79b1f9"],
+    div: [
+        "#f8a59b", "#fcc0b8", "#fbdcd8", "#eef2f7", "#d4ecd6", "#b0dfb6", "#91d099",
+    ],
+};
+
+/// The `contrast` palette in dark: the dark series (at least 4.5:1 on black and `#1a1a1a`) and
+/// tints dark enough for white text at 7:1.
+pub const CONTRAST_DATA_DARK: DataColours = DataColours {
+    series: [
+        "#8a8a8a", "#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef",
+        "#eb6263",
+    ],
+    seq: ["#181b1e", "#172a41", "#15365d", "#174276", "#1c508d"],
+    div: [
+        "#72302a", "#5c2924", "#422521", "#1f2225", "#203322", "#204426", "#25532e",
+    ],
+};
 
 const SHADOW_LIGHT: &str = "0 1px 2px rgb(0 0 0 / 0.05), 0 4px 18px rgb(0 0 0 / 0.05)";
 const SHADOW_DARK: &str = "0 1px 2px rgb(0 0 0 / 0.4)";
@@ -185,6 +312,7 @@ pub const ABA_LIGHT: Tokens = Tokens {
     info_bg: "#e3eaf6",
     info_text: "#22406c",
     shadow: SHADOW_LIGHT,
+    data: &DATA_LIGHT,
 };
 
 /// aba, dark: the green look of 0.3.
@@ -213,6 +341,7 @@ pub const ABA_DARK: Tokens = Tokens {
     info_bg: "#1c2a3d",
     info_text: "#cfe0f7",
     shadow: SHADOW_DARK,
+    data: &DATA_DARK,
 };
 
 /// ember, light (0.5.3): an app's former light look, orange on cool grey. Its values
@@ -248,6 +377,7 @@ pub const EMBER_LIGHT: Tokens = Tokens {
     info_bg: "#e0e9fc",
     info_text: "#1c5cea",
     shadow: SHADOW_LIGHT,
+    data: &DATA_LIGHT,
 };
 
 /// ember, dark (0.5.3): an app's former dark look, orange on deep blue. Its values
@@ -282,6 +412,7 @@ pub const EMBER_DARK: Tokens = Tokens {
     info_bg: "#223349",
     info_text: "#60a5fa",
     shadow: SHADOW_DARK,
+    data: &DATA_DARK,
 };
 
 /// ocean, light: blue.
@@ -310,6 +441,7 @@ pub const OCEAN_LIGHT: Tokens = Tokens {
     info_bg: "#ddf1f4",
     info_text: "#0b4d59",
     shadow: SHADOW_LIGHT,
+    data: &DATA_LIGHT,
 };
 
 /// ocean, dark: blue.
@@ -338,6 +470,7 @@ pub const OCEAN_DARK: Tokens = Tokens {
     info_bg: "#123540",
     info_text: "#c2eef3",
     shadow: SHADOW_DARK,
+    data: &DATA_DARK,
 };
 
 /// plum, light: violet.
@@ -366,6 +499,7 @@ pub const PLUM_LIGHT: Tokens = Tokens {
     info_bg: "#e2eaf7",
     info_text: "#1d4479",
     shadow: SHADOW_LIGHT,
+    data: &DATA_LIGHT,
 };
 
 /// plum, dark: violet.
@@ -394,6 +528,7 @@ pub const PLUM_DARK: Tokens = Tokens {
     info_bg: "#1e2a40",
     info_text: "#d0e1f9",
     shadow: SHADOW_DARK,
+    data: &DATA_DARK,
 };
 
 /// contrast, light: black on white, a dark blue accent.
@@ -422,6 +557,7 @@ pub const CONTRAST_LIGHT: Tokens = Tokens {
     info_bg: "#e0f2ff",
     info_text: "#002a4d",
     shadow: "none",
+    data: &CONTRAST_DATA_LIGHT,
 };
 
 /// contrast, dark: white on black, a yellow accent.
@@ -450,6 +586,7 @@ pub const CONTRAST_DARK: Tokens = Tokens {
     info_bg: "#002838",
     info_text: "#c2efff",
     shadow: "none",
+    data: &CONTRAST_DATA_DARK,
 };
 
 /// The tokens of `palette`, dark or light.

@@ -1,6 +1,9 @@
 //! The WCAG 2 contrast ratio of two colours, for the test that checks every
 //! palette times scheme (body and muted text on the background and the surfaces at least 4.5:1,
-//! text on a primary button at least 4.5:1, focus ring and control borders at least 3:1).
+//! text on a primary button at least 4.5:1, focus ring and control borders at least 3:1), and for the
+//! gates of the chart colours (0.6.0): [`delta_e`] and [`delta_e_cvd`] (OKLab distance, also as a
+//! person with protan, deutan or tritan vision sees it), and the test that holds every palette
+//! times scheme to them (docs/charts.md section 3).
 
 /// An sRGB colour, 8 bits per channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,9 +68,263 @@ pub fn ratio(a: Rgb, b: Rgb) -> f64 {
     (light + 0.05) / (dark + 0.05)
 }
 
+/// A kind of colour vision deficiency a colour is simulated for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cvd {
+    /// No red cones.
+    Protan,
+    /// No green cones.
+    Deutan,
+    /// No blue cones.
+    Tritan,
+}
+
+impl Cvd {
+    /// The three kinds.
+    pub const ALL: [Cvd; 3] = [Cvd::Protan, Cvd::Deutan, Cvd::Tritan];
+
+    /// Machado, Oliveira and Fernandes (2009), severity 1.0, on linear RGB.
+    const fn matrix(self) -> [[f64; 3]; 3] {
+        match self {
+            Cvd::Protan => [
+                [0.152_286, 1.052_583, -0.204_868],
+                [0.114_503, 0.786_281, 0.099_216],
+                [-0.003_882, -0.048_116, 1.051_998],
+            ],
+            Cvd::Deutan => [
+                [0.367_322, 0.860_646, -0.227_968],
+                [0.280_085, 0.672_501, 0.047_413],
+                [-0.011_820, 0.042_940, 0.968_881],
+            ],
+            Cvd::Tritan => [
+                [1.255_528, -0.076_749, -0.178_779],
+                [-0.078_411, 0.930_809, 0.147_602],
+                [0.004_733, 0.691_367, 0.303_900],
+            ],
+        }
+    }
+}
+
+impl Rgb {
+    /// The linear (not gamma encoded) channels, 0 to 1.
+    fn linear(self) -> [f64; 3] {
+        let one = |c: u8| {
+            let c = f64::from(c) / 255.0;
+            if c <= 0.040_45 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        [one(self.0), one(self.1), one(self.2)]
+    }
+}
+
+/// The colour in OKLab (`[L, a, b]`), from linear RGB.
+fn oklab_of_linear([r, g, b]: [f64; 3]) -> [f64; 3] {
+    let l = (0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b).cbrt();
+    let m = (0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b).cbrt();
+    let s = (0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b).cbrt();
+    [
+        0.210_454_255_3 * l + 0.793_617_785_0 * m - 0.004_072_046_8 * s,
+        1.977_998_495_1 * l - 2.428_592_205_0 * m + 0.450_593_709_9 * s,
+        0.025_904_037_1 * l + 0.782_771_766_2 * m - 0.808_675_766_0 * s,
+    ]
+}
+
+/// The colour as a person with the deficiency sees it, in linear RGB.
+fn simulated(c: Rgb, kind: Cvd) -> [f64; 3] {
+    let [r, g, b] = c.linear();
+    let m = kind.matrix();
+    let row = |i: usize| (m[i][0] * r + m[i][1] * g + m[i][2] * b).clamp(0.0, 1.0);
+    [row(0), row(1), row(2)]
+}
+
+fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
+    100.0 * ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
+}
+
+/// How different two colours look to a person with full colour vision: the distance in OKLab,
+/// times 100. 0 for the same colour; about 15 is the least that tells two neighbours apart.
+pub fn delta_e(a: Rgb, b: Rgb) -> f64 {
+    distance(oklab_of_linear(a.linear()), oklab_of_linear(b.linear()))
+}
+
+/// [`delta_e`] after both colours are simulated for `kind`.
+pub fn delta_e_cvd(a: Rgb, b: Rgb, kind: Cvd) -> f64 {
+    distance(
+        oklab_of_linear(simulated(a, kind)),
+        oklab_of_linear(simulated(b, kind)),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::theme::Palette;
+    use crate::tokens::{DataColours, Tokens, tokens};
+
+    fn rgb(hex: &str) -> Rgb {
+        Rgb::parse_hex(hex).unwrap_or_else(|| panic!("{hex}"))
+    }
+
+    /// Every way `data` fails the gates in `set` (one line each); empty when it passes. The
+    /// gates (docs/charts.md section 3): neighbouring series at least 15 apart for normal
+    /// vision and at least 8 for a protan, deutan and tritan eye; every series, also the
+    /// neutral one, at least 3:1 (4.5:1 in the `contrast` palette) on the page and both
+    /// surfaces; the page's text at least 4.5:1 (7:1 in `contrast`) on every ramp step; the
+    /// ramps in order, each step visibly apart from the next.
+    fn data_failures(name: &str, set: &Tokens, contrast: bool, dark: bool) -> Vec<String> {
+        let data: &DataColours = set.data;
+        let mut out = Vec::new();
+        let surfaces = [rgb(set.bg), rgb(set.surface), rgb(set.surface_2)];
+        let mark = if contrast { 4.5 } else { 3.0 };
+        for (i, hex) in data.series.iter().enumerate() {
+            for (s, surface) in surfaces.iter().enumerate() {
+                let r = ratio(rgb(hex), *surface);
+                if r < mark {
+                    out.push(format!(
+                        "{name}: series-{i} {hex} on surface {s} = {r:.2} < {mark}"
+                    ));
+                }
+            }
+        }
+        for i in 1..8 {
+            let (a, b) = (rgb(data.series[i]), rgb(data.series[i + 1]));
+            let normal = delta_e(a, b);
+            if normal < 15.0 {
+                out.push(format!(
+                    "{name}: series-{i} and {} differ {normal:.1} < 15",
+                    i + 1
+                ));
+            }
+            for kind in Cvd::ALL {
+                let d = delta_e_cvd(a, b, kind);
+                if d < 8.0 {
+                    out.push(format!(
+                        "{name}: series-{i} and {} differ {d:.1} < 8 for {kind:?}",
+                        i + 1
+                    ));
+                }
+            }
+        }
+        let need = if contrast { 7.0 } else { 4.5 };
+        let text = rgb(set.text);
+        for (what, steps) in [("seq", &data.seq[..]), ("div", &data.div[..])] {
+            for (i, hex) in steps.iter().enumerate() {
+                let r = ratio(text, rgb(hex));
+                if r < need {
+                    out.push(format!(
+                        "{name}: {what}-{i} {hex} under text = {r:.2} < {need}"
+                    ));
+                }
+            }
+        }
+        // The sequential ramp runs from the page's end of the lightness scale into the other
+        // (lighter to darker in light, darker to lighter in dark); the diverging one is
+        // mirrored around its middle; neighbours differ by at least 4.5.
+        let lum = |hex: &str| rgb(hex).luminance();
+        for w in data.seq.windows(2) {
+            let ordered = if dark {
+                lum(w[1]) > lum(w[0])
+            } else {
+                lum(w[1]) < lum(w[0])
+            };
+            if !ordered || delta_e(rgb(w[0]), rgb(w[1])) < 4.5 {
+                out.push(format!("{name}: seq {} and {} are not a ramp", w[0], w[1]));
+            }
+        }
+        for w in data.div.windows(2) {
+            if delta_e(rgb(w[0]), rgb(w[1])) < 4.5 {
+                out.push(format!("{name}: div {} and {} are too close", w[0], w[1]));
+            }
+        }
+        for side in 0..3 {
+            let (outer, inner) = (lum(data.div[side]), lum(data.div[side + 1]));
+            let ordered = if dark { outer > inner } else { outer < inner };
+            let (outer, inner) = (lum(data.div[6 - side]), lum(data.div[5 - side]));
+            let mirrored = if dark { outer > inner } else { outer < inner };
+            if !ordered || !mirrored {
+                out.push(format!(
+                    "{name}: div step {side} is not further from the middle"
+                ));
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn every_palette_passes_the_data_colour_gates() {
+        let mut failures = Vec::new();
+        for palette in Palette::ALL {
+            for dark in [false, true] {
+                let name = format!("{} {}", palette.name(), if dark { "dark" } else { "light" });
+                failures.extend(data_failures(
+                    &name,
+                    tokens(palette, dark),
+                    palette == Palette::Contrast,
+                    dark,
+                ));
+            }
+        }
+        assert!(failures.is_empty(), "{failures:#?}");
+    }
+
+    #[test]
+    fn the_series_keep_their_colour_in_four_palettes() {
+        for dark in [false, true] {
+            let reference = tokens(Palette::Aba, dark).data;
+            for palette in [Palette::Ember, Palette::Ocean, Palette::Plum] {
+                assert_eq!(tokens(palette, dark).data, reference, "{}", palette.name());
+            }
+            assert_ne!(tokens(Palette::Contrast, dark).data.series[1], "");
+        }
+        // The contrast palette's light series are deeper than the others'.
+        assert_ne!(
+            tokens(Palette::Contrast, false).data.series,
+            tokens(Palette::Aba, false).data.series
+        );
+    }
+
+    #[test]
+    fn the_gates_see_a_failure() {
+        // The reference palette as it was: its light slots 2 to 5 are below 3:1 on the
+        // surfaces, and its yellow and pink are 5.6 apart for a tritan eye.
+        let reference = DataColours {
+            series: [
+                "#767676", "#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17",
+                "#6a4ce2", "#ec4647",
+            ],
+            ..*tokens(Palette::Aba, false).data
+        };
+        let data: &'static DataColours = Box::leak(Box::new(reference));
+        let set = Tokens {
+            data,
+            ..*tokens(Palette::Aba, false)
+        };
+        let failures = data_failures("reference", &set, false, false);
+        assert!(
+            failures.iter().any(|f| f.contains("on surface")),
+            "{failures:#?}"
+        );
+        assert!(
+            failures.iter().any(|f| f.contains("for Tritan")),
+            "{failures:#?}"
+        );
+    }
+
+    #[test]
+    fn colour_difference_is_zero_for_a_colour_and_symmetric() {
+        let (blue, orange) = (rgb("#257de0"), rgb("#f47230"));
+        assert!(delta_e(blue, blue).abs() < 1e-9);
+        assert!((delta_e(blue, orange) - delta_e(orange, blue)).abs() < 1e-9);
+        assert!(delta_e(blue, orange) > 30.0);
+        // Black and white: OKLab lightness 0 and 1, so 100.
+        assert!((delta_e(rgb("#000000"), rgb("#ffffff")) - 100.0).abs() < 0.01);
+        // A tritan eye sees blue against yellow worse than a normal eye does.
+        let yellow = rgb("#f2c500");
+        assert!(delta_e_cvd(blue, yellow, Cvd::Tritan) < delta_e(blue, yellow));
+    }
 
     #[test]
     fn black_on_white_is_21() {

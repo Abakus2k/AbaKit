@@ -8,6 +8,8 @@ crate::strings! {
         up: "up {value}", "plus {value}";
         down: "down {value}", "minus {value}";
         unchanged: "unchanged", "unverändert";
+        /// The unit word after a percent change in the words ("up 2.1 percent").
+        percent_word: "percent", "Prozent";
     }
 }
 
