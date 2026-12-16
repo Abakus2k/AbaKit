@@ -9,6 +9,7 @@ use aba_core::chart::{self, Dash, Slot, Unit, coord};
 use aba_core::texts;
 
 use super::{Swatch, chart_id, class_of, empty_figure, pct, slot_class, swatch, tick_anchor};
+use crate::lang::use_lang;
 
 /// The width and height of a sparkline's box as its geometry settled them (`"0 0 W H"`).
 fn spark_size(view_box: &str) -> (String, String) {
@@ -105,9 +106,9 @@ pub fn DotPair(
     a_name: Signal<String>,
     #[prop(into)] b_name: Signal<String>,
     #[prop(into)] rows: Signal<Vec<DotPairRow>>,
-    /// The language of "No values yet." (the chart's only built-in text).
-    #[prop(optional)]
-    lang: Lang,
+    /// The language of "No values yet." (the chart's only built-in text); the provided language when not set.
+    #[prop(optional, into)]
+    lang: MaybeProp<Lang>,
     /// The scale's ends; without them the scale holds every value and zero.
     #[prop(optional)]
     domain: Option<(f64, f64)>,
@@ -121,6 +122,7 @@ pub fn DotPair(
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     let id = chart_id(id);
+    let ctx_lang = use_lang();
     let title_id = format!("{id}-title");
     let has_value = move |rows: &[DotPairRow]| {
         rows.iter()
@@ -218,7 +220,10 @@ pub fn DotPair(
                 own,
                 id.clone(),
                 title,
-                texts(lang).charts.no_values.to_string(),
+                texts(lang.get().unwrap_or_else(|| ctx_lang.get()))
+                    .charts
+                    .no_values
+                    .to_string(),
             )
             .into_any()
         } else {
@@ -256,9 +261,9 @@ impl Part {
 pub fn ShareBar(
     #[prop(into)] title: Signal<String>,
     #[prop(into)] parts: Signal<Vec<Part>>,
-    /// The language of "No values yet." (the chart's only built-in text).
-    #[prop(optional)]
-    lang: Lang,
+    /// The language of "No values yet." (the chart's only built-in text); the provided language when not set.
+    #[prop(optional, into)]
+    lang: MaybeProp<Lang>,
     /// How a part's value is written in the legend and the `<title>`.
     #[prop(optional)]
     unit: Unit,
@@ -269,6 +274,7 @@ pub fn ShareBar(
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     let id = chart_id(id);
+    let ctx_lang = use_lang();
     let title_id = format!("{id}-title");
     let segments = move |parts: &[Part]| {
         let values: Vec<f64> = parts.iter().map(|p| p.value).collect();
@@ -357,7 +363,10 @@ pub fn ShareBar(
                 own,
                 id.clone(),
                 title,
-                texts(lang).charts.no_values.to_string(),
+                texts(lang.get().unwrap_or_else(|| ctx_lang.get()))
+                    .charts
+                    .no_values
+                    .to_string(),
             )
             .into_any()
         } else {

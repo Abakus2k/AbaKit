@@ -404,7 +404,7 @@ fn dot_pair() {
 fn dot_pair_empty() {
     let rows = vec![DotPairRow::new("Alpha", None, None)];
     check("charts/dot-pair-empty", || {
-        view! { <DotPair title="Duel" a_name="Mine" b_name="Theirs" rows=rows id=ID lang=Lang::English /> }
+        view! { <DotPair title="Duel" a_name="Mine" b_name="Theirs" rows=rows id=ID /> }
     });
 }
 
@@ -417,7 +417,7 @@ fn share_bar() {
         Part::new("Rest", 15.0, Slot(4)),
     ];
     check("charts/share-bar", || {
-        view! { <ShareBar title="Spending" parts=parts digits=0 id=ID lang=Lang::English /> }
+        view! { <ShareBar title="Spending" parts=parts digits=0 id=ID /> }
     });
 }
 
@@ -425,7 +425,7 @@ fn share_bar() {
 fn share_empty() {
     let parts = vec![Part::new("Rent", 0.0, Slot(1))];
     check("charts/share-empty", || {
-        view! { <ShareBar title="Spending" parts=parts id=ID lang=Lang::English /> }
+        view! { <ShareBar title="Spending" parts=parts id=ID /> }
     });
 }
 
@@ -508,7 +508,7 @@ fn a_key_from_the_seventeenth_series_has_no_checkbox() {
 }
 
 #[test]
-fn a_chart_that_follows_a_signal_redraws() {
+fn a_chart_renders_from_a_signal_spec() {
     let owner = Owner::new();
     owner.with(|| {
         provide_lang(Lang::English);
@@ -526,4 +526,25 @@ fn a_chart_that_follows_a_signal_redraws() {
         assert!(html.contains("chart-lines"), "{html}");
         assert!(!html.contains("chart-empty"), "{html}");
     });
+}
+
+#[test]
+fn empty_small_charts_follow_the_provided_language_unless_told_otherwise() {
+    let rows = vec![DotPairRow::new("Alpha", None, None)];
+    let parts = vec![Part::new("Rent", 0.0, Slot(1))];
+    let (r2, p2) = (rows.clone(), parts.clone());
+    let en = render(Lang::English, || {
+        view! {
+            <DotPair title="Duel" a_name="A" b_name="B" rows=rows />
+            <ShareBar title="Spending" parts=parts />
+        }
+    });
+    assert_eq!(en.matches("No values yet.").count(), 2, "{en}");
+    let de = render(Lang::German, || {
+        view! {
+            <DotPair title="Duel" a_name="A" b_name="B" rows=r2 />
+            <ShareBar title="Spending" parts=p2 />
+        }
+    });
+    assert_eq!(de.matches("Noch keine Werte.").count(), 2, "{de}");
 }

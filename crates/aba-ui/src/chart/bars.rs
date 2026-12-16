@@ -88,9 +88,7 @@ pub fn BarChart(
         move || {
             let geom = geom.get();
             let spec = spec.get();
-            let first = heading
-                .get_untracked()
-                .unwrap_or_else(|| title.get_untracked());
+            let first = heading.get().unwrap_or_else(|| title.get());
             let marker_heading = marker_heading.get_untracked();
             let lang = spec.lang;
             let table_of = |head: Vec<String>, rows: Vec<Vec<String>>| {

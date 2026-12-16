@@ -184,7 +184,8 @@ pub fn LineChart(
     #[prop(into)]
     spec: Signal<LineSpec>,
     /// Which lines are shown, by index in the spec (`false` hides one); an index past the end is
-    /// shown. The legend's checkboxes write it. Without it the chart keeps its own.
+    /// shown. The legend's checkboxes write it and the hiding is done through them (CSS `:has()`), so it
+    /// works with the built-in legend and for the first 16 series only. Without it the chart keeps its own.
     #[prop(optional)]
     visible: Option<RwSignal<Vec<bool>>>,
     /// The legend with a checkbox per series (for two series or more); `false` leaves the legend
@@ -223,7 +224,14 @@ pub fn LineChart(
         let placed = geom.with_untracked(|g| {
             g.slots.iter().find(|s| s.i == i).map(|slot| {
                 let y = from_y
-                    .or_else(|| slot.rows.first().map(|row| row.y))
+                    .or_else(|| {
+                        let shown = visible.get_untracked();
+                        slot.rows
+                            .iter()
+                            .find(|row| is_shown(&shown, row.series))
+                            .or(slot.rows.first())
+                            .map(|row| row.y)
+                    })
                     .unwrap_or(0.0);
                 (
                     pct(slot.x / 10.0),
@@ -460,9 +468,9 @@ pub fn LineChart(
                 .collect_view();
 
             // the Values table: the x, then one column per series
-            let first = heading.get_untracked().unwrap_or_else(|| match spec.x {
+            let first = heading.get().unwrap_or_else(|| match spec.x {
                 XAxis::Days(_) => t.when.to_string(),
-                XAxis::Labels(_) => title.get_untracked(),
+                XAxis::Labels(_) => title.get(),
             });
             let table = values_table.then(|| {
                 let mut head = vec![first];
