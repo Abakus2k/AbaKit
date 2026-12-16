@@ -10,7 +10,9 @@
 //! (<https://feathericons.com>), and so do the 0.5.0 icons camera, microphone, speaker
 //! (Feather's volume-2), branch (git-branch), pen (edit-3), chevrons right, dots horizontal and
 //! dots vertical (more-horizontal, more-vertical); the outline of sound file is Feather's file and
-//! the turn of refresh with a check is Feather's rotate-cw, made smaller. The others were drawn
+//! the turn of refresh with a check is Feather's rotate-cw, made smaller. Of the 0.6.0 icons, trophy (Feather's
+//! award), volume off (volume-x), skip forward, timer (watch), lock, download and gear (settings)
+//! follow Feather too; flame, scale and gem are drawn in the same style. The others were drawn
 //! for the apps this set came from, in the same style (24 px grid, a 2 px stroke with round caps
 //! and joins, no fill). The names say what is drawn; [`Icon::Back`] is the long chevron of a
 //! "back" link (kept under its 0.3 name), [`Icon::ChevronLeft`] the short one of a pager.
@@ -75,12 +77,22 @@ pub enum Icon {
     DotsHorizontal,
     /// Three dots in a column (0.5.0): a menu of more actions.
     DotsVertical,
+    /// An arrow down onto a tray (0.6.0): download, save a file.
+    Download,
     Edit,
     External,
+    /// A flame (0.6.0): a streak.
+    Flame,
+    /// A gear (0.6.0): settings (Feather's settings).
+    Gear,
+    /// A cut gem (0.6.0): a diamond.
+    Gem,
     Heart,
     Image,
     Info,
     Leaf,
+    /// A closed padlock (0.6.0): locked.
+    Lock,
     MapPin,
     Menu,
     MessageCircle,
@@ -100,9 +112,13 @@ pub enum Icon {
     Refresh,
     /// The refresh arrow turning around a check mark (0.5.0): done again, rewritten.
     RefreshCheck,
+    /// A balance scale (0.6.0): weight, weighing.
+    Scale,
     Search,
     Send,
     Shaker,
+    /// A triangle pointing right at a bar (0.6.0): skip ahead (Feather's skip-forward).
+    SkipForward,
     Sliders,
     /// A page with a folded corner and sound bars on it (0.5.0): a sound file.
     SoundFile,
@@ -113,13 +129,19 @@ pub enum Icon {
     Star,
     Stop,
     Swap,
+    /// A stopwatch-like watch face with its strap (0.6.0): a timer (Feather's watch).
+    Timer,
     Trash,
+    /// A medal on two ribbons (0.6.0): a record, an award (Feather's award).
+    Trophy,
+    /// A loudspeaker crossed out (0.6.0): sound off (Feather's volume-x).
+    VolumeOff,
     Warning,
 }
 
 impl Icon {
     /// Every icon, in the order of the enum.
-    pub const ALL: [Icon; 60] = [
+    pub const ALL: [Icon; 70] = [
         Icon::ArrowDown,
         Icon::ArrowDownToLines,
         Icon::ArrowRightToBar,
@@ -146,12 +168,17 @@ impl Icon {
         Icon::Database,
         Icon::DotsHorizontal,
         Icon::DotsVertical,
+        Icon::Download,
         Icon::Edit,
         Icon::External,
+        Icon::Flame,
+        Icon::Gear,
+        Icon::Gem,
         Icon::Heart,
         Icon::Image,
         Icon::Info,
         Icon::Leaf,
+        Icon::Lock,
         Icon::MapPin,
         Icon::Menu,
         Icon::MessageCircle,
@@ -168,9 +195,11 @@ impl Icon {
         Icon::Pot,
         Icon::Refresh,
         Icon::RefreshCheck,
+        Icon::Scale,
         Icon::Search,
         Icon::Send,
         Icon::Shaker,
+        Icon::SkipForward,
         Icon::Sliders,
         Icon::SoundFile,
         Icon::Spark,
@@ -178,7 +207,10 @@ impl Icon {
         Icon::Star,
         Icon::Stop,
         Icon::Swap,
+        Icon::Timer,
         Icon::Trash,
+        Icon::Trophy,
+        Icon::VolumeOff,
         Icon::Warning,
     ];
 
@@ -263,11 +295,32 @@ impl Icon {
                 "M12 4a1 1 0 1 0 0 2a1 1 0 1 0 0-2z",
                 "M12 18a1 1 0 1 0 0 2a1 1 0 1 0 0-2z",
             ],
+            // Feather's download: a tray, and an arrow down onto it.
+            Icon::Download => &[
+                "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+                "M7 10l5 5 5-5",
+                "M12 15V3",
+            ],
             // A pencil.
             Icon::Edit => &["M4 20h4L19 9l-4-4L4 16z", "M13.5 6.5l4 4"],
             Icon::External => {
                 &["M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"]
             }
+            // A flame: a rounded body and a notch on its left, drawn for the set.
+            Icon::Flame => &[
+                "M12 2c.5 4 5 6.5 5 12a5 5 0 0 1-10 0c0-2.2.9-3.8 2-5c.2 1.6.9 2.5 2 3c-.5-3.5-.5-6.5 1-10z",
+            ],
+            // Feather's settings: a gear with eight teeth around a round hub.
+            Icon::Gear => &[
+                "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z",
+                "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z",
+            ],
+            // A cut gem: the crown, the pavilion and the girdle between them.
+            Icon::Gem => &[
+                "M6 3h12l4 6-10 12L2 9z",
+                "M11 3L8 9l4 12 4-12-3-6",
+                "M2 9h20",
+            ],
             Icon::Heart => &[
                 "M20.8 4.6a5.5 5.5 0 0 0-7.7 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.7 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z",
             ],
@@ -283,6 +336,11 @@ impl Icon {
             ],
             Icon::Leaf => &[
                 "M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10zM2 21c0-3 1.9-5.4 5.1-6",
+            ],
+            // Feather's lock: the body and the shackle.
+            Icon::Lock => &[
+                "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z",
+                "M7 11V7a5 5 0 0 1 10 0v4",
             ],
             Icon::MapPin => &[
                 "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z",
@@ -328,10 +386,20 @@ impl Icon {
                 "M19.2 14.6a7.7 7.7 0 1 1-1.8-8L21.4 10.3",
                 "M8.8 12.2l2.2 2.2 4.2-4.2",
             ],
+            // A balance scale: the post and its foot, the beam, and a pan on each side.
+            Icon::Scale => &[
+                "M12 3v18",
+                "M8 21h8",
+                "M5 6h14",
+                "M5 6l-3 7a3 3 0 0 0 6 0z",
+                "M19 6l-3 7a3 3 0 0 0 6 0z",
+            ],
             Icon::Search => &["M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM21 21l-4.3-4.3"],
             Icon::Send => &["M4 12l16-8-6 16-2.5-6.5z", "M11.5 13.5L20 4"],
             // A shaker: lid, shoulders, a body with a label line.
             Icon::Shaker => &["M9 3h6v3l2 3v11a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V9l2-3zM7 13h10"],
+            // Feather's skip-forward: a triangle and the bar it runs into.
+            Icon::SkipForward => &["M5 4l10 8-10 8z", "M19 5v14"],
             // Three sliders: options, settings of one thing.
             Icon::Sliders => &[
                 "M4 6h9", "M17 6h3", "M15 4v4", "M4 12h3", "M11 12h9", "M9 10v4", "M4 18h11",
@@ -362,7 +430,21 @@ impl Icon {
             }
             Icon::Stop => &["M7 7h10v10H7z"],
             Icon::Swap => &["M7 7h13l-4-4M17 17H4l4 4"],
+            // Feather's watch: the face and the two halves of the strap.
+            Icon::Timer => &[
+                "M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14z",
+                "M12 9v3l1.5 1.5",
+                "M16.51 17.35l-.35 3.83a2 2 0 0 1-2 1.82H9.83a2 2 0 0 1-2-1.82l-.35-3.83",
+                "M7.49 6.65l.35-3.83A2 2 0 0 1 9.83 1h4.35a2 2 0 0 1 2 1.82l.35 3.83",
+            ],
             Icon::Trash => &["M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"],
+            // Feather's award: a medal and its two ribbons.
+            Icon::Trophy => &[
+                "M12 1a7 7 0 1 0 0 14a7 7 0 1 0 0-14z",
+                "M8.21 13.89L7 23l5-3 5 3-1.21-9.12",
+            ],
+            // Feather's volume-x: the speaker and a cross.
+            Icon::VolumeOff => &["M11 5L6 9H2v6h4l5 4V5z", "M23 9l-6 6", "M17 9l6 6"],
             Icon::Warning => &[
                 "M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01",
             ],
@@ -406,40 +488,50 @@ mod tests {
             Icon::Database => 23,
             Icon::DotsHorizontal => 24,
             Icon::DotsVertical => 25,
-            Icon::Edit => 26,
-            Icon::External => 27,
-            Icon::Heart => 28,
-            Icon::Image => 29,
-            Icon::Info => 30,
-            Icon::Leaf => 31,
-            Icon::MapPin => 32,
-            Icon::Menu => 33,
-            Icon::MessageCircle => 34,
-            Icon::MessageSquare => 35,
-            Icon::Microphone => 36,
-            Icon::Minus => 37,
-            Icon::Pause => 38,
-            Icon::Pen => 39,
-            Icon::People => 40,
-            Icon::Person => 41,
-            Icon::Pin => 42,
-            Icon::Play => 43,
-            Icon::Plus => 44,
-            Icon::Pot => 45,
-            Icon::Refresh => 46,
-            Icon::RefreshCheck => 47,
-            Icon::Search => 48,
-            Icon::Send => 49,
-            Icon::Shaker => 50,
-            Icon::Sliders => 51,
-            Icon::SoundFile => 52,
-            Icon::Spark => 53,
-            Icon::Speaker => 54,
-            Icon::Star => 55,
-            Icon::Stop => 56,
-            Icon::Swap => 57,
-            Icon::Trash => 58,
-            Icon::Warning => 59,
+            Icon::Download => 26,
+            Icon::Edit => 27,
+            Icon::External => 28,
+            Icon::Flame => 29,
+            Icon::Gear => 30,
+            Icon::Gem => 31,
+            Icon::Heart => 32,
+            Icon::Image => 33,
+            Icon::Info => 34,
+            Icon::Leaf => 35,
+            Icon::Lock => 36,
+            Icon::MapPin => 37,
+            Icon::Menu => 38,
+            Icon::MessageCircle => 39,
+            Icon::MessageSquare => 40,
+            Icon::Microphone => 41,
+            Icon::Minus => 42,
+            Icon::Pause => 43,
+            Icon::Pen => 44,
+            Icon::People => 45,
+            Icon::Person => 46,
+            Icon::Pin => 47,
+            Icon::Play => 48,
+            Icon::Plus => 49,
+            Icon::Pot => 50,
+            Icon::Refresh => 51,
+            Icon::RefreshCheck => 52,
+            Icon::Scale => 53,
+            Icon::Search => 54,
+            Icon::Send => 55,
+            Icon::Shaker => 56,
+            Icon::SkipForward => 57,
+            Icon::Sliders => 58,
+            Icon::SoundFile => 59,
+            Icon::Spark => 60,
+            Icon::Speaker => 61,
+            Icon::Star => 62,
+            Icon::Stop => 63,
+            Icon::Swap => 64,
+            Icon::Timer => 65,
+            Icon::Trash => 66,
+            Icon::Trophy => 67,
+            Icon::VolumeOff => 68,
+            Icon::Warning => 69,
         }
     }
 
@@ -460,6 +552,20 @@ mod tests {
         Icon::ArrowDownToLines,
         Icon::Broom,
         Icon::RefreshCheck,
+    ];
+
+    /// The icons of 0.6.0: named by what is drawn.
+    const NEW_IN_0_6: [Icon; 10] = [
+        Icon::Trophy,
+        Icon::Flame,
+        Icon::VolumeOff,
+        Icon::SkipForward,
+        Icon::Timer,
+        Icon::Lock,
+        Icon::Download,
+        Icon::Scale,
+        Icon::Gear,
+        Icon::Gem,
     ];
 
     /// The end points a path's commands reach (absolute and relative moves, lines and curves;
@@ -548,6 +654,24 @@ mod tests {
         }
         let distinct: std::collections::HashSet<Icon> = NEW_IN_0_5.into_iter().collect();
         assert_eq!(distinct.len(), NEW_IN_0_5.len(), "an icon listed twice");
+    }
+
+    #[test]
+    fn the_icons_of_0_6_are_in_the_set_and_on_the_grid() {
+        for icon in NEW_IN_0_6 {
+            assert!(Icon::ALL.contains(&icon), "{icon:?} not in ALL");
+            assert!(!NEW_IN_0_5.contains(&icon), "{icon:?} is older");
+            for d in icon.paths() {
+                for (x, y) in end_points(d) {
+                    assert!(
+                        (0.0..=24.0).contains(&x) && (0.0..=24.0).contains(&y),
+                        "{icon:?} leaves the 24 px grid at ({x}, {y}): {d}"
+                    );
+                }
+            }
+        }
+        let distinct: std::collections::HashSet<Icon> = NEW_IN_0_6.into_iter().collect();
+        assert_eq!(distinct.len(), NEW_IN_0_6.len(), "an icon listed twice");
     }
 
     #[test]

@@ -100,16 +100,11 @@ pub const BASE_COUNT: usize = 24;
 /// steps.
 pub const TOKEN_COUNT: usize = BASE_COUNT + 9 + 5 + 7;
 
-/// The status tokens the theme declares for an app's own rules (0.5.3): the kit's stylesheet
-/// itself keeps its `ok` and `info` badges and notices on the accent and the second surface.
-pub const FOR_THE_APP: [&str; 6] = [
-    "--ok",
-    "--ok-bg",
-    "--ok-text",
-    "--info",
-    "--info-bg",
-    "--info-text",
-];
+/// The tokens the theme declares for an app's own rules and the kit's stylesheet does not use.
+/// Empty since 0.6.0: the six status tokens (`--ok`, `--ok-bg`, `--ok-text`, `--info`,
+/// `--info-bg`, `--info-text`) of 0.5.3 are now drawn by the kit's own `ok` and `info` badges
+/// and `ok` notices.
+pub const FOR_THE_APP: [&str; 0] = [];
 
 /// The custom property of each field.
 const NAMES: [&str; TOKEN_COUNT] = [
@@ -1020,10 +1015,19 @@ mod tests {
 
     #[test]
     fn the_status_tokens_are_in_every_set() {
+        const STATUS: [&str; 6] = [
+            "--ok",
+            "--ok-bg",
+            "--ok-text",
+            "--info",
+            "--info-bg",
+            "--info-text",
+        ];
+        assert!(FOR_THE_APP.is_empty());
         for palette in Palette::ALL {
             for dark in [false, true] {
                 let set = tokens(palette, dark);
-                for name in FOR_THE_APP {
+                for name in STATUS {
                     assert!(set.get(name).is_some(), "{} {name}", palette.name());
                 }
                 // Good and information are two colours, and neither is the danger colour.
@@ -1031,7 +1035,7 @@ mod tests {
                 assert_ne!(set.ok, set.danger, "{}", palette.name());
             }
         }
-        for name in FOR_THE_APP {
+        for name in STATUS {
             assert!(
                 CHECKS.iter().any(|c| c.fg == name || c.bg == name),
                 "{name} has no check"

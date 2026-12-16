@@ -201,8 +201,8 @@
 
 /* The kinds: a soft fill and its strong text; the word (and an icon) says it, not the colour. */
 .badge.ok {
-  background: var(--primary-soft);
-  color: var(--primary-strong);
+  background: var(--ok-bg);
+  color: var(--ok-text);
 }
 
 .badge.warn {
@@ -216,9 +216,9 @@
 }
 
 .badge.info {
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--border);
-  color: var(--text);
+  background: var(--info-bg);
+  box-shadow: inset 0 0 0 1px var(--info);
+  color: var(--info-text);
 }
 
 .note {
