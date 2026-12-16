@@ -34,10 +34,10 @@
 //! ```
 
 use aba_core::chart::{
-    self, BarGeom, BarLayout, BarSpec, Dash, DotPairGeom, LineGeom, LineSpec, Slot, Unit, XAxis,
-    coord,
+    self, BarGeom, BarLayout, BarSpec, Better, Dash, DotPairGeom, Lead, LineGeom, LineSpec, Slot,
+    Unit, XAxis, coord,
 };
-use aba_core::{Lang, texts};
+use aba_core::{Lang, fill, texts};
 use maud::{Markup, Render, html};
 
 use super::blocks::Disclosure;
@@ -98,6 +98,24 @@ fn swatch(kind: Swatch, dash: Dash) -> Markup {
                 Swatch::Box => { rect x="0" y="0" width="16" height="8" rx="2" {} }
                 Swatch::Dot => { circle cx="8" cy="4" r="4" {} }
             }
+        }
+    }
+}
+
+/// The two elements a chart with tips ends its plot with: the tip box the chart script fills from
+/// a template, and the live region it writes the read-out into (docs/charts.md, section 2).
+fn tip_shell() -> Markup {
+    html! {
+        div class="chart-tip" aria-hidden="true" hidden {}
+        div class="chart-live sr-only" role="status" aria-live="polite" {}
+    }
+}
+
+/// The extra markup an app gives a tip, after the chart's own rows.
+fn tip_extra(extra: Option<&Markup>) -> Markup {
+    html! {
+        @if let Some(extra) = extra {
+            div class="chart-tip-extra" { (extra) }
         }
     }
 }
@@ -350,6 +368,9 @@ pub struct BarChart<'a> {
     values_table: bool,
     heading: Option<Markup>,
     marker_heading: Option<Markup>,
+    tips: bool,
+    tip_extras: Vec<(String, Markup)>,
+    keys: Vec<(Slot, String)>,
     id: Option<String>,
     class: Option<String>,
 }
@@ -363,6 +384,9 @@ impl<'a> BarChart<'a> {
             values_table: true,
             heading: None,
             marker_heading: None,
+            tips: false,
+            tip_extras: Vec::new(),
+            keys: Vec::new(),
             id: None,
             class: None,
         }
@@ -385,6 +409,30 @@ impl<'a> BarChart<'a> {
     /// that holds them ("Last month"). Without it the table has no marker column.
     pub fn marker_heading(mut self, heading: impl Render) -> BarChart<'a> {
         self.marker_heading = Some(rendered(heading));
+        self
+    }
+
+    /// Tips on a ranked chart: hovering, tapping or focusing a row shows its label and value in the
+    /// styled tip (the chart script), as a line chart does. A grouped chart has its band titles
+    /// and ignores this.
+    pub fn tips(mut self) -> BarChart<'a> {
+        self.tips = true;
+        self
+    }
+
+    /// Extra markup in the tip of the ranked row whose [`aba_core::chart::BarRow::id`] is `id`
+    /// (below the label and the value). Turns the tips on.
+    pub fn tip(mut self, id: impl Into<String>, extra: impl Render) -> BarChart<'a> {
+        self.tips = true;
+        self.tip_extras.push((id.into(), rendered(extra)));
+        self
+    }
+
+    /// A static legend above a ranked chart: one key per call, in order (a swatch in `slot`'s
+    /// colour and `label`), written as a grouped chart's legend is. For a chart whose rows
+    /// share a few colours (two groups, three kinds).
+    pub fn key(mut self, slot: Slot, label: impl Into<String>) -> BarChart<'a> {
+        self.keys.push((slot, label.into()));
         self
     }
 
@@ -447,10 +495,21 @@ impl<'a> BarChart<'a> {
     fn ranked(&self, geom: &BarGeom, id: &str, class: &str) -> Markup {
         let (title_id, sum_id) = (format!("{id}-title"), format!("{id}-sum"));
         let h = geom.height;
+        let tips = self.tips;
         html! {
-            figure class=(class) id=(id) aria-labelledby=(title_id) {
+            figure class=(class) id=(id) tabindex=[tips.then_some("0")] aria-labelledby=(title_id) {
                 figcaption class="chart-title" id=(title_id) { (self.title) }
                 p class="sr-only" id=(sum_id) { (geom.summary) }
+                @if !self.keys.is_empty() {
+                    ul class="chart-legend" {
+                        @for (index, (slot, label)) in self.keys.iter().enumerate() {
+                            li class=(format!("chart-key {}", slot.class())) data-s=(index) {
+                                (swatch(Swatch::Box, Dash::Solid))
+                                span class="chart-key-name" { (label) }
+                            }
+                        }
+                    }
+                }
                 div class="chart-board" {
                     ol class="chart-names" {
                         @for bar in &geom.bars {
@@ -486,6 +545,23 @@ impl<'a> BarChart<'a> {
                                 text class=[tick.phone.then_some("chart-minor")] x=(pct(tick.pct)) y="13"
                                     text-anchor=(anchor(tick.pct)) { (tick.text) }
                             }
+                        }
+                    }
+                }
+                @if tips {
+                    (tip_shell())
+                    @for bar in &geom.bars {
+                        template data-i=(bar.group) {
+                            p class="chart-tip-head" { (bar.label) }
+                            @if !bar.text.is_empty() {
+                                ul class="chart-tip-rows" {
+                                    li class=(format!("chart-tip-row {}", bar.slot.class())) data-s=(bar.series) {
+                                        (swatch(Swatch::Box, bar.dash))
+                                        span class="chart-tip-value" { (bar.text) }
+                                    }
+                                }
+                            }
+                            (tip_extra(self.tip_extras.iter().find(|(id, _)| *id == bar.id).map(|(_, m)| m)))
                         }
                     }
                 }
@@ -586,7 +662,9 @@ impl Render for BarChart<'_> {
     fn render(&self) -> Markup {
         let geom = chart::bars(self.spec);
         let id = self.id.clone().unwrap_or_else(|| uid("chart"));
-        let base = if geom.ranked {
+        let base = if geom.ranked && self.tips {
+            "chart chart-bars ranked has-tips"
+        } else if geom.ranked {
             "chart chart-bars ranked"
         } else {
             "chart chart-bars grouped"
@@ -642,9 +720,13 @@ pub struct DotPair {
     title: Markup,
     names: (String, String),
     rows: Vec<(String, Option<f64>, Option<f64>)>,
+    /// Extra tip markup per row, in step with `rows`.
+    extras: Vec<Option<Markup>>,
     domain: Option<(f64, f64)>,
     unit: Unit,
     digits: u8,
+    lead: Option<Better>,
+    tips: bool,
     id: Option<String>,
     class: Option<String>,
 }
@@ -662,9 +744,12 @@ impl DotPair {
             title: rendered(title),
             names: (first.into(), second.into()),
             rows: Vec::new(),
+            extras: Vec::new(),
             domain: None,
             unit: Unit::plain(),
             digits: 1,
+            lead: None,
+            tips: false,
             id: None,
             class: None,
         }
@@ -673,6 +758,38 @@ impl DotPair {
     /// A row: its label and the two values (`None` where one is missing).
     pub fn row(mut self, label: impl Into<String>, a: Option<f64>, b: Option<f64>) -> DotPair {
         self.rows.push((label.into(), a, b));
+        self.extras.push(None);
+        self
+    }
+
+    /// A row like [`DotPair::row`] whose tip also holds `extra` (markup of the app, below the two
+    /// values). Turns the tips on.
+    pub fn row_with_tip(
+        mut self,
+        label: impl Into<String>,
+        a: Option<f64>,
+        b: Option<f64>,
+        extra: impl Render,
+    ) -> DotPair {
+        self.rows.push((label.into(), a, b));
+        self.extras.push(Some(rendered(extra)));
+        self.tips = true;
+        self
+    }
+
+    /// Tips: hovering, tapping or focusing a row shows its two values (and who leads) in the
+    /// styled tip (the chart script), as a line chart does.
+    pub fn tips(mut self) -> DotPair {
+        self.tips = true;
+        self
+    }
+
+    /// Colour each row's link by who is ahead (`lead-first`, `lead-second` or `lead-even` on the
+    /// row), name the lead in the row's `aria-label`, and add two legend keys that say what the
+    /// colours mean. `better` says which way is better: the second value is ahead when it is
+    /// higher ([`Better::Higher`]) or lower ([`Better::Lower`]) than the first.
+    pub fn lead(mut self, better: Better) -> DotPair {
+        self.lead = Some(better);
         self
     }
 
@@ -708,14 +825,43 @@ impl DotPair {
 
     fn geom(&self) -> DotPairGeom {
         let rows: Vec<(Option<f64>, Option<f64>)> = self.rows.iter().map(|r| (r.1, r.2)).collect();
-        chart::dot_pair(&rows, self.domain, &self.unit, self.digits)
+        chart::dot_pair_by(
+            &rows,
+            self.domain,
+            &self.unit,
+            self.digits,
+            self.lead.unwrap_or_default(),
+        )
+    }
+
+    /// "A_NAME ahead by DELTA", "even", or nothing where the row has no lead (the row's accessible
+    /// text and the lead row of its tip use the pieces of this).
+    fn lead_text(&self, row: &chart::DotRow) -> Option<String> {
+        let t = texts(self.lang).charts;
+        match row.lead? {
+            Lead::First => Some(fill(
+                t.ahead_by,
+                &[("name", &self.names.0), ("delta", &row.delta_text)],
+            )),
+            Lead::Second => Some(fill(
+                t.ahead_by,
+                &[("name", &self.names.1), ("delta", &row.delta_text)],
+            )),
+            Lead::Even => Some(t.even.to_string()),
+        }
     }
 }
 
 impl Render for DotPair {
     fn render(&self) -> Markup {
         let id = self.id.clone().unwrap_or_else(|| uid("chart"));
-        let class = class_list("chart dot-pair", &[self.class.as_deref()]);
+        let tips = self.tips;
+        let base = if tips {
+            "chart dot-pair has-tips"
+        } else {
+            "chart dot-pair"
+        };
+        let class = class_list(base, &[self.class.as_deref()]);
         let has_value = self
             .rows
             .iter()
@@ -724,21 +870,32 @@ impl Render for DotPair {
             return empty_figure(&class, &id, &self.title, texts(self.lang).charts.no_values);
         }
         let geom = self.geom();
+        let t = texts(self.lang).charts;
         let title_id = format!("{id}-title");
         let (a, b) = (&self.names.0, &self.names.1);
         html! {
-            figure class=(class) id=(id) aria-labelledby=(title_id) {
+            figure class=(class) id=(id) tabindex=[tips.then_some("0")] aria-labelledby=(title_id) {
                 figcaption class="chart-title" id=(title_id) { (self.title) }
                 ul class="chart-legend" {
                     li class="chart-key s-1" data-s="0" { (swatch(Swatch::Dot, Dash::Solid)) span class="chart-key-name" { (a) } }
                     li class="chart-key s-2" data-s="1" { (swatch(Swatch::Dot, Dash::Solid)) span class="chart-key-name" { (b) } }
+                    @if self.lead.is_some() {
+                        li class="chart-key lead-key lead-second" {
+                            (swatch(Swatch::Line, Dash::Solid))
+                            span class="chart-key-name" { (fill(t.ahead, &[("name", b)])) }
+                        }
+                        li class="chart-key lead-key lead-first" {
+                            (swatch(Swatch::Line, Dash::Solid))
+                            span class="chart-key-name" { (fill(t.ahead, &[("name", a)])) }
+                        }
+                    }
                 }
                 ul class="dot-rows" {
-                    @for ((label, ..), row) in self.rows.iter().zip(&geom.rows) {
-                        li class="dot-row" {
+                    @for (i, ((label, ..), row)) in self.rows.iter().zip(&geom.rows).enumerate() {
+                        li class=(self.row_class(row)) data-i=[tips.then_some(i)] {
                             span class="dot-label" { (label) }
                             svg class="dot-track" width="100%" height="22" role="img"
-                                aria-label=(row_label(label, a, b, row)) {
+                                aria-label=(self.row_label(label, row)) {
                                 @if let Some(zero) = geom.zero {
                                     line class="dot-zero" x1=(pct(zero)) x2=(pct(zero)) y1="0" y2="22" {}
                                 }
@@ -760,6 +917,80 @@ impl Render for DotPair {
                         text class=[tick.phone.then_some("chart-minor")] x=(pct(tick.pct)) y="13"
                             text-anchor=(anchor(tick.pct)) { (tick.text) }
                     }
+                }
+                @if tips {
+                    (tip_shell())
+                    @for (i, ((label, ..), row)) in self.rows.iter().zip(&geom.rows).enumerate() {
+                        template data-i=(i) {
+                            p class="chart-tip-head" { (label) }
+                            ul class="chart-tip-rows" {
+                                @if !row.a_text.is_empty() {
+                                    li class="chart-tip-row s-1" data-s="0" {
+                                        (swatch(Swatch::Dot, Dash::Solid))
+                                        span class="chart-tip-name" { (a) }
+                                        span class="chart-tip-value" { (row.a_text) }
+                                    }
+                                }
+                                @if !row.b_text.is_empty() {
+                                    li class="chart-tip-row s-2" data-s="1" {
+                                        (swatch(Swatch::Dot, Dash::Solid))
+                                        span class="chart-tip-name" { (b) }
+                                        span class="chart-tip-value" { (row.b_text) }
+                                    }
+                                }
+                                @if let (Some(_), Some(lead)) = (self.lead, row.lead) {
+                                    (self.lead_row(lead, row))
+                                }
+                            }
+                            (tip_extra(self.extras[i].as_ref()))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl DotPair {
+    /// A row's classes: `dot-row`, and with a lead its `lead-first`, `lead-second` or `lead-even`.
+    fn row_class(&self, row: &chart::DotRow) -> String {
+        match (self.lead, row.lead) {
+            (Some(_), Some(Lead::First)) => "dot-row lead-first".to_string(),
+            (Some(_), Some(Lead::Second)) => "dot-row lead-second".to_string(),
+            (Some(_), Some(Lead::Even)) => "dot-row lead-even".to_string(),
+            _ => "dot-row".to_string(),
+        }
+    }
+
+    /// "LABEL: A_NAME A_TEXT, B_NAME B_TEXT", leaving out a value the row does not have, and
+    /// with a lead its text as the last part.
+    fn row_label(&self, label: &str, row: &chart::DotRow) -> String {
+        let mut text = row_label(label, &self.names.0, &self.names.1, row);
+        if self.lead.is_some()
+            && let Some(lead) = self.lead_text(row)
+        {
+            text.push_str(", ");
+            text.push_str(&lead);
+        }
+        text
+    }
+
+    /// The last row of a tip: who is ahead (a line swatch in the leader's colour) and by how much.
+    fn lead_row(&self, lead: Lead, row: &chart::DotRow) -> Markup {
+        let t = texts(self.lang).charts;
+        let (class, name) = match lead {
+            Lead::First => ("lead-first", fill(t.ahead, &[("name", &self.names.0)])),
+            Lead::Second => ("lead-second", fill(t.ahead, &[("name", &self.names.1)])),
+            Lead::Even => ("lead-even", t.even.to_string()),
+        };
+        html! {
+            li class=(format!("chart-tip-row lead-row {class}")) {
+                @if lead != Lead::Even {
+                    (swatch(Swatch::Line, Dash::Solid))
+                }
+                span class="chart-tip-name" { (name) }
+                @if lead != Lead::Even {
+                    span class="chart-tip-value" { (row.delta_text) }
                 }
             }
         }
@@ -910,13 +1141,17 @@ pub enum Heat {
     Level,
 }
 
+/// One tile: its label, its value text, its step, its link and its tip.
+type TileParts = (Markup, Markup, i8, Option<String>, Option<Markup>);
+
 /// A grid of tiles, each coloured by a step (fixtures `charts/heat-*`). The step comes from the
 /// app (`aba_core::chart::heat_step` or `heat_level`); the value is always text in the tile, never
 /// colour alone.
 #[derive(Debug, Clone)]
 pub struct HeatTiles {
     mode: Heat,
-    tiles: Vec<(Markup, Markup, i8, Option<String>)>,
+    tiles: Vec<TileParts>,
+    id: Option<String>,
     class: Option<String>,
 }
 
@@ -926,6 +1161,7 @@ impl HeatTiles {
         HeatTiles {
             mode,
             tiles: Vec::new(),
+            id: None,
             class: None,
         }
     }
@@ -944,7 +1180,35 @@ impl HeatTiles {
             rendered(value_text),
             step,
             href.map(str::to_string),
+            None,
         ));
+        self
+    }
+
+    /// A tile like [`HeatTiles::tile`] with a tip: hovering, tapping or focusing it shows its
+    /// label, its value and `tip` (markup of the app) in the styled tip (the chart script). The
+    /// list is then wrapped in a `div.heat-wrap.has-tips` that holds the tip and the templates.
+    pub fn tile_with_tip(
+        mut self,
+        label: impl Render,
+        value_text: impl Render,
+        step: i8,
+        href: Option<&str>,
+        tip: impl Render,
+    ) -> HeatTiles {
+        self.tiles.push((
+            rendered(label),
+            rendered(value_text),
+            step,
+            href.map(str::to_string),
+            Some(rendered(tip)),
+        ));
+        self
+    }
+
+    /// The id of the wrapper of a list with tips; else one is made.
+    pub fn id(mut self, id: impl Into<String>) -> HeatTiles {
+        self.id = Some(id.into());
         self
     }
 
@@ -972,10 +1236,11 @@ impl Render for HeatTiles {
             Heat::Signed => "heat-tiles signed",
             Heat::Level => "heat-tiles level",
         };
-        html! {
+        let tips = self.tiles.iter().any(|t| t.4.is_some());
+        let list = html! {
             ul class=(class_list(base, &[self.class.as_deref()])) {
-                @for (label, value, step, href) in &self.tiles {
-                    li class=(format!("heat-tile {}", self.step_class(*step))) {
+                @for (i, (label, value, step, href, tip)) in self.tiles.iter().enumerate() {
+                    li class=(format!("heat-tile {}", self.step_class(*step))) data-i=[tip.as_ref().map(|_| i)] {
                         @if let Some(href) = href {
                             a href=(href) {
                                 span class="heat-label" { (label) }
@@ -986,6 +1251,29 @@ impl Render for HeatTiles {
                                 span class="heat-label" { (label) }
                                 span class="heat-value" { (value) }
                             }
+                        }
+                    }
+                }
+            }
+        };
+        if !tips {
+            return list;
+        }
+        let id = self.id.clone().unwrap_or_else(|| uid("chart"));
+        html! {
+            div class="heat-wrap has-tips" id=(id) tabindex="0" {
+                (list)
+                (tip_shell())
+                @for (i, (label, value, _, _, tip)) in self.tiles.iter().enumerate() {
+                    @if let Some(tip) = tip {
+                        template data-i=(i) {
+                            p class="chart-tip-head" { (label) }
+                            ul class="chart-tip-rows" {
+                                li class="chart-tip-row" {
+                                    span class="chart-tip-value" { (value) }
+                                }
+                            }
+                            div class="chart-tip-extra" { (tip) }
                         }
                     }
                 }

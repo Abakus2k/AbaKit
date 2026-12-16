@@ -38,8 +38,9 @@ pub use scale::{
     day_label_long, month_short, nice_ticks, text_px, thin_labels, tick_digits,
 };
 pub use small::{
-    Band, BarGeom, BarItem, BarLayout, BarRow, BarSpec, CategoryLabel, DotPairGeom, DotRow,
-    ShareSeg, SparkGeom, ValueTick, bars, dot_pair, heat_level, heat_step, share, spark,
+    Band, BarGeom, BarItem, BarLayout, BarRow, BarSpec, Better, CategoryLabel, DotPairGeom, DotRow,
+    Lead, ShareSeg, SparkGeom, ValueTick, bars, dot_pair, dot_pair_by, heat_level, heat_step,
+    share, spark,
 };
 
 /// The width of a plot's view box: x runs from 0 to this.

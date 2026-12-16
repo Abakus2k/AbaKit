@@ -1,0 +1,331 @@
+<!-- charts/dot-pair-lead: Dot pair with the lead: a lead class on every row with two values (lead-second, lead-first, lead-even; none where a value is missing), two lead keys after the two dots, the lead as the last words of each aria-label, tips (data-i on the rows, the tip box and live region, one template per row with both values, the lead row and the app's extra markup) and a focusable figure. -->
+<figure aria-labelledby="{{id}}-title" class="chart dot-pair has-tips" id="{{id}}" tabindex="0">
+  <figcaption class="chart-title" id="{{id}}-title">
+    Duel
+  </figcaption>
+  <ul class="chart-legend">
+    <li class="chart-key s-1" data-s="0">
+      <svg aria-hidden="true" class="chart-swatch swatch-dot" focusable="false" viewbox="0 0 16 8">
+        <circle cx="8" cy="4" r="4">
+        </circle>
+      </svg>
+      <span class="chart-key-name">
+        First
+      </span>
+    </li>
+    <li class="chart-key s-2" data-s="1">
+      <svg aria-hidden="true" class="chart-swatch swatch-dot" focusable="false" viewbox="0 0 16 8">
+        <circle cx="8" cy="4" r="4">
+        </circle>
+      </svg>
+      <span class="chart-key-name">
+        Second
+      </span>
+    </li>
+    <li class="chart-key lead-key lead-second">
+      <svg aria-hidden="true" class="chart-swatch" focusable="false" viewbox="0 0 16 8">
+        <line x1="0" x2="16" y1="4" y2="4">
+        </line>
+      </svg>
+      <span class="chart-key-name">
+        Second ahead
+      </span>
+    </li>
+    <li class="chart-key lead-first lead-key">
+      <svg aria-hidden="true" class="chart-swatch" focusable="false" viewbox="0 0 16 8">
+        <line x1="0" x2="16" y1="4" y2="4">
+        </line>
+      </svg>
+      <span class="chart-key-name">
+        First ahead
+      </span>
+    </li>
+  </ul>
+  <ul class="dot-rows">
+    <li class="dot-row lead-second" data-i="0">
+      <span class="dot-label">
+        Alpha
+      </span>
+      <svg aria-label="Alpha: First +1.0 %, Second +3.5 %, Second ahead by +2.5 %" class="dot-track" height="22" role="img" width="100%">
+        <line class="dot-zero" x1="0%" x2="0%" y1="0" y2="22">
+        </line>
+        <line class="dot-link" x1="25%" x2="87.5%" y1="11" y2="11">
+        </line>
+        <circle class="dot s-1" cx="25%" cy="11" r="6">
+        </circle>
+        <circle class="dot s-2" cx="87.5%" cy="11" r="6">
+        </circle>
+      </svg>
+    </li>
+    <li class="dot-row lead-first" data-i="1">
+      <span class="dot-label">
+        Beta
+      </span>
+      <svg aria-label="Beta: First +4.0 %, Second +2.0 %, First ahead by +2.0 %" class="dot-track" height="22" role="img" width="100%">
+        <line class="dot-zero" x1="0%" x2="0%" y1="0" y2="22">
+        </line>
+        <line class="dot-link" x1="50%" x2="100%" y1="11" y2="11">
+        </line>
+        <circle class="dot s-1" cx="100%" cy="11" r="6">
+        </circle>
+        <circle class="dot s-2" cx="50%" cy="11" r="6">
+        </circle>
+      </svg>
+    </li>
+    <li class="dot-row lead-even" data-i="2">
+      <span class="dot-label">
+        Gamma
+      </span>
+      <svg aria-label="Gamma: First +2.0 %, Second +2.0 %, even" class="dot-track" height="22" role="img" width="100%">
+        <line class="dot-zero" x1="0%" x2="0%" y1="0" y2="22">
+        </line>
+        <line class="dot-link" x1="50%" x2="50%" y1="11" y2="11">
+        </line>
+        <circle class="dot s-1" cx="50%" cy="11" r="6">
+        </circle>
+        <circle class="dot s-2" cx="50%" cy="11" r="6">
+        </circle>
+      </svg>
+    </li>
+    <li class="dot-row" data-i="3">
+      <span class="dot-label">
+        Delta
+      </span>
+      <svg aria-label="Delta: First +2.0 %" class="dot-track" height="22" role="img" width="100%">
+        <line class="dot-zero" x1="0%" x2="0%" y1="0" y2="22">
+        </line>
+        <circle class="dot s-1" cx="50%" cy="11" r="6">
+        </circle>
+      </svg>
+    </li>
+    <li class="dot-row lead-second" data-i="4">
+      <span class="dot-label">
+        Epsilon
+      </span>
+      <svg aria-label="Epsilon: First +0.5 %, Second +1.5 %, Second ahead by +1.0 %" class="dot-track" height="22" role="img" width="100%">
+        <line class="dot-zero" x1="0%" x2="0%" y1="0" y2="22">
+        </line>
+        <line class="dot-link" x1="12.5%" x2="37.5%" y1="11" y2="11">
+        </line>
+        <circle class="dot s-1" cx="12.5%" cy="11" r="6">
+        </circle>
+        <circle class="dot s-2" cx="37.5%" cy="11" r="6">
+        </circle>
+      </svg>
+    </li>
+  </ul>
+  <svg aria-hidden="true" class="chart-x" height="18" width="100%">
+    <text text-anchor="start" x="0%" y="13">
+      0 %
+    </text>
+    <text class="chart-minor" text-anchor="middle" x="25%" y="13">
+      +1 %
+    </text>
+    <text class="chart-minor" text-anchor="middle" x="50%" y="13">
+      +2 %
+    </text>
+    <text class="chart-minor" text-anchor="middle" x="75%" y="13">
+      +3 %
+    </text>
+    <text text-anchor="end" x="100%" y="13">
+      +4 %
+    </text>
+  </svg>
+  <div aria-hidden="true" class="chart-tip" hidden>
+  </div>
+  <div aria-live="polite" class="chart-live sr-only" role="status">
+  </div>
+  <template data-i="0">
+    <p class="chart-tip-head">
+      Alpha
+    </p>
+    <ul class="chart-tip-rows">
+      <li class="chart-tip-row s-1" data-s="0">
+        <svg aria-hidden="true" class="chart-swatch swatch-dot" focusable="false" viewbox="0 0 16 8">
+          <circle cx="8" cy="4" r="4">
+          </circle>
+        </svg>
+        <span class="chart-tip-name">
+          First
+        </span>
+        <span class="chart-tip-value">
+          +1.0 %
+        </span>
+      </li>
+      <li class="chart-tip-row s-2" data-s="1">
+        <svg aria-hidden="true" class="chart-swatch swatch-dot" focusable="false" viewbox="0 0 16 8">
+          <circle cx="8" cy="4" r="4">
+          </circle>
+        </svg>
+        <span class="chart-tip-name">
+          Second
+        </span>
+        <span class="chart-tip-value">
+          +3.5 %
+        </span>
+      </li>
+      <li class="chart-tip-row lead-row lead-second">
+        <svg aria-hidden="true" class="chart-swatch" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          Second ahead
+        </span>
+        <span class="chart-tip-value">
+          +2.5 %
+        </span>
+      </li>
+    </ul>
+  </template>
+  <template data-i="1">
+    <p class="chart-tip-head">
+      Beta
+    </p>
+    <ul class="chart-tip-rows">
+      <li class="chart-tip-row s-1" data-s="0">
+        <svg aria-hidden="true" class="chart-swatch swatch-dot" focusable="false" viewbox="0 0 16 8">
+          <circle cx="8" cy="4" r="4">
+          </circle>
+        </svg>
+        <span class="chart-tip-name">
+          First
+        </span>
+        <span class="chart-tip-value">
+          +4.0 %
+        </span>
+      </li>
+      <li class="chart-tip-row s-2" data-s="1">
+        <svg aria-hidden="true" class="chart-swatch swatch-dot" focusable="false" viewbox="0 0 16 8">
+          <circle cx="8" cy="4" r="4">
+          </circle>
+        </svg>
+        <span class="chart-tip-name">
+          Second
+        </span>
+        <span class="chart-tip-value">
+          +2.0 %
+        </span>
+      </li>
+      <li class="chart-tip-row lead-first lead-row">
+        <svg aria-hidden="true" class="chart-swatch" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          First ahead
+        </span>
+        <span class="chart-tip-value">
+          +2.0 %
+        </span>
+      </li>
+    </ul>
+  </template>
+  <template data-i="2">
+    <p class="chart-tip-head">
+      Gamma
+    </p>
+    <ul class="chart-tip-rows">
+      <li class="chart-tip-row s-1" data-s="0">
+        <svg aria-hidden="true" class="chart-swatch swatch-dot" focusable="false" viewbox="0 0 16 8">
+          <circle cx="8" cy="4" r="4">
+          </circle>
+        </svg>
+        <span class="chart-tip-name">
+          First
+        </span>
+        <span class="chart-tip-value">
+          +2.0 %
+        </span>
+      </li>
+      <li class="chart-tip-row s-2" data-s="1">
+        <svg aria-hidden="true" class="chart-swatch swatch-dot" focusable="false" viewbox="0 0 16 8">
+          <circle cx="8" cy="4" r="4">
+          </circle>
+        </svg>
+        <span class="chart-tip-name">
+          Second
+        </span>
+        <span class="chart-tip-value">
+          +2.0 %
+        </span>
+      </li>
+      <li class="chart-tip-row lead-even lead-row">
+        <span class="chart-tip-name">
+          even
+        </span>
+      </li>
+    </ul>
+  </template>
+  <template data-i="3">
+    <p class="chart-tip-head">
+      Delta
+    </p>
+    <ul class="chart-tip-rows">
+      <li class="chart-tip-row s-1" data-s="0">
+        <svg aria-hidden="true" class="chart-swatch swatch-dot" focusable="false" viewbox="0 0 16 8">
+          <circle cx="8" cy="4" r="4">
+          </circle>
+        </svg>
+        <span class="chart-tip-name">
+          First
+        </span>
+        <span class="chart-tip-value">
+          +2.0 %
+        </span>
+      </li>
+    </ul>
+  </template>
+  <template data-i="4">
+    <p class="chart-tip-head">
+      Epsilon
+    </p>
+    <ul class="chart-tip-rows">
+      <li class="chart-tip-row s-1" data-s="0">
+        <svg aria-hidden="true" class="chart-swatch swatch-dot" focusable="false" viewbox="0 0 16 8">
+          <circle cx="8" cy="4" r="4">
+          </circle>
+        </svg>
+        <span class="chart-tip-name">
+          First
+        </span>
+        <span class="chart-tip-value">
+          +0.5 %
+        </span>
+      </li>
+      <li class="chart-tip-row s-2" data-s="1">
+        <svg aria-hidden="true" class="chart-swatch swatch-dot" focusable="false" viewbox="0 0 16 8">
+          <circle cx="8" cy="4" r="4">
+          </circle>
+        </svg>
+        <span class="chart-tip-name">
+          Second
+        </span>
+        <span class="chart-tip-value">
+          +1.5 %
+        </span>
+      </li>
+      <li class="chart-tip-row lead-row lead-second">
+        <svg aria-hidden="true" class="chart-swatch" focusable="false" viewbox="0 0 16 8">
+          <line x1="0" x2="16" y1="4" y2="4">
+          </line>
+        </svg>
+        <span class="chart-tip-name">
+          Second ahead
+        </span>
+        <span class="chart-tip-value">
+          +1.0 %
+        </span>
+      </li>
+    </ul>
+    <div class="chart-tip-extra">
+      <p>
+        Seen in
+        <b>
+          3
+        </b>
+        places
+      </p>
+    </div>
+  </template>
+</figure>

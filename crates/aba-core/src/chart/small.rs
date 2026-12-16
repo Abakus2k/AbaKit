@@ -529,9 +529,30 @@ pub fn spark(values: &[Option<f64>], w: f64, h: f64) -> SparkGeom {
     }
 }
 
+/// Which way a dot pair's values are better: a higher value (a return, a score) or a lower one
+/// (a time, a price paid, a cost).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Better {
+    #[default]
+    Higher,
+    Lower,
+}
+
+/// Which dot of a row is ahead (the better value, by [`Better`]), or neither.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lead {
+    First,
+    Second,
+    /// The two values are the same at the digits shown.
+    Even,
+}
+
 /// One row of a dot pair: where its two dots sit and the link between them, in percent of the
-/// track (none where a value is missing), and the two values' texts ("" where one is missing)
-/// for the track's `aria-label`.
+/// track (none where a value is missing), the two values' texts ("" where one is missing) for the
+/// track's `aria-label`, which dot leads ([`Lead`], `None` where a value is missing) and by how
+/// much: `delta_text` is the distance between the two values (never negative) as the unit writes
+/// it with the row's digits ("" where a value is missing). Two values that are the same at those
+/// digits are [`Lead::Even`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct DotRow {
     pub a: Option<f64>,
@@ -539,6 +560,8 @@ pub struct DotRow {
     pub link: Option<(f64, f64)>,
     pub a_text: String,
     pub b_text: String,
+    pub lead: Option<Lead>,
+    pub delta_text: String,
 }
 
 /// The dot pairs on one shared scale: its ticks (in percent, their texts written by the unit),
@@ -560,6 +583,17 @@ pub fn dot_pair(
     domain: Option<(f64, f64)>,
     unit: &Unit,
     digits: u8,
+) -> DotPairGeom {
+    dot_pair_by(rows, domain, unit, digits, Better::Higher)
+}
+
+/// [`dot_pair`] where each row's lead is judged by `better` (the geometry is the same).
+pub fn dot_pair_by(
+    rows: &[(Option<f64>, Option<f64>)],
+    domain: Option<(f64, f64)>,
+    unit: &Unit,
+    digits: u8,
+    better: Better,
 ) -> DotPairGeom {
     let values = finite(rows.iter().flat_map(|(a, b)| [*a, *b]));
     let ticks = match domain.filter(|(a, b)| a.is_finite() && b.is_finite() && a != b) {
@@ -603,6 +637,13 @@ pub fn dot_pair(
                 let (a, b) = (a.filter(|v| v.is_finite()), b.filter(|v| v.is_finite()));
                 let text = |v: Option<f64>| v.map(|v| unit.write(v, digits)).unwrap_or_default();
                 let (a_text, b_text) = (text(a), text(b));
+                let (lead, delta_text) = match a.zip(b) {
+                    Some((a, b)) => (
+                        Some(lead_of(a, b, digits, better)),
+                        unit.write((b - a).abs(), digits),
+                    ),
+                    None => (None, String::new()),
+                };
                 let (a, b) = (a.map(pct), b.map(pct));
                 DotRow {
                     a,
@@ -610,9 +651,24 @@ pub fn dot_pair(
                     link: a.zip(b).map(|(a, b)| (a.min(b), a.max(b))),
                     a_text,
                     b_text,
+                    lead,
+                    delta_text,
                 }
             })
             .collect(),
+    }
+}
+
+/// Which of `a` and `b` is better by `better`; neither when they differ by less than half a unit
+/// of the last digit written (so the text never says "ahead by 0.0").
+fn lead_of(a: f64, b: f64, digits: u8, better: Better) -> Lead {
+    let gap = b - a;
+    if (gap * 10f64.powi(i32::from(digits))).round() == 0.0 {
+        return Lead::Even;
+    }
+    match (better, gap > 0.0) {
+        (Better::Higher, true) | (Better::Lower, false) => Lead::Second,
+        (Better::Higher, false) | (Better::Lower, true) => Lead::First,
     }
 }
 
@@ -832,6 +888,65 @@ mod tests {
         let ticks: Vec<&str> = german.ticks.iter().map(|t| t.text.as_str()).collect();
         assert_eq!(ticks, ["0,0 %", "0,5 %", "1,0 %", "1,5 %"]);
         assert_eq!(german.rows[0].b_text, "1,5 %");
+    }
+
+    #[test]
+    fn a_dot_row_knows_who_leads_and_by_how_much() {
+        let plain = Unit::plain();
+        let rows = [
+            (Some(1.0), Some(3.5)),
+            (Some(4.0), Some(2.0)),
+            (Some(2.0), Some(2.0)),
+            (Some(2.0), Some(2.04)),
+            (Some(2.0), None),
+            (None, None),
+            (Some(f64::NAN), Some(1.0)),
+        ];
+        let higher = dot_pair(&rows, None, &plain, 1);
+        let leads: Vec<Option<Lead>> = higher.rows.iter().map(|r| r.lead).collect();
+        assert_eq!(
+            leads,
+            [
+                Some(Lead::Second),
+                Some(Lead::First),
+                Some(Lead::Even),
+                Some(Lead::Even),
+                None,
+                None,
+                None
+            ]
+        );
+        let deltas: Vec<&str> = higher.rows.iter().map(|r| r.delta_text.as_str()).collect();
+        assert_eq!(deltas, ["2.5", "2.0", "0.0", "0.0", "", "", ""]);
+        // the same geometry, the other way round where lower is better
+        let lower = dot_pair_by(&rows, None, &plain, 1, Better::Lower);
+        let leads: Vec<Option<Lead>> = lower.rows.iter().map(|r| r.lead).collect();
+        assert_eq!(
+            leads,
+            [
+                Some(Lead::First),
+                Some(Lead::Second),
+                Some(Lead::Even),
+                Some(Lead::Even),
+                None,
+                None,
+                None
+            ]
+        );
+        assert_eq!(lower.rows[0].link, higher.rows[0].link);
+        assert_eq!(lower.rows[0].delta_text, "2.5");
+        // two decimals see the small gap that one decimal calls even
+        let fine = dot_pair(&rows[3..4], None, &plain, 2);
+        assert_eq!(fine.rows[0].lead, Some(Lead::Second));
+        assert_eq!(fine.rows[0].delta_text, "0.04");
+        // the unit writes the delta: a signed unit shows its plus
+        let signed = Unit::new(|v, d| {
+            let sign = if v < 0.0 { "\u{2212}" } else { "+" };
+            format!("{sign}{:.1$} pp", v.abs(), usize::from(d))
+        });
+        let geom = dot_pair(&rows[..1], None, &signed, 1);
+        assert_eq!(geom.rows[0].delta_text, "+2.5 pp");
+        assert_eq!(Better::default(), Better::Higher);
     }
 
     #[test]

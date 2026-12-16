@@ -29,6 +29,14 @@ crate::strings! {
         when: "When", "Wann";
         /// The name of the legend, whose checkboxes show and hide the lines.
         legend: "Shown lines", "Angezeigte Linien";
+        /// A dot pair's legend key and tip row: whose value is the better one in a row (`{name}`
+        /// is the first or the second dot's name).
+        ahead: "{name} ahead", "{name} vorn";
+        /// A dot pair row's accessible text: who is ahead and by how much (`{delta}` is the
+        /// difference as the chart's unit writes it).
+        ahead_by: "{name} ahead by {delta}", "{name} vorn um {delta}";
+        /// A dot pair row whose two values are the same.
+        even: "even", "gleichauf";
         /// A day on a time axis and in a summary, and with its year in a read-out.
         day_short: "{day} {month}", "{day}. {month}";
         day_long: "{day} {month} {year}", "{day}. {month} {year}";
@@ -49,8 +57,22 @@ crate::strings! {
 
 #[cfg(test)]
 mod tests {
+    use crate::{Lang, fill, texts};
+
     #[test]
     fn complete() {
         crate::check_entries("charts", super::ENTRIES);
+    }
+
+    #[test]
+    fn the_lead_texts_are_in_both_languages() {
+        let (en, de) = (texts(Lang::English).charts, texts(Lang::German).charts);
+        let name = |t: &str| fill(t, &[("name", "Second")]);
+        assert_eq!(name(en.ahead), "Second ahead");
+        assert_eq!(name(de.ahead), "Second vorn");
+        let by = |t: &str| fill(t, &[("name", "Second"), ("delta", "1.5")]);
+        assert_eq!(by(en.ahead_by), "Second ahead by 1.5");
+        assert_eq!(by(de.ahead_by), "Second vorn um 1.5");
+        assert_eq!((en.even, de.even), ("even", "gleichauf"));
     }
 }

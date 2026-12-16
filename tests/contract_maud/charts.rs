@@ -5,7 +5,9 @@
 //! fixture writes as the placeholder `{{id}}`, so the Leptos twin may take any id.
 
 use super::*;
-use aba_core::chart::{BarRow, BarSpec, Day, Gaps, LineSpec, Series, Size, Slot, Unit, XAxis};
+use aba_core::chart::{
+    BarRow, BarSpec, Better, Day, Gaps, LineSpec, Series, Size, Slot, Unit, XAxis,
+};
 use aba_kit::ui::{
     BarChart, DotPair, Heat, HeatTiles, Legend, LineChart, Part, ShareBar, sparkline,
 };
@@ -18,10 +20,13 @@ pub(super) const TESTED: &[&str] = &[
     "charts/bars-grouped-negative",
     "charts/bars-ranked",
     "charts/bars-ranked-german",
+    "charts/bars-ranked-tips",
     "charts/dot-pair",
     "charts/dot-pair-empty",
+    "charts/dot-pair-lead",
     "charts/heat-level",
     "charts/heat-signed",
+    "charts/heat-tiles-tips",
     "charts/line-empty",
     "charts/line-gaps-negative",
     "charts/line-german",
@@ -40,6 +45,19 @@ pub(super) const TESTED: &[&str] = &[
 
 const ID: &str = "chartid";
 
+/// Classes of the 0.8.0 tips and lead colours that the stylesheet gets with the charts' behaviour
+/// package; until then they have no rule (and the markup is still the contract).
+const NOT_STYLED_YET: &[&str] = &[
+    "has-tips",
+    "heat-wrap",
+    "lead-even",
+    "lead-first",
+    "lead-key",
+    "lead-row",
+    "lead-second",
+    "chart-tip-extra",
+];
+
 /// Like `check`, and for a chart also: no style attribute and no script (the CSP), whatever
 /// the fixture says. `_note` is what the fixture's first line says (the fixtures are the contract;
 /// the note is here so a reader of the test sees what each one holds).
@@ -48,7 +66,7 @@ fn chart(name: &str, _note: &str, markup: Markup) {
     let html = markup.into_string();
     assert_fixture(name, &html);
     assert_csp_clean(&html);
-    assert_styled(&html, CSS, &[]);
+    assert_styled(&html, CSS, NOT_STYLED_YET);
     assert!(!html.contains("style="), "a style attribute in {name}");
     assert!(!html.contains("<script"), "a script in {name}");
 }
@@ -493,4 +511,127 @@ fn heat_tiles() {
             .tile("Wed", "45 min", 4, Some("/wed"))
             .render(),
     );
+}
+
+#[test]
+fn dot_pair_lead() {
+    let extra = html! { p { "Seen in " b { "3" } " places" } };
+    let pair = DotPair::new(Lang::English, "Duel", "First", "Second")
+        .id(ID)
+        .unit(pct_unit())
+        .lead(Better::Higher)
+        .row("Alpha", Some(1.0), Some(3.5))
+        .row("Beta", Some(4.0), Some(2.0))
+        .row("Gamma", Some(2.0), Some(2.0))
+        .row("Delta", Some(2.0), None)
+        .row_with_tip("Epsilon", Some(0.5), Some(1.5), extra);
+    chart(
+        "charts/dot-pair-lead",
+        "Dot pair with the lead: a lead class on every row with two values (lead-second, lead-first, lead-even; none where a value is missing), two lead keys after the two dots, the lead as the last words of each aria-label, tips (data-i on the rows, the tip box and live region, one template per row with both values, the lead row and the app's extra markup) and a focusable figure.",
+        pair.render(),
+    );
+}
+
+#[test]
+fn bars_ranked_tips() {
+    let spec = BarSpec::new(
+        Lang::English,
+        aba_core::chart::BarLayout::Ranked {
+            rows: ranked_rows(),
+        },
+    )
+    .unit(pct_unit());
+    let extra = html! { p { "Since " b { "March" } } };
+    chart(
+        "charts/bars-ranked-tips",
+        "Ranked bars with tips: a static legend above the board, a default tip per row (its label and value; none for a row without a value), the app's extra markup in one row's tip, the figure focusable.",
+        BarChart::new("Leaderboard", &spec)
+            .id(ID)
+            .key(Slot(1), "First")
+            .key(Slot(2), "Second")
+            .tip("alpha", extra)
+            .render(),
+    );
+}
+
+#[test]
+fn heat_tiles_tips() {
+    chart(
+        "charts/heat-tiles-tips",
+        "Heat tiles where two tiles have a tip: the list in a focusable wrapper with the tip box, the live region and a template per tile with a tip (its label, its value, the app's markup); a tile without a tip is as before.",
+        HeatTiles::new(Heat::Signed)
+            .id(ID)
+            .tile_with_tip(
+                "Alpha",
+                "+3.2 %",
+                3,
+                Some("/alpha"),
+                html! { p { "Alpha Corp, a made-up name" } },
+            )
+            .tile("Beta", "+0.6 %", 1, Some("/beta"))
+            .tile_with_tip(
+                "Gamma",
+                "\u{2212}1.4 %",
+                -2,
+                None,
+                html! { p { "Gamma Ltd, a made-up name" } },
+            )
+            .render(),
+    );
+}
+
+#[test]
+fn a_dot_pair_without_lead_or_tips_is_as_before() {
+    let html = DotPair::new(Lang::English, "Duel", "First", "Second")
+        .id(ID)
+        .row("Alpha", Some(1.0), Some(3.5))
+        .render()
+        .into_string();
+    for absent in [
+        "lead",
+        "has-tips",
+        "tabindex",
+        "data-i",
+        "<template",
+        "chart-tip",
+    ] {
+        assert!(!html.contains(absent), "{absent}: {html}");
+    }
+}
+
+#[test]
+fn the_lead_follows_better_and_the_language() {
+    let pair = |lang, better| {
+        DotPair::new(lang, "Zeiten", "Alt", "Neu")
+            .id(ID)
+            .lead(better)
+            .row("Lauf", Some(10.0), Some(8.0))
+            .row("Sprung", Some(2.0), Some(2.0))
+            .render()
+            .into_string()
+    };
+    // lower is better: 8 beats 10
+    let lower = pair(Lang::German, Better::Lower);
+    assert!(lower.contains("dot-row lead-second"), "{lower}");
+    assert!(lower.contains("dot-row lead-even"), "{lower}");
+    assert!(
+        lower.contains(r#"aria-label="Lauf: Alt 10.0, Neu 8.0, Neu vorn um 2.0""#),
+        "{lower}"
+    );
+    assert!(
+        lower.contains(r#"aria-label="Sprung: Alt 2.0, Neu 2.0, gleichauf""#),
+        "{lower}"
+    );
+    assert!(
+        lower.contains("Neu vorn") && lower.contains("Alt vorn"),
+        "{lower}"
+    );
+    // higher is better: 10 beats 8
+    let higher = pair(Lang::English, Better::Higher);
+    assert!(higher.contains("dot-row lead-first"), "{higher}");
+    assert!(
+        higher.contains(r#"aria-label="Lauf: Alt 10.0, Neu 8.0, Alt ahead by 2.0""#),
+        "{higher}"
+    );
+    assert!(higher.contains(", even\""), "{higher}");
 }

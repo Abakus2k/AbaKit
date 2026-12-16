@@ -1,4 +1,4 @@
-# Charts and data widgets (0.6.0)
+# Charts and data widgets (0.6.0, tips and lead colours 0.8.0)
 
 The chart family (LineChart, BarChart, Sparkline, DotPair, ShareBar, HeatTiles) and the data
 widgets (Stat, Delta, MoneyText, FilterBar, MonthStepper, RangePresets, DayGroups, the compact
@@ -18,7 +18,7 @@ the result into markup. So both write the same SVG, byte for byte, and one fixtu
 | `chart::line(&LineSpec)` | x axis (`XAxis::Labels` or `XAxis::Days`), series, `Unit`, `Size`, digits, area, gaps, zero | `LineGeom`: `y_ticks`, `x_ticks`, `series` (path `d`, `area`), `ends` and `ends_width`, `slots` (one per x: band, crosshair x, read-out rows high to low, `<title>` text), `summary` |
 | `chart::bars(&BarSpec)` | `BarLayout::Grouped { categories, series }` or `BarLayout::Ranked { rows }` | `BarGeom`: `ticks` (gridlines and labels), `zero`, `bars` (path `d`, `marker` and `marker_span`, title), `bands` (a group's `rect.chart-band`, a ranked row's top and bottom), `categories`, `summary` |
 | `chart::spark(values, w, h)` | values | `SparkGeom`: `d`, `last`, `view_box` |
-| `chart::dot_pair(rows, domain, &unit, digits)` | `(a, b)` per row | `DotPairGeom`: ticks (texts by the unit), zero, dots in percent and their value texts |
+| `chart::dot_pair(rows, domain, &unit, digits)`, `chart::dot_pair_by(.., better)` | `(a, b)` per row, and which way is better (`Better::Higher` by default, or `Lower`) | `DotPairGeom`: ticks (texts by the unit), zero, per row the dots in percent, their value texts, `lead` (`Lead::First`, `Second`, `Even`; `None` where a value is missing) and `delta_text` (the distance between the two values, never negative, written by the unit with the row's digits; "" where a value is missing). Two values that are the same at the row's digits are `Even` |
 | `chart::share(parts)` | parts | `ShareSeg` per part above zero, in percent |
 | `chart::heat_step(v, max_abs)`, `chart::heat_level(v, max)` | value | -3..=3, 0..=4 |
 | `chart::coord(v)` | a number | the one way a coordinate is written: a tenth at most, never `-0` |
@@ -180,17 +180,74 @@ start, `width` its size, `y="0"`, `height="H"`, with the `<title>`, then
 ```
 
 - The spark's value is always text beside it (it is `aria-hidden`).
+- **Tips and lead colours (0.8.0)**: the next section.
 - The share bar's 2 px gaps are the CSS: each `.share-seg` has a 2 px stroke in `--surface`.
 - HeatTiles: signed classes `step-m3`, `step-m2`, `step-m1`, `step-0`, `step-p1`, `step-p2`,
   `step-p3` (`heat_step`); level classes `level-0` to `level-4` (`heat_level`). A tile without a
   link is a `span` in place of the `a`. The text keeps the sign (never colour alone).
+
+### Tips and lead colours (0.8.0)
+
+One tip pattern for the DotPair, the ranked BarChart and HeatTiles, the LineChart's own (above): a
+hit element, one tip box, one live region and one `<template>` per hit that the chart script (or
+the Leptos twin) copies into the box. Without tips every markup above stays byte for byte.
+
+- The figure (DotPair, ranked BarChart) gets the class `has-tips` and `tabindex="0"`; HeatTiles
+  with a tip are wrapped (an `ul` may hold only `li`):
+  `<div class="heat-wrap has-tips" id="{{id}}" tabindex="0">` around the `ul`, the tip box, the
+  live region and the templates.
+- Hit elements carry `data-i` (the row's or the tile's index, 0-based): DotPair `li.dot-row`, ranked
+  bars `li.chart-name` and `g.chart-series`, heat tiles `li.heat-tile` (only the tiles that have a
+  tip).
+- After the plot (DotPair: after `svg.chart-x`; ranked bars: after `.chart-board`; heat tiles: after
+  the `ul`): `<div class="chart-tip" aria-hidden="true" hidden></div>`, then
+  `<div class="chart-live sr-only" role="status" aria-live="polite"></div>`, then a
+  `<template data-i="I">` per hit:
+
+```html
+<template data-i="0">
+  <p class="chart-tip-head">LABEL</p>
+  <ul class="chart-tip-rows">
+    <li class="chart-tip-row s-1" data-s="0"><svg class="chart-swatch swatch-dot" ...></svg><span class="chart-tip-name">NAME</span><span class="chart-tip-value">TEXT</span></li>
+    <!-- DotPair with a lead: the last row -->
+    <li class="chart-tip-row lead-row lead-second"><svg class="chart-swatch" ...></svg><span class="chart-tip-name">Second ahead</span><span class="chart-tip-value">DELTA</span></li>
+  </ul>
+  <div class="chart-tip-extra">THE APP'S MARKUP</div>   <!-- only when given -->
+</template>
+```
+
+- DotPair template: head = the row label; one `li.chart-tip-row.s-1` / `.s-2` per value the row
+  has (a dot swatch, the dot's name, the value text); with a lead a last row `li.chart-tip-row.lead-row`
+  with `lead-first`, `lead-second` or `lead-even` (a line swatch, `texts.charts.ahead(name)`, the
+  `delta_text`; `even` has the word `even` and no swatch or value).
+- Ranked bar template (a row with a value only): head = the row's label; one `li.chart-tip-row.s-N`
+  with a box swatch and the value text (no name: the head names the row). `BarRow::id` picks the
+  row an extra belongs to.
+- HeatTiles template (a tile with a tip only): head = the tile's label; one `li.chart-tip-row` with
+  the value text; `div.chart-tip-extra`.
+
+Builder methods (maud twin):
+
+| Call | What it does |
+|---|---|
+| `DotPair::lead(Better)` | the second dot is ahead when its value is higher (`Better::Higher`) or lower (`Lower`); each `li.dot-row` of a row with two values gets `lead-second`, `lead-first` or `lead-even`; two more legend keys after the two dots, `li.chart-key.lead-key.lead-second` (a line swatch and "SECOND ahead") and `.lead-first` (no `data-s`: they are not toggles); the row's `aria-label` ends with `texts.charts.ahead_by(name, delta)` or `even` |
+| `DotPair::tips()`, `DotPair::row_with_tip(label, a, b, extra)` | row tips; the second adds a row with the app's markup in its tip (and turns tips on) |
+| `BarChart::tips()` | ranked chart: a tip per row, its label and its value text |
+| `BarChart::tip(id, extra)` | the app's markup in the tip of the row whose `BarRow::id` is `id` (turns tips on) |
+| `BarChart::key(slot, label)` | ranked chart: a static legend `ul.chart-legend` above the board, written like the grouped chart's (`li.chart-key.s-N[data-s]` with a box swatch and `span.chart-key-name`); each call adds a key |
+| `HeatTiles::tile_with_tip(label, text, step, href, tip)` | a tile with the app's markup in its tip; `HeatTiles::id(..)` names the wrapper |
+
+The texts are `texts.charts.ahead` ("{name} ahead", "{name} vorn"), `ahead_by` ("{name} ahead by
+{delta}", "{name} vorn um {delta}") and `even` ("even", "gleichauf").
 
 ### Data widgets (fixtures in `tests/contract/data/`)
 
 The data package fixes their markup in its fixtures; these names are reserved so the chart and
 data CSS cannot collide: `stat`, `stats`, `stat-label`, `stat-value`, `stat-note`, `stat-spark`,
 `delta` (with `up`, `down`, `flat`), `money`, `filter-bar`, `month-stepper`, `range-presets`,
-`day-groups`, `day-group`, `[data-density="compact"]` on `<html>` or the shell. A Stat's note, its
+`day-groups`, `day-group`, `[data-density="compact"]` on `<html>` or the shell. Reserved by the
+tips (0.8.0): `has-tips`, `heat-wrap`, `lead-key`, `lead-row`, `lead-first`, `lead-second`,
+`lead-even`, `chart-tip-extra`. A Stat's note, its
 Delta and its spark are slots: the app passes rendered markup (`delta(..)`, `sparkline(..)`).
 
 ## 3. Colour tokens
@@ -228,6 +285,12 @@ become `CanvasText` and keep their dash. No animation.
   hit group `.on`. Keys on the focused figure: Left and Right step, Home and End jump, Escape
   hides. It writes the read-out's text into `.chart-live`. It does nothing on a page without a
   chart. The Leptos twin does the same in Rust with the same markup; it loads no script.
+- Tips on the DotPair, the ranked BarChart and HeatTiles (0.8.0): the same script and the same
+  keys on the focused `.has-tips` element, finding the nearest `data-i` among the hit elements
+  of "Tips and lead colours" in section 2. The classes `lead-first`, `lead-second` and `lead-even`
+  on a `li.dot-row` colour its `line.dot-link` (`--danger` for first ahead, `--ok` for second ahead,
+  `--border` for even; the same colours on the lead keys' swatches and the tip's lead row), never
+  colour alone: the row's `aria-label` and the tip say who leads and by how much.
 - A hit band is at least 24 px wide where the points allow; on a dense axis the script snaps to
   the nearest x. Tap targets stay 44 px under `(pointer: coarse)`, also in the compact density.
 

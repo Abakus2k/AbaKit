@@ -499,6 +499,8 @@ mod tests {
             link: None,
             a_text: "2.0".into(),
             b_text: "-1.0".into(),
+            lead: None,
+            delta_text: String::new(),
         };
         assert_eq!(
             row_label("Alpha", "Mine", "Theirs", &both),

@@ -1,0 +1,73 @@
+<!-- charts/heat-tiles-tips: Heat tiles where two tiles have a tip: the list in a focusable wrapper with the tip box, the live region and a template per tile with a tip (its label, its value, the app's markup); a tile without a tip is as before. -->
+<div class="has-tips heat-wrap" id="{{id}}" tabindex="0">
+  <ul class="heat-tiles signed">
+    <li class="heat-tile step-p3" data-i="0">
+      <a href="/alpha">
+        <span class="heat-label">
+          Alpha
+        </span>
+        <span class="heat-value">
+          +3.2 %
+        </span>
+      </a>
+    </li>
+    <li class="heat-tile step-p1">
+      <a href="/beta">
+        <span class="heat-label">
+          Beta
+        </span>
+        <span class="heat-value">
+          +0.6 %
+        </span>
+      </a>
+    </li>
+    <li class="heat-tile step-m2" data-i="2">
+      <span>
+        <span class="heat-label">
+          Gamma
+        </span>
+        <span class="heat-value">
+          −1.4 %
+        </span>
+      </span>
+    </li>
+  </ul>
+  <div aria-hidden="true" class="chart-tip" hidden>
+  </div>
+  <div aria-live="polite" class="chart-live sr-only" role="status">
+  </div>
+  <template data-i="0">
+    <p class="chart-tip-head">
+      Alpha
+    </p>
+    <ul class="chart-tip-rows">
+      <li class="chart-tip-row">
+        <span class="chart-tip-value">
+          +3.2 %
+        </span>
+      </li>
+    </ul>
+    <div class="chart-tip-extra">
+      <p>
+        Alpha Corp, a made-up name
+      </p>
+    </div>
+  </template>
+  <template data-i="2">
+    <p class="chart-tip-head">
+      Gamma
+    </p>
+    <ul class="chart-tip-rows">
+      <li class="chart-tip-row">
+        <span class="chart-tip-value">
+          −1.4 %
+        </span>
+      </li>
+    </ul>
+    <div class="chart-tip-extra">
+      <p>
+        Gamma Ltd, a made-up name
+      </p>
+    </div>
+  </template>
+</div>
