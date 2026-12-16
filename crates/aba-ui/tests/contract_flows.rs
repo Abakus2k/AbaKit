@@ -687,6 +687,7 @@ const TESTED: &[&str] = &[
     "flows/confirm-inline",
     "flows/confirm-inline-armed",
     "flows/discard-bar",
+    "flows/sheet-pager",
     "flows/editor-dirty",
     "flows/image-picker",
     "flows/image-picker-chosen",
@@ -719,3 +720,49 @@ const TESTED: &[&str] = &[
     // 0.5.3
     "flows/settings-data-server",
 ];
+
+// ---- 0.8.0: the sheet's pager ---------------------------------------------------------------
+
+#[test]
+fn a_sheet_that_pages_has_arrows_and_a_position() {
+    let html = en(|| {
+        let open = RwSignal::new(true);
+        view! {
+            <Sheet
+                open
+                title="Leek"
+                on_prev=Callback::new(|()| ())
+                on_next=Callback::new(|()| ())
+                has_next=true
+                position="3 of 40"
+            >
+                <p>"Body"</p>
+            </Sheet>
+        }
+        .to_html()
+    });
+    check("flows/sheet-pager", &html);
+    // Without a pager the markup is the old one: no arrows, no extra class, no live region.
+    let plain = en(|| {
+        let open = RwSignal::new(true);
+        view! { <Sheet open title="Leek"><p>"Body"</p></Sheet> }.to_html()
+    });
+    assert!(
+        !plain.contains("sheet-pager")
+            && !plain.contains("sheet-paged")
+            && !plain.contains("status"),
+        "{plain}"
+    );
+    // German arrows.
+    let german = in_lang(Lang::German, || {
+        let open = RwSignal::new(true);
+        view! {
+            <Sheet open title="Lauch" on_next=Callback::new(|()| ()) has_next=true position="1 von 2">
+                <p>"Text"</p>
+            </Sheet>
+        }
+        .to_html()
+    });
+    assert!(german.contains(r#"aria-label="Vorheriger""#), "{german}");
+    assert!(german.contains(r#"aria-label="Nächster""#), "{german}");
+}

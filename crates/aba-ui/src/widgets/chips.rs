@@ -10,6 +10,9 @@
 //!   option may be disabled (`option_disabled`: the input's `disabled`), carry a class of the
 //!   app on its `label.chip` (`option_class`) and a tooltip (`option_title`: the input's `title`,
 //!   which a screen reader reads as the chip's description).
+//!   0.8.0: `option_icon` puts an icon before an option's text, and `icons_only` shows only the
+//!   icons: `label.chip.icon-only` > `input.chip-input` + icon + `span.sr-only` (the name), the
+//!   input's `title` the tooltip (a 44 px square toggle that is filled when on).
 //! - [`LinkChips`] is a `nav` of links, the current one `aria-current="page"`.
 //! - [`RemovableChips`] is a list; each chip has an x. After a removal the focus goes to the next
 //!   chip's x, else the previous one's, else to an element the app names.
@@ -47,8 +50,8 @@ impl<T: Clone + Send + Sync + 'static> OptionLook<T> {
         move || self.disabled.is_some_and(|f| f.run(value.clone()))
     }
 
-    fn class(self, value: T) -> impl Fn() -> String + Send + Sync + 'static {
-        move || join_class("chip", self.class.map(|f| f.run(value.clone())))
+    fn class(self, value: T, base: &'static str) -> impl Fn() -> String + Send + Sync + 'static {
+        move || join_class(base, self.class.map(|f| f.run(value.clone())))
     }
 
     fn title(self, value: T) -> impl Fn() -> Option<String> + Send + Sync + 'static {
@@ -174,6 +177,15 @@ pub fn CheckChips<T>(
     /// gives none.
     #[prop(optional)]
     option_title: Option<Callback<T, String>>,
+    /// An icon before an option's text (0.8.0), asked per value inside the view, so a signal the
+    /// callback reads makes it follow. Decorative: the text still names the chip.
+    #[prop(optional)]
+    option_icon: Option<Callback<T, Icon>>,
+    /// Only the icons show (0.8.0): the text is hidden from the eye but stays the chip's
+    /// accessible name and, without an `option_title`, its tooltip. The chips are 44 px squares,
+    /// and an option that is on is also filled, not only coloured. Give every option an icon.
+    #[prop(optional)]
+    icons_only: bool,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView
 where
@@ -184,6 +196,7 @@ where
         class: option_class,
         title: option_title,
     };
+    let base = if icons_only { "chip icon-only" } else { "chip" };
     view! {
         <fieldset class=class_attr("chips", class) disabled=move || disabled.get()>
             <legend class=legend_class(show_label)>{move || label.get()}</legend>
@@ -195,9 +208,24 @@ where
                     let on = move || bind.value.with(|list| list.contains(&mine));
                     let shown = on.clone();
                     let locked = look.disabled(value.clone());
-                    let chip_class = look.class(value.clone());
-                    let title = look.title(value.clone());
+                    let chip_class = look.class(value.clone(), base);
+                    let own_title = look.title(value.clone());
+                    // An icon-only chip always has a tooltip: its text.
+                    let title = {
+                        let text = text.clone();
+                        move || own_title().or_else(|| icons_only.then(|| text.clone()))
+                    };
+                    let lead = option_icon
+                        .map(|pick| {
+                            let mine = value.clone();
+                            move || icon(pick.run(mine.clone()))
+                        });
                     let sent = value.to_string();
+                    let word = if icons_only {
+                        view! { <span class="sr-only">{text}</span> }.into_any()
+                    } else {
+                        view! { <span>{text}</span> }.into_any()
+                    };
                     view! {
                         <label class=chip_class>
                             <input
@@ -214,7 +242,8 @@ where
                                     bind.set.run(toggled(&now, &value, event_target_checked(&ev)));
                                 }
                             />
-                            <span>{text}</span>
+                            {lead}
+                            {word}
                         </label>
                     }
                 }
@@ -275,7 +304,7 @@ where
                     let shown = on.clone();
                     let group = group.clone();
                     let locked = look.disabled(value.clone());
-                    let chip_class = look.class(value.clone());
+                    let chip_class = look.class(value.clone(), "chip");
                     let title = look.title(value.clone());
                     let sent = value.to_string();
                     view! {
@@ -488,7 +517,7 @@ mod tests {
                 title: None,
             };
             assert!(!none.disabled("a".into())());
-            assert_eq!(none.class("a".into())(), "chip");
+            assert_eq!(none.class("a".into(), "chip")(), "chip");
             assert_eq!(none.title("a".into())(), None);
             let some = OptionLook {
                 disabled: Some(Callback::new(|v: String| v == "a")),
@@ -502,7 +531,11 @@ mod tests {
                 })),
             };
             assert!(some.disabled("a".into())() && !some.disabled("b".into())());
-            assert_eq!(some.class("a".into())(), "chip is-a");
+            assert_eq!(some.class("a".into(), "chip")(), "chip is-a");
+            assert_eq!(
+                some.class("a".into(), "chip icon-only")(),
+                "chip icon-only is-a"
+            );
             assert_eq!(some.title("a".into())().as_deref(), Some("About a"));
             assert_eq!(some.title("b".into())(), None, "a blank title gives none");
         });

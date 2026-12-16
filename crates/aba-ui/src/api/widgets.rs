@@ -10,6 +10,7 @@ pub use crate::widgets::disclosure::Disclosure;
 pub use crate::widgets::dock::{Dock, DockSide, FloatingButton};
 pub use crate::widgets::empty::EmptyState;
 pub use crate::widgets::filedrop::{FileButton, FileDrop, PickedFile};
+pub use crate::widgets::more::ScrollMore;
 pub use crate::widgets::notice::{Notice, NoticeKind};
 pub use crate::widgets::progress::{Meter, ProgressBar};
 pub use crate::widgets::radio::{RadioGroup, RadioOption};

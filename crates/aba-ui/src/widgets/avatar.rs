@@ -11,6 +11,9 @@
 //!   leaves a calm frame and the name is still read; with an empty `alt` (a decorative picture)
 //!   the frame is `span.img-fallback[aria-hidden=true]`, no unnamed image.
 //!
+//! 0.8.0: `ImageWithFallback` `fallback_icon` names the icon of the fallback frame (the Image
+//! icon by default; fixture `widgets/image-fallback-icon`).
+//!
 //! 0.5.0:
 //!
 //! - `ImageWithFallback` `fill`: `.img.fill` and `.img-fallback.fill` fill a framed parent (no
@@ -345,6 +348,10 @@ pub fn ImageWithFallback(
     /// own (`.img.fill`, `.img-fallback.fill`).
     #[prop(optional)]
     fill: bool,
+    /// The icon the frame shows when the picture is missing or failed (0.8.0): [`Icon::Image`] by
+    /// default; an app that knows what the picture would show (a food group) names a matching one.
+    #[prop(optional)]
+    fallback_icon: Option<Icon>,
     /// Layout classes (a size, a place in a grid) for the picture and for its fallback frame.
     #[prop(optional, into)]
     class: MaybeProp<String>,
@@ -375,7 +382,7 @@ pub fn ImageWithFallback(
                     aria-label=move || named().then(|| alt.get())
                     aria-hidden=move || (!named()).then_some("true")
                 >
-                    {icon(Icon::Image)}
+                    {icon(fallback_icon.unwrap_or(Icon::Image))}
                 </span>
             }
             .into_any()

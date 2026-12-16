@@ -8,7 +8,7 @@ use crate::icon::{Icon, icon};
 use crate::lang::text_or;
 use crate::layer::{BackGuard, back_closes_guarded};
 use crate::toast::{ToastArea, Toasts};
-use crate::util::{active_element, after, uid};
+use crate::util::{active_element, after, in_browser, uid};
 use crate::widgets::button::ButtonKind;
 
 /// Whether `inner` is `outer` or inside it.
@@ -21,6 +21,74 @@ fn on_dialog_itself(ev: &web_sys::Event) -> bool {
     ev.target()
         .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
         .is_some_and(|el| el.tag_name().eq_ignore_ascii_case("dialog"))
+}
+
+/// Which way a pager step goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Step {
+    Previous,
+    Next,
+}
+
+/// The least horizontal travel of a swipe, in px.
+const SWIPE_MIN_PX: f64 = 60.0;
+/// The longest time a swipe may take, in ms.
+const SWIPE_MAX_MS: f64 = 600.0;
+/// The slide of the new content after a step, in ms (the stylesheet's `.slide-next` and
+/// `.slide-prev` last as long).
+const SLIDE_MS: u64 = 150;
+
+/// The step a press that moved `dx`, `dy` px in `ms` milliseconds asks for: a swipe is at least
+/// 60 px sideways, clearly more sideways than vertical (1.5 times) and quick (under 600 ms). A swipe
+/// to the left shows the next item, one to the right the previous one.
+fn swipe_step(dx: f64, dy: f64, ms: f64) -> Option<Step> {
+    let sideways =
+        dx.abs() >= SWIPE_MIN_PX && dx.abs() > 1.5 * dy.abs() && (0.0..SWIPE_MAX_MS).contains(&ms);
+    sideways.then_some(if dx < 0.0 { Step::Next } else { Step::Previous })
+}
+
+/// Controls that use the arrow keys or the pointer's sideways moves themselves: a swipe or an
+/// ArrowLeft/Right that starts in one of them is theirs.
+const OWN_ARROWS: &str = "input:not([type=checkbox]):not([type=button]):not([type=submit]):not([type=reset]), \
+    textarea, select, [contenteditable]:not([contenteditable=false]), [role=radiogroup], [role=slider], \
+    [role=textbox], [role=tablist], [role=listbox], [role=menu], [role=tree], [role=grid], [role=spinbutton]";
+
+/// Whether `el` scrolls sideways (more content than room, and an overflow that scrolls).
+fn scrolls_sideways(el: &web_sys::Element) -> bool {
+    el.scroll_width() > el.client_width()
+        && web_sys::window()
+            .and_then(|w| w.get_computed_style(el).ok().flatten())
+            .and_then(|style| style.get_property_value("overflow-x").ok())
+            .is_some_and(|value| value == "auto" || value == "scroll")
+}
+
+/// Whether a press that starts on `target` is not the sheet's swipe: it starts in a range input
+/// or another control with its own sideways moves, or in an element that scrolls sideways (a
+/// table, a row of chips) between the target and `body`.
+fn press_is_not_a_swipe(target: Option<web_sys::EventTarget>, body: &web_sys::Element) -> bool {
+    let mut node = target.and_then(|t| t.dyn_into::<web_sys::Element>().ok());
+    while let Some(el) = node {
+        if el.matches(OWN_ARROWS).unwrap_or(false) || scrolls_sideways(&el) {
+            return true;
+        }
+        if el == *body {
+            break;
+        }
+        node = el.parent_element();
+    }
+    false
+}
+
+/// Whether `dialog` is the one on top: the last open sheet of the page.
+fn is_top_sheet(dialog: &web_sys::HtmlDialogElement) -> bool {
+    web_sys::window()
+        .and_then(|w| w.document())
+        .and_then(|d| d.query_selector_all("dialog.sheet[open]").ok())
+        .and_then(|all| all.item(all.length().saturating_sub(1)))
+        .is_some_and(|last| {
+            let node: &web_sys::Node = dialog;
+            last.is_same_node(Some(node))
+        })
 }
 
 /// A modal sheet: the browser keeps the focus inside, and Escape, the backdrop and the close
@@ -63,10 +131,59 @@ pub fn Sheet(
     /// `autofocus` element may take the opening focus.
     #[prop(optional, into)]
     footer: Option<ViewFn>,
+    /// A pager (0.8.0): the sheet shows one item of a list, and these step to the one before
+    /// (`on_prev`) and after (`on_next`). With either, the header gets two arrow buttons, the
+    /// ArrowLeft and ArrowRight keys step too (unless the focus is in a text field, a select, a
+    /// radio group or a slider, which use them themselves), and so does a quick sideways swipe on
+    /// the body (a finger or a pen; not a vertical drag, and not one that starts in a range input
+    /// or in something that scrolls sideways). The new content slides in for 150 ms, not under
+    /// `prefers-reduced-motion`. The app changes `title` (it is announced to a screen reader) and
+    /// its content when the callback runs.
+    #[prop(optional)]
+    on_prev: Option<Callback<()>>,
+    /// The step to the next item (see `on_prev`).
+    #[prop(optional)]
+    on_next: Option<Callback<()>>,
+    /// There is an item before this one; the previous arrow, key and swipe do nothing without.
+    #[prop(optional, into)]
+    has_prev: Signal<bool>,
+    /// There is an item after this one.
+    #[prop(optional, into)]
+    has_next: Signal<bool>,
+    /// Where the item stands ("3 of 40": `texts().widgets.position`), shown between the arrows.
+    #[prop(optional, into)]
+    position: MaybeProp<String>,
     children: ChildrenFn,
 ) -> impl IntoView {
     let toasts = use_context::<Toasts>();
     let close_label = text_or(close_label, |t| t.existing.close);
+    let paged = on_prev.is_some() || on_next.is_some();
+    let previous_label = text_or(MaybeProp::default(), |t| t.widgets.previous);
+    let next_label = text_or(MaybeProp::default(), |t| t.widgets.next);
+    // The way the last step went, while its slide lasts; `slide_run` numbers the steps so an
+    // older step's timer does not end a newer slide.
+    let slide = RwSignal::new(None::<Step>);
+    let slide_run = StoredValue::new(0u32);
+    let step = move |which: Step| {
+        let (callback, there) = match which {
+            Step::Previous => (on_prev, has_prev.get_untracked()),
+            Step::Next => (on_next, has_next.get_untracked()),
+        };
+        let Some(callback) = callback.filter(|_| there) else {
+            return;
+        };
+        callback.run(());
+        slide.set(Some(which));
+        slide_run.update_value(|n| *n = n.wrapping_add(1));
+        let mine = slide_run.get_value();
+        after(SLIDE_MS, move || {
+            if slide_run.try_get_value() == Some(mine) {
+                slide.try_set(None);
+            }
+        });
+    };
+    // A press on the body that may become a swipe: where and when it started.
+    let swipe_from = StoredValue::new(None::<(f64, f64, f64)>);
     let dialog = NodeRef::<leptos::html::Dialog>::new();
     let title_id = uid("sheet-title");
     // Whether this sheet counts as open (for the toasts and the focus).
@@ -168,10 +285,60 @@ pub fn Sheet(
             t.sheet_opened(false);
         }
     });
+    // ArrowLeft and ArrowRight step. On the window, not on the dialog: after a step the focused
+    // control may be gone, and the keys must still work then.
+    if paged && in_browser() {
+        let keys = window_event_listener(leptos::ev::keydown, move |ev| {
+            let which = match ev.key().as_str() {
+                "ArrowLeft" => Step::Previous,
+                "ArrowRight" => Step::Next,
+                _ => return,
+            };
+            if ev.default_prevented()
+                || ev.is_composing()
+                || ev.ctrl_key()
+                || ev.alt_key()
+                || ev.meta_key()
+                || ev.shift_key()
+                || !open.try_get_untracked().unwrap_or(false)
+            {
+                return;
+            }
+            let Some(d) = dialog.get_untracked() else {
+                return;
+            };
+            if !is_top_sheet(&d) {
+                return;
+            }
+            // From inside the sheet, or from the page's body after the focus was lost.
+            let from = ev
+                .target()
+                .and_then(|t| t.dyn_into::<web_sys::Element>().ok());
+            if let Some(el) = from {
+                let inside = holds(&d, &el);
+                let loose = el.tag_name().eq_ignore_ascii_case("body")
+                    || el.tag_name().eq_ignore_ascii_case("html");
+                if !(inside || loose) {
+                    return;
+                }
+                if el.closest(OWN_ARROWS).ok().flatten().is_some() {
+                    return;
+                }
+            }
+            ev.prevent_default();
+            step(which);
+        });
+        on_cleanup(move || keys.remove());
+    }
+    let body_class = move || match slide.get() {
+        Some(Step::Next) => "sheet-body slide-next",
+        Some(Step::Previous) => "sheet-body slide-prev",
+        None => "sheet-body",
+    };
     view! {
         <dialog
             node_ref=dialog
-            class="sheet"
+            class=if paged { "sheet sheet-paged" } else { "sheet" }
             aria-labelledby=title_id.clone()
             aria-describedby=move || described_by.get()
             on:cancel=on_cancel
@@ -188,6 +355,38 @@ pub fn Sheet(
             <div class="sheet-inner">
                 <header class="sheet-head">
                     <h2 id=title_id.clone()>{move || title.get()}</h2>
+                    {paged
+                        .then(|| {
+                            view! {
+                                <div class="sheet-pager">
+                                    <button
+                                        class="icon-btn"
+                                        type="button"
+                                        aria-label=move || previous_label.get()
+                                        title=move || previous_label.get()
+                                        aria-disabled=move || (!has_prev.get()).then_some("true")
+                                        on:click=move |_| step(Step::Previous)
+                                    >
+                                        {icon(Icon::ChevronLeft)}
+                                    </button>
+                                    <span class="sheet-position">{move || position.get()}</span>
+                                    <button
+                                        class="icon-btn"
+                                        type="button"
+                                        aria-label=move || next_label.get()
+                                        title=move || next_label.get()
+                                        aria-disabled=move || (!has_next.get()).then_some("true")
+                                        on:click=move |_| step(Step::Next)
+                                    >
+                                        {icon(Icon::ChevronRight)}
+                                    </button>
+                                </div>
+                                <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">
+                                    {move || title.get()}
+                                    {move || position.get().map(|p| format!(", {p}"))}
+                                </span>
+                            }
+                        })}
                     <button
                         class="icon-btn"
                         type="button"
@@ -198,7 +397,39 @@ pub fn Sheet(
                         {icon(Icon::Close)}
                     </button>
                 </header>
-                <div class="sheet-body">
+                <div
+                    class=body_class
+                    on:pointerdown=move |ev: web_sys::PointerEvent| {
+                        if !paged || ev.pointer_type() == "mouse" || !ev.is_primary() {
+                            swipe_from.set_value(None);
+                            return;
+                        }
+                        let body = ev
+                            .current_target()
+                            .and_then(|t| t.dyn_into::<web_sys::Element>().ok());
+                        let refused = body
+                            .is_none_or(|body| press_is_not_a_swipe(ev.target(), &body));
+                        swipe_from.set_value(
+                            (!refused)
+                                .then(|| (f64::from(ev.client_x()), f64::from(ev.client_y()), ev.time_stamp())),
+                        );
+                    }
+                    on:pointerup=move |ev: web_sys::PointerEvent| {
+                        let Some((x, y, at)) = swipe_from.get_value() else {
+                            return;
+                        };
+                        swipe_from.set_value(None);
+                        let moved = (
+                            f64::from(ev.client_x()) - x,
+                            f64::from(ev.client_y()) - y,
+                            ev.time_stamp() - at,
+                        );
+                        if let Some(which) = swipe_step(moved.0, moved.1, moved.2) {
+                            step(which);
+                        }
+                    }
+                    on:pointercancel=move |_| swipe_from.set_value(None)
+                >
                     {move || {
                         open.get()
                             .then(|| {
@@ -348,5 +579,27 @@ pub fn ChoiceSheet(
         <Sheet open title back_closes close_label described_by=described footer=footer>
             <p id=text_id.clone()>{move || text.get()}</p>
         </Sheet>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_swipe_is_far_sideways_quick_and_not_a_vertical_drag() {
+        // To the left shows the next item, to the right the previous one.
+        assert_eq!(swipe_step(-80.0, 5.0, 200.0), Some(Step::Next));
+        assert_eq!(swipe_step(80.0, -5.0, 200.0), Some(Step::Previous));
+        // Too short (59 px), too slow, too diagonal (|dx| must exceed 1.5 |dy|), or vertical.
+        assert_eq!(swipe_step(-59.0, 0.0, 100.0), None);
+        assert_eq!(swipe_step(-60.0, 0.0, 100.0), Some(Step::Next));
+        assert_eq!(swipe_step(-90.0, 0.0, 600.0), None);
+        assert_eq!(swipe_step(-90.0, 0.0, 599.0), Some(Step::Next));
+        assert_eq!(swipe_step(-90.0, 60.0, 100.0), None);
+        assert_eq!(swipe_step(-90.0, 59.0, 100.0), Some(Step::Next));
+        assert_eq!(swipe_step(5.0, 120.0, 100.0), None);
+        // A clock that went backwards is no swipe.
+        assert_eq!(swipe_step(-90.0, 0.0, -5.0), None);
     }
 }

@@ -95,6 +95,27 @@ pub fn pages() -> Vec<PageDef> {
             view: files,
         },
         PageDef {
+            slug: "browse",
+            title: "Browse widgets: icon chips and the fallback icon",
+            about: "Choosing chips with an icon, or only an icon (44 px squares), and the icon of a picture that failed (0.8.0).",
+            frame: Frame::Gallery,
+            view: browse,
+        },
+        PageDef {
+            slug: "scroll-more",
+            title: "ScrollMore",
+            about: "The end of a long list that loads the next page by itself, with its quiet button (0.8.0).",
+            frame: Frame::Gallery,
+            view: scroll_more,
+        },
+        PageDef {
+            slug: "scroll-more-short",
+            title: "ScrollMore on a short page",
+            about: "Pages too short to push the end out of view: it asks again until the screen is full (0.8.0).",
+            frame: Frame::Gallery,
+            view: scroll_more_short,
+        },
+        PageDef {
             slug: "tips",
             title: "Tooltip, facts and row tone",
             about: "A tip on text and on a control (hover, focus, tap), a row of short facts, tinted rows (0.8.0).",
@@ -1348,4 +1369,137 @@ fn tips() -> AnyView {
         )}
     }
     .into_any()
+}
+
+// ---- browse widgets (0.8.0) --------------------------------------------------------------------
+
+fn browse() -> AnyView {
+    let on = RwSignal::new(vec!["quick".to_string()]);
+    let options = vec![
+        ("quick".to_string(), "Quick".to_string()),
+        ("veg".to_string(), "Vegetarian".to_string()),
+        ("fav".to_string(), "Favourites".to_string()),
+    ];
+    let pick = Callback::new(|key: String| match key.as_str() {
+        "quick" => Icon::Clock,
+        "veg" => Icon::Leaf,
+        _ => Icon::Heart,
+    });
+    let said = Callback::new(|key: String| {
+        if key == "quick" {
+            "Under 30 minutes".to_string()
+        } else {
+            String::new()
+        }
+    });
+    let many: Vec<(String, String)> = (1..=12)
+        .map(|n| (format!("c{n}"), format!("Option {n}")))
+        .collect();
+    let failed = RwSignal::new(false);
+    view! {
+        {state(
+            "chips-icons",
+            view! {
+                <CheckChips label="Diet" name="diet" bind=on options=options.clone() option_icon=pick />
+            },
+        )}
+        {state(
+            "chips-icons-only",
+            view! {
+                <CheckChips
+                    label="Filter"
+                    name="filter"
+                    bind=on
+                    options=options.clone()
+                    option_icon=pick
+                    icons_only=true
+                    option_title=said
+                />
+                <p class="muted" data-on=move || on.get().join(",")>
+                    {move || on.get().join(", ")}
+                </p>
+            },
+        )}
+        {state(
+            "chips-icons-only-many",
+            view! {
+                <CheckChips
+                    label="Many"
+                    bind=RwSignal::new(Vec::<String>::new())
+                    options=many
+                    option_icon=Callback::new(|_: String| Icon::Leaf)
+                    icons_only=true
+                />
+            },
+        )}
+        {state(
+            "image-fallback-icon",
+            view! {
+                <div class="gallery-frame">
+                    <ImageWithFallback
+                        src=BROKEN_PICTURE
+                        alt="Leek"
+                        failed=failed
+                        fallback_icon=Icon::Leaf
+                    />
+                </div>
+                <div class="gallery-frame">
+                    <ImageWithFallback src=BROKEN_PICTURE alt="Lemon cake" />
+                </div>
+            },
+        )}
+    }
+    .into_any()
+}
+
+/// A list that grows by `page` rows each time `ScrollMore` asks, until `limit` rows are there; a
+/// load takes 150 ms. `data-calls` counts the asks, `data-rows` the rows, `data-busy` the load.
+fn scroll_more_demo(page: usize, limit: usize, row_class: &'static str, load_ms: u64) -> AnyView {
+    let rows = RwSignal::new(page);
+    let calls = RwSignal::new(0_u32);
+    let busy = RwSignal::new(false);
+    let done = Signal::derive(move || rows.get() >= limit);
+    let more = Callback::new(move |()| {
+        calls.update(|n| *n += 1);
+        busy.set(true);
+        set_timeout(
+            move || {
+                rows.update(|n| *n += page);
+                busy.set(false);
+            },
+            Duration::from_millis(load_ms),
+        );
+    });
+    view! {
+        {state(
+            "scroll-more",
+            view! {
+                <div
+                    id="scroll-demo"
+                    data-calls=move || calls.get().to_string()
+                    data-rows=move || rows.get().to_string()
+                    data-busy=move || busy.get().to_string()
+                    data-done=move || done.get().to_string()
+                >
+                    {move || {
+                        (1..=rows.get())
+                            .map(|n| view! { <div class=row_class>{format!("Row {n}")}</div> })
+                            .collect_view()
+                    }}
+                    <ScrollMore on_more=more busy=busy done=done />
+                </div>
+            },
+        )}
+    }
+    .into_any()
+}
+
+fn scroll_more() -> AnyView {
+    // Twenty rows of 100 px (2000 px) per page, five pages.
+    scroll_more_demo(20, 100, "demo-tall", 400)
+}
+
+fn scroll_more_short() -> AnyView {
+    // Three rows of 40 px per page: the end stays in range for many pages.
+    scroll_more_demo(3, 90, "demo-short", 100)
 }

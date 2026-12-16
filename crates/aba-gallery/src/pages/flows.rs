@@ -164,6 +164,13 @@ pub fn pages() -> Vec<PageDef> {
             view: settings,
         },
         PageDef {
+            slug: "sheet-pager",
+            title: "Sheet with a pager",
+            about: "A sheet that steps through the items of a list: arrows, keys and a swipe (0.8.0).",
+            frame: Frame::Gallery,
+            view: sheet_pager,
+        },
+        PageDef {
             slug: "confirm-inline",
             title: "Confirm inline",
             about: "A button that asks \"Sure?\" in place.",
@@ -1508,6 +1515,80 @@ fn debounce_page() -> AnyView {
                 >
                     {move || format!("{} / {}", answered.get(), asked.get())}
                 </p>
+            },
+        )}
+    }
+    .into_any()
+}
+
+// ---- the sheet's pager (0.8.0) -------------------------------------------------------------------
+
+const PAGER_ITEMS: [&str; 6] = ["Leek", "Carrot", "Onion", "Celery", "Parsley", "Garlic"];
+
+/// A sheet that steps through six items. `data-index` is the item shown, `data-steps` counts the
+/// steps the app was asked for. The body holds a text field, a range input, a radio group and a
+/// block that scrolls sideways: the places where ArrowLeft/Right and a swipe belong to the control.
+fn sheet_pager() -> AnyView {
+    let open = RwSignal::new(false);
+    let index = RwSignal::new(0_usize);
+    let steps = RwSignal::new(0_u32);
+    let choice = RwSignal::new("a".to_string());
+    let last = PAGER_ITEMS.len() - 1;
+    let title = Signal::derive(move || PAGER_ITEMS[index.get()].to_string());
+    let position = Signal::derive(move || format!("{} of {}", index.get() + 1, PAGER_ITEMS.len()));
+    view! {
+        {state(
+            "sheet-pager",
+            view! {
+                <div class="btn-row">
+                    <button
+                        class="btn"
+                        type="button"
+                        data-open="pager"
+                        on:click=move |_| open.set(true)
+                    >
+                        "Open the first item"
+                    </button>
+                </div>
+                <p
+                    class="muted"
+                    data-index=move || index.get().to_string()
+                    data-steps=move || steps.get().to_string()
+                >
+                    {move || format!("Item {} after {} steps", index.get() + 1, steps.get())}
+                </p>
+                <Sheet
+                    open
+                    title
+                    position
+                    on_prev=Callback::new(move |()| {
+                        index.update(|i| *i -= 1);
+                        steps.update(|n| *n += 1);
+                    })
+                    on_next=Callback::new(move |()| {
+                        index.update(|i| *i += 1);
+                        steps.update(|n| *n += 1);
+                    })
+                    has_prev=Signal::derive(move || index.get() > 0)
+                    has_next=Signal::derive(move || index.get() < last)
+                >
+                    <p id="pager-text-of-item">{move || format!("About {}.", PAGER_ITEMS[index.get()])}</p>
+                    <p>
+                        <input id="pager-text" type="text" aria-label="A text field" />
+                    </p>
+                    <p>
+                        <input id="pager-range" type="range" min="0" max="10" aria-label="A range" />
+                    </p>
+                    <RadioChips
+                        label="A radio group"
+                        bind=choice
+                        options=vec![("a".to_string(), "A".to_string()), ("b".to_string(), "B".to_string())]
+                    />
+                    <div id="pager-scroll" class="demo-scroll">
+                        <div class="demo-wide">"A wide block that scrolls sideways."</div>
+                    </div>
+                    <p id="pager-plain">"Plain text to press on."</p>
+                </Sheet>
             },
         )}
     }

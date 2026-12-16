@@ -21,6 +21,7 @@
 //! | `filedrop` | FileDrop (0.6.0) |
 //! | `daygroup` | DayGroupList (0.6.0) |
 //! | `dock` | FloatingButton, Dock (0.7.0) |
+//! | `more` | [`ScrollMore`](more::ScrollMore) (0.8.0) |
 //! | `tooltip` | [`Tooltip`](tooltip::Tooltip), [`FactList`](tooltip::FactList) and [`Fact`](tooltip::Fact) (0.8.0) |
 //!
 //! Their crate-root names are in `src/api/widgets.rs`; the markup is fixed in
@@ -39,6 +40,7 @@ pub mod disclosure;
 pub mod dock;
 pub mod empty;
 pub mod filedrop;
+pub mod more;
 pub mod notice;
 pub mod progress;
 pub mod radio;

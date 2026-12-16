@@ -1,0 +1,16 @@
+<!-- flows/sheet-pager: an open Sheet with a pager (0.8.0), English, a following item but no previous one: two arrow buttons (the missing one aria-disabled) with the position between them in the header, a live region for the title and position, the dialog marked sheet-paged. The dialog's content is built only while it is open. -->
+<dialog class="sheet sheet-paged" aria-labelledby="{{t}}">
+  <div class="sheet-inner">
+    <header class="sheet-head">
+      <h2 id="{{t}}">Leek</h2>
+      <div class="sheet-pager">
+        <button class="icon-btn" type="button" aria-label="Previous" title="Previous" aria-disabled="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></button>
+        <span class="sheet-position">3 of 40</span>
+        <button class="icon-btn" type="button" aria-label="Next" title="Next"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></button>
+      </div>
+      <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">Leek, 3 of 40</span>
+      <button class="icon-btn" type="button" aria-label="Close" title="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></button>
+    </header>
+    <div class="sheet-body"><p>Body</p></div>
+  </div>
+</dialog>

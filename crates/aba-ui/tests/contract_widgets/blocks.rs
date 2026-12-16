@@ -14,7 +14,10 @@ pub(super) const TESTED: &[&str] = &[
     "widgets/avatar-fill",
     "widgets/avatar-whole",
     "widgets/disclosure-heading",
+    "widgets/chips-icons",
+    "widgets/chips-icons-only",
     "widgets/image-fallback-fill",
+    "widgets/image-fallback-icon",
     "widgets/image-fill",
     "widgets/notice-flash",
     "widgets/notice-info",
@@ -588,4 +591,49 @@ fn a_tinted_row() {
         view! { <Row title="Monday" tone=tone /> }
     });
     assert!(html.contains(r#"class="row tone-danger""#), "{html}");
+}
+
+// ---- 0.8.0: browse widgets (icon chips, the fallback icon) ----------------------------------
+
+#[test]
+fn check_chips_with_icons_and_icon_only() {
+    let options = || {
+        vec![
+            ("veg".to_string(), "Vegetarian".to_string()),
+            ("quick".to_string(), "Quick".to_string()),
+        ]
+    };
+    let pick = Callback::new(|key: String| {
+        if key == "veg" {
+            Icon::Check
+        } else {
+            Icon::Clock
+        }
+    });
+    check("widgets/chips-icons", || {
+        let on = RwSignal::new(vec!["veg".to_string()]);
+        view! { <CheckChips label="Diet" name="diet" bind=on options=options() option_icon=pick /> }
+    });
+    check("widgets/chips-icons-only", || {
+        let on = RwSignal::new(vec!["veg".to_string()]);
+        view! {
+            <CheckChips
+                label="Diet"
+                name="diet"
+                bind=on
+                options=options()
+                option_icon=pick
+                icons_only=true
+                option_title=Callback::new(|key: String| if key == "quick" { "Under 30 minutes".to_string() } else { String::new() })
+            />
+        }
+    });
+}
+
+#[test]
+fn a_missing_picture_can_show_another_icon() {
+    check("widgets/image-fallback-icon", || {
+        let failed = RwSignal::new(true);
+        view! { <ImageWithFallback src="/img/leek.webp" alt="Leek" failed=failed fallback_icon=Icon::Clock /> }
+    });
 }

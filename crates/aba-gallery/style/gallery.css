@@ -138,3 +138,30 @@
 .gallery-info-note > .gallery-body {
   color: var(--text);
 }
+
+/* ScrollMore demo rows (0.8.0): 100 px and 40 px high. */
+.demo-tall,
+.demo-short {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+
+.demo-tall {
+  height: 100px;
+}
+
+.demo-short {
+  height: 40px;
+}
+
+/* The sideways scroller of the sheet pager demo (0.8.0). */
+.demo-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+}
+
+.demo-wide {
+  width: 900px;
+  padding: 8px;
+}

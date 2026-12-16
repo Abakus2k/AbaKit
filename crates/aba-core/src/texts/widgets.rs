@@ -17,6 +17,8 @@
 //! | `highlighted` | `Chips` with `highlighted` (0.7.0): the word a screen reader reads after a highlighted chip, when the app names none |
 //! | `no_rows` | `DataTable`: the line of a table without rows |
 //! | `dock_label` | `Dock` (0.7.0): the panel's name when the app gives none |
+//! | `load_more`, `loading_more` | `ScrollMore` (0.8.0): the quiet button's text, and its text while a load runs |
+//! | `previous`, `next`, `position` | `Sheet` with a pager (0.8.0): the arrows' names, and the "{i} of {n}" between them |
 //!
 //! `remove` is the bare word, for an app's own use next to a widget.
 
@@ -36,6 +38,11 @@ crate::strings! {
         highlighted: "highlighted", "hervorgehoben";
         no_rows: "Nothing to show", "Nichts zu zeigen";
         dock_label: "Pinned panel", "Angeheftetes Panel";
+        load_more: "Load more", "Mehr laden";
+        loading_more: "Loading \u{2026}", "L\u{e4}dt \u{2026}";
+        previous: "Previous", "Vorheriger";
+        next: "Next", "N\u{e4}chster";
+        position: "{i} of {n}", "{i} von {n}";
     }
 }
 
@@ -51,6 +58,26 @@ mod tests {
         for table in [&super::EN, &super::DE] {
             assert_eq!(crate::fill(table.percent, &[("n", "30")]), "30\u{a0}%");
         }
+    }
+
+    #[test]
+    fn the_browse_texts_say_what_they_do() {
+        let (en, de) = (&super::EN, &super::DE);
+        assert_eq!((en.load_more, de.load_more), ("Load more", "Mehr laden"));
+        assert_eq!(
+            (en.loading_more, de.loading_more),
+            ("Loading \u{2026}", "L\u{e4}dt \u{2026}")
+        );
+        assert_eq!((en.previous, de.previous), ("Previous", "Vorheriger"));
+        assert_eq!((en.next, de.next), ("Next", "N\u{e4}chster"));
+        assert_eq!(
+            crate::fill(en.position, &[("i", "3"), ("n", "40")]),
+            "3 of 40"
+        );
+        assert_eq!(
+            crate::fill(de.position, &[("i", "3"), ("n", "40")]),
+            "3 von 40"
+        );
     }
 
     #[test]

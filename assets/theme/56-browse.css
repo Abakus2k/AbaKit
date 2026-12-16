@@ -1,0 +1,143 @@
+/* Owner: browse. The widgets for browsing a long list (0.8.0): choosing chips that show only an
+   icon, the end of a list that loads the next page (ScrollMore), a sheet that steps through the
+   items of a list (the pager) and the icon of an image's fallback. Tokens only; docs/conventions.md
+   says when to use which. */
+
+/* A choosing chip with an icon before its text (CheckChips option_icon). */
+label.chip > .icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* Icon-only chips (CheckChips icons_only): a 44 px square toggle. The text stays in the markup as
+   the accessible name (.sr-only) and the input's title is the tooltip. An option that is on is
+   filled with the primary colour and carries an inner ring, so it is told apart by more than its
+   colour; the check mark of a text chip would not fit and goes. */
+.chip.icon-only {
+  justify-content: center;
+  gap: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.chip.icon-only > .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.chip.icon-only:has(.chip-input:checked)::before {
+  display: none;
+}
+
+.chip.icon-only:has(.chip-input:checked) {
+  box-shadow: inset 0 0 0 3px var(--surface);
+}
+
+/* The compact density of 57-data.css would make a text chip 32 px; a square toggle stays 44 px. */
+[data-density="compact"] label.chip.icon-only {
+  min-height: 44px;
+}
+
+@media (forced-colors: active) {
+  .chip.icon-only:has(.chip-input:checked) {
+    box-shadow: inset 0 0 0 3px Canvas;
+  }
+}
+
+/* ScrollMore: the observed end of a list, with the button that does by hand what the observer
+   does. A quiet (ghost) button, centred; while a load runs it shows a spinner and its busy cursor. */
+.scroll-more {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0 24px;
+}
+
+.scroll-more-btn[aria-disabled="true"] {
+  cursor: progress;
+}
+
+/* The pager of a sheet (Sheet on_prev, on_next): two arrows with the position between them, in the
+   header before the close button. On a narrow phone the pager takes a row of its own under the
+   title, the arrows at its two ends. A swipe needs the browser to leave horizontal moves to the
+   page: the body keeps its vertical scroll and the pinch zoom. */
+.sheet-pager {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.sheet-position {
+  min-width: 4.5ch;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.sheet-position:empty {
+  display: none;
+}
+
+.sheet-pager .icon-btn[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sheet-pager .icon-btn[aria-disabled="true"]:hover {
+  background: transparent;
+  color: var(--muted);
+}
+
+.sheet-paged .sheet-head h2 {
+  overflow-wrap: anywhere;
+}
+
+.sheet-paged .sheet-body {
+  touch-action: pan-y pinch-zoom;
+}
+
+@media (max-width: 479px) {
+  .sheet-paged .sheet-head {
+    flex-wrap: wrap;
+  }
+
+  .sheet-paged .sheet-pager {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: space-between;
+  }
+}
+
+/* The new item slides in from the side the step came from (150 ms; the Rust side removes the
+   class after the same time). Not under reduced motion. */
+.sheet-body.slide-next {
+  animation: aba-slide-next 150ms ease-out;
+}
+
+.sheet-body.slide-prev {
+  animation: aba-slide-prev 150ms ease-out;
+}
+
+@keyframes aba-slide-next {
+  from {
+    opacity: 0.4;
+    transform: translateX(28px);
+  }
+}
+
+@keyframes aba-slide-prev {
+  from {
+    opacity: 0.4;
+    transform: translateX(-28px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-body.slide-next,
+  .sheet-body.slide-prev {
+    animation: none;
+  }
+}
