@@ -5,7 +5,7 @@ Each release is a tag (`vX.Y.Z`) that is never moved. An app moves to a new one 
 client), then its own tests. From 0.3.0 the repo holds two crates with one version and one tag:
 aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
-## 0.8.0 (2026-12-16)
+## 0.8.0 (2026-12-17)
 
 The release of tips, lead colours and browsing: a tip that a pointer, a finger and a keyboard all
 reach, a list of short facts, a tinted row, a dot pair that colours who is ahead, tips on three
