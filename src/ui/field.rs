@@ -11,7 +11,8 @@
 //! and an `id` (made, or the app's).
 //!
 //! More, as on aba-ui's fields: [`Field::maxlength`], [`Field::autofocus`], a date's or time's
-//! [`Field::min`] and [`Field::max`], a phone keyboard ([`Field::inputmode`],
+//! [`Field::min`] and [`Field::max`] (on a number field the range its arrow keys reach, with
+//! [`Field::step`] and [`Field::range_hint`]; the keys come from `/aba/aba-number.js`), a phone keyboard ([`Field::inputmode`],
 //! [`Field::enterkeyhint`]), option groups ([`Field::group`]), a label only a screen reader reads
 //! ([`Field::hide_label`]), a label that holds markup ([`Field::label_markup`]), a control of the
 //! app's beside the label ([`Field::label_aside`]), and a native file input ([`Field::file`],
@@ -27,6 +28,7 @@
 //! assert!(field.contains(r#"<p id=""#) && field.contains(r#"role="alert">The title is too long."#));
 //! ```
 
+use aba_core::Lang;
 use maud::{Markup, Render, html};
 
 use super::util::{error_id, help_id, uid};
@@ -78,6 +80,8 @@ pub struct Field {
     maxlength: Option<u32>,
     min: Option<String>,
     max: Option<String>,
+    step: Option<f64>,
+    range_hint: Option<Lang>,
     inputmode: Option<String>,
     enterkeyhint: Option<String>,
     hide_label: bool,
@@ -105,6 +109,8 @@ impl Field {
             maxlength: None,
             min: None,
             max: None,
+            step: None,
+            range_hint: None,
             inputmode: None,
             enterkeyhint: None,
             hide_label: false,
@@ -329,15 +335,36 @@ impl Field {
     }
 
     /// The earliest value of a date or time field (`min`: `YYYY-MM-DD`, `HH:MM`); the browser's
-    /// picker offers nothing before it. The server still checks.
+    /// picker offers nothing before it. On a number field the lowest value the arrow keys reach,
+    /// written as a number (`"0"`, `"0.5"`; see [`Field::step`]). The server still checks.
     pub fn min(mut self, value: impl Into<String>) -> Field {
         self.min = Some(value.into());
         self
     }
 
-    /// The latest value of a date or time field (`max`).
+    /// The latest value of a date or time field (`max`); on a number field the highest value the
+    /// arrow keys reach.
     pub fn max(mut self, value: impl Into<String>) -> Field {
         self.max = Some(value.into());
+        self
+    }
+
+    /// A number field's arrow-key step (`data-step`; 1 when only [`Field::min`] or
+    /// [`Field::max`] is given). A number field with a step or a range is a `spinbutton`
+    /// (`aria-valuemin`, `aria-valuemax`) and the page's `/aba/aba-number.js` (`NUMBER_PATH` of
+    /// `aba_kit::theme`, loaded with `defer`) lets ArrowUp and ArrowDown change the number by
+    /// one step (Shift: ten), kept within the range, in the separator the person typed. The
+    /// same attributes as aba-ui's `NumberField` writes. Without the script the field is the
+    /// text field it was; the server still checks the range.
+    pub fn step(mut self, step: f64) -> Field {
+        self.step = Some(step);
+        self
+    }
+
+    /// Adds the number field's range as a sentence to its help line ("Between 0 and 500.",
+    /// "Zwischen 0 und 500."), in `lang`; nothing without [`Field::min`] or [`Field::max`].
+    pub fn range_hint(mut self, lang: Lang) -> Field {
+        self.range_hint = Some(lang);
         self
     }
 
@@ -414,10 +441,25 @@ impl Render for Field {
             Control::Number { unit } => unit.as_deref(),
             _ => None,
         };
+        let stepping = matches!(self.control, Control::Number { .. })
+            && (self.step.is_some() || self.min.is_some() || self.max.is_some());
+        let help_text = match (&self.help, self.range_hint) {
+            (help, Some(lang)) if matches!(self.control, Control::Number { .. }) => {
+                let limit = |text: &Option<String>| text.as_deref()?.trim().parse::<f64>().ok();
+                match (
+                    help,
+                    aba_core::format::range(lang, limit(&self.min), limit(&self.max)),
+                ) {
+                    (Some(help), Some(range)) => Some(format!("{help} {range}")),
+                    (help, range) => help.clone().or(range),
+                }
+            }
+            (help, _) => help.clone(),
+        };
         let described = describedby(
             &id,
             unit.is_some(),
-            self.help.is_some(),
+            help_text.is_some(),
             self.error.is_some(),
         );
         let required = self.required.then_some("true");
@@ -434,7 +476,7 @@ impl Render for Field {
         };
 
         let lines = html! {
-            @if let Some(help) = &self.help { p id=(help_id(&id)) class="hint" { (help) } }
+            @if let Some(help) = &help_text { p id=(help_id(&id)) class="hint" { (help) } }
             @if let Some(error) = &self.error {
                 p id=(error_id(&id)) class="field-error" role="alert" { (error) }
             }
@@ -467,7 +509,12 @@ impl Render for Field {
                     }
                     Control::Number { unit } => {
                         div class="input-unit" {
-                            input id=(id) name=(name) class="input" type="text" inputmode="decimal"
+                            input id=(id) name=(name) class="input" type="text"
+                                role=[stepping.then_some("spinbutton")]
+                                aria-valuemin=[self.min.as_deref()]
+                                aria-valuemax=[self.max.as_deref()]
+                                data-step=[self.step.map(|step| step.to_string())]
+                                inputmode="decimal"
                                 autocomplete=(autocomplete.unwrap_or("off")) value=[value]
                                 placeholder=[placeholder] maxlength=[self.maxlength]
                                 autofocus[focus] required[native]
@@ -604,6 +651,84 @@ mod tests {
             "{html}"
         );
         assert!(!html.contains(r#"" onfocus=""#), "{html}");
+    }
+
+    #[test]
+    fn a_number_field_with_a_step_or_a_range_is_a_spinbutton() {
+        let html = Field::number("w", "Weight")
+            .step(0.25)
+            .min("0")
+            .max("500")
+            .render()
+            .into_string();
+        assert!(html.contains(r#"role="spinbutton""#), "{html}");
+        assert!(
+            html.contains(r#"aria-valuemin="0" aria-valuemax="500" data-step="0.25""#),
+            "{html}"
+        );
+        // A range alone steps by one: no data-step, the script's default.
+        let ranged = Field::number("n", "N").max("12").render().into_string();
+        assert!(ranged.contains(r#"role="spinbutton""#), "{ranged}");
+        assert!(ranged.contains(r#"aria-valuemax="12""#), "{ranged}");
+        assert!(!ranged.contains("data-step"), "{ranged}");
+        // A whole step is written without a point.
+        let whole = Field::number("n", "N").step(1.0).render().into_string();
+        assert!(whole.contains(r#"data-step="1""#), "{whole}");
+        // Without any of them the field is what it was.
+        let plain = Field::number("n", "N").render().into_string();
+        for word in ["role=", "aria-value", "data-"] {
+            assert!(!plain.contains(word), "{plain}");
+        }
+        // A date field keeps its own min and max.
+        let day = Field::text("d", "Day")
+            .input_type("date")
+            .min("2026-03-01")
+            .render()
+            .into_string();
+        assert!(
+            !day.contains("spinbutton") && !day.contains("data-"),
+            "{day}"
+        );
+    }
+
+    #[test]
+    fn a_number_field_may_show_its_range_in_the_help_line() {
+        let field = |lang| {
+            Field::number("w", "Weight")
+                .id("w")
+                .min("0")
+                .max("500")
+                .range_hint(lang)
+        };
+        let en = field(Lang::English).render().into_string();
+        assert!(
+            en.contains(r#"<p id="w-help" class="hint">Between 0 and 500.</p>"#),
+            "{en}"
+        );
+        assert!(en.contains(r#"aria-describedby="w-help""#), "{en}");
+        let de = field(Lang::German).render().into_string();
+        assert!(de.contains(">Zwischen 0 und 500.</p>"), "{de}");
+        // The app's own help comes first.
+        let both = field(Lang::English)
+            .help("Your body weight.")
+            .render()
+            .into_string();
+        assert!(
+            both.contains(">Your body weight. Between 0 and 500.</p>"),
+            "{both}"
+        );
+        // No limit: no sentence. Not a number field: none either.
+        let none = Field::number("w", "Weight")
+            .range_hint(Lang::English)
+            .render()
+            .into_string();
+        assert!(!none.contains("class=\"hint\""), "{none}");
+        let text = Field::text("t", "T")
+            .min("2026-03-01")
+            .range_hint(Lang::English)
+            .render()
+            .into_string();
+        assert!(!text.contains("class=\"hint\""), "{text}");
     }
 
     #[test]

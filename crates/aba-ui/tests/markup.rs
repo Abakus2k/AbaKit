@@ -1421,6 +1421,64 @@ fn contract_field_number_maxlength() {
 }
 
 #[test]
+fn contract_field_number_step() {
+    // 0.7.0: a step and a range make the arrow keys step the number; the range may show in the
+    // help line. The maud field row writes the same attributes.
+    let html = raw_en(|| {
+        let weight = RwSignal::new("72,5".to_string());
+        view! {
+            <NumberField
+                label="Weight"
+                bind=weight
+                decimal=true
+                unit="kg"
+                name="weight"
+                step=0.25
+                min=0.0
+                max=500.0
+                show_range=true
+            />
+        }
+    });
+    contract("existing/field-number-step", &html);
+}
+
+#[test]
+fn a_number_field_without_a_step_or_a_range_is_what_it_was() {
+    let html = raw_en(|| {
+        let weight = RwSignal::new("72".to_string());
+        view! { <NumberField label="Weight" bind=weight show_range=true /> }
+    });
+    for word in ["role=", "aria-value", "data-step", "class=\"hint\""] {
+        assert!(!html.contains(word), "{word}: {html}");
+    }
+}
+
+#[test]
+fn a_range_alone_makes_the_field_a_spinbutton_and_the_range_follows_the_language() {
+    let en = raw_en(|| {
+        let n = RwSignal::new(String::new());
+        view! { <NumberField label="N" bind=n max=12.0 help="Servings." show_range=true /> }
+    });
+    assert!(
+        en.contains(r#"role="spinbutton""#) && en.contains(r#"aria-valuemax="12""#),
+        "{en}"
+    );
+    assert!(
+        !en.contains("data-step") && !en.contains("aria-valuemin"),
+        "{en}"
+    );
+    assert!(en.contains(">Servings. At most 12.</p>"), "{en}");
+    let de = in_lang(Lang::German, || {
+        let n = RwSignal::new(String::new());
+        view! { <NumberField label="N" bind=n min=0.5 max=12.0 show_range=true /> }
+            .into_view()
+            .to_html()
+    });
+    assert!(de.contains(">Zwischen 0,5 und 12.</p>"), "{de}");
+}
+
+#[test]
 fn contract_field_select() {
     let html = raw_en(|| {
         let place = RwSignal::new(Some(1_u8));
@@ -1748,6 +1806,7 @@ fn every_fixture_of_the_existing_widgets_is_compared() {
             "existing/field-date-range",
             "existing/field-label-aside",
             "existing/field-number-maxlength",
+            "existing/field-number-step",
             "existing/field-number-unit",
             "existing/field-select",
             "existing/field-select-groups",

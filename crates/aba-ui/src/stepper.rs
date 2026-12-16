@@ -17,6 +17,33 @@ pub fn step(value: f64, delta: f64, min: f64, max: f64) -> Option<f64> {
     ((next - value).abs() > 1e-10).then_some(next)
 }
 
+/// [`step`] with a grid: the result lands on a multiple of `grid` (0.25 for plates of a quarter
+/// kilogram), then is kept within `min..=max`. A step smaller than the grid still moves one
+/// cell in its direction (a value of 10 with a step of 0.1 on a grid of 1 goes to 11, it does
+/// not stay). A value that is off the grid goes to the nearest cell in the step's direction.
+/// Without a usable grid (`None`, zero, negative, not finite) it is [`step`].
+pub fn step_on_grid(value: f64, delta: f64, min: f64, max: f64, grid: Option<f64>) -> Option<f64> {
+    let Some(grid) = grid.filter(|g| g.is_finite() && *g > 0.0) else {
+        return step(value, delta, min, max);
+    };
+    if !value.is_finite() || !delta.is_finite() || delta == 0.0 {
+        return step(value, delta, min, max);
+    }
+    let scale = 10f64.powi(decimals_of(grid) as i32);
+    let on = |cells: f64| (cells * grid * scale).round() / scale;
+    let cells = value / grid;
+    let eps = 1e-9;
+    let near = (value + delta) / grid;
+    let mut next = on(near.round());
+    if delta > 0.0 && next <= value + eps {
+        next = on((cells + eps).floor() + 1.0);
+    } else if delta < 0.0 && next >= value - eps {
+        next = on((cells - eps).ceil() - 1.0);
+    }
+    let next = next.clamp(min, max);
+    ((next - value).abs() > 1e-10).then_some(next)
+}
+
 /// How many decimals `x` has as a person wrote it (2.6 has one), at most nine: the fewest that
 /// give `x` back, as an `f64` (up to its rounding noise, 0.1 + 0.2) or, for a value that is an
 /// `f32` widened to `f64` (2.6_f32 is 2.5999999046…), as that `f32`. Nine for a value with more
@@ -84,6 +111,11 @@ pub fn Stepper(
     /// The app's own way to write the number (a decimal comma); replaces `decimals`.
     #[prop(optional)]
     format: Option<Callback<f64, String>>,
+    /// Every result lands on a multiple of this (0.25 for plates of a quarter kilogram): a tap
+    /// from 20.1 with a step of 2.5 gives 22.5, not 22.6. A step smaller than the grid still
+    /// moves one cell. None by default.
+    #[prop(optional)]
+    grid: Option<f64>,
     /// The − button's name; the built-in `existing.decrease` by default.
     #[prop(optional, into)]
     less_label: MaybeProp<String>,
@@ -92,11 +124,11 @@ pub fn Stepper(
     more_label: MaybeProp<String>,
 ) -> impl IntoView {
     let by = step;
-    let decimals = decimals.unwrap_or_else(|| decimals_of(by));
+    let decimals = decimals.unwrap_or_else(|| decimals_of(by).max(grid.map_or(0, decimals_of)));
     let less = text_or(less_label, |t| t.existing.decrease);
     let more = text_or(more_label, |t| t.existing.increase);
     let set = move |delta: f64| {
-        if let Some(next) = self::step(value.get_untracked(), delta, min, max) {
+        if let Some(next) = step_on_grid(value.get_untracked(), delta, min, max, grid) {
             on_change.run(next);
         }
     };
@@ -191,6 +223,46 @@ mod tests {
         assert_eq!(written_decimals(2.5), 1);
         assert_eq!(written_decimals(120.0), 0);
         assert_eq!(written_decimals(0.001), 3);
+    }
+
+    #[test]
+    fn a_grid_snaps_every_result() {
+        // Plates of a quarter kilogram.
+        assert_eq!(step_on_grid(20.0, 2.5, 0.0, 300.0, Some(0.25)), Some(22.5));
+        assert_eq!(step_on_grid(20.1, 2.5, 0.0, 300.0, Some(0.25)), Some(22.5));
+        assert_eq!(step_on_grid(20.1, 2.4, 0.0, 300.0, Some(0.25)), Some(22.5));
+        assert_eq!(step_on_grid(20.1, 1.0, 0.0, 300.0, Some(1.0)), Some(21.0));
+        assert_eq!(step_on_grid(20.1, -1.0, 0.0, 300.0, Some(1.0)), Some(19.0));
+        assert_eq!(step_on_grid(0.1, 0.25, 0.0, 5.0, Some(0.25)), Some(0.25));
+        // Ten steps of a quarter land on 2.5 exactly.
+        let mut v = 0.0;
+        for _ in 0..10 {
+            v = step_on_grid(v, 0.25, 0.0, 5.0, Some(0.25)).unwrap();
+        }
+        assert_eq!(v, 2.5);
+        // Kept within the range (the end is not on the grid, the range wins).
+        assert_eq!(step_on_grid(299.9, 5.0, 0.0, 300.0, Some(0.5)), Some(300.0));
+        assert_eq!(step_on_grid(300.0, 5.0, 0.0, 300.0, Some(0.5)), None);
+        assert_eq!(step_on_grid(0.0, -5.0, 0.0, 300.0, Some(0.5)), None);
+    }
+
+    #[test]
+    fn a_step_below_the_grid_still_moves_one_cell() {
+        assert_eq!(step_on_grid(10.0, 0.1, 0.0, 50.0, Some(1.0)), Some(11.0));
+        assert_eq!(step_on_grid(10.0, -0.1, 0.0, 50.0, Some(1.0)), Some(9.0));
+        assert_eq!(step_on_grid(10.4, 0.1, 0.0, 50.0, Some(1.0)), Some(11.0));
+        assert_eq!(step_on_grid(10.4, -0.1, 0.0, 50.0, Some(1.0)), Some(10.0));
+    }
+
+    #[test]
+    fn no_usable_grid_is_a_plain_step() {
+        for grid in [None, Some(0.0), Some(-0.5), Some(f64::NAN)] {
+            assert_eq!(
+                step_on_grid(2.6, 1.0, 0.0, 12.0, grid),
+                Some(3.6),
+                "{grid:?}"
+            );
+        }
     }
 
     #[test]

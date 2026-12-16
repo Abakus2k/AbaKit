@@ -9,6 +9,7 @@
 //! | [`signed`], [`signed_percent`] (`2.1`) | `+2,1`, `+2,1 %` | `+2.1`, `+2.1%` |
 //! | [`duration`] (`3905`) | `1 h 05 min` | `1 h 05 min` |
 //! | [`clock`] (`3905`) | `1:05:05` | `1:05:05` |
+//! | [`range`] (`0`, `500`) | `Zwischen 0 und 500.` | `Between 0 and 500.` |
 //!
 //! A negative value is written with the real minus sign (U+2212), never the hyphen, and a value
 //! that rounds to zero at the digits asked for has no sign at all (no `-0,0`). A number that is
@@ -422,6 +423,47 @@ pub fn percent(lang: Lang, x: f64, digits: u8) -> String {
 /// [`percent`] with a plus in front of a positive value (`+2,1 %`).
 pub fn signed_percent(lang: Lang, x: f64, digits: u8) -> String {
     with_percent(lang, signed(lang, x, digits))
+}
+
+/// `x` as a limit is written in a hint: no grouping (a field's `1000` stays `1000`), the decimals
+/// it has (at most six), the language's decimal separator and the real minus.
+fn limit(lang: Lang, x: f64) -> String {
+    if !x.is_finite() {
+        return MISSING.to_string();
+    }
+    let fixed = format!("{:.6}", x.abs());
+    let trimmed = fixed.trim_end_matches('0').trim_end_matches('.');
+    let (_, decimal) = separators(lang);
+    let mut out = String::new();
+    if x < 0.0 && trimmed != "0" {
+        out.push('\u{2212}');
+    }
+    out.push_str(&trimmed.replace('.', &decimal.to_string()));
+    out
+}
+
+/// The range a number field takes as a sentence in `lang`: `Between 0 and 500.`,
+/// `At least 0.5.`, `At most 12.`; `None` when there is no limit at all.
+///
+/// ```
+/// use aba_core::Lang;
+/// use aba_core::format::range;
+///
+/// assert_eq!(range(Lang::English, Some(0.0), Some(500.0)).unwrap(), "Between 0 and 500.");
+/// assert_eq!(range(Lang::German, Some(0.5), None).unwrap(), "Mindestens 0,5.");
+/// assert_eq!(range(Lang::German, None, None), None);
+/// ```
+pub fn range(lang: Lang, min: Option<f64>, max: Option<f64>) -> Option<String> {
+    let t = &texts(lang).existing;
+    match (min, max) {
+        (Some(min), Some(max)) => Some(fill(
+            t.range_between,
+            &[("min", &limit(lang, min)), ("max", &limit(lang, max))],
+        )),
+        (Some(min), None) => Some(fill(t.range_at_least, &[("min", &limit(lang, min))])),
+        (None, Some(max)) => Some(fill(t.range_at_most, &[("max", &limit(lang, max))])),
+        (None, None) => None,
+    }
 }
 
 /// A length of time as words in units: `45 s`, `12 min 05 s`, `1 h 05 min` (the seconds go once
@@ -865,6 +907,31 @@ mod tests {
         assert_eq!(
             delta_text(EN, DeltaValue::Pct(-0.04), Better::Higher, 2).direction,
             Direction::Down
+        );
+    }
+
+    #[test]
+    fn a_range_is_a_sentence_in_each_language() {
+        assert_eq!(
+            range(EN, Some(0.0), Some(500.0)).as_deref(),
+            Some("Between 0 and 500.")
+        );
+        assert_eq!(
+            range(DE, Some(0.25), Some(1000.0)).as_deref(),
+            Some("Zwischen 0,25 und 1000.")
+        );
+        assert_eq!(
+            range(EN, Some(-2.5), None).as_deref(),
+            Some("At least \u{2212}2.5.")
+        );
+        assert_eq!(
+            range(DE, None, Some(12.0)).as_deref(),
+            Some("Höchstens 12.")
+        );
+        assert_eq!(range(EN, None, None), None);
+        assert_eq!(
+            range(EN, Some(-0.0000001), Some(1.0)).as_deref(),
+            Some("Between 0 and 1.")
         );
     }
 }

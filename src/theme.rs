@@ -2,7 +2,7 @@
 //! shell for maud.
 //!
 //! - [`router`] serves the stylesheet at [`CSS_PATH`], the boot script at [`BOOT_PATH`] and the
-//!   chart script at [`CHART_PATH`], and
+//!   chart script at [`CHART_PATH`], the number script at [`NUMBER_PATH`], and
 //!   answers [`THEME_PATH`]: `POST` stores the person's theme (the form of the theme picker, with
 //!   no script) and `GET` is a theme page every app gets. A Leptos app links the stylesheet and
 //!   the boot script from its `index.html`; a maud app gets both from [`Shell::page`].
@@ -125,6 +125,15 @@ pub const CHART_JS: &str = include_str!("../assets/aba-chart.js");
 /// Where [`router`] serves [`CHART_JS`].
 pub const CHART_PATH: &str = "/aba/aba-chart.js";
 
+/// The number script: the arrow keys of the server-rendered number fields that have a step or a
+/// range (`Field::number(..).step(..)`). A page with one loads it with
+/// `<script src=NUMBER_PATH defer>`; without it the field is a plain text field. A static app
+/// copies it next to the stylesheet.
+pub const NUMBER_JS: &str = include_str!("../assets/aba-number.js");
+
+/// Where [`router`] serves [`NUMBER_JS`].
+pub const NUMBER_PATH: &str = "/aba/aba-number.js";
+
 /// Changes with the stylesheet, so a browser revalidates with one cheap request.
 static ETAG: LazyLock<String> = LazyLock::new(|| format!("\"{:016x}\"", fnv1a(CSS.as_bytes())));
 
@@ -136,6 +145,10 @@ static BOOT_ETAG: LazyLock<String> =
 static CHART_ETAG: LazyLock<String> =
     LazyLock::new(|| format!("\"{:016x}\"", fnv1a(CHART_JS.as_bytes())));
 
+/// The same for the number script.
+static NUMBER_ETAG: LazyLock<String> =
+    LazyLock::new(|| format!("\"{:016x}\"", fnv1a(NUMBER_JS.as_bytes())));
+
 /// FNV-1a, 64 bit: a content hash for the ETag (not for anything security related).
 fn fnv1a(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
@@ -144,7 +157,7 @@ fn fnv1a(bytes: &[u8]) -> u64 {
 }
 
 /// `GET /aba/aba-theme.css` (the stylesheet), `GET /aba/aba-boot.js` (the boot script) and
-/// `GET /aba/aba-chart.js` (the chart script), each
+/// `GET /aba/aba-chart.js` (the chart script), `GET /aba/aba-number.js` (the number script), each
 /// `Cache-Control: no-cache` with an ETag (the browser asks every time and gets a 304 while the
 /// file is the same), and [`THEME_PATH`]: `POST` stores the person's theme in the `aba_theme`
 /// cookie and answers `303 See Other` back to the form's `back` (a path of this app); `GET` is a
@@ -158,6 +171,7 @@ where
         .route(CSS_PATH, get(css))
         .route(BOOT_PATH, get(boot_js))
         .route(CHART_PATH, get(chart_js))
+        .route(NUMBER_PATH, get(number_js))
         .route(THEME_PATH, get(theme_page).post(store_theme))
 }
 
@@ -180,6 +194,15 @@ async fn chart_js(headers: HeaderMap) -> Response {
         CHART_ETAG.as_str(),
         "text/javascript; charset=utf-8",
         CHART_JS,
+    )
+}
+
+async fn number_js(headers: HeaderMap) -> Response {
+    revalidated(
+        &headers,
+        NUMBER_ETAG.as_str(),
+        "text/javascript; charset=utf-8",
+        NUMBER_JS,
     )
 }
 
@@ -1186,6 +1209,48 @@ mod tests {
                 matches!(quote, Some('"' | '\'')),
                 "setAttribute with a name that is not a literal"
             );
+        }
+    }
+
+    #[tokio::test]
+    async fn the_number_script_is_served_as_javascript_and_is_csp_clean() {
+        let get = |etag: Option<String>| async move {
+            let mut request = Request::builder().uri(NUMBER_PATH);
+            if let Some(etag) = etag {
+                request = request.header(header::IF_NONE_MATCH, etag);
+            }
+            router::<()>()
+                .oneshot(request.body(Body::empty()).unwrap())
+                .await
+                .unwrap()
+        };
+        let response = get(None).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            header_of(&response, "content-type"),
+            "text/javascript; charset=utf-8"
+        );
+        assert_eq!(header_of(&response, "cache-control"), "no-cache");
+        let etag = header_of(&response, "etag").to_owned();
+        assert_eq!(body_string(response).await, NUMBER_JS);
+        assert_eq!(
+            get(Some(etag)).await.status(),
+            StatusCode::NOT_MODIFIED,
+            "revalidates with its ETag"
+        );
+        // It never writes HTML, never runs a string as code and never touches a style (the CSP).
+        for forbidden in [
+            "innerHTML",
+            "outerHTML",
+            "insertAdjacentHTML",
+            "document.write",
+            "eval(",
+            "new Function",
+            ".cssText",
+            "setAttribute(",
+            ".style",
+        ] {
+            assert!(!NUMBER_JS.contains(forbidden), "{forbidden}");
         }
     }
 

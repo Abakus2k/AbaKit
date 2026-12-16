@@ -22,6 +22,9 @@ crate::strings! {
         nav_more: "More", "Mehr";
         tab_marked: "(marked)", "(markiert)";
         whole_number: "Enter a whole number, without a comma or point.", "Bitte eine ganze Zahl eingeben, ohne Komma oder Punkt.";
+        range_between: "Between {min} and {max}.", "Zwischen {min} und {max}.";
+        range_at_least: "At least {min}.", "Mindestens {min}.";
+        range_at_most: "At most {max}.", "Höchstens {max}.";
     }
 }
 

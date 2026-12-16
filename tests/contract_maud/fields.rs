@@ -71,6 +71,18 @@ fn a_label_takes_a_control_beside_it() {
 }
 
 #[test]
+fn a_number_field_takes_a_step_a_range_and_shows_the_range() {
+    let field = Field::number("weight", "Weight")
+        .unit("kg")
+        .value("72,5")
+        .step(0.25)
+        .min("0")
+        .max("500")
+        .range_hint(aba_kit::Lang::English);
+    check("existing/field-number-step", field.render());
+}
+
+#[test]
 fn a_file_field_is_a_native_input_in_the_frame() {
     let field = Field::file("savefile", "Save file")
         .accept(".json,application/json")
@@ -88,6 +100,7 @@ fn the_toast_area_may_sit_at_the_top() {
 /// others (the `maud/` folder must be covered completely).
 pub(super) const TESTED: &[&str] = &[
     "existing/field-date-range",
+    "existing/field-number-step",
     "existing/field-text-keyboard",
     "existing/field-text-native-required",
     "existing/field-select-groups",

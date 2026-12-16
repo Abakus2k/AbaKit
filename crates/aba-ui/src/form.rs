@@ -30,7 +30,8 @@ use std::str::FromStr;
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
-use crate::lang::text;
+use crate::lang::{Lang, text, use_lang};
+use crate::stepper::{self, decimals_of, number};
 use crate::util::uid;
 
 /// A value a field shows and the way to change it.
@@ -521,9 +522,65 @@ pub fn clean_signed(text: &str, decimal: bool, negative: bool) -> String {
     kept
 }
 
+/// What an arrow key makes of a number field's `text`: `times` steps of `step` up or down, kept
+/// within `min` and `max`, written in the way the person wrote it (a comma stays a comma, the
+/// decimals typed stay, at least those of `step`). `comma` says which separator an empty or
+/// whole text takes (the German page). An empty text, or a lone minus, counts as 0. `None` when
+/// nothing changes (at the end of the range) or the text is not a number.
+pub fn step_text(
+    text: &str,
+    up: bool,
+    times: u32,
+    by: f64,
+    min: Option<f64>,
+    max: Option<f64>,
+    comma: bool,
+) -> Option<String> {
+    let trimmed = text.trim();
+    let dotted = trimmed.replace(',', ".");
+    let base = if dotted.is_empty() || dotted == "-" {
+        0.0
+    } else {
+        dotted.parse::<f64>().ok().filter(|v| v.is_finite())?
+    };
+    let comma = if trimmed.contains(',') {
+        true
+    } else if trimmed.contains('.') {
+        false
+    } else {
+        comma
+    };
+    let typed = dotted.split_once('.').map_or(0, |(_, rest)| rest.len());
+    let places = decimals_of(by).max(typed.min(9));
+    let (lo, hi) = match (min, max) {
+        (Some(lo), Some(hi)) if lo > hi => (f64::NEG_INFINITY, f64::INFINITY),
+        (lo, hi) => (
+            lo.filter(|v| v.is_finite()).unwrap_or(f64::NEG_INFINITY),
+            hi.filter(|v| v.is_finite()).unwrap_or(f64::INFINITY),
+        ),
+    };
+    let delta = by * f64::from(times.max(1)) * if up { 1.0 } else { -1.0 };
+    let next = stepper::step(base, delta, lo, hi)?;
+    let written = number(next, places);
+    Some(if comma {
+        written.replace('.', ",")
+    } else {
+        written
+    })
+}
+
 /// A number as text with the number keyboard: digits only, with `decimal` one separator, with
 /// `negative` a minus in front. The text stays as typed (a half-typed "3," is kept); the app
 /// parses it. A `unit` ("kg", "min") stands after the field and is part of its description.
+///
+/// With `step`, `min` or `max` the arrow keys step the number as a number input's do: ArrowUp
+/// and ArrowDown change it by one `step` (1 when only a range is given), Shift by ten, written
+/// through `bind` (and `on_change`) in the way the person wrote it (a comma stays a comma) and
+/// kept within `min..=max`; a field without `negative` never goes below 0. The field then is a
+/// `spinbutton` (`aria-valuemin`, `aria-valuemax`), and `show_range` adds the range ("Between 0
+/// and 500.") to the help line. The maud twin `Field::number(..).step(..)` writes the same
+/// attributes, which `/aba/aba-number.js` turns into the same keys. A whole-number field wants
+/// a whole `step`.
 ///
 /// Without `decimal` a typed separator is kept as well ("7,5" never silently becomes "75"):
 /// the field shows itself invalid with the built-in `existing.whole_number` error (the app's
@@ -570,11 +627,44 @@ pub fn NumberField(
     /// A small control of the app's beside the label ([`Field`]).
     #[prop(optional, into)]
     label_aside: Option<ViewFn>,
+    /// What one ArrowUp or ArrowDown changes (Shift: ten times as much); 1 when only a range is
+    /// given. Giving a `step`, a `min` or a `max` makes the arrow keys step the number.
+    #[prop(optional)]
+    step: Option<f64>,
+    /// The lowest value the keys reach (a field without `negative` never goes below 0).
+    #[prop(optional)]
+    min: Option<f64>,
+    /// The highest value the keys reach.
+    #[prop(optional)]
+    max: Option<f64>,
+    /// Adds the range to the help line ("Between 0 and 500.").
+    #[prop(optional)]
+    show_range: bool,
 ) -> impl IntoView {
     let id = control_id(id);
     let required = required || native_required;
     let node = NodeRef::<leptos::html::Input>::new();
     focus_when_mounted!(autofocus, node);
+    let lang = use_lang();
+    let stepping = step.is_some() || min.is_some() || max.is_some();
+    let by = step.filter(|s| s.is_finite() && *s > 0.0).unwrap_or(1.0);
+    let floor = if negative {
+        min
+    } else {
+        Some(min.unwrap_or(0.0).max(0.0))
+    };
+    let help: MaybeProp<String> = if show_range && (min.is_some() || max.is_some()) {
+        Signal::derive(move || {
+            let range = aba_core::format::range(lang.get(), min, max);
+            match (help.get(), range) {
+                (Some(help), Some(range)) => Some(format!("{help} {range}")),
+                (help, range) => help.or(range),
+            }
+        })
+        .into()
+    } else {
+        help
+    };
     let has_unit = unit.get_untracked().is_some();
     // A whole-number field keeps a typed separator and says what is wrong with it. It looks at
     // the text the person typed as well as at the app's value: an app whose setter ignores a
@@ -605,6 +695,35 @@ pub fn NumberField(
             error.get().is_some(),
         )
     };
+    // ArrowUp and ArrowDown step the number where the app gave a step or a range; every other
+    // key is the field's own.
+    let enter = enter_handler(on_enter);
+    let on_key = move |ev: leptos::ev::KeyboardEvent| {
+        let key = ev.key();
+        let arrow = key == "ArrowUp" || key == "ArrowDown";
+        if stepping
+            && arrow
+            && !ev.is_composing()
+            && !(ev.ctrl_key() || ev.alt_key() || ev.meta_key())
+        {
+            ev.prevent_default();
+            if disabled.get_untracked() || readonly.get_untracked() {
+                return;
+            }
+            let times = if ev.shift_key() { 10 } else { 1 };
+            let german = lang.get_untracked() == Lang::German;
+            let current = event_target_value(&ev);
+            if let Some(next) = step_text(&current, key == "ArrowUp", times, by, floor, max, german)
+            {
+                bind.set.run(next.clone());
+                if let Some(callback) = on_change {
+                    callback.run(next);
+                }
+            }
+        } else {
+            enter(ev);
+        }
+    };
     let input = view! {
         <input
             node_ref=node
@@ -612,6 +731,10 @@ pub fn NumberField(
             name=move || name.get()
             class="input"
             type="text"
+            role=stepping.then_some("spinbutton")
+            aria-valuemin=min.map(|v| v.to_string())
+            aria-valuemax=max.map(|v| v.to_string())
+            data-step=step.map(|v| v.to_string())
             inputmode=if decimal { "decimal" } else { "numeric" }
             autocomplete="off"
             autofocus=autofocus
@@ -642,7 +765,7 @@ pub fn NumberField(
                     last_input.set(Some((cleaned, bind.value.get_untracked())));
                 }
             }
-            on:keydown=enter_handler(on_enter)
+            on:keydown=on_key
             on:change=change_handler(on_change)
         />
     };
@@ -1002,6 +1125,69 @@ pub fn Checkbox(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn keys(text: &str, up: bool, times: u32, by: f64, lo: Option<f64>, hi: Option<f64>) -> String {
+        step_text(text, up, times, by, lo, hi, false).unwrap_or_else(|| "none".to_string())
+    }
+
+    #[test]
+    fn an_arrow_key_steps_the_text_by_one_step() {
+        assert_eq!(keys("5", true, 1, 1.0, None, None), "6");
+        assert_eq!(keys("5", false, 1, 1.0, None, None), "4");
+        assert_eq!(keys("5", true, 1, 0.5, None, None), "5.5");
+        assert_eq!(keys("72.5", false, 1, 2.5, None, None), "70");
+        // Shift: ten steps.
+        assert_eq!(keys("5", true, 10, 1.0, None, None), "15");
+        assert_eq!(keys("20", true, 10, 2.5, None, None), "45");
+        // A step that is not a float's friend lands exactly.
+        assert_eq!(keys("0.2", true, 1, 0.1, None, None), "0.3");
+    }
+
+    #[test]
+    fn an_arrow_key_keeps_the_separator_the_person_typed() {
+        assert_eq!(keys("2,5", true, 1, 1.0, None, None), "3,5");
+        assert_eq!(keys("2,5", false, 1, 0.25, None, None), "2,25");
+        assert_eq!(keys("2.5", true, 1, 1.0, None, None), "3.5");
+        // The typed decimals stay: 2,25 up by a whole step is 3,25, not 3.
+        assert_eq!(keys("2,25", true, 1, 1.0, None, None), "3,25");
+        // No separator typed: the page's language decides.
+        assert_eq!(
+            step_text("2", true, 1, 0.5, None, None, true).unwrap(),
+            "2,5"
+        );
+        assert_eq!(
+            step_text("2", true, 1, 0.5, None, None, false).unwrap(),
+            "2.5"
+        );
+        assert_eq!(step_text("2", true, 1, 1.0, None, None, true).unwrap(), "3");
+    }
+
+    #[test]
+    fn an_arrow_key_clamps_to_the_range() {
+        assert_eq!(keys("9", true, 1, 5.0, Some(0.0), Some(10.0)), "10");
+        assert_eq!(keys("10", true, 1, 5.0, Some(0.0), Some(10.0)), "none");
+        assert_eq!(keys("3", false, 10, 1.0, Some(0.0), Some(10.0)), "0");
+        assert_eq!(keys("0", false, 1, 1.0, Some(0.0), Some(10.0)), "none");
+        // A value outside the range comes back in.
+        assert_eq!(keys("500", true, 1, 1.0, Some(0.0), Some(100.0)), "100");
+        assert_eq!(keys("500", false, 1, 1.0, Some(0.0), Some(100.0)), "100");
+        assert_eq!(keys("-4", true, 1, 1.0, Some(0.0), None), "0");
+        // An upside-down range is no range.
+        assert_eq!(keys("5", true, 1, 1.0, Some(9.0), Some(1.0)), "6");
+        assert_eq!(keys("-2", false, 1, 1.0, None, None), "-3");
+    }
+
+    #[test]
+    fn an_arrow_key_starts_an_empty_field_from_zero() {
+        assert_eq!(keys("", true, 1, 1.0, None, None), "1");
+        assert_eq!(keys("", true, 1, 1.0, Some(5.0), None), "5");
+        assert_eq!(keys("  ", false, 1, 1.0, None, None), "-1");
+        assert_eq!(keys("-", true, 1, 1.0, None, None), "1");
+        assert_eq!(keys("", false, 1, 1.0, Some(0.0), None), "none");
+        assert_eq!(keys("abc", true, 1, 1.0, None, None), "none");
+        assert_eq!(keys(".", true, 1, 1.0, None, None), "none");
+        assert_eq!(keys("3,", true, 1, 1.0, None, None), "4");
+    }
 
     #[test]
     fn a_number_field_keeps_digits_and_one_separator() {
