@@ -38,12 +38,16 @@ use super::common::{class_attr, join_class};
 use crate::icon::{Icon, icon};
 use crate::util::in_browser;
 
-/// The letters an avatar shows for `name`: the first letter of the first and of the last word
-/// ("Kai Muster" is "KM"), the first letter of a single word, `?` for no name.
+/// The letters an avatar shows for `name`: the first letter or digit of the first and of the
+/// last word ("Kai Muster" is "KM"), that of a single word, `?` for no name. A sign in front of a
+/// word (a quote, a bracket) is skipped, and a word with no letter or digit ("&") counts for
+/// nothing: "(Group) name" is "GN".
 pub fn initials(name: &str) -> String {
-    let mut words = name.split_whitespace();
-    let first = words.next().and_then(|w| w.chars().next());
-    let last = words.last().and_then(|w| w.chars().next());
+    let mut words = name
+        .split_whitespace()
+        .filter_map(|w| w.chars().find(|c| c.is_alphanumeric()));
+    let first = words.next();
+    let last = words.next_back();
     let letters: String = first.into_iter().chain(last).collect();
     if letters.is_empty() {
         "?".to_string()
@@ -417,6 +421,12 @@ mod tests {
         assert_eq!(initials("élan"), "É");
         assert_eq!(initials(""), "?");
         assert_eq!(initials("   "), "?");
+        // a sign in front of a word is skipped; a word of signs only counts for nothing
+        assert_eq!(initials("\"Quoted\" name"), "QN");
+        assert_eq!(initials("(Group) name"), "GN");
+        assert_eq!(initials("Kai & Muster"), "KM");
+        assert_eq!(initials("7 Eleven"), "7E");
+        assert_eq!(initials("((("), "?");
     }
 
     #[test]

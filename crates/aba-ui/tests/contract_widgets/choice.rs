@@ -11,6 +11,7 @@ use super::*;
 pub(super) const TESTED: &[&str] = &[
     "widgets/button-named",
     "widgets/link-button-named",
+    "widgets/link-button-download",
     "widgets/chips-check-options",
     "widgets/chips-radio-options",
     "widgets/badge-title",
@@ -68,6 +69,15 @@ fn a_link_button_takes_a_name_a_tooltip_and_a_click_that_leaves_no_mark() {
                 title="The goal's page"
                 on_click=Callback::new(|()| {})
             />
+        }
+    });
+}
+
+#[test]
+fn a_link_button_may_save_a_file() {
+    check("widgets/link-button-download", || {
+        view! {
+            <LinkButton href="/pictures/7.png" label="Save image" download="portrait.png" />
         }
     });
 }

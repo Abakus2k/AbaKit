@@ -277,6 +277,10 @@ pub fn LinkButton(
     /// A tooltip (`title`, 0.5.0).
     #[prop(optional, into)]
     title: MaybeProp<String>,
+    /// The link saves what it points at under this file name (`download`; an empty text keeps
+    /// the server's name), written only when set.
+    #[prop(optional, into)]
+    download: MaybeProp<String>,
     #[prop(optional, into)] id: MaybeProp<String>,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
@@ -285,6 +289,7 @@ pub fn LinkButton(
             id=move || id.get()
             class=class_attr(btn_classes(kind, size), class)
             href=move || href.get()
+            download=move || download.get()
             target=external.then_some("_blank")
             rel=external.then_some("noopener noreferrer")
             aria-label=move || name_beyond_text(aria_label.get(), &label.get())

@@ -71,6 +71,7 @@ pub struct Button {
     big: bool,
     icon: Option<Icon>,
     href: Option<String>,
+    download: Option<String>,
     submit: bool,
     named: Option<(String, String)>,
     disabled: bool,
@@ -91,6 +92,7 @@ impl Button {
             big: false,
             icon: None,
             href: None,
+            download: None,
             submit: false,
             named: None,
             disabled: false,
@@ -209,6 +211,13 @@ impl Button {
         self
     }
 
+    /// A link that saves what it points at under `file_name` (`download`; an empty name keeps the
+    /// server's). Only a link (`href`) has it: a button ignores it.
+    pub fn download(mut self, file_name: impl Into<String>) -> Button {
+        self.download = Some(file_name.into());
+        self
+    }
+
     /// The button submits its form (`type="submit"`).
     pub fn submit(mut self) -> Button {
         self.submit = true;
@@ -267,7 +276,8 @@ impl Render for Button {
         let title = self.title.as_deref();
         match &self.href {
             Some(href) => html! {
-                a class=(class) href=(href) aria-label=[aria_label] title=[title]
+                a class=(class) href=(href) download=[self.download.as_deref()]
+                    aria-label=[aria_label] title=[title]
                     autofocus[self.autofocus] { (inside) }
             },
             None => {

@@ -105,6 +105,7 @@ Added in 0.5.0:
 |---|---|---|
 | Button | `widgets/button-named` | `aria-label` only when it differs from the label's text; `title` for a tooltip |
 | LinkButton | `widgets/link-button-named` | the same two attributes; `on_click` leaves no mark in the markup |
+| LinkButton (download) | `widgets/link-button-download` | `download` on the `a.btn`, written only when set (an empty one keeps the server's file name); maud `Button::href(..).download(..)` |
 | ProgressBar | `widgets/progress-warn`, `progress-thin`, `progress-decorative`, `progress-announced` | a tone (`neutral`, `warn`) and `thin` are second classes of `progress.progress`; decorative: `div.progress-row[aria-hidden=true]` and no `aria-labelledby` on the bar (Chrome puts a referenced hidden label into the name of a link around it); announced: `span.progress-label[aria-live=polite]` |
 | Meter | `widgets/meter-hidden-label` | hidden label: `span.progress-label.sr-only` (the meter keeps its `aria-labelledby`); `decorative` and `announce` as on the progress bar |
 | CheckChips / RadioChips | `widgets/chips-check-options`, `chips-radio-options` | a shown legend has no class; an option's state: `input[disabled]`, `input[title]` (tooltip and description), the app's class on `label.chip` |
@@ -223,7 +224,7 @@ tested in `v080_tips.rs`, `v080_charts.rs` and `v080_browse.rs`.
 | chips (static) | `widgets/chips-static`, `widgets/chips-highlighted` |
 | chips that act | `widgets/chips-check-options`, `widgets/chips-radio-options` |
 | radio group | `widgets/radio-group-row`, `widgets/radio-group-quiet` |
-| buttons | `widgets/button-named`, `widgets/link-button-named` |
+| buttons | `widgets/button-named`, `widgets/link-button-named`, `widgets/link-button-download` |
 | button form | `maud/button-form`, `maud/button-form-icon` |
 | field rows | `existing/field-text`, `existing/field-number-unit`, `existing/field-number-maxlength`, `existing/field-select`, `existing/field-textarea`, `existing/field-switch`, `existing/field-date-range`, `existing/field-text-keyboard`, `existing/field-textarea-keyboard`, `existing/field-text-native-required`, `existing/field-select-groups`, `existing/field-select-hidden-label`, `existing/field-checkbox-label-view`, `existing/field-label-aside`, `maud/field-file` |
 | message page | `flows/message-not-found`, `flows/message-fault`, `flows/message-no-access`, `flows/message-secondary`, `flows/message-no-home-extra` |

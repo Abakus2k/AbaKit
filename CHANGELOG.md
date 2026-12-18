@@ -25,6 +25,11 @@ Additive and fixes only; the next release picks them up.
   wants `enterkeyhint="send"`), and the maud `Field::textarea(..)` writes them from
   `.inputmode(..)` and `.enterkeyhint(..)`; fixture `existing/field-textarea-keyboard` in both
   twins.
+- `LinkButton` (aba-ui) takes `download` and the maud `Button::href(..)` has `.download(..)`: a
+  link that saves a file under a given name, with no hand-written `a.btn`; fixture
+  `widgets/link-button-download` in both twins.
+- aba-ui `initials()` takes the first letter or digit of a word: a quote or a bracket in front no
+  longer becomes the initial ("(Group) name" is "GN"), and a word of signs only is skipped.
 - The kit's own tests: the stylesheet token test no longer keeps a hand-written list of the
   helper properties a rule sets itself (`--dock-*`), it reads them from the stylesheet.
 

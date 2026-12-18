@@ -14,6 +14,7 @@ pub(super) const TESTED: &[&str] = &[
     "maud/button-form-icon",
     "widgets/button-named",
     "widgets/link-button-named",
+    "widgets/link-button-download",
     "widgets/chips-check-options",
     "widgets/chips-radio-options",
     "widgets/badge-title",
@@ -56,6 +57,20 @@ fn a_named_button_and_link_match_their_fixtures() {
             .title("The goal's page")
             .render(),
     );
+}
+
+#[test]
+fn a_link_button_may_save_a_file() {
+    check(
+        "widgets/link-button-download",
+        Button::new("Save image")
+            .href("/pictures/7.png")
+            .download("portrait.png")
+            .render(),
+    );
+    // a button that is no link has no download attribute
+    let button = Button::new("Go").download("x.png").render().into_string();
+    assert!(!button.contains("download"), "{button}");
 }
 
 // ---- chips -----------------------------------------------------------------------------
