@@ -974,14 +974,28 @@ mod tests {
     fn declared() -> BTreeSet<&'static str> {
         let mut names: BTreeSet<&str> = tokens::ABA_LIGHT.entries().iter().map(|e| e.0).collect();
         names.extend(["--radius", "--nav-h", "--safe-b"]);
-        // The placement of the floating button and the dock (0.7.0, 60-flows.css): set by the
-        // rules themselves (`.fab`, `.dock`, `:root:has(.discard-bar)`), read in the same rules.
-        names.extend([
-            "--dock-bottom",
-            "--dock-extra",
-            "--dock-inline",
-            "--dock-lift",
-        ]);
+        names
+    }
+
+    /// The custom properties a rule of the stylesheet sets itself (a declaration `--name: ..;`,
+    /// not a `var(--name)` read): local helpers such as the dock's placement (`--dock-bottom`,
+    /// `--dock-lift`, 0.7.0), set by `.dock`, `.fab` and `:root:has(.discard-bar)` and read in the
+    /// same rules. A partial needs no list for them: setting one in a rule declares it.
+    fn set_in_rules() -> BTreeSet<&'static str> {
+        let mut names = BTreeSet::new();
+        for (at, _) in CSS.match_indices("--") {
+            let before = CSS[..at].chars().next_back();
+            if !matches!(before, Some(c) if c.is_whitespace() || c == '{' || c == ';') {
+                continue;
+            }
+            let rest = &CSS[at..];
+            let end = rest[2..]
+                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
+                .map_or(rest.len(), |n| n + 2);
+            if rest[end..].trim_start().starts_with(':') && end > 2 {
+                names.insert(&rest[..end]);
+            }
+        }
         names
     }
 
@@ -1022,7 +1036,12 @@ mod tests {
             );
             assert!(!CSS.contains(&format!("  {name}:")), "{name} is declared");
         }
-        let missing: Vec<_> = used.difference(&tokens).collect();
+        let local = set_in_rules();
+        assert!(local.contains("--dock-bottom"), "{local:?}");
+        let missing: Vec<_> = used
+            .difference(&tokens)
+            .filter(|name| !local.contains(*name))
+            .collect();
         assert!(missing.is_empty(), "used but not declared: {missing:?}");
         // The status tokens of 0.5.3 are declared for an app's own rules; the kit's own ok and
         // info badges and notices keep their 0.5.2 colours.

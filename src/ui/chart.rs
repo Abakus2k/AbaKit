@@ -20,7 +20,7 @@
 //!
 //! ```
 //! use aba_kit::{Lang, ui::{LineChart, Legend}};
-//! use aba_core::chart::{LineSpec, Series, Slot, XAxis};
+//! use aba_kit::ui::chart_spec::{LineSpec, Series, Slot, XAxis};
 //! use maud::Render;
 //!
 //! let spec = LineSpec::new(

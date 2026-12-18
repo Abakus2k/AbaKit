@@ -1117,6 +1117,7 @@ fn fields_more() -> AnyView {
     let code = RwSignal::new("12".to_string());
     let search = RwSignal::new(String::new());
     let shown = RwSignal::new(false);
+    let next_shown = RwSignal::new(false);
     let answer = RwSignal::new(String::new());
     let name = RwSignal::new(String::new());
     let size = RwSignal::new(None::<String>);
@@ -1233,6 +1234,19 @@ fn fields_more() -> AnyView {
                 </div>
                 <Show when=move || shown.get()>
                     <TextArea label="Your answer" bind=answer autofocus=true id="answer-field" />
+                </Show>
+                <div class="btn-row">
+                    <button
+                        class="btn"
+                        type="button"
+                        id="show-next"
+                        on:click=move |_| next_shown.set(true)
+                    >
+                        "Next step"
+                    </button>
+                </div>
+                <Show when=move || next_shown.get()>
+                    <Button label="Send the answer" autofocus=true id="next-action" />
                 </Show>
             },
         )}

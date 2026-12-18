@@ -155,6 +155,11 @@ fn autofocus_puts_the_focus_on_the_field() {
     s.wait_for("#answer-field", 3000);
     wait_focus(&s, "answer-field");
     assert_eq!(s.attr("#answer-field", "autofocus").as_deref(), Some(""));
+    // A Button that a client-side app adds later takes the focus too (T92).
+    click_centered(&s, "#show-next");
+    s.wait_for("#next-action", 3000);
+    wait_focus(&s, "next-action");
+    assert_eq!(s.attr("#next-action", "autofocus").as_deref(), Some(""));
     // maud: the answer form's text area has the focus when the page loads.
     s.open_page("/maud/fields-answer", View::phone().lang("en"));
     wait_focus(&s, "a-answer");

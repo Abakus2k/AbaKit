@@ -18,7 +18,7 @@
 //! | `table` | [`DataTable`](table::DataTable) and [`Column`](table::Column) |
 //! | `data` | Stat, Stats, FilterBar, MonthStepper, RangePresets (0.6.0) |
 //! | `value` | Delta, MoneyText (0.6.0) |
-//! | `filedrop` | FileDrop (0.6.0) |
+//! | `filedrop` | [`FileDrop`](filedrop::FileDrop), [`FileButton`](filedrop::FileButton) and `PickedFile` (0.6.0) |
 //! | `daygroup` | DayGroupList (0.6.0) |
 //! | `dock` | FloatingButton, Dock (0.7.0) |
 //! | `more` | [`ScrollMore`](more::ScrollMore) (0.8.0) |

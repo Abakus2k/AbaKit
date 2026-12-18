@@ -801,6 +801,21 @@ mod tests {
     }
 
     #[test]
+    fn a_week_thinned_to_one_label_ends_at_the_right_edge() {
+        let days: Vec<Day> = (11..=17)
+            .map(|d| Day::parse(&format!("2026-12-{d}")).unwrap())
+            .collect();
+        let values: Vec<Option<f64>> = (0..7).map(|i| Some(f64::from(i))).collect();
+        let spec = LineSpec::new(Lang::English, XAxis::Days(days), vec![s("a", 1, &values)])
+            .size(Size::new(300.0, 120.0));
+        let geom = line(&spec);
+        // a narrow plot keeps one week tick: the last day, at the right edge
+        assert_eq!(geom.x_ticks.len(), 1);
+        assert!((geom.x_ticks[0].pct - 100.0).abs() < 1e-6);
+        assert_eq!(geom.x_ticks[0].anchor, Anchor::End);
+    }
+
+    #[test]
     fn a_phone_hides_crowded_x_labels() {
         let mut names = vec!["prev. close".to_string()];
         names.extend(

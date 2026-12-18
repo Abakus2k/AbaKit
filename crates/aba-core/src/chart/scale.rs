@@ -489,8 +489,10 @@ pub fn crowded(marks: &[(f64, Anchor, f64)], plot_px: f64, mut hide: Vec<bool>) 
 }
 
 /// The anchor of a mark at `at` (0..=1): from the left edge, up to the right edge, else around.
+/// A mark that `alone` is around its place too, unless that place is an edge: a lone label at the
+/// right edge (seven days thinned to one week tick) ends there instead of hanging half outside.
 pub fn anchor_at(at: f64, alone: bool) -> Anchor {
-    if alone {
+    if alone && at > 1e-9 && at < 1.0 - 1e-9 {
         Anchor::Middle
     } else if at <= 1e-9 {
         Anchor::Start
@@ -746,5 +748,16 @@ mod tests {
             (1.0, Anchor::End, 40.0),
         ];
         assert_eq!(crowded(&three, 300.0, vec![]), [false, true, false]);
+    }
+
+    #[test]
+    fn a_lone_mark_sits_around_its_place_unless_that_is_an_edge() {
+        assert_eq!(anchor_at(0.5, true), Anchor::Middle);
+        assert_eq!(anchor_at(0.5, false), Anchor::Middle);
+        // the only tick of a thinned day axis is the last day, at the right edge
+        assert_eq!(anchor_at(1.0, true), Anchor::End);
+        assert_eq!(anchor_at(0.0, true), Anchor::Start);
+        assert_eq!(anchor_at(0.0, false), Anchor::Start);
+        assert_eq!(anchor_at(1.0, false), Anchor::End);
     }
 }

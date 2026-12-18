@@ -5,6 +5,25 @@ Each release is a tag (`vX.Y.Z`) that is never moved. An app moves to a new one 
 client), then its own tests. From 0.3.0 the repo holds two crates with one version and one tag:
 aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
+## Unreleased
+
+Additive and fixes only; the next release picks them up.
+
+- A line chart whose day axis is thinned to one label (a week on a narrow plot) now ends that
+  label at the plot's right edge (`Anchor::End`) instead of centring it there, where half of it
+  hung outside. `aba_core::chart::scale::anchor_at` keeps an edge anchor for a lone mark that
+  sits on an edge; a lone mark inside the plot is still centred.
+- `aba_kit::ui::chart_spec` re-exports `aba_core::chart`, so a maud app that builds a chart spec
+  (`LineSpec`, `BarSpec`, `Series`, `Slot`, `Unit`, `XAxis`) no longer has to name `aba-core`.
+- aba-ui `Button` with `autofocus` takes the focus once it is in the page, as the fields do: a
+  button that a client-side app adds after the first load (a step that appears after a click)
+  had only the attribute, which a browser honours for the loaded page alone.
+- aba-ui `NumberField`: a fractional `step` without `decimal` fails a debug assertion (the field
+  would write a separator that its own whole-number error then flags); a release build and a
+  decimal field are unchanged.
+- The kit's own tests: the stylesheet token test no longer keeps a hand-written list of the
+  helper properties a rule sets itself (`--dock-*`), it reads them from the stylesheet.
+
 ## 0.8.0 (2026-12-17)
 
 The release of tips, lead colours and browsing: a tip that a pointer, a finger and a keyboard all

@@ -15,7 +15,7 @@
 //! | [`form`] | [`Field`], [`TextField`], [`NumberField`], [`TextArea`], [`Select`], [`Checkbox`] |
 //! | [`shell`] | [`Shell`], [`NavLink`] and [`Page`]: the twin of aba-kit's maud page shell |
 //! | [`util`] | [`uid`] and [`Load`] |
-//! | [`widgets`] | buttons, progress, chips, disclosure, empty state, notice, card head, rows, tiles, avatar, slider, radio group, rating, badge, table |
+//! | [`widgets`] | buttons, progress, chips, disclosure, empty state, notice, card head, rows, tiles, avatar, slider, radio group, rating, badge, table, file drop and file button |
 //! | [`chart`] | the charts on `aba_core::chart`: line, bars, sparkline, dot pair, share bar, heat tiles (0.6.0) |
 //! | [`flows`] | app frame, settings sections, confirm inline, editor frame, load view, message page, offline note, shortcuts, image picker, Markdown, debounce |
 //! | [`theme`] | the theme: scheme and palette, [`ThemeSwitch`] and the theme picker |

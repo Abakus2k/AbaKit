@@ -225,6 +225,7 @@ macro_rules! focus_when_mounted {
         }
     };
 }
+pub(crate) use focus_when_mounted;
 
 /// Runs `on_change` with the field's text when the person commits it (the native `change`
 /// event).
@@ -496,6 +497,14 @@ pub fn clean_number(text: &str, decimal: bool) -> String {
     clean_signed(text, decimal, false)
 }
 
+/// Whether a number field's `step` fits it: a whole-number field (no `decimal`) wants a whole
+/// step, because every stepped value would carry a separator that the field's own whole-number
+/// error then flags. A decimal field takes any step; a step that is not finite or not above 0 is
+/// read as 1 by the field and always fits.
+fn step_fits(decimal: bool, step: Option<f64>) -> bool {
+    decimal || step.is_none_or(|s| !s.is_finite() || s <= 0.0 || s.fract() == 0.0)
+}
+
 /// Whether a number's text holds a decimal separator (a point or a comma).
 fn has_separator(text: &str) -> bool {
     text.contains(['.', ','])
@@ -580,7 +589,8 @@ pub fn step_text(
 /// `spinbutton` (`aria-valuemin`, `aria-valuemax`), and `show_range` adds the range ("Between 0
 /// and 500.") to the help line. The maud twin `Field::number(..).step(..)` writes the same
 /// attributes, which `/aba/aba-number.js` turns into the same keys. A whole-number field wants
-/// a whole `step`.
+/// a whole `step`: a fractional `step` without `decimal` fails a debug assertion (a release build
+/// keeps the field and its whole-number error as before).
 ///
 /// Without `decimal` a typed separator is kept as well ("7,5" never silently becomes "75"):
 /// the field shows itself invalid with the built-in `existing.whole_number` error (the app's
@@ -646,6 +656,10 @@ pub fn NumberField(
     let node = NodeRef::<leptos::html::Input>::new();
     focus_when_mounted!(autofocus, node);
     let lang = use_lang();
+    debug_assert!(
+        step_fits(decimal, step),
+        "NumberField: a fractional step ({step:?}) needs `decimal`; a whole-number field steps by a whole number"
+    );
     let stepping = step.is_some() || min.is_some() || max.is_some();
     let by = step.filter(|s| s.is_finite() && *s > 0.0).unwrap_or(1.0);
     let floor = if negative {
@@ -1278,5 +1292,21 @@ mod tests {
         assert_eq!(TextKind::Date.input_type(), "date");
         assert!(!TextKind::Date.exact());
         assert!(TextKind::Url.exact());
+    }
+
+    #[test]
+    fn a_whole_number_field_wants_a_whole_step() {
+        // no step, a whole step, a decimal field with any step
+        assert!(step_fits(false, None));
+        assert!(step_fits(false, Some(1.0)));
+        assert!(step_fits(false, Some(5.0)));
+        assert!(step_fits(true, Some(0.5)));
+        // a fractional step on a whole-number field is refused
+        assert!(!step_fits(false, Some(0.5)));
+        assert!(!step_fits(false, Some(2.25)));
+        // a step the field reads as 1 anyway is not a mistake of this kind
+        assert!(step_fits(false, Some(0.0)));
+        assert!(step_fits(false, Some(-0.5)));
+        assert!(step_fits(false, Some(f64::NAN)));
     }
 }

@@ -80,6 +80,9 @@ mod tooltip;
 mod util;
 mod value;
 
+/// The chart specs and geometry (`LineSpec`, `BarSpec`, `Series`, `Slot`, `Unit`, `XAxis`, ...),
+/// so a page that builds a chart does not need `aba-core` as a dependency of its own.
+pub use aba_core::chart as chart_spec;
 pub use aba_core::theme::{Palette, Scheme};
 // `texts(lang)` is how a page reads the built-in words ("Save", "Cancel") for a button of its own.
 pub use aba_core::{Icon, Texts, texts};

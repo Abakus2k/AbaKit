@@ -22,6 +22,7 @@
 use leptos::prelude::*;
 
 use super::common::class_attr;
+use crate::form::focus_when_mounted;
 use crate::icon::{Icon, icon as draw};
 
 /// How a button looks.
@@ -147,7 +148,9 @@ pub fn Button(
     /// never shows it.
     #[prop(optional, into)]
     title: MaybeProp<String>,
-    /// The focus is on this button when the page loads (`autofocus`, 0.7.0; one per page).
+    /// The focus is on this button when the page loads (`autofocus`, 0.7.0; one per page). A
+    /// button that a client-side app adds later takes the focus once it is in the page, as the
+    /// fields do (the browser honours the attribute only for the page it loads).
     #[prop(optional)]
     autofocus: bool,
     #[prop(optional, into)] id: MaybeProp<String>,
@@ -158,6 +161,8 @@ pub fn Button(
     #[prop(optional)]
     children: Option<Children>,
 ) -> impl IntoView {
+    let node = NodeRef::<leptos::html::Button>::new();
+    focus_when_mounted!(autofocus, node);
     let lead = move || {
         if busy.get() {
             Some(view! { <span class="spinner small" aria-hidden="true"></span> }.into_any())
@@ -178,6 +183,7 @@ pub fn Button(
     };
     view! {
         <button
+            node_ref=node
             id=move || id.get()
             class=class_attr(classes, class)
             type=if submit { "submit" } else { "button" }
