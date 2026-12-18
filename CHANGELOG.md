@@ -21,6 +21,10 @@ Additive and fixes only; the next release picks them up.
 - aba-ui `NumberField`: a fractional `step` without `decimal` fails a debug assertion (the field
   would write a separator that its own whole-number error then flags); a release build and a
   decimal field are unchanged.
+- aba-ui `TextArea` takes `inputmode` and `enterkeyhint` like `TextField` (a chat composer
+  wants `enterkeyhint="send"`), and the maud `Field::textarea(..)` writes them from
+  `.inputmode(..)` and `.enterkeyhint(..)`; fixture `existing/field-textarea-keyboard` in both
+  twins.
 - The kit's own tests: the stylesheet token test no longer keeps a hand-written list of the
   helper properties a rule sets itself (`--dock-*`), it reads them from the stylesheet.
 

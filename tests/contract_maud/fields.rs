@@ -30,6 +30,15 @@ fn a_text_field_takes_a_limit_a_keyboard_and_the_focus() {
 }
 
 #[test]
+fn a_text_area_takes_a_keyboard_and_an_enter_key_label() {
+    let field = Field::textarea("message", "Message")
+        .value("Hello")
+        .inputmode("text")
+        .enterkeyhint("send");
+    check("existing/field-textarea-keyboard", field.render());
+}
+
+#[test]
 fn a_field_may_let_the_browser_check_a_required_value() {
     let field = Field::text("name", "Name").value("Ada").native_required();
     check("existing/field-text-native-required", field.render());
@@ -102,6 +111,7 @@ pub(super) const TESTED: &[&str] = &[
     "existing/field-date-range",
     "existing/field-number-step",
     "existing/field-text-keyboard",
+    "existing/field-textarea-keyboard",
     "existing/field-text-native-required",
     "existing/field-select-groups",
     "existing/field-select-hidden-label",

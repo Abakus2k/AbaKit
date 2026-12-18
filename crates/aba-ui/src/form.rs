@@ -829,6 +829,13 @@ pub fn TextArea(
     #[prop(optional, into)] name: MaybeProp<String>,
     #[prop(optional, into)] id: MaybeProp<String>,
     #[prop(optional, into)] class: MaybeProp<String>,
+    /// The keyboard a phone shows (`inputmode`, as [`TextField`]'s).
+    #[prop(optional, into)]
+    inputmode: MaybeProp<String>,
+    /// The label of a phone keyboard's Enter key (`enterkeyhint`, as [`TextField`]'s): a chat
+    /// composer wants `send`.
+    #[prop(optional, into)]
+    enterkeyhint: MaybeProp<String>,
     /// The focus goes to the field once it is in the page.
     #[prop(optional)]
     autofocus: bool,
@@ -875,6 +882,8 @@ pub fn TextArea(
                 autocapitalize=exact.then_some("none")
                 spellcheck=exact.then_some("false")
                 maxlength=maxlength
+                inputmode=move || inputmode.get()
+                enterkeyhint=move || enterkeyhint.get()
                 autofocus=autofocus
                 required=native_required
                 disabled=move || disabled.get()

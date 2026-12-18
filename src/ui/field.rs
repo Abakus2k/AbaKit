@@ -368,15 +368,15 @@ impl Field {
         self
     }
 
-    /// The keyboard a phone shows for a text field (`inputmode`: `numeric`, `decimal`, `tel`,
-    /// `email`, `url`, `search`, `none`).
+    /// The keyboard a phone shows for a text field or a text area (`inputmode`: `numeric`,
+    /// `decimal`, `tel`, `email`, `url`, `search`, `none`).
     pub fn inputmode(mut self, mode: impl Into<String>) -> Field {
         self.inputmode = Some(mode.into());
         self
     }
 
-    /// The label of a phone keyboard's Enter key in a text field (`enterkeyhint`: `done`, `go`,
-    /// `next`, `search`, `send`).
+    /// The label of a phone keyboard's Enter key in a text field or a text area (`enterkeyhint`:
+    /// `done`, `go`, `next`, `search`, `send`).
     pub fn enterkeyhint(mut self, hint: impl Into<String>) -> Field {
         self.enterkeyhint = Some(hint.into());
         self
@@ -530,7 +530,8 @@ impl Render for Field {
                         // that starts with a newline keeps it.
                         textarea id=(id) name=(name) class="input" rows=(rows)
                             placeholder=[placeholder] maxlength=[self.maxlength]
-                            autofocus[focus] required[native] aria-required=[required]
+                            inputmode=[self.inputmode.as_deref()]
+                            enterkeyhint=[self.enterkeyhint.as_deref()] autofocus[focus] required[native] aria-required=[required]
                             aria-invalid=[invalid] aria-describedby=[described]
                             disabled[self.disabled] { "\n" (value.unwrap_or("")) }
                     }

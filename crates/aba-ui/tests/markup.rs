@@ -1496,6 +1496,23 @@ fn contract_field_select() {
 }
 
 #[test]
+fn contract_field_textarea_keyboard() {
+    let html = raw_en(|| {
+        let message = RwSignal::new("Hello".to_string());
+        view! {
+            <TextArea
+                label="Message"
+                bind=message
+                name="message"
+                inputmode="text"
+                enterkeyhint="send"
+            />
+        }
+    });
+    contract("existing/field-textarea-keyboard", &html);
+}
+
+#[test]
 fn contract_field_textarea() {
     let html = raw_en(|| {
         let notes = RwSignal::new("First line".to_string());
@@ -1816,6 +1833,7 @@ fn every_fixture_of_the_existing_widgets_is_compared() {
             "existing/field-text-keyboard",
             "existing/field-text-native-required",
             "existing/field-textarea",
+            "existing/field-textarea-keyboard",
             "existing/page-class",
             "existing/shell-nav-current",
             "existing/shell-nav-more",

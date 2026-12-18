@@ -1091,16 +1091,16 @@ fn StepsEditor(steps: RwSignal<Vec<Step>>) -> impl IntoView {
                             id=format!("step-{key}")
                             label_aside=move || {
                                 view! {
-                                    <button
-                                        class="btn danger-text"
-                                        type="button"
-                                        aria-label=move || format!("Remove step {}", position(key))
-                                        on:click=move |_| {
+                                    <Button
+                                        label="Remove"
+                                        kind=ButtonKind::DangerText
+                                        aria_label=Signal::derive(move || {
+                                            Some(format!("Remove step {}", position(key)))
+                                        })
+                                        on_click=Callback::new(move |_| {
                                             steps.update(|list| list.retain(|(k, _)| *k != key))
-                                        }
-                                    >
-                                        <span>"Remove"</span>
-                                    </button>
+                                        })
+                                    />
                                 }
                             }
                         />
