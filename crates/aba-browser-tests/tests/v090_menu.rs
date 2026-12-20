@@ -469,16 +469,17 @@ fn a_menu_the_app_holds_follows_its_state_and_opens_above_when_asked() {
     assert_eq!(s.attr(&flag, "data-held").as_deref(), Some("false"));
 }
 
-/// The text of the menu item that is topmost at the middle of the LAST item of the first open
-/// list in `state` (empty when something else, such as the next row's trigger, covers it).
-fn topmost_last_item(s: &Session, state: &str) -> String {
+/// What covers an item of the first row's open list in `state`: one entry per item whose point at
+/// the list's end edge (where the next rows' triggers sit, so the place that went wrong) is not the
+/// item itself (the tag of what is there instead), joined; empty when every item is topmost there.
+fn covered_items(s: &Session, state: &str) -> String {
     s.eval(&format!(
-        "(() => {{ const items = document.querySelectorAll({}); \
-         const r = items[items.length - 1].getBoundingClientRect(); \
-         const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); \
-         const i = e && e.closest('.menu-item'); \
-         return i ? i.textContent.trim() : (e ? e.tagName + '.' + e.className : ''); }})()",
-        js_string(&at(state, ".menu-list .menu-item"))
+        "[...document.querySelectorAll({})].map(item => {{ \
+         const r = item.getBoundingClientRect(); \
+         const e = document.elementFromPoint(r.right - 22, r.top + r.height / 2); \
+         return e && e.closest('.menu-item') === item ? '' : (e ? e.tagName + '.' + e.className : 'none'); \
+         }}).filter(x => x !== '').join(' | ')",
+        js_string(&at(state, "li:first-child .menu-list .menu-item"))
     ))
 }
 
@@ -491,7 +492,7 @@ fn an_open_menu_in_a_linked_row_is_above_the_rows_after_it() {
     s.click(&first);
     wait_expanded(&s, &first, true);
     s.sleep_ms(150);
-    assert_eq!(topmost_last_item(&s, "menu-in-rows"), "Delete");
+    assert_eq!(covered_items(&s, "menu-in-rows"), "");
     s.click(&at(
         "menu-in-rows",
         "li:first-child .menu-list .menu-item:last-child",
@@ -512,7 +513,7 @@ fn an_open_menu_in_a_linked_row_is_above_the_rows_after_it() {
         ),
         3000,
     );
-    assert_eq!(topmost_last_item(&s, "menu-in-rows"), "Delete");
+    assert_eq!(covered_items(&s, "menu-in-rows"), "");
 }
 
 #[test]

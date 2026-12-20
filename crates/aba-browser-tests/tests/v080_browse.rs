@@ -410,6 +410,12 @@ fn open_pager(s: &mut Session, view: View) {
     s.open("/flows/sheet-pager", view);
     s.click("[data-open=pager]");
     s.wait_for(DIALOG, 2000);
+    // A paged sheet puts the focus on the dialog itself a moment after it opens (0.9.0); a test
+    // that moves the focus must come after that, or the late call takes it back.
+    s.wait_until(
+        "!!document.activeElement && document.activeElement.matches('dialog.sheet-paged')",
+        2000,
+    );
 }
 
 #[test]
