@@ -484,7 +484,9 @@ pub fn EditorFrame(
     #[prop(optional)]
     bar_when: BarWhen,
     /// While `false` Save is held (0.9.0), with the bar's Save and Enter in a field alike: a
-    /// content check that is pending or failed. `true` without it.
+    /// content check that is pending or failed. `true` without it. With `bar_when` set to
+    /// `Asking` the bar (and so `save_hold`) shows only once a way out is held back, while the
+    /// form's own Save and Enter are refused all the same: such a form shows its own reason.
     #[prop(optional, into)]
     can_save: MaybeProp<bool>,
     /// Why Save is held: a status line in the bar while `can_save` is `false`.

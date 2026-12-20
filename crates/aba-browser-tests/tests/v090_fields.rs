@@ -174,6 +174,42 @@ fn picking_a_colour_unticks_automatic_and_ticking_it_goes_back() {
 }
 
 #[test]
+fn a_colour_the_app_sets_after_the_mount_is_given_back_when_automatic_is_unticked() {
+    let mut s = Session::new();
+    s.open(COLOR, EN);
+    let auto = "#color-late-auto";
+    let readout = at("color-loaded-late", "[data-value]");
+    assert_eq!(value_of(&s, "#color-late"), "#111111");
+    // The app loads the stored colour after the field is on the page.
+    s.click("#color-late-load");
+    s.wait_until(
+        &format!(
+            "document.querySelector({}).dataset.value === '#aa5500'",
+            js_string(&readout)
+        ),
+        2000,
+    );
+    // Tick and untick: the loaded colour comes back, not the first one and not the fallback.
+    s.click(auto);
+    s.wait_until(
+        &format!(
+            "document.querySelector({}).dataset.value === 'automatic'",
+            js_string(&readout)
+        ),
+        2000,
+    );
+    s.click(auto);
+    s.wait_until(
+        &format!(
+            "document.querySelector({}).dataset.value === '#aa5500'",
+            js_string(&readout)
+        ),
+        2000,
+    );
+    assert_eq!(value_of(&s, "#color-late"), "#aa5500");
+}
+
+#[test]
 fn the_automatic_box_speaks_german_and_a_long_label_wraps_inside_the_phone() {
     let mut s = Session::new();
     s.open(COLOR, View::small_phone().lang("de"));

@@ -51,6 +51,7 @@ fn color_field() -> AnyView {
     let chosen = RwSignal::new(Some("#2f6b3a".to_string()));
     let auto = RwSignal::new(None::<String>);
     let plain = RwSignal::new(None::<String>);
+    let late = RwSignal::new(Some("#111111".to_string()));
     let own = RwSignal::new(None::<String>);
     let readout = |value: RwSignal<Option<String>>| {
         move || value.get().unwrap_or_else(|| "automatic".to_string())
@@ -86,6 +87,30 @@ fn color_field() -> AnyView {
                 />
                 <p class="muted" data-value=readout(auto)>
                     {readout(auto)}
+                </p>
+            },
+        )}
+        {state(
+            "color-loaded-late",
+            view! {
+                <ColorField
+                    label="Colour that loads after the page"
+                    bind=late
+                    automatic=true
+                    fallback="#b4532a"
+                    id="color-late"
+                    name="late"
+                />
+                <button
+                    class="btn"
+                    type="button"
+                    id="color-late-load"
+                    on:click=move |_| late.set(Some("#aa5500".to_string()))
+                >
+                    "Load the stored colour"
+                </button>
+                <p class="muted" data-value=readout(late)>
+                    {readout(late)}
                 </p>
             },
         )}

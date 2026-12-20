@@ -4139,6 +4139,18 @@ a.chip[aria-current="page"]::before {
   z-index: 1;
 }
 
+/* An OPEN action menu (53-menu.css), or the row-actions that hold one, goes above the next row's
+   own lifted children, so its list is not painted under the next row's trigger (0.9.0). The
+   selector is more specific than the rule above on purpose: both sit in this file. */
+.row:has(> a.row-main, > button.row-main)
+  > :is(
+    .menu[open],
+    .menu:has(> [aria-expanded="true"]),
+    .row-actions:has(.menu[open], .menu > [aria-expanded="true"])
+  ) {
+  z-index: 35;
+}
+
 a.row-main,
 button.row-main {
   justify-content: center;
@@ -4350,6 +4362,13 @@ a.tile:hover {
 
 .avatar-stack > .avatar + .avatar {
   margin-inline-start: -8px;
+}
+
+/* Forced colours remove a box-shadow, so the ring between two faces is an outline there. */
+@media (forced-colors: active) {
+  .avatar-stack > .avatar {
+    outline: 2px solid Canvas;
+  }
 }
 
 .avatar-stack > .avatar-more {
@@ -4685,6 +4704,8 @@ label.chip > .icon {
   min-width: 44px;
   min-height: 44px;
   padding: 0;
+  /* A circle, as in 0.8.0: the pill radius of a text chip would make this square a rounded box. */
+  border-radius: max(var(--pill-radius), 22px);
 }
 
 .chip.icon-only > .icon {

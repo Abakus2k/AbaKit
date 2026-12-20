@@ -274,6 +274,34 @@ fn menu_page() -> AnyView {
             },
         )}
         {state(
+            "menu-in-rows",
+            view! {
+                <RowList label="Linked rows with a menu each">
+                    <Row
+                        title="Tomato soup"
+                        link="#menu-in-rows"
+                        actions=move || view! {
+                            <ActionMenu trigger_label="More actions for Tomato soup row" items=soup_items() />
+                        }
+                    />
+                    <Row
+                        title="Pea soup"
+                        link="#menu-in-rows"
+                        actions=move || view! {
+                            <ActionMenu trigger_label="More actions for Pea soup row" items=soup_items() />
+                        }
+                    />
+                    <Row
+                        title="Onion soup"
+                        link="#menu-in-rows"
+                        actions=move || view! {
+                            <ActionMenu trigger_label="More actions for Onion soup row" items=soup_items() />
+                        }
+                    />
+                </RowList>
+            },
+        )}
+        {state(
             "menu-last",
             view! {
                 <p>"The last state of the page: scroll it to the bottom of the window and the menu opens upwards."</p>

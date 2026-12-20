@@ -9,7 +9,7 @@
 
 use aba_kit::ui::{
     ActionMenu, Button, ButtonKind, CameraSide, FilePicker, Haspopup, Icon, IconButton,
-    IconLinkButton, MenuItem, card_head_level,
+    IconLinkButton, MenuItem, Row, card_head_level, rows,
 };
 use maud::{Markup, html};
 
@@ -94,6 +94,13 @@ fn menu_page(ctx: &Ctx) -> Markup {
         }))
         (state("menu-default-name", html! {
             (ActionMenu::new(lang).item(MenuItem::link("Edit", "/maud/menu#edit")))
+        }))
+        (state("menu-in-rows", html! {
+            (rows([
+                Row::titled("Tomato soup").link("/maud/menu#row").actions(soup("More actions for Tomato soup row")),
+                Row::titled("Pea soup").link("/maud/menu#row").actions(soup("More actions for Pea soup row")),
+                Row::titled("Onion soup").link("/maud/menu#row").actions(soup("More actions for Onion soup row")),
+            ]))
         }))
         (state("menu-last", html! {
             p { "The last state of the page." }

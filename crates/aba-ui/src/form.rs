@@ -1323,6 +1323,11 @@ pub fn ColorField(
                                 disabled=move || disabled.get()
                                 on:change=move |ev| {
                                     if event_target_checked(&ev) {
+                                        // The colour the app set after the mount counts as the
+                                        // one picked last, so unticking gives it back.
+                                        if let Some(now) = bind.value.get_untracked() {
+                                            last.set_value(Some(now));
+                                        }
                                         bind.set.run(None);
                                     } else {
                                         let back = last

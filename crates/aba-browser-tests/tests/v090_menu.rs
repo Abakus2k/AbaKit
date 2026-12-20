@@ -469,6 +469,52 @@ fn a_menu_the_app_holds_follows_its_state_and_opens_above_when_asked() {
     assert_eq!(s.attr(&flag, "data-held").as_deref(), Some("false"));
 }
 
+/// The text of the menu item that is topmost at the middle of the LAST item of the first open
+/// list in `state` (empty when something else, such as the next row's trigger, covers it).
+fn topmost_last_item(s: &Session, state: &str) -> String {
+    s.eval(&format!(
+        "(() => {{ const items = document.querySelectorAll({}); \
+         const r = items[items.length - 1].getBoundingClientRect(); \
+         const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); \
+         const i = e && e.closest('.menu-item'); \
+         return i ? i.textContent.trim() : (e ? e.tagName + '.' + e.className : ''); }})()",
+        js_string(&at(state, ".menu-list .menu-item"))
+    ))
+}
+
+#[test]
+fn an_open_menu_in_a_linked_row_is_above_the_rows_after_it() {
+    let mut s = Session::new();
+    // Leptos: the list of row 1 drops over rows 2 and 3, and its last item takes the click.
+    s.open(GALLERY, EN);
+    let first = at("menu-in-rows", "li:first-child .menu-trigger");
+    s.click(&first);
+    wait_expanded(&s, &first, true);
+    s.sleep_ms(150);
+    assert_eq!(topmost_last_item(&s, "menu-in-rows"), "Delete");
+    s.click(&at(
+        "menu-in-rows",
+        "li:first-child .menu-list .menu-item:last-child",
+    ));
+    wait_expanded(&s, &first, false);
+    s.wait_until(
+        "document.querySelector('[data-chosen]').dataset.chosen === 'delete'",
+        3000,
+    );
+    // maud: the same list under the same rule.
+    s.open_page(MAUD, EN);
+    let summary = at("menu-in-rows", "li:first-child summary");
+    s.click(&summary);
+    s.wait_until(
+        &format!(
+            "document.querySelector({}).closest('details').open",
+            js_string(&summary)
+        ),
+        3000,
+    );
+    assert_eq!(topmost_last_item(&s, "menu-in-rows"), "Delete");
+}
+
 #[test]
 fn a_trigger_of_the_apps_own_works_with_the_same_keys() {
     let mut s = Session::new();

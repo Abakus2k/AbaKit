@@ -152,7 +152,16 @@
           var doc = new DOMParser().parseFromString(body, "text/html");
           var from = doc.getElementById(listId);
           if (!from || !document.getElementById(listId)) throw new Error("no list");
-          finish(doc, append(from));
+          var added = append(from);
+          // The rows are in the page now: a failure after that must not load the next page again
+          // on top of them. It only ends the loading; the link is still there to press.
+          try {
+            finish(doc, added);
+          } catch (failure) {
+            controller = null;
+            busy = false;
+            show(false);
+          }
         })
         .catch(function (error) {
           controller = null;

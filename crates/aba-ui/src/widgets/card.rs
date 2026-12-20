@@ -239,7 +239,7 @@ pub fn Row(
                             <span class="row-value">
                                 {text}
                                 {end.map(icon)}
-                                {end.and(end_label.get())
+                                {end.and(end_label.get().filter(|label| !label.is_empty()))
                                     .map(|label| view! { <span class="sr-only">{label}</span> })}
                             </span>
                         }

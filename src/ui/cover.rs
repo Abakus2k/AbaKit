@@ -60,8 +60,29 @@ impl CoverTile {
 /// A grid of cards with a cover (`ul.tiles.covers > li > a.tile.with-cover`): a library of
 /// portraits or photos, two across a phone.
 pub fn cover_tiles(items: impl IntoIterator<Item = CoverTile>) -> Markup {
+    tiles_list(None, items)
+}
+
+/// [`cover_tiles`] with a name for the list (`aria-label`, 0.9.0): what a screen reader says when
+/// it comes to the grid ("Library"). Twin of aba-ui's `CoverTiles` with `label`.
+///
+/// ```
+/// use aba_kit::ui::{CoverTile, cover_tiles_labelled};
+/// use maud::html;
+///
+/// let grid = cover_tiles_labelled("Library", [CoverTile::new("Mira", "/cards/7", html! { "cover" })]);
+/// assert!(grid.into_string().starts_with(r#"<ul class="tiles covers" aria-label="Library">"#));
+/// ```
+pub fn cover_tiles_labelled(
+    label: impl Into<String>,
+    items: impl IntoIterator<Item = CoverTile>,
+) -> Markup {
+    tiles_list(Some(label.into()), items)
+}
+
+fn tiles_list(label: Option<String>, items: impl IntoIterator<Item = CoverTile>) -> Markup {
     html! {
-        ul class="tiles covers" {
+        ul class="tiles covers" aria-label=[label] {
             @for tile in items {
                 li {
                     a class="tile with-cover" href=(tile.href) {

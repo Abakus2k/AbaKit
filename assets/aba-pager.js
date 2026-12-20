@@ -39,7 +39,7 @@
   function usesItsOwn(el) {
     for (var node = el; node && node.nodeType === 1; node = node.parentNode) {
       var tag = node.tagName;
-      if (tag === "TEXTAREA" || tag === "SELECT") return true;
+      if (tag === "TEXTAREA" || tag === "SELECT" || tag === "VIDEO" || tag === "AUDIO") return true;
       if (tag === "INPUT" && !/^(button|submit|reset|image|checkbox)$/i.test(node.type)) return true;
       if (node.isContentEditable) return true;
       if (OWN_ROLES.test(node.getAttribute("role") || "")) return true;
@@ -78,6 +78,8 @@
   document.addEventListener("pointerdown", function (event) {
     from = null;
     if (!event.isPrimary || event.pointerType === "mouse" || !hasPager()) return;
+    // A sideways move while pinch-zoomed in is a pan, not a swipe to the next item.
+    if (window.visualViewport && window.visualViewport.scale > 1.01) return;
     if (document.querySelector("dialog[open]") || usesItsOwn(event.target)) return;
     from = { x: event.clientX, y: event.clientY, at: event.timeStamp };
   });

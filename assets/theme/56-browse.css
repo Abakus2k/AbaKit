@@ -19,6 +19,8 @@ label.chip > .icon {
   min-width: 44px;
   min-height: 44px;
   padding: 0;
+  /* A circle, as in 0.8.0: the pill radius of a text chip would make this square a rounded box. */
+  border-radius: max(var(--pill-radius), 22px);
 }
 
 .chip.icon-only > .icon {

@@ -116,6 +116,13 @@ fn icon_only_chips_are_44_px_squares_and_filled_when_on() {
                 view.width
             );
         }
+        // A circle, not a rounded square: the radius is at least half the side (0.9.0 keeps the
+        // 0.8.0 look when the text chips take the smaller pill radius).
+        let radii: Vec<f64> = s.eval(&format!(
+            "[...document.querySelectorAll({})].map(e => parseFloat(getComputedStyle(e).borderTopLeftRadius))",
+            js_string(&at("chips-icons-only-many", "label.chip.icon-only"))
+        ));
+        assert!(radii.iter().all(|r| *r >= 21.9), "{radii:?}");
         s.assert_no_overflow();
     }
     // An option that is on is filled (a different background from one that is off) and has no

@@ -521,7 +521,8 @@ fn the_icon_at_the_end_of_a_value_is_covered_by_the_rows_link_and_a_tap_follows_
                 .contains("Liked")
         );
         assert_eq!(s.attr(&icon, "aria-hidden").as_deref(), Some("true"));
-        // A tap on the icon follows the row's link.
+        // A click in the middle of the row follows its link (the hit-test above proved that the
+        // icon is covered by that link).
         s.click(&format!("{state} li.row:first-child a.row-main"));
         let hash: String = s.eval("location.hash");
         assert_eq!(hash, "#tomato", "{path}");
