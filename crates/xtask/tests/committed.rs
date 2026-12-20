@@ -31,6 +31,7 @@ fn every_partial_has_its_owner_and_the_order_is_fixed() {
             "40-existing.css",
             "50-widgets.css",
             "51-tips.css",
+            "53-menu.css",
             "55-blocks.css",
             "56-browse.css",
             "57-data.css",

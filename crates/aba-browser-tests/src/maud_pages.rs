@@ -236,6 +236,8 @@ mod shown;
 mod dock;
 // The 0.7.0 number field with a step and a range.
 mod numbers;
+// The 0.9.0 buttons that open something, the icon link, the file picker and the action menu.
+mod menu;
 
 /// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
@@ -250,6 +252,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(shown::PAGES)
         .chain(dock::PAGES)
         .chain(numbers::PAGES)
+        .chain(menu::PAGES)
 }
 
 /// The routes of the maud gallery (absolute paths, merged into the test server).

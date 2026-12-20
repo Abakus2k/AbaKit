@@ -19,6 +19,7 @@
 //! | `dock_label` | `Dock` (0.7.0): the panel's name when the app gives none |
 //! | `load_more`, `loading_more` | `ScrollMore` (0.8.0): the quiet button's text, and its text while a load runs |
 //! | `previous`, `next`, `position` | `Sheet` with a pager (0.8.0): the arrows' names, and the "{i} of {n}" between them |
+//! | `more_actions` | `ActionMenu` (0.9.0): the trigger's name and tooltip when the app names none |
 //!
 //! `remove` is the bare word, for an app's own use next to a widget.
 
@@ -43,6 +44,7 @@ crate::strings! {
         previous: "Previous", "Vorheriger";
         next: "Next", "N\u{e4}chster";
         position: "{i} of {n}", "{i} von {n}";
+        more_actions: "More actions", "Weitere Aktionen";
     }
 }
 
@@ -77,6 +79,15 @@ mod tests {
         assert_eq!(
             crate::fill(de.position, &[("i", "3"), ("n", "40")]),
             "3 von 40"
+        );
+    }
+
+    #[test]
+    fn the_menu_trigger_has_a_name_in_both_languages() {
+        let (en, de) = (&super::EN, &super::DE);
+        assert_eq!(
+            (en.more_actions, de.more_actions),
+            ("More actions", "Weitere Aktionen")
         );
     }
 

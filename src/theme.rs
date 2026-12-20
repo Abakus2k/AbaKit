@@ -1005,7 +1005,7 @@ mod tests {
     /// `--sticky-top` (0.6.0) is the height of an app's own sticky header: the sticky FilterBar
     /// and the sticky day headings sit under it (0 without it). `--filter-bar-h` (0.6.0) is the
     /// height of a sticky FilterBar on a page that also has sticky DayGroups (0 without it).
-    const SET_BY_THE_APP: [&str; 8] = [
+    const SET_BY_THE_APP: [&str; 9] = [
         "--toasts-top",
         // 0.9.0: the side anchors of the toast stack, 0 without them.
         "--toasts-left",
@@ -1016,6 +1016,8 @@ mod tests {
         // The chart script (and the Leptos chart) set the tooltip place through the CSSOM.
         "--tip-x",
         "--tip-y",
+        // The action menu's sideways shift into the viewport, written through the CSSOM (0.9.0).
+        "--menu-x",
     ];
 
     #[test]

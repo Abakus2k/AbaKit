@@ -18,6 +18,13 @@
 //! - [`LinkButton`]: an `<a href>` that looks like a button, for going somewhere. Its `on_click`
 //!   (0.5.0) runs before the navigation and does not stop it (a link that closes its sheet
 //!   first); it takes `aria_label` and `title` as a `Button` does.
+//! - [`IconLinkButton`] (0.9.0): an `<a href>` that looks like an `IconButton`: an icon, an
+//!   accessible name and the same text as its tooltip.
+//!
+//! 0.9.0: `Button` and `IconButton` take `expanded` (`aria-expanded`) and `haspopup`
+//! ([`Haspopup`], `aria-haspopup`), written only when set: the trigger of a menu, a picker or a
+//! panel says that it opens something and whether it is open. Both belong to the page: the widget
+//! writes what it is told.
 
 use leptos::prelude::*;
 
@@ -70,6 +77,29 @@ impl ButtonSize {
         match self {
             ButtonSize::Normal => "",
             ButtonSize::Big => "big",
+        }
+    }
+}
+
+/// What a control opens (`aria-haspopup`, 0.9.0): a trigger that opens a menu, a list to choose
+/// from or a dialog says so, and with `expanded` whether it is open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Haspopup {
+    /// A menu of actions ([`ActionMenu`](super::menu::ActionMenu)).
+    Menu,
+    /// A list to choose one value from.
+    Listbox,
+    /// A dialog or another panel of its own.
+    Dialog,
+}
+
+impl Haspopup {
+    /// The value of `aria-haspopup`.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Haspopup::Menu => "menu",
+            Haspopup::Listbox => "listbox",
+            Haspopup::Dialog => "dialog",
         }
     }
 }
@@ -138,6 +168,15 @@ pub fn Button(
     /// A toggle: `aria-pressed` with this value. Without it the button is no toggle.
     #[prop(optional, into)]
     pressed: MaybeProp<bool>,
+    /// The button opens something it controls (0.9.0): `aria-expanded` with this value, written
+    /// only when set. Pair it with `haspopup` for a popup; a button that shows and hides a panel
+    /// of the page needs only this.
+    #[prop(optional, into)]
+    expanded: MaybeProp<bool>,
+    /// What the button opens (`aria-haspopup`, 0.9.0): a menu, a list to choose from or a dialog.
+    /// Written only when set.
+    #[prop(optional)]
+    haspopup: Option<Haspopup>,
     #[prop(optional)] on_click: Option<Callback<()>>,
     /// The accessible name when the text alone does not say enough (0.5.0): a row's "Replace"
     /// that names its item, "Replace Tomato soup". It should start with the visible text (what a
@@ -193,6 +232,8 @@ pub fn Button(
             disabled=move || disabled.get() || busy.get()
             aria-busy=move || busy.get().then_some("true")
             aria-pressed=move || pressed.get().map(|on| on.to_string())
+            aria-haspopup=haspopup.map(Haspopup::as_str)
+            aria-expanded=move || expanded.get().map(|on| on.to_string())
             on:click=move |_| {
                 if let Some(callback) = on_click {
                     callback.run(());
@@ -225,6 +266,12 @@ pub fn IconButton(
     /// A toggle: `aria-pressed` with this value.
     #[prop(optional, into)]
     pressed: MaybeProp<bool>,
+    /// The button opens something it controls (0.9.0): `aria-expanded`, written only when set.
+    #[prop(optional, into)]
+    expanded: MaybeProp<bool>,
+    /// What the button opens (`aria-haspopup`, 0.9.0), written only when set.
+    #[prop(optional)]
+    haspopup: Option<Haspopup>,
     #[prop(optional)] on_click: Option<Callback<()>>,
     #[prop(optional, into)] id: MaybeProp<String>,
     #[prop(optional, into)] class: MaybeProp<String>,
@@ -238,6 +285,8 @@ pub fn IconButton(
             title=move || label.get()
             disabled=move || disabled.get()
             aria-pressed=move || pressed.get().map(|on| on.to_string())
+            aria-haspopup=haspopup.map(Haspopup::as_str)
+            aria-expanded=move || expanded.get().map(|on| on.to_string())
             on:click=move |_| {
                 if let Some(callback) = on_click {
                     callback.run(());
@@ -306,9 +355,58 @@ pub fn LinkButton(
     }
 }
 
+/// A link that looks like an [`IconButton`] (0.9.0): only an icon, for going somewhere (the way
+/// back in a page header, a plus that opens a page of its own). `label` is its accessible name
+/// and the same text is the tooltip, as on the icon button.
+///
+/// ```ignore
+/// <IconLinkButton href="/recipes" icon=Icon::Back label="All recipes" />
+/// <IconLinkButton href="/recipes/new" icon=Icon::Plus label="New recipe" />
+/// ```
+#[component]
+pub fn IconLinkButton(
+    #[prop(into)] href: Signal<String>,
+    /// The drawing; like the icon button's it may be a signal.
+    #[prop(into)]
+    icon: MaybeProp<Icon>,
+    /// The accessible name (`aria-label`) and the same text as the tooltip (`title`).
+    #[prop(into)]
+    label: Signal<String>,
+    /// Runs on a click (a tap, Enter), before the browser or the router follows the link; it does
+    /// not stop the navigation (as on [`LinkButton`]).
+    #[prop(optional)]
+    on_click: Option<Callback<()>>,
+    #[prop(optional, into)] id: MaybeProp<String>,
+    #[prop(optional, into)] class: MaybeProp<String>,
+) -> impl IntoView {
+    view! {
+        <a
+            id=move || id.get()
+            class=class_attr("icon-btn", class)
+            href=move || href.get()
+            aria-label=move || label.get()
+            title=move || label.get()
+            on:click=move |_| {
+                if let Some(callback) = on_click {
+                    callback.run(());
+                }
+            }
+        >
+            {move || icon.get().map(|which| draw(which).into_any())}
+        </a>
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_popup_kind_is_written_as_the_aria_value() {
+        assert_eq!(Haspopup::Menu.as_str(), "menu");
+        assert_eq!(Haspopup::Listbox.as_str(), "listbox");
+        assert_eq!(Haspopup::Dialog.as_str(), "dialog");
+    }
 
     #[test]
     fn the_classes_follow_the_kind_and_the_size() {

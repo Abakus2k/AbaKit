@@ -28,6 +28,7 @@
 //! | [`theme_picker`] | `theme_picker` | `ThemePicker` | `themes/theme-picker` |
 //! | [`FloatingButton`], [`Dock`] ([`DockSide`]) | `dock` | `FloatingButton`, `Dock` (0.7.0) | `dock/*` |
 //! | [`Tooltip`] ([`TipPlace`]), [`FactList`] ([`Fact`]) | `tooltip` | `Tooltip`, `FactList` (0.8.0) | `widgets/tooltip*`, `widgets/fact-list*` |
+//! | [`ActionMenu`] ([`MenuItem`]) | `menu` | `ActionMenu` (0.9.0; a native `details`, no script) | `maud/action-menu*` |
 //!
 //! What a maud page cannot have (it needs a script): sheets and confirm sheets, tabs, the stepper,
 //! sortable table headers, removable chips, the slider's live value, the heart toggle, the image
@@ -70,6 +71,7 @@ mod feedback;
 mod field;
 mod icon;
 mod markdown;
+mod menu;
 mod notice;
 mod progress;
 mod settings;
@@ -100,6 +102,7 @@ pub use feedback::*;
 pub use field::*;
 pub use icon::icon;
 pub use markdown::*;
+pub use menu::*;
 pub use notice::*;
 pub use progress::*;
 pub use settings::*;

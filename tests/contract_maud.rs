@@ -42,6 +42,9 @@ mod choice;
 mod fields;
 #[path = "contract_maud/flows.rs"]
 mod flows;
+// 0.9.0: the action menu.
+#[path = "contract_maud/menu.rs"]
+mod menu;
 // 0.7.0: values that show (highlighted chips, a count's words).
 #[path = "contract_maud/shown.rs"]
 mod shown;
@@ -65,6 +68,7 @@ fn all_tested() -> Vec<&'static str> {
         .chain(charts::TESTED)
         .chain(data::TESTED)
         .chain(value::TESTED)
+        .chain(menu::TESTED)
         .copied()
         .collect()
 }

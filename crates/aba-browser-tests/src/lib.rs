@@ -1189,9 +1189,10 @@ impl Session {
             .unwrap_or_else(|e| panic!("move the mouse to {x},{y}: {e}"));
     }
 
-    /// A finger's tap on the middle of `selector`: a synthesized touch gesture (pointer events of
-    /// type touch, then the click). chromiumoxide 0.9.1 cannot send a `TouchEnd`, so the gesture
-    /// is made by the browser itself.
+    /// A finger's tap on the middle of `selector`: a synthesized touch gesture (`touchstart`,
+    /// `pointerdown`, `pointerup`, `touchend` of pointer type touch). chromiumoxide 0.9.1 cannot
+    /// send a `TouchEnd`, so the browser makes the gesture itself; headless Chrome follows it with
+    /// no `click`, so a control that acts on `click` is tapped with [`Session::touch_click`].
     pub fn tap(&self, selector: &str) {
         let (x, y) = self.middle(selector);
         let gesture = SynthesizeTapGestureParams::builder()
@@ -1203,6 +1204,20 @@ impl Session {
         self.rt
             .block_on(self.page.execute(gesture))
             .unwrap_or_else(|e| panic!("tap {selector}: {e}"));
+    }
+
+    /// A tap on `selector` as a page that acts on `click` sees it: the `pointerdown` and the
+    /// `pointerup` of pointer type touch in the middle of the element, then its `click` (what a
+    /// phone sends; headless Chrome's own tap gesture sends none, see [`Session::tap`]).
+    pub fn touch_click(&self, selector: &str) {
+        let (x, y) = self.middle(selector);
+        let _: bool = self.eval(&format!(
+            "(() => {{ const t = document.querySelector({sel}); \
+             for (const type of ['pointerdown', 'pointerup']) {{ \
+             t.dispatchEvent(new PointerEvent(type, {{ bubbles: true, pointerType: 'touch', isPrimary: true, clientX: {x}, clientY: {y} }})); }} \
+             t.click(); return true; }})()",
+            sel = js_string(selector)
+        ));
     }
 
     /// A touch swipe on `selector`: a `pointerdown` of type touch 20 px inside its start edge,

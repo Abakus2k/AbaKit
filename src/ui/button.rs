@@ -52,6 +52,28 @@ impl ButtonKind {
     }
 }
 
+/// What a button opens (`aria-haspopup`, 0.9.0): the twin of aba-ui's `Haspopup`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Haspopup {
+    /// A menu of actions.
+    Menu,
+    /// A list to choose one value from.
+    Listbox,
+    /// A dialog or another panel of its own.
+    Dialog,
+}
+
+impl Haspopup {
+    /// The value of `aria-haspopup`.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Haspopup::Menu => "menu",
+            Haspopup::Listbox => "listbox",
+            Haspopup::Dialog => "dialog",
+        }
+    }
+}
+
 /// A button, or a link that looks like one ([`Button::href`]). The label sits in a `span`, an
 /// optional icon before it.
 ///
@@ -80,6 +102,8 @@ pub struct Button {
     title: Option<String>,
     autofocus: bool,
     pressed: Option<bool>,
+    expanded: Option<bool>,
+    haspopup: Option<Haspopup>,
     face: Option<Markup>,
 }
 
@@ -101,6 +125,8 @@ impl Button {
             title: None,
             autofocus: false,
             pressed: None,
+            expanded: None,
+            haspopup: None,
             face: None,
         }
     }
@@ -124,6 +150,28 @@ impl Button {
     /// toggle. A link (`href`) is never a toggle, so it carries no `aria-pressed`.
     pub fn pressed(mut self, on: bool) -> Button {
         self.pressed = Some(on);
+        self
+    }
+
+    /// The button opens something it controls (`aria-expanded`, 0.9.0): `true` while it is open.
+    /// Written only when set, and only on a button: a link goes somewhere, it opens nothing.
+    ///
+    /// ```
+    /// use aba_kit::ui::{Button, Haspopup};
+    /// use maud::Render;
+    ///
+    /// let html = Button::new("Add").haspopup(Haspopup::Dialog).expanded(false).render().into_string();
+    /// assert!(html.contains(r#"aria-haspopup="dialog" aria-expanded="false""#));
+    /// ```
+    pub fn expanded(mut self, open: bool) -> Button {
+        self.expanded = Some(open);
+        self
+    }
+
+    /// What the button opens (`aria-haspopup`, 0.9.0). Written only when set, and only on a
+    /// button.
+    pub fn haspopup(mut self, popup: Haspopup) -> Button {
+        self.haspopup = Some(popup);
         self
     }
 
@@ -283,9 +331,12 @@ impl Render for Button {
             None => {
                 let name = self.named.as_ref().map(|(name, _)| name);
                 let value = self.named.as_ref().map(|(_, value)| value);
+                let expanded = self.expanded.map(|on| if on { "true" } else { "false" });
+                let haspopup = self.haspopup.map(Haspopup::as_str);
                 html! {
                     button class=(class) type=(if self.submit { "submit" } else { "button" })
                         aria-label=[aria_label] title=[title] aria-pressed=[pressed]
+                        aria-haspopup=[haspopup] aria-expanded=[expanded]
                         name=[name] value=[value] disabled[self.disabled]
                         autofocus[self.autofocus] { (inside) }
                 }
@@ -308,6 +359,8 @@ pub struct IconButton {
     submit: bool,
     named: Option<(String, String)>,
     disabled: bool,
+    expanded: Option<bool>,
+    haspopup: Option<Haspopup>,
 }
 
 impl IconButton {
@@ -319,6 +372,8 @@ impl IconButton {
             submit: false,
             named: None,
             disabled: false,
+            expanded: None,
+            haspopup: None,
         }
     }
 
@@ -336,16 +391,211 @@ impl IconButton {
         self.disabled = true;
         self
     }
+
+    /// The button opens something it controls (`aria-expanded`, 0.9.0): `true` while it is open.
+    pub fn expanded(mut self, open: bool) -> IconButton {
+        self.expanded = Some(open);
+        self
+    }
+
+    /// What the button opens (`aria-haspopup`, 0.9.0).
+    pub fn haspopup(mut self, popup: Haspopup) -> IconButton {
+        self.haspopup = Some(popup);
+        self
+    }
 }
 
 impl Render for IconButton {
     fn render(&self) -> Markup {
         let name = self.named.as_ref().map(|(name, _)| name);
         let value = self.named.as_ref().map(|(_, value)| value);
+        let expanded = self.expanded.map(|on| if on { "true" } else { "false" });
+        let haspopup = self.haspopup.map(Haspopup::as_str);
         html! {
             button class="icon-btn" type=(if self.submit { "submit" } else { "button" })
                 aria-label=(self.label) title=(self.label) name=[name] value=[value]
+                aria-haspopup=[haspopup] aria-expanded=[expanded]
                 disabled[self.disabled] { (icon(self.icon)) }
+        }
+    }
+}
+
+/// A link that looks like an [`IconButton`] (0.9.0): only an icon, for going somewhere; its name
+/// is `aria-label`, the same text is its tooltip. The twin of aba-ui's `IconLinkButton`.
+///
+/// ```
+/// use aba_kit::ui::{Icon, IconLinkButton};
+/// use maud::Render;
+///
+/// let back = IconLinkButton::new(Icon::Back, "All recipes", "/recipes").render().into_string();
+/// assert!(back.starts_with(r#"<a class="icon-btn" href="/recipes" aria-label="All recipes" title="All recipes">"#));
+/// ```
+#[derive(Debug, Clone)]
+pub struct IconLinkButton {
+    icon: Icon,
+    label: String,
+    href: String,
+    class: Option<String>,
+}
+
+impl IconLinkButton {
+    /// A link to `href` that shows `icon` and is named `label` (what a screen reader says and the
+    /// tooltip shows).
+    pub fn new(icon: Icon, label: impl Into<String>, href: impl Into<String>) -> IconLinkButton {
+        IconLinkButton {
+            icon,
+            label: label.into(),
+            href: href.into(),
+            class: None,
+        }
+    }
+
+    /// Extra classes of the app, for layout only (a margin, a grid place), never to restyle.
+    pub fn class(mut self, class: impl Into<String>) -> IconLinkButton {
+        self.class = Some(class.into());
+        self
+    }
+}
+
+impl Render for IconLinkButton {
+    fn render(&self) -> Markup {
+        let class = class_list("icon-btn", &[self.class.as_deref()]);
+        html! {
+            a class=(class) href=(self.href) aria-label=(self.label) title=(self.label) {
+                (icon(self.icon))
+            }
+        }
+    }
+}
+
+/// Which camera a [`FilePicker`] asks the phone to open (the input's `capture`): the twin of
+/// aba-ui's `CameraSide`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CameraSide {
+    /// The front camera, facing the person (`capture="user"`).
+    User,
+    /// The back camera (`capture="environment"`).
+    Environment,
+}
+
+impl CameraSide {
+    /// The value of the input's `capture` attribute.
+    pub const fn attribute(self) -> &'static str {
+        match self {
+            CameraSide::User => "user",
+            CameraSide::Environment => "environment",
+        }
+    }
+}
+
+/// A button that picks files (0.9.0), the twin of aba-ui's `FilePicker`: a `label.btn.file-btn`
+/// with an icon and a text around a hidden `input[type=file]`. A server-rendered page has no
+/// script to read the file, so the input belongs to a form the page posts (`multipart/form-data`)
+/// with [`FilePicker::name`]; the label shows the focus (`:has(input:focus-visible)`).
+///
+/// ```
+/// use aba_kit::ui::{FilePicker, Icon};
+/// use maud::Render;
+///
+/// let html = FilePicker::new("Choose an audio file")
+///     .icon(Icon::SoundFile).accept("audio/*").name("clip").render().into_string();
+/// assert!(html.starts_with(r#"<label class="btn file-btn">"#));
+/// assert!(html.contains(r#"<input class="sr-only" type="file" name="clip" accept="audio/*">"#));
+/// ```
+#[derive(Debug, Clone)]
+pub struct FilePicker {
+    label: String,
+    icon: Option<Icon>,
+    accept: Option<String>,
+    capture: Option<CameraSide>,
+    multiple: bool,
+    disabled: bool,
+    name: Option<String>,
+    kind: ButtonKind,
+    class: Option<String>,
+}
+
+impl FilePicker {
+    /// A picker with the text `label`.
+    pub fn new(label: impl Into<String>) -> FilePicker {
+        FilePicker {
+            label: label.into(),
+            icon: None,
+            accept: None,
+            capture: None,
+            multiple: false,
+            disabled: false,
+            name: None,
+            kind: ButtonKind::Default,
+            class: None,
+        }
+    }
+
+    /// An icon before the text.
+    pub fn icon(mut self, icon: Icon) -> FilePicker {
+        self.icon = Some(icon);
+        self
+    }
+
+    /// The input's `accept` list (`audio/*`, `.json`).
+    pub fn accept(mut self, accept: impl Into<String>) -> FilePicker {
+        self.accept = Some(accept.into());
+        self
+    }
+
+    /// Opens the camera at once on a phone (`capture`).
+    pub fn capture(mut self, side: CameraSide) -> FilePicker {
+        self.capture = Some(side);
+        self
+    }
+
+    /// More than one file at a time.
+    pub fn multiple(mut self) -> FilePicker {
+        self.multiple = true;
+        self
+    }
+
+    /// The input is disabled and the picker looks it.
+    pub fn disabled(mut self) -> FilePicker {
+        self.disabled = true;
+        self
+    }
+
+    /// The field's `name` in the form that carries the file.
+    pub fn name(mut self, name: impl Into<String>) -> FilePicker {
+        self.name = Some(name.into());
+        self
+    }
+
+    /// How the button looks (the plain one by default).
+    pub fn kind(mut self, kind: ButtonKind) -> FilePicker {
+        self.kind = kind;
+        self
+    }
+
+    /// Extra classes of the app, for layout only, never to restyle.
+    pub fn class(mut self, class: impl Into<String>) -> FilePicker {
+        self.class = Some(class.into());
+        self
+    }
+}
+
+impl Render for FilePicker {
+    fn render(&self) -> Markup {
+        let class = class_list(
+            "btn",
+            &[self.kind.class(), Some("file-btn"), self.class.as_deref()],
+        );
+        html! {
+            label class=(class) {
+                @if let Some(which) = self.icon { (icon(which)) }
+                span { (self.label) }
+                input class="sr-only" type="file" name=[self.name.as_deref()]
+                    accept=[self.accept.as_deref()]
+                    capture=[self.capture.map(CameraSide::attribute)]
+                    multiple[self.multiple]
+                    disabled[self.disabled] aria-busy=[self.disabled.then_some("true")];
+            }
         }
     }
 }

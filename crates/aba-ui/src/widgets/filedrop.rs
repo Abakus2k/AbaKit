@@ -3,6 +3,7 @@
 //! | Widget | What it is |
 //! |---|---|
 //! | [`FileDrop`] | a drop zone that is also a picker. It reads the **bytes** (not text: a bank's export is cp1252) of one to n files, refuses a file over `max_bytes` or of the wrong type with a line that says which, shows a busy state while it reads, and hands the files to `on_files` |
+//! | [`FilePicker`] (0.9.0) | a button that picks files and hands the `web_sys::File`s to `on_files` as they are: nothing read, nothing checked, `capture` for the camera |
 //! | [`FileButton`] | a button that picks one file and hands its **text** to `on_file`: the control `DataSection`'s import is made of, so an app can offer a second import (an exercise pack beside the savefile) that looks and acts the same |
 //!
 //! Both are a native `<input type="file">` inside a `<label>`, so the keyboard (Tab, Space or
@@ -27,8 +28,9 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use wasm_bindgen_futures::JsFuture;
 
+use super::button::ButtonKind;
 use super::common::join_class;
-use crate::flows::image::{ReadAs, read_file, size_text};
+use crate::flows::image::{CameraSide, ReadAs, read_file, size_text};
 use crate::flows::settings::ImportedFile;
 use crate::icon::{Icon, icon};
 use crate::lang::{text_or, texts, use_lang};
@@ -410,6 +412,84 @@ pub fn FileButton(
             />
         </label>
         {own_message}
+    }
+}
+
+/// A button that picks files and hands them to the app as they are (0.9.0): the plain "Choose a
+/// file" button of a form step, next to a "Record" button, or a picture picker that also offers
+/// the camera (`capture`). Unlike [`FileDrop`] it reads nothing and checks nothing: the app gets
+/// the `web_sys::File`s and decides (size, type, reading) itself; unlike [`FileButton`] it hands
+/// over the file, not its text.
+///
+/// It is a `label.btn.file-btn` around a hidden `input[type=file]`, so Tab reaches it, Space or
+/// Enter opens the chooser and the focus ring is drawn on the label. While `disabled` (the app is
+/// busy) the input is disabled and the label looks it. The input is cleared after every pick, so
+/// choosing the same file twice still fires.
+///
+/// ```ignore
+/// <FilePicker label="Choose an audio file" icon=Icon::Mic accept="audio/*"
+///     on_files=Callback::new(move |files: Vec<web_sys::File>| load(files)) />
+/// <FilePicker label="Take a photo" icon=Icon::Camera accept="image/*" capture=CameraSide::Environment
+///     on_files=on_photo />
+/// ```
+#[component]
+pub fn FilePicker(
+    /// The button's text; "Choose a file" by default.
+    #[prop(optional, into)]
+    label: MaybeProp<String>,
+    /// An icon before the text.
+    #[prop(optional, into)]
+    icon: MaybeProp<Icon>,
+    /// The input's `accept` list (`audio/*`, `.json`); written only when not empty.
+    #[prop(into, default = String::new())]
+    accept: String,
+    /// Opens the camera (or the microphone, for `audio/*`) at once on a phone: `capture` with the
+    /// side. Written only when set.
+    #[prop(optional)]
+    capture: Option<CameraSide>,
+    /// More than one file at a time.
+    #[prop(optional)]
+    multiple: bool,
+    /// How the button looks (the plain one by default).
+    #[prop(optional)]
+    kind: ButtonKind,
+    /// The app is busy: the input is disabled and `aria-busy`.
+    #[prop(optional, into)]
+    disabled: Signal<bool>,
+    /// Gets the chosen files, in order, once per pick.
+    on_files: Callback<Vec<web_sys::File>>,
+    #[prop(optional, into)] class: MaybeProp<String>,
+) -> impl IntoView {
+    let name = text_or(label, |t| t.data.choose_file);
+    let accept_attr = (!accept.is_empty()).then_some(accept);
+    let classes = ["btn", kind.class(), "file-btn"]
+        .into_iter()
+        .filter(|c| !c.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let pick = move |ev: leptos::ev::Event| {
+        let input = event_target::<web_sys::HtmlInputElement>(&ev);
+        let files = files_of(input.files());
+        input.set_value("");
+        if !files.is_empty() {
+            on_files.run(files);
+        }
+    };
+    view! {
+        <label class=super::common::class_attr(classes, class)>
+            {move || icon.get().map(|which| crate::icon::icon(which).into_any())}
+            <span>{move || name.get()}</span>
+            <input
+                class="sr-only"
+                type="file"
+                accept=accept_attr
+                capture=capture.map(CameraSide::attribute)
+                multiple=multiple
+                disabled=move || disabled.get()
+                aria-busy=move || disabled.get().then_some("true")
+                on:change=pick
+            />
+        </label>
     }
 }
 

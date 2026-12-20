@@ -1,4 +1,4 @@
-# The markup contract (0.5.0, 0.5.2, 0.5.3, 0.6.0, 0.7.0, 0.8.0)
+# The markup contract (0.5.0, 0.5.2, 0.5.3, 0.6.0, 0.7.0, 0.8.0, 0.9.0)
 
 What each widget, flow and maud twin renders: elements, classes, ARIA and data attributes for its
 main states. The fixtures in `tests/contract/<area>/<name>.html` are the exact form (each starts
@@ -209,6 +209,19 @@ button.btn.ghost.scroll-more-btn` (`aria-busy` and `aria-disabled` while a load 
 done), asserted by the browser tests in `v080_browse.rs`. Behaviour the fixtures do not show is
 tested in `v080_tips.rs`, `v080_charts.rs` and `v080_browse.rs`.
 
+## 5d. Added in 0.9.0: buttons that open something, the icon link, the file picker, the action menu
+
+The fixtures are in `tests/contract/buttons/` (and `maud/action-menu`); aba-ui's
+`tests/contract_buttons.rs` and aba-kit's `tests/contract_buttons.rs` compare each with its twin.
+
+| Piece | Fixtures | Notes |
+|---|---|---|
+| Button, IconButton that open something | `buttons/button-expanded`, `button-expanded-open`, `button-disclosure`, `icon-button-menu` | `aria-haspopup` (`menu`, `listbox` or `dialog`) and `aria-expanded` (`true` or `false`) on the button, each written only when the app sets it; a button that only shows a panel has `aria-expanded` and no popup; the page owns the state (aba-ui `expanded` takes a signal). The maud twins: `Button::haspopup(..).expanded(..)`, the same on `IconButton`; a link (`Button::href`) writes neither |
+| IconLinkButton | `buttons/icon-link-button` | `a.icon-btn[href][aria-label][title]` with an icon, the name and the tooltip the same text, as the icon button; Leptos `on_click` leaves no mark; maud `IconLinkButton::new(icon, label, href)` |
+| FilePicker | `buttons/file-picker`, `file-picker-camera`, `file-picker-busy` | `label.btn.file-btn > icon? + span + input.sr-only[type=file]`; `accept`, `capture` (`user` or `environment`) and `multiple` only when set, a kind class (`primary`) before `file-btn`; busy: the input is `disabled aria-busy="true"` and the label looks it (`.file-btn:has(input:disabled)`). Tab reaches the input, the ring is drawn on the label. The Leptos picker clears the input after a pick (the same file twice fires twice) and gives `on_files` the `web_sys::File`s; the maud one takes `.name(..)` for the form that carries the file |
+| ActionMenu (Leptos) | `buttons/action-menu-closed`, `action-menu-open` | `div.menu > button.icon-btn.menu-trigger[aria-haspopup=menu][aria-expanded] + div.menu-list[role=menu][aria-labelledby=trigger id][hidden while closed] > button.menu-item[role=menuitem][tabindex=-1]` (`.danger`; `disabled` for an item that is off; an icon before the `span`). Behaviour (browser tests, `v090_menu.rs`): the focus goes to the first item when it opens (the last one for ArrowUp on the trigger), ArrowDown, ArrowUp, Home and End move (wrapping, skipping a disabled item), Escape (the keydown is stopped, so a sheet or a field around does not also close), a press outside, Tab and a choice close it, the focus goes back to the trigger before the app's callback runs, a press outside leaves it where it was pressed; the list flips above when there is no room below and is moved into the viewport with an 8 px margin (`--menu-x`, `.above`) |
+| ActionMenu (maud) | `maud/action-menu` | `details.menu > summary.icon-btn.menu-trigger[aria-label][title] + div.menu-list > a.menu-item[href] \| form.btn-form > button.menu-item[type=submit] \| span.menu-item[aria-disabled=true]`; no `role=menu` (the keys would not work without a script: plain links and buttons in a list), `.menu.start` for a trigger at the start of a row |
+
 ## 6. Which fixture each maud twin matches
 
 | Twin | Fixtures |
@@ -233,5 +246,6 @@ tested in `v080_tips.rs`, `v080_charts.rs` and `v080_browse.rs`.
 | rating (shown) | `widgets/star-rating-readonly` |
 | Markdown | `flows/markdown`, `flows/markdown-heading-ids`, `flows/markdown-heading-links`, `flows/markdown-external-links`, `flows/markdown-task-lists`, `flows/markdown-text-hook`, `flows/markdown-footnotes`, `flows/markdown-html-comments`, `flows/markdown-address-hook` |
 | settings section, theme section | `flows/settings-section`, `flows/settings-theme`, `maud/settings-theme-german` |
+| action menu | `maud/action-menu` |
 | ThemePicker form | `themes/theme-picker` |
 

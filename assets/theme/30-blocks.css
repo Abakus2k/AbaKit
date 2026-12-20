@@ -154,6 +154,7 @@
   margin: 12px 0;
 }
 
+/* A button or, from 0.9.0 (IconLinkButton), a link: a link has no underline. */
 .icon-btn {
   display: inline-grid;
   place-items: center;
@@ -163,6 +164,7 @@
   border-radius: 50%;
   background: transparent;
   color: var(--muted);
+  text-decoration: none;
   cursor: pointer;
 }
 

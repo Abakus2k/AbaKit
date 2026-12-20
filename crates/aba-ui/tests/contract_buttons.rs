@@ -28,9 +28,19 @@ fn check<V: IntoView + 'static>(name: &str, build: impl FnOnce() -> V) -> String
 
 /// Every fixture of tests/contract/buttons/ this file compares.
 const TESTED: &[&str] = &[
+    "buttons/action-menu-closed",
+    "buttons/action-menu-open",
     "buttons/button-autofocus",
+    "buttons/button-disclosure",
+    "buttons/button-expanded",
+    "buttons/button-expanded-open",
     "buttons/button-face",
     "buttons/button-face-named",
+    "buttons/file-picker",
+    "buttons/file-picker-busy",
+    "buttons/file-picker-camera",
+    "buttons/icon-button-menu",
+    "buttons/icon-link-button",
 ];
 
 #[test]
@@ -231,4 +241,251 @@ fn a_disabled_control_disables_every_option() {
     assert!(buttons_of(&html).iter().all(|(off, _)| *off), "{html}");
     // Nothing can have the focus: the chosen one stays the nominal stop, as before 0.7.0.
     assert_eq!(buttons_of(&html)[0].1, "0", "{html}");
+}
+
+// ---- 0.9.0: a button that opens something -------------------------------------------------
+
+#[test]
+fn a_button_that_opens_a_popup_says_what_and_whether_it_is_open() {
+    check("buttons/button-expanded", || {
+        view! { <Button label="Add" haspopup=Haspopup::Dialog expanded=false /> }
+    });
+    check("buttons/button-expanded-open", || {
+        view! { <Button label="Options" haspopup=Haspopup::Menu expanded=true /> }
+    });
+}
+
+#[test]
+fn expanded_follows_a_signal_and_a_disclosure_has_no_haspopup() {
+    check("buttons/button-disclosure", || {
+        view! { <Button label="Filters" expanded=true /> }
+    });
+    let open = RwSignal::new(false);
+    let closed = render(Lang::English, || {
+        view! { <Button label="Filters" expanded=open /> }
+    });
+    open.set(true);
+    let opened = render(Lang::English, || {
+        view! { <Button label="Filters" expanded=open /> }
+    });
+    assert!(closed.contains(r#"aria-expanded="false""#), "{closed}");
+    assert!(opened.contains(r#"aria-expanded="true""#), "{opened}");
+    assert!(
+        !closed.contains("aria-haspopup") && !opened.contains("aria-haspopup"),
+        "{closed}"
+    );
+}
+
+#[test]
+fn neither_attribute_is_written_when_the_app_sets_none() {
+    for html in [
+        render(Lang::English, || view! { <Button label="Save" /> }),
+        render(Lang::English, || {
+            view! { <IconButton icon=Icon::Edit label="Edit" /> }
+        }),
+    ] {
+        assert!(
+            !html.contains("aria-expanded") && !html.contains("aria-haspopup"),
+            "{html}"
+        );
+    }
+}
+
+#[test]
+fn an_icon_button_that_opens_a_menu_keeps_its_name_and_tooltip() {
+    check("buttons/icon-button-menu", || {
+        view! {
+            <IconButton
+                icon=Icon::DotsVertical
+                label="More actions"
+                haspopup=Haspopup::Menu
+                expanded=false
+            />
+        }
+    });
+    for (popup, word) in [(Haspopup::Listbox, "listbox"), (Haspopup::Dialog, "dialog")] {
+        let html = render(Lang::English, || {
+            view! { <IconButton icon=Icon::Plus label="Add" haspopup=popup /> }
+        });
+        assert!(
+            html.contains(&format!(r#"aria-haspopup="{word}""#)) && !html.contains("aria-expanded"),
+            "{html}"
+        );
+    }
+}
+
+// ---- 0.9.0: an icon-only link ----------------------------------------------------------------
+
+#[test]
+fn an_icon_link_is_a_link_with_a_name_and_the_same_tooltip() {
+    check("buttons/icon-link-button", || {
+        view! { <IconLinkButton href="/recipes" icon=Icon::Back label="All recipes" /> }
+    });
+    // A German page: the app's own words, nothing of the widget's.
+    let de = render(Lang::German, || {
+        view! { <IconLinkButton href="/rezepte/neu" icon=Icon::Plus label="Neues Rezept" /> }
+    });
+    assert!(
+        de.contains(r#"aria-label="Neues Rezept" title="Neues Rezept""#) && !de.contains("<button"),
+        "{de}"
+    );
+    // The app's class (layout) goes after the widget's own; an on_click leaves no mark.
+    let extra = render(Lang::English, || {
+        view! {
+            <IconLinkButton
+                href="/x"
+                icon=Icon::Back
+                label="Back"
+                class="muted"
+                on_click=Callback::new(|()| {})
+            />
+        }
+    });
+    assert!(extra.contains(r#"class="icon-btn muted""#), "{extra}");
+    assert!(!extra.contains("click"), "{extra}");
+}
+
+// ---- 0.9.0: a button that picks files --------------------------------------------------------
+
+#[test]
+fn a_file_picker_is_a_label_button_around_a_hidden_input() {
+    check("buttons/file-picker", || {
+        view! { <FilePicker on_files=Callback::new(|_files: Vec<web_sys::File>| {}) /> }
+    });
+    check("buttons/file-picker-camera", || {
+        view! {
+            <FilePicker
+                label="Take a photo"
+                icon=Icon::Camera
+                accept="image/*"
+                capture=CameraSide::Environment
+                multiple=true
+                on_files=Callback::new(|_files: Vec<web_sys::File>| {})
+            />
+        }
+    });
+    check("buttons/file-picker-busy", || {
+        view! {
+            <FilePicker
+                label="Choose an audio file"
+                accept="audio/*"
+                kind=ButtonKind::Primary
+                disabled=true
+                on_files=Callback::new(|_files: Vec<web_sys::File>| {})
+            />
+        }
+    });
+}
+
+#[test]
+fn a_file_picker_speaks_the_pages_language_when_it_has_no_text_of_its_own() {
+    let de = render(Lang::German, || {
+        view! { <FilePicker on_files=Callback::new(|_files: Vec<web_sys::File>| {}) /> }
+    });
+    assert!(de.contains("<span>Datei ausw"), "{de}");
+    assert!(
+        !de.contains("capture") && !de.contains("accept") && !de.contains("multiple"),
+        "{de}"
+    );
+}
+
+// ---- 0.9.0: the action menu -------------------------------------------------------------------
+
+fn nothing() -> Callback<()> {
+    Callback::new(|()| {})
+}
+
+fn tomato_soup_menu() -> Vec<MenuItem> {
+    vec![
+        MenuItem::new("Edit", nothing()).icon(Icon::Edit),
+        MenuItem::new("Delete", nothing())
+            .icon(Icon::Trash)
+            .danger(),
+        MenuItem::new("Archive", nothing()).disabled(true),
+    ]
+}
+
+#[test]
+fn a_closed_menu_is_a_trigger_and_a_hidden_list_named_by_it() {
+    check("buttons/action-menu-closed", || {
+        view! { <ActionMenu trigger_label="More actions for Tomato soup" items=tomato_soup_menu() /> }
+    });
+}
+
+#[test]
+fn an_open_menu_shows_its_list_and_says_so_on_the_trigger() {
+    check("buttons/action-menu-open", || {
+        let open = RwSignal::new(true);
+        let items = vec![MenuItem::new("Edit", nothing())];
+        view! { <ActionMenu items open=open /> }
+    });
+}
+
+#[test]
+fn the_trigger_is_named_in_the_pages_language() {
+    let en = render(
+        Lang::English,
+        || view! { <ActionMenu items=tomato_soup_menu() /> },
+    );
+    assert!(
+        en.contains(r#"aria-label="More actions" title="More actions""#),
+        "{en}"
+    );
+    let de = render(
+        Lang::German,
+        || view! { <ActionMenu items=tomato_soup_menu() /> },
+    );
+    assert!(
+        de.contains(r#"aria-label="Weitere Aktionen" title="Weitere Aktionen""#),
+        "{de}"
+    );
+}
+
+#[test]
+fn a_menu_with_a_trigger_of_the_apps_own_ties_the_ids_together() {
+    let html = render(Lang::English, || {
+        let menu = use_menu();
+        view! {
+            <MenuAnchor menu>
+                <Button
+                    label="Add"
+                    icon=Icon::Plus
+                    id=menu.trigger_id()
+                    haspopup=Haspopup::Menu
+                    expanded=menu.is_open()
+                    on_click=Callback::new(move |()| menu.toggle())
+                />
+                <MenuList menu items=vec![MenuItem::new("New recipe", nothing())] />
+            </MenuAnchor>
+        }
+    });
+    let trigger = html
+        .split(r#"id=""#)
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap_or_default()
+        .to_string();
+    assert!(trigger.starts_with("menu-trigger-"), "{html}");
+    assert!(
+        html.contains(&format!(r#"aria-labelledby="{trigger}""#)),
+        "{html}"
+    );
+    assert!(
+        html.contains(r#"aria-expanded="false""#) && html.contains("hidden"),
+        "{html}"
+    );
+}
+
+#[test]
+fn a_menu_is_the_menu_button_pattern_and_nothing_inline() {
+    let html = render(
+        Lang::English,
+        || view! { <ActionMenu items=tomato_soup_menu() /> },
+    );
+    // Every item is a menuitem button that the arrow keys, not Tab, reach.
+    assert_eq!(html.matches(r#"role="menuitem""#).count(), 3, "{html}");
+    assert_eq!(html.matches(r#"tabindex="-1""#).count(), 3, "{html}");
+    assert!(html.contains(r#"role="menu""#), "{html}");
+    // A disabled item is a disabled button (no focus, no click).
+    assert_eq!(html.matches(" disabled").count(), 1, "{html}");
 }

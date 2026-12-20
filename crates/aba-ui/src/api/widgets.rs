@@ -2,14 +2,19 @@
 
 pub use crate::widgets::avatar::{Avatar, AvatarSize, ImageWithFallback};
 pub use crate::widgets::badge::{Badge, BadgeKind, Badges};
-pub use crate::widgets::button::{Button, ButtonKind, ButtonSize, IconButton, LinkButton};
+pub use crate::widgets::button::{
+    Button, ButtonKind, ButtonSize, Haspopup, IconButton, IconLinkButton, LinkButton,
+};
 pub use crate::widgets::card::{CardHead, Row, RowList, Tile, Tiles};
 pub use crate::widgets::chips::{CheckChips, Chips, LinkChips, RadioChips, RemovableChips};
 pub use crate::widgets::daygroup::DayGroupList;
 pub use crate::widgets::disclosure::Disclosure;
 pub use crate::widgets::dock::{Dock, DockSide, FloatingButton};
 pub use crate::widgets::empty::EmptyState;
-pub use crate::widgets::filedrop::{FileButton, FileDrop, PickedFile};
+pub use crate::widgets::filedrop::{FileButton, FileDrop, FilePicker, PickedFile};
+pub use crate::widgets::menu::{
+    ActionMenu, MenuAnchor, MenuControl, MenuItem, MenuList, MenuPlace, use_menu,
+};
 pub use crate::widgets::more::ScrollMore;
 pub use crate::widgets::notice::{Notice, NoticeKind};
 pub use crate::widgets::progress::{Meter, ProgressBar};

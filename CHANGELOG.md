@@ -66,6 +66,35 @@ Additive and fixes only; the next release picks them up.
   longer becomes the initial ("(Group) name" is "GN"), and a word of signs only is skipped.
 - The kit's own tests: the stylesheet token test no longer keeps a hand-written list of the
   helper properties a rule sets itself (`--dock-*`), it reads them from the stylesheet.
+- Buttons that open something (all additive): aba-ui `Button` and `IconButton` take `expanded`
+  (`aria-expanded`) and `haspopup` (`Haspopup::{Menu, Listbox, Dialog}`, `aria-haspopup`), written
+  only when set; the maud `Button` and `IconButton` have `.expanded(..)` and `.haspopup(..)` (a
+  link opens nothing and writes neither). Fixtures `buttons/button-expanded`,
+  `button-expanded-open`, `button-disclosure`, `icon-button-menu` in both twins.
+- `IconLinkButton` (aba-ui) and `aba_kit::ui::IconLinkButton`: an icon-only link that looks like
+  `IconButton` (`a.icon-btn[aria-label][title]`, the same text for both), for a back arrow or a
+  plus that goes to a page; fixture `buttons/icon-link-button` in both twins.
+- `FilePicker` (aba-ui) and `aba_kit::ui::FilePicker`: a button-looking picker for files
+  (`label.btn.file-btn` around a hidden `input[type=file]`, icon, `accept`, `capture` with the
+  existing `CameraSide`, `multiple`, `disabled`, a `ButtonKind`). The Leptos one hands the
+  `web_sys::File`s to `on_files` as they are (nothing read, nothing checked: `FileDrop` is the
+  reading widget); the maud one carries the file in the form the page posts (`.name(..)`).
+  Fixtures `buttons/file-picker`, `file-picker-camera`, `file-picker-busy` in both twins.
+- `ActionMenu` (aba-ui): a popup menu of actions behind an icon button, the WAI-ARIA menu button
+  (`aria-haspopup` and `aria-expanded` on the trigger, `div[role=menu]` with `button[role=menuitem]`
+  items named by the trigger; the focus goes to the first item when it opens, ArrowDown, ArrowUp,
+  Home and End move and wrap and skip a disabled item, Escape, a press outside, Tab and a choice
+  close it, the focus goes back to the trigger). It opens below the trigger, flips above it when
+  there is no room and stays inside a 320 px viewport (`--menu-x` through the CSSOM). `MenuItem`
+  has a label, an icon, `danger` and `disabled`; `open` (a `Bind<bool>`) lets the app hold the
+  state; `use_menu`, `MenuAnchor` and `MenuList` are the parts for a trigger of the app's own.
+  New text key `widgets.more_actions` ("More actions" / "Weitere Aktionen"). New partial
+  `assets/theme/53-menu.css`. The maud twin `aba_kit::ui::ActionMenu` is a native `details` with
+  links (`MenuItem::link`) and one-button forms (`MenuItem::post`) and no script: it has no
+  `role=menu`, since without a script the keys would not work. Fixtures
+  `buttons/action-menu-closed`, `action-menu-open` (Leptos) and `maud/action-menu`.
+- The browser-test harness (`aba_browser_tests::Session`) has `hover`, `move_mouse`, `tap`,
+  `swipe`, `swipe_as` and `add_init_script`; the 0.8.0 tests that kept local copies use them.
 
 ## 0.8.0 (2026-12-17)
 

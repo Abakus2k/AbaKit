@@ -1,0 +1,594 @@
+//! A popup menu of actions anchored to a trigger button (0.9.0).
+//!
+//! Markup: docs/markup-contract.md, section 5d, and the fixtures `buttons/action-menu*`. The
+//! pattern is WAI-ARIA's menu button:
+//!
+//! - the trigger is a button with `aria-haspopup="menu"` and `aria-expanded`;
+//! - the popup is `div.menu-list[role=menu]` named by the trigger (`aria-labelledby`), hidden
+//!   while closed, with one `button.menu-item[role=menuitem]` per action (an icon, a label; one may
+//!   be `danger`);
+//! - opening puts the focus on the first item (on the last one for ArrowUp on the trigger);
+//!   ArrowDown and ArrowUp move (wrapping), Home and End go to the ends, a disabled item is never
+//!   reached; Escape, a press outside, Tab and a choice close it, and the focus goes back to the
+//!   trigger (a press outside leaves the focus where the person pressed);
+//! - the menu opens below the trigger, flips above it when there is no room below, and is moved
+//!   sideways into the viewport (a 320 px phone) with an 8 px margin: Rust measures it and writes
+//!   the shift through the CSSOM (`--menu-x`, never a style attribute: the apps' CSP).
+//!
+//! | Piece | What it is |
+//! |---|---|
+//! | [`ActionMenu`] | the whole thing: a three-dot icon button and its menu |
+//! | [`use_menu`], [`MenuControl`] | the headless state: open, close, the ids; for a trigger of the app's own |
+//! | [`MenuAnchor`], [`MenuList`] | the two parts [`ActionMenu`] is made of: the frame that holds the trigger and the list, and the popup |
+//!
+//! ```ignore
+//! // The whole menu:
+//! <ActionMenu
+//!     trigger_label="More actions for Tomato soup"
+//!     items=vec![
+//!         MenuItem::new("Edit", Callback::new(move |()| edit())).icon(Icon::Edit),
+//!         MenuItem::new("Delete", Callback::new(move |()| ask_delete())).icon(Icon::Trash).danger(),
+//!     ]
+//! />
+//!
+//! // A trigger of the app's own:
+//! let menu = use_menu();
+//! view! {
+//!     <MenuAnchor menu>
+//!         <Button label="Add" icon=Icon::Plus id=menu.trigger_id() haspopup=Haspopup::Menu
+//!             expanded=menu.is_open() on_click=Callback::new(move |()| menu.toggle()) />
+//!         <MenuList menu items=items />
+//!     </MenuAnchor>
+//! }
+//! ```
+//!
+//! The classes are in `assets/theme/53-menu.css`. A server-rendered page has no script to do
+//! this: the maud twin (`aba_kit::ui::ActionMenu`) is a native `details` with plain links and
+//! buttons in a list, which opens and closes without a script and has no `role=menu` (its keys
+//! would not work).
+
+use leptos::ev;
+use leptos::html;
+use leptos::prelude::*;
+use wasm_bindgen::JsCast;
+
+use super::button::{Haspopup, IconButton};
+use super::common::class_attr;
+use super::tooltip::{must_flip, shift_into_view};
+use crate::form::Bind;
+use crate::icon::{Icon, icon as draw};
+use crate::lang::text_or;
+use crate::util::{
+    active_element, after, element_by_id, focus_id, root_element, roving_target, uid,
+};
+
+/// The room the menu keeps to the edge of the viewport.
+const MARGIN: f64 = 8.0;
+
+/// One action of an [`ActionMenu`] (or a [`MenuList`]): a label, an optional icon, and what runs
+/// when it is chosen.
+#[derive(Clone)]
+pub struct MenuItem {
+    label: String,
+    icon: Option<Icon>,
+    danger: bool,
+    disabled: bool,
+    on_select: Callback<()>,
+}
+
+impl MenuItem {
+    /// An action named `label` that runs `on_select` when it is chosen (the menu is closed and
+    /// the focus is back on the trigger by then).
+    pub fn new(label: impl Into<String>, on_select: Callback<()>) -> MenuItem {
+        MenuItem {
+            label: label.into(),
+            icon: None,
+            danger: false,
+            disabled: false,
+            on_select,
+        }
+    }
+
+    /// An icon before the label.
+    pub fn icon(mut self, icon: Icon) -> MenuItem {
+        self.icon = Some(icon);
+        self
+    }
+
+    /// An action that deletes or cannot be undone: the danger colour (the label still says what it
+    /// does).
+    pub fn danger(mut self) -> MenuItem {
+        self.danger = true;
+        self
+    }
+
+    /// The action is not available now: the item is disabled and the arrow keys skip it.
+    pub fn disabled(mut self, disabled: bool) -> MenuItem {
+        self.disabled = disabled;
+        self
+    }
+}
+
+/// Where the menu stands against its trigger.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum MenuPlace {
+    /// Below the trigger; above it when there is no room below.
+    #[default]
+    Below,
+    /// Above the trigger; below it when there is no room above.
+    Above,
+}
+
+/// Where the focus goes when the menu opens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Start {
+    First,
+    Last,
+}
+
+/// The state of one menu, for a trigger of the app's own ([`use_menu`]): whether it is open, and
+/// the ids that tie the trigger and the list together. `Copy`, so it goes into the closures of the
+/// view freely.
+#[derive(Clone, Copy)]
+pub struct MenuControl {
+    open: Signal<bool>,
+    set_open: Callback<bool>,
+    trigger_id: StoredValue<String>,
+    list_id: StoredValue<String>,
+    place: MenuPlace,
+    start: StoredValue<Start>,
+    flipped: RwSignal<bool>,
+    placing: RwSignal<bool>,
+    root: NodeRef<html::Div>,
+}
+
+/// A menu that the app controls: closed, with its own state.
+///
+/// Give the trigger `menu.trigger_id()` as its `id`, `menu.is_open()` as its `expanded` and
+/// [`Haspopup::Menu`] as its `haspopup`, let its click call [`MenuControl::toggle`], and put the
+/// trigger and a [`MenuList`] inside one [`MenuAnchor`].
+pub fn use_menu() -> MenuControl {
+    let open = RwSignal::new(false);
+    MenuControl::from_parts(open.into(), Callback::new(move |on: bool| open.set(on)))
+}
+
+impl MenuControl {
+    fn from_parts(open: Signal<bool>, set_open: Callback<bool>) -> MenuControl {
+        MenuControl {
+            open,
+            set_open,
+            trigger_id: StoredValue::new(uid("menu-trigger")),
+            list_id: StoredValue::new(uid("menu")),
+            place: MenuPlace::Below,
+            start: StoredValue::new(Start::First),
+            flipped: RwSignal::new(false),
+            placing: RwSignal::new(false),
+            root: NodeRef::new(),
+        }
+    }
+
+    /// A menu whose open state the app owns: it follows `bind`'s value (the app closes it) and
+    /// writes the person's opening and closing back into it.
+    pub fn bound(bind: Bind<bool>) -> MenuControl {
+        MenuControl::from_parts(bind.value, bind.set)
+    }
+
+    /// Opens above the trigger when there is room (below the default).
+    pub fn place(mut self, place: MenuPlace) -> MenuControl {
+        self.place = place;
+        self
+    }
+
+    /// Whether the menu is open: the trigger's `expanded`.
+    pub fn is_open(&self) -> Signal<bool> {
+        self.open
+    }
+
+    /// Opens the menu; the focus goes to its first item.
+    pub fn open(&self) {
+        self.start.set_value(Start::First);
+        self.set_open.run(true);
+    }
+
+    /// Closes the menu without moving the focus.
+    pub fn close(&self) {
+        self.set_open.run(false);
+    }
+
+    /// Opens it when it is closed and closes it when it is open: the trigger's click.
+    pub fn toggle(&self) {
+        if self.open.get_untracked() {
+            self.close();
+        } else {
+            self.open();
+        }
+    }
+
+    /// The `id` the trigger must have (the list is named by it).
+    pub fn trigger_id(&self) -> String {
+        self.trigger_id.get_value()
+    }
+
+    /// The `id` of the list.
+    pub fn list_id(&self) -> String {
+        self.list_id.get_value()
+    }
+
+    /// Closes the menu and puts the focus back on the trigger.
+    fn close_to_trigger(&self) {
+        self.close();
+        focus_id(&self.trigger_id());
+    }
+
+    /// Whether the focus is inside the frame (the trigger or the list).
+    fn focus_inside(&self) -> bool {
+        match (active_element(), self.root.get_untracked()) {
+            (Some(active), Some(root)) => root.contains(Some(&active)),
+            _ => false,
+        }
+    }
+}
+
+/// The enabled items of the list with `list_id`, in order.
+fn enabled_items(list_id: &str) -> Vec<web_sys::HtmlElement> {
+    let Some(list) = element_by_id(list_id) else {
+        return Vec::new();
+    };
+    let Ok(found) = list.query_selector_all("[role=menuitem]:not(:disabled)") else {
+        return Vec::new();
+    };
+    (0..found.length())
+        .filter_map(|i| found.get(i))
+        .filter_map(|node| node.dyn_into::<web_sys::HtmlElement>().ok())
+        .collect()
+}
+
+/// The index of the item a key leads to, in a list of `len` enabled items where the focus is on
+/// `current` (`None`: on the trigger or nowhere). ArrowDown and ArrowUp wrap; from nowhere they
+/// start at the first and the last item; Home and End go to the ends; any other key leads nowhere.
+pub(crate) fn menu_target(key: &str, current: Option<usize>, len: usize) -> Option<usize> {
+    if len == 0 {
+        return None;
+    }
+    // A menu is a column: the sideways arrows are not its keys.
+    if !matches!(key, "ArrowDown" | "ArrowUp" | "Home" | "End") {
+        return None;
+    }
+    match (key, current) {
+        ("ArrowDown", None) => Some(0),
+        ("ArrowUp", None) => Some(len - 1),
+        (_, Some(at)) => roving_target(key, at, len, true),
+        (_, None) => roving_target(key, 0, len, true),
+    }
+}
+
+/// Puts the focus on the first or the last enabled item of the list.
+fn focus_start(list_id: &str, start: Start) {
+    let items = enabled_items(list_id);
+    let item = match start {
+        Start::First => items.first(),
+        Start::Last => items.last(),
+    };
+    if let Some(item) = item {
+        let _ = item.focus();
+    }
+}
+
+/// Whether `ev`'s target is `id` or sits inside it.
+fn target_in(ev: &web_sys::Event, id: &str) -> bool {
+    ev.target()
+        .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+        .and_then(|el| el.closest(&format!("[id='{id}']")).ok().flatten())
+        .is_some()
+}
+
+/// The frame of a menu: `div.menu` that holds the trigger and the [`MenuList`], takes the arrow
+/// keys of the trigger, closes the menu on Escape and on a press outside, and puts the list where
+/// it fits. Needed only with [`use_menu`]; [`ActionMenu`] has one inside.
+#[component]
+pub fn MenuAnchor(
+    menu: MenuControl,
+    #[prop(optional, into)] class: MaybeProp<String>,
+    children: Children,
+) -> impl IntoView {
+    let listeners = StoredValue::new_local(Vec::<WindowListenerHandle>::new());
+    let remove_listeners = move || {
+        for handle in listeners
+            .try_update_value(std::mem::take)
+            .unwrap_or_default()
+        {
+            handle.remove();
+        }
+    };
+
+    // Where the list stands: measured in the place the stylesheet gives it, at the shift 0, then
+    // flipped and moved into the viewport.
+    let measure = move || {
+        let (Some(list), Some(root)) = (element_by_id(&menu.list_id()), root_element()) else {
+            menu.placing.try_set(false);
+            return;
+        };
+        let style = web_sys::HtmlElement::style(&list);
+        let _ = style.remove_property("--menu-x");
+        let viewport_w = f64::from(root.client_width());
+        let viewport_h = f64::from(root.client_height());
+        let rect = list.get_bounding_client_rect();
+        // `Above` is the flipped form of the stylesheet's own below.
+        let flip = match menu.place {
+            MenuPlace::Below => must_flip(
+                super::tooltip::TipPlace::Below,
+                rect.top(),
+                rect.bottom(),
+                viewport_h,
+                MARGIN,
+            ),
+            MenuPlace::Above => must_flip(
+                super::tooltip::TipPlace::Above,
+                rect.top(),
+                rect.bottom(),
+                viewport_h,
+                MARGIN,
+            ),
+        };
+        if flip {
+            // Only when the other side has room: otherwise the list stays and scrolls inside.
+            let trigger_top = element_by_id(&menu.trigger_id())
+                .map(|t| t.get_bounding_client_rect().top())
+                .unwrap_or(0.0);
+            let trigger_bottom = element_by_id(&menu.trigger_id())
+                .map(|t| t.get_bounding_client_rect().bottom())
+                .unwrap_or(0.0);
+            let height = rect.height();
+            let room_other = match menu.place {
+                MenuPlace::Below => trigger_top - MARGIN,
+                MenuPlace::Above => viewport_h - MARGIN - trigger_bottom,
+            };
+            if room_other >= height {
+                menu.flipped.try_set(true);
+            }
+        }
+        let shift = shift_into_view(rect.left(), rect.right(), viewport_w, MARGIN);
+        if shift != 0.0 {
+            let _ = style.set_property("--menu-x", &format!("{shift}px"));
+        }
+        menu.placing.try_set(false);
+    };
+
+    Effect::new(move |previous: Option<bool>| {
+        let now = menu.open.get();
+        if previous != Some(now) {
+            remove_listeners();
+            if now {
+                menu.flipped.set(false);
+                menu.placing.set(true);
+                after(0, move || {
+                    measure();
+                    focus_start(&menu.list_id(), menu.start.get_value());
+                });
+                let on_key = window_event_listener(ev::keydown, move |ev| {
+                    if ev.key() == "Escape" && menu.open.get_untracked() {
+                        // Only the menu: not the sheet or the field the focus is in.
+                        ev.prevent_default();
+                        ev.stop_propagation();
+                        if menu.focus_inside() {
+                            menu.close_to_trigger();
+                        } else {
+                            menu.close();
+                        }
+                    }
+                });
+                let on_press = window_event_listener(ev::pointerdown, move |ev| {
+                    let inside = ev
+                        .target()
+                        .and_then(|t| t.dyn_into::<web_sys::Node>().ok())
+                        .zip(menu.root.get_untracked())
+                        .is_some_and(|(target, root)| root.contains(Some(&target)));
+                    if !inside {
+                        // The press itself moves the focus to what was pressed.
+                        menu.close();
+                    }
+                });
+                listeners.update_value(|l| {
+                    l.push(on_key);
+                    l.push(on_press);
+                });
+            }
+        }
+        now
+    });
+    on_cleanup(remove_listeners);
+
+    let on_key = move |ev: ev::KeyboardEvent| {
+        let key = ev.key();
+        let on_trigger = target_in(&ev, &menu.trigger_id());
+        if on_trigger {
+            // ArrowDown and ArrowUp open it from the trigger, Enter and Space are the click.
+            let start = match key.as_str() {
+                "ArrowDown" => Start::First,
+                "ArrowUp" => Start::Last,
+                _ => return,
+            };
+            ev.prevent_default();
+            if menu.open.get_untracked() {
+                focus_start(&menu.list_id(), start);
+            } else {
+                menu.start.set_value(start);
+                menu.set_open.run(true);
+            }
+            return;
+        }
+        if !target_in(&ev, &menu.list_id()) || !menu.open.get_untracked() {
+            return;
+        }
+        if key == "Tab" {
+            // The menu closes and the focus moves on from the trigger.
+            menu.close_to_trigger();
+            return;
+        }
+        let items = enabled_items(&menu.list_id());
+        let current =
+            active_element().and_then(|active| items.iter().position(|item| **item == active));
+        if let Some(index) = menu_target(&key, current, items.len()) {
+            ev.prevent_default();
+            let _ = items[index].focus();
+        }
+    };
+
+    view! {
+        <div node_ref=menu.root class=class_attr("menu", class) on:keydown=on_key>
+            {children()}
+        </div>
+    }
+}
+
+/// The popup of a menu: `div.menu-list[role=menu]`, hidden while closed, with one item per action.
+/// It must stand inside the [`MenuAnchor`] of the same [`MenuControl`].
+#[component]
+pub fn MenuList(menu: MenuControl, #[prop(into)] items: Signal<Vec<MenuItem>>) -> impl IntoView {
+    let class = move || {
+        let mut own = String::from("menu-list");
+        if (menu.place == MenuPlace::Above) != menu.flipped.get() {
+            own.push_str(" above");
+        }
+        if menu.open.get() && menu.placing.get() {
+            own.push_str(" placing");
+        }
+        own
+    };
+    view! {
+        <div
+            class=class
+            role="menu"
+            id=menu.list_id()
+            aria-labelledby=menu.trigger_id()
+            hidden=move || !menu.open.get()
+        >
+            {move || {
+                items
+                    .get()
+                    .into_iter()
+                    .map(|item| {
+                        let MenuItem { label, icon, danger, disabled, on_select } = item;
+                        view! {
+                            <button
+                                class=if danger { "menu-item danger" } else { "menu-item" }
+                                type="button"
+                                role="menuitem"
+                                tabindex="-1"
+                                disabled=disabled
+                                on:click=move |_| {
+                                    menu.close_to_trigger();
+                                    on_select.run(());
+                                }
+                            >
+                                {icon.map(draw)}
+                                <span>{label}</span>
+                            </button>
+                        }
+                    })
+                    .collect_view()
+            }}
+        </div>
+    }
+}
+
+/// A popup menu of actions behind an icon button (a "more" menu of a row, an item or a page).
+///
+/// `trigger_label` names the trigger (its `aria-label` and tooltip); name what the menu is for
+/// ("More actions for Tomato soup") when several menus stand on one page. Without it the built-in
+/// "More actions" is used. `open` lets the app hold the state (close it after a save); without it
+/// the menu keeps its own.
+#[component]
+pub fn ActionMenu(
+    /// The trigger's accessible name and tooltip; "More actions" by default.
+    #[prop(optional, into)]
+    trigger_label: MaybeProp<String>,
+    /// The trigger's drawing: three dots, upright, by default.
+    #[prop(optional, into)]
+    icon: MaybeProp<Icon>,
+    /// The actions, in order.
+    #[prop(into)]
+    items: Signal<Vec<MenuItem>>,
+    /// The open state, when the app wants to hold it.
+    #[prop(optional, into)]
+    open: Option<Bind<bool>>,
+    /// Below the trigger (the default) or above it; either flips when there is no room.
+    #[prop(optional)]
+    place: MenuPlace,
+    /// The trigger is off: it opens nothing.
+    #[prop(optional, into)]
+    disabled: Signal<bool>,
+    #[prop(optional, into)] class: MaybeProp<String>,
+) -> impl IntoView {
+    let menu = match open {
+        Some(bind) => MenuControl::bound(bind),
+        None => use_menu(),
+    }
+    .place(place);
+    let name = text_or(trigger_label, |t| t.widgets.more_actions);
+    let icon = Signal::derive(move || icon.get().or(Some(Icon::DotsVertical)));
+    view! {
+        <MenuAnchor menu class>
+            <IconButton
+                icon
+                label=name
+                id=menu.trigger_id()
+                class="menu-trigger"
+                haspopup=Haspopup::Menu
+                expanded=menu.is_open()
+                disabled
+                on_click=Callback::new(move |()| menu.toggle())
+            />
+            <MenuList menu items />
+        </MenuAnchor>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_arrows_start_at_the_ends_from_the_trigger_and_wrap_in_the_list() {
+        assert_eq!(menu_target("ArrowDown", None, 3), Some(0));
+        assert_eq!(menu_target("ArrowUp", None, 3), Some(2));
+        assert_eq!(menu_target("ArrowDown", Some(0), 3), Some(1));
+        assert_eq!(menu_target("ArrowDown", Some(2), 3), Some(0), "wraps");
+        assert_eq!(menu_target("ArrowUp", Some(0), 3), Some(2), "wraps");
+    }
+
+    #[test]
+    fn home_and_end_go_to_the_ends_and_other_keys_nowhere() {
+        assert_eq!(menu_target("Home", Some(2), 3), Some(0));
+        assert_eq!(menu_target("End", Some(0), 3), Some(2));
+        assert_eq!(menu_target("Home", None, 3), Some(0));
+        assert_eq!(menu_target("End", None, 3), Some(2));
+        assert_eq!(menu_target("a", Some(1), 3), None);
+        assert_eq!(menu_target("Enter", Some(1), 3), None);
+        assert_eq!(menu_target("ArrowRight", Some(1), 3), None);
+        assert_eq!(menu_target("a", None, 3), None);
+    }
+
+    #[test]
+    fn an_empty_menu_leads_nowhere() {
+        assert_eq!(menu_target("ArrowDown", None, 0), None);
+        assert_eq!(menu_target("Home", Some(0), 0), None);
+    }
+
+    #[test]
+    fn a_menu_item_keeps_what_it_is_given() {
+        let item = MenuItem::new("Delete", Callback::new(|()| {}))
+            .icon(Icon::Trash)
+            .danger()
+            .disabled(true);
+        assert_eq!(item.label, "Delete");
+        assert_eq!(item.icon, Some(Icon::Trash));
+        assert!(item.danger && item.disabled);
+    }
+
+    #[test]
+    fn the_host_is_no_browser_for_the_menu() {
+        assert!(!crate::util::in_browser());
+        assert!(enabled_items("menu-1").is_empty());
+    }
+}

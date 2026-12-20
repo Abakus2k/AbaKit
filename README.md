@@ -852,6 +852,27 @@ a plain text field.
 [docs/charts.md](docs/charts.md) is their markup and behaviour,
 [docs/adopt-v0.6.md](docs/adopt-v0.6.md) what an app deletes and calls per widget.
 
+## Buttons that open something, the icon link, the file picker and the action menu (0.9.0)
+
+- `Button` and `IconButton` take `expanded` (`aria-expanded`) and `haspopup`
+  (`Haspopup::Menu`, `Listbox` or `Dialog`): the trigger of a menu, a picker or a panel says what
+  it opens and whether it is open. Both are written only when the app sets them; the state is the
+  app's. The maud `Button` and `IconButton` have `.expanded(..)` and `.haspopup(..)`.
+- `IconLinkButton` (`aba_ui`, `aba_kit::ui`): an icon-only link that looks like `IconButton`
+  (`a.icon-btn` with a name and the same text as tooltip), for a back arrow or a plus that goes to
+  a page.
+- `FilePicker` (`aba_ui`, `aba_kit::ui`): a button-looking picker for files, with an icon,
+  `accept`, `capture` (the front or the back camera), `multiple` and a busy state. The Leptos one
+  gives `on_files` the `web_sys::File`s untouched; read them yourself, or use `FileDrop`, which
+  reads and checks. The maud one is the label around the input of a form the page posts.
+- `ActionMenu` with `MenuItem` (`aba_ui`): a popup menu of actions behind an icon button, the
+  WAI-ARIA menu button: arrow keys, Home and End, Escape, a press outside, Tab and a choice close
+  it, the focus goes back to the trigger; it opens below the trigger, above when there is no room,
+  and stays inside a 320 px window. `use_menu` with `MenuAnchor` and `MenuList` is the same for a
+  trigger of your own, `open` lets the app hold the state. In `aba_kit::ui` the twin is a native
+  `details` with links (`MenuItem::link`) and one-button forms (`MenuItem::post`) and no script,
+  without a `role=menu` it could not keep.
+
 ## Tips, facts, tinted rows and browse widgets (0.8.0)
 
 - `Tooltip` (`aba_ui`, `aba_kit::ui`): a short extra on text, an icon or a control; hover (150 ms),
@@ -1144,7 +1165,7 @@ without export in `v053.rs`; those of 0.6.0 in `v060_charts.rs`, `v060_data.rs`,
 and `v060_nav.rs` (hover, tap and keys on the charts, no overflow at 320, 390 and 1280 px, a picked
 and a dropped file, the More tab); those of 0.7.0 in `v070_rows.rs`, `v070_sheets.rs`,
 `v070_buttons.rs`, `v070_shown.rs`, `v070_dock.rs`, `v070_frames.rs`, `number_input.rs` and
-`pwa_worker.rs`; those of 0.8.0 in `v080_tips.rs`, `v080_charts.rs` and `v080_browse.rs` (tips by hover, focus and tap in both twins, the pager's keys and swipes, ScrollMore's asks). A page load that never finishes fails after 30 s with its address
+`pwa_worker.rs`; those of 0.8.0 in `v080_tips.rs`, `v080_charts.rs` and `v080_browse.rs` (tips by hover, focus and tap in both twins, the pager's keys and swipes, ScrollMore's asks). Those of 0.9.0: `v090_buttons.rs` (aria-expanded and aria-haspopup, the icon link, the file picker) and `v090_menu.rs` (the action menu in both twins: keys, focus, flip, a sheet, contrast). A page load that never finishes fails after 30 s with its address
 instead of hanging the run. The helpers are
 in docs/conventions.md, section 10. Since 0.5.1 a click lands only on the element it names: one
 that something else covers (a phone's fixed tab bar) is scrolled to the middle of the window first,
