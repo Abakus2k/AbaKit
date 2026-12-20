@@ -5,56 +5,48 @@ Each release is a tag (`vX.Y.Z`) that is never moved. An app moves to a new one 
 client), then its own tests. From 0.3.0 the repo holds two crates with one version and one tag:
 aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
-## Unreleased
+## 0.9.0 (2026-12-20)
 
-Additive and fixes only; the next release picks them up.
+The release of the apps' 27 requests: an action menu, buttons that say they open something, an
+icon link and a file picker, a colour field, inline-rename and held-Save support in the forms,
+avatars in small sizes and stacks, cover cards, a key and value list, a row whose end can hold an
+icon, scrim and pill-radius tokens, a bar colour that follows the theme, and the maud twins of the
+0.8.0 browse widgets (icon chips, an end-of-list that loads more, a pager). Moving an app:
+docs/adopt-v0.9.md.
 
-- **Breaking:** `aba_core::tokens::Tokens` has two more public fields, `scrim` and `scrim_strong`
+**Breaking:**
+
+- `aba_core::tokens::Tokens` has two more public fields, `scrim` and `scrim_strong`
   (the dim layer behind a popup, see the next point). A struct literal of `Tokens` (only the
   kit's own tests build one) names them or spreads another set; `BASE_COUNT` is 26 and `TOKEN_COUNT`
   47, `entries()` returns the two pairs after `--shadow`, and `FOR_THE_APP` is
   `["--scrim-strong"]` (its type is `[&str; 1]`, was `[&str; 0]`).
+- `aba_ui::AvatarSize` has two more variants, `XSmall` (24 px) and `Compact` (36
+  px). A `match` over it without a `_` arm names them; `pixels()` and `class()` give 24 and
+  `avatar xsmall`, 36 and `avatar compact`. The enum and `initials()` now live in
+  `aba_core::avatar` (aba-ui re-exports both under their old paths, `aba_ui::AvatarSize` and
+  `aba_ui::widgets::avatar::initials`), so the maud twin shares them.
+- the dialog of a `Sheet` with a pager (`on_prev` or `on_next`) is written with
+  `tabindex="-1"` (fixture `flows/sheet-pager`), and it opens with the focus on the dialog itself,
+  named by its heading, not on the previous arrow; the arrows stay in the Tab order and the keys
+  step from the dialog. A sheet without a pager is unchanged. The markup of an existing widget
+  changed, so a test of an app that compares a paged sheet's markup follows it.
+
+### Added
+
 - Tokens `--scrim` and `--scrim-strong` per scheme (black at an alpha: `rgb(0 0 0 / 0.5)` and
   `0.8` in light, `0.6` and `0.85` in dark, a deeper pair in `contrast`), for a popup menu's or an
   image viewer's backdrop. The kit's Sheet draws its backdrop with `--scrim` (light is the 50 %
   it always had; a dark page is dimmed a little more, 60 %); `--scrim-strong` is declared for
   the apps. docs/themes.md.
-- Token `--pill-radius` (16 px, half the height of a one-line chip): a chip, a badge and a toast's
-  action button take it instead of `999px`, so one line still looks like a pill and a piece whose
-  text wraps to two or more lines is a rounded box whose round ends no longer cut into the words.
-  The switch track, the progress and meter bars, the tab bar's icon pill and the round month step
-  never hold text and keep their full round ends. `aba_kit::theme::wrapping_pill_rules(css,
-  never_text)` (in `aba_core::theme`) returns the rules of a stylesheet that have a `999px`-style
-  radius where text can wrap; the kit tests its own stylesheet with it and an app can run it over
-  its own.
-- The action button of a toast is 44 px high (was 40), the touch target size.
-- The toast stack takes the tokens `--toasts-left` and `--toasts-right` (the app's to set on
-  `:root`, 0 without them): an app with a side rail or a narrow column keeps the toasts over its
-  content column. From 900 px the stack's width gives way when the column is narrower than 400 px.
-- `aba-boot.js` (its `set` and `apply`) and aba-ui's theme picker, theme switch and
-  `ThemeState` rewrite the page's `meta[name=theme-color]` entries after a change at run time:
-  one entry for a picked scheme, a light and a dark one for the system's, in the new look's bar
-  colour (the accent in light, the page in dark, as the server writes them). A page without such
-  a meta keeps none, and the first paint leaves the page's own metas alone. New:
-  `aba_ui::apply_theme_color(look)`.
 - aba-ui `NumberField` takes `width` (`NumberWidth::Narrow` for 8 characters, `Medium` for 16,
   `Full`, the default, for the whole line) and the maud `Field::number(..).width(..)` writes the
   same class on the input (`w-narrow`, `w-medium`; never wider than its row); fixture
   `existing/field-number-width` in both twins.
 - aba-ui `DeleteEverything` takes `safety_copy_label` (the checkbox's text) and `second_text`
   (the explanation in the second confirmation's sheet); both default to the built-in texts.
-- A line chart whose day axis is thinned to one label (a week on a narrow plot) now ends that
-  label at the plot's right edge (`Anchor::End`) instead of centring it there, where half of it
-  hung outside. `aba_core::chart::scale::anchor_at` keeps an edge anchor for a lone mark that
-  sits on an edge; a lone mark inside the plot is still centred.
 - `aba_kit::ui::chart_spec` re-exports `aba_core::chart`, so a maud app that builds a chart spec
   (`LineSpec`, `BarSpec`, `Series`, `Slot`, `Unit`, `XAxis`) no longer has to name `aba-core`.
-- aba-ui `Button` with `autofocus` takes the focus once it is in the page, as the fields do: a
-  button that a client-side app adds after the first load (a step that appears after a click)
-  had only the attribute, which a browser honours for the loaded page alone.
-- aba-ui `NumberField`: a fractional `step` without `decimal` fails a debug assertion (the field
-  would write a separator that its own whole-number error then flags); a release build and a
-  decimal field are unchanged.
 - aba-ui `TextArea` takes `inputmode` and `enterkeyhint` like `TextField` (a chat composer
   wants `enterkeyhint="send"`), and the maud `Field::textarea(..)` writes them from
   `.inputmode(..)` and `.enterkeyhint(..)`; fixture `existing/field-textarea-keyboard` in both
@@ -62,10 +54,6 @@ Additive and fixes only; the next release picks them up.
 - `LinkButton` (aba-ui) takes `download` and the maud `Button::href(..)` has `.download(..)`: a
   link that saves a file under a given name, with no hand-written `a.btn`; fixture
   `widgets/link-button-download` in both twins.
-- aba-ui `initials()` takes the first letter or digit of a word: a quote or a bracket in front no
-  longer becomes the initial ("(Group) name" is "GN"), and a word of signs only is skipped.
-- The kit's own tests: the stylesheet token test no longer keeps a hand-written list of the
-  helper properties a rule sets itself (`--dock-*`), it reads them from the stylesheet.
 - Buttons that open something (all additive): aba-ui `Button` and `IconButton` take `expanded`
   (`aria-expanded`) and `haspopup` (`Haspopup::{Menu, Listbox, Dialog}`, `aria-haspopup`), written
   only when set; the maud `Button` and `IconButton` have `.expanded(..)` and `.haspopup(..)` (a
@@ -93,13 +81,6 @@ Additive and fixes only; the next release picks them up.
   links (`MenuItem::link`) and one-button forms (`MenuItem::post`) and no script: it has no
   `role=menu`, since without a script the keys would not work. Fixtures
   `buttons/action-menu-closed`, `action-menu-open` (Leptos) and `maud/action-menu`.
-- The browser-test harness (`aba_browser_tests::Session`) has `hover`, `move_mouse`, `tap`,
-  `swipe`, `swipe_as` and `add_init_script`; the 0.8.0 tests that kept local copies use them.
-- **Breaking:** `aba_ui::AvatarSize` has two more variants, `XSmall` (24 px) and `Compact` (36
-  px). A `match` over it without a `_` arm names them; `pixels()` and `class()` give 24 and
-  `avatar xsmall`, 36 and `avatar compact`. The enum and `initials()` now live in
-  `aba_core::avatar` (aba-ui re-exports both under their old paths, `aba_ui::AvatarSize` and
-  `aba_ui::widgets::avatar::initials`), so the maud twin shares them.
 - `Avatar` takes `lazy`: `loading="lazy" decoding="async"` on the picture (and on the picture of a
   crop's frame), so a grid of many portraits fetches the ones in view. Initials write nothing.
   Fixture `widgets/avatar-lazy`.
@@ -197,15 +178,89 @@ Additive and fixes only; the next release picks them up.
   provides its guard to its children as context: `guard.ask_leave(callback)` holds the way out
   back with the bar's "Leave without saving?" and runs `callback` after Discard, or runs it at once
   when nothing is unsaved. The way out is reported as `Leaving::Back`.
-- **Breaking:** the dialog of a `Sheet` with a pager (`on_prev` or `on_next`) is written with
-  `tabindex="-1"` (fixture `flows/sheet-pager`), and it opens with the focus on the dialog itself,
-  named by its heading, not on the previous arrow; the arrows stay in the Tab order and the keys
-  step from the dialog. A sheet without a pager is unchanged. The markup of an existing widget
-  changed, so a test of an app that compares a paged sheet's markup follows it.
 - New partial rules: `.color-row`, `.color-input`, `.color-auto` (`35-forms.css`), `.radio-option`,
   `.radio-option-trailing` (`50-widgets.css`), `.discard-hold` and the aria-disabled Save
   (`60-flows.css`), `.sheet-paged:focus` (`56-browse.css`) and the colour input in forced-colors
   (`70-themes.css`).
+
+### Changed
+
+- Token `--pill-radius` (16 px, half the height of a one-line chip): a chip, a badge and a toast's
+  action button take it instead of `999px`, so one line still looks like a pill and a piece whose
+  text wraps to two or more lines is a rounded box whose round ends no longer cut into the words.
+  The switch track, the progress and meter bars, the tab bar's icon pill and the round month step
+  never hold text and keep their full round ends. `aba_kit::theme::wrapping_pill_rules(css,
+  never_text)` (in `aba_core::theme`) returns the rules of a stylesheet that have a `999px`-style
+  radius where text can wrap; the kit tests its own stylesheet with it and an app can run it over
+  its own.
+- The action button of a toast is 44 px high (was 40), the touch target size.
+- The toast stack takes the tokens `--toasts-left` and `--toasts-right` (the app's to set on
+  `:root`, 0 without them): an app with a side rail or a narrow column keeps the toasts over its
+  content column. From 900 px the stack's width gives way when the column is narrower than 400 px.
+- `aba-boot.js` (its `set` and `apply`) and aba-ui's theme picker, theme switch and
+  `ThemeState` rewrite the page's `meta[name=theme-color]` entries after a change at run time:
+  one entry for a picked scheme, a light and a dark one for the system's, in the new look's bar
+  colour (the accent in light, the page in dark, as the server writes them). A page without such
+  a meta keeps none, and the first paint leaves the page's own metas alone. New:
+  `aba_ui::apply_theme_color(look)`.
+- The icon-only chip (`CheckChips icons_only`, `ChoiceChips::icons_only`) stays a circle: it takes
+  `max(var(--pill-radius), 22px)`, so the move of the text chips to the smaller pill radius does
+  not turn its 44 px square into a rounded box.
+- `ThemeState::set_default` and `refresh` (aba-ui) rewrite the `theme-color` metas too, not only a
+  pick: a page that keeps its own fixed colour in a `meta[name=theme-color]` has it replaced the
+  first time the look changes; an app that wants a fixed bar colour leaves the meta out.
+- The dark Sheet backdrop is 60 % black instead of 50 % (see the `--scrim` token above); the light
+  one is as it was.
+- An open `ActionMenu` in a row that is one link or button is painted above the rows after it
+  (`z-index` of the open menu and of the `row-actions` that hold it), so the list is not covered by
+  the next row's own trigger.
+- With `EditorFrame` `bar_when=Asking` the bar, and with it the `save_hold` line, shows only once a
+  way out is held back: a form of that kind that holds Save shows its own reason (a refused Enter
+  is silent there).
+- `aba-pager.js` leaves a focused `video` or `audio` (the arrows seek) and a swipe while the page
+  is pinch-zoomed in (a pan) alone. `aba-more.js` does not load the next page again when only its
+  last step after the new rows are in fails.
+- `aba_kit::ui::cover_tiles_labelled(label, items)` names the grid for a screen reader (the twin
+  of aba-ui's `CoverTiles` `label`); `cover_tiles` is as before.
+- aba-ui `Row` writes no empty `span.sr-only` for an empty `end_label` (the maud twin never did).
+- `ColorField` gives back the colour the app set after the mount when Automatic is unticked, not
+  the one it had at the first paint.
+- A forced-colors page draws the ring between two `AvatarStack` faces as an outline.
+
+
+### Fixed
+
+- A line chart whose day axis is thinned to one label (a week on a narrow plot) now ends that
+  label at the plot's right edge (`Anchor::End`) instead of centring it there, where half of it
+  hung outside. `aba_core::chart::scale::anchor_at` keeps an edge anchor for a lone mark that
+  sits on an edge; a lone mark inside the plot is still centred.
+- aba-ui `Button` with `autofocus` takes the focus once it is in the page, as the fields do: a
+  button that a client-side app adds after the first load (a step that appears after a click)
+  had only the attribute, which a browser honours for the loaded page alone.
+- aba-ui `NumberField`: a fractional `step` without `decimal` fails a debug assertion (the field
+  would write a separator that its own whole-number error then flags); a release build and a
+  decimal field are unchanged.
+- aba-ui `initials()` takes the first letter or digit of a word: a quote or a bracket in front no
+  longer becomes the initial ("(Group) name" is "GN"), and a word of signs only is skipped.
+
+### Texts
+
+- German and English: `widgets.more_actions`, `widgets.avatar_more` and `existing.color_automatic`.
+
+### Tests and docs
+
+- The kit's own tests: the stylesheet token test no longer keeps a hand-written list of the
+  helper properties a rule sets itself (`--dock-*`), it reads them from the stylesheet.
+- The browser-test harness (`aba_browser_tests::Session`) has `hover`, `move_mouse`, `tap`,
+  `swipe`, `swipe_as` and `add_init_script`; the 0.8.0 tests that kept local copies use them.
+- Browser tests `v090_theme.rs`, `v090_buttons.rs`, `v090_menu.rs`, `v090_tiles.rs`,
+  `v090_maud.rs` and `v090_fields.rs` (both twins where there are two; the open menu in a linked
+  row, the circle of an icon-only chip, a colour that loads late); `v080_browse.rs` and the other
+  0.8.0 tests use the harness helpers now. Host tests for the token table, the boot script's
+  colours, `wrapping_pill_rules` on the kit's own stylesheet, and the two new scripts.
+- docs/adopt-v0.9.md, docs/conventions.md (the pill radius), docs/markup-contract.md (sections 5d
+  to 5g), docs/themes.md (scrims, pill radius, bar colour), README.
+
 
 ## 0.8.0 (2026-12-17)
 

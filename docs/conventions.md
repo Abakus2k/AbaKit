@@ -206,6 +206,14 @@ fails a test on any CSP violation of the page.
   `[data-palette]` (only the generated token rules and `70-themes.css` do). New rules prefer
   logical properties (`margin-inline`, `padding-block`, `inset-inline-end`). Mobile first; the
   breakpoints are 360, 700 and 900 px.
+- A piece that can hold text that wraps (a chip, a badge, a button, a tag a person writes) never
+  takes `border-radius: 999px`: the round ends cut into the words of a second line. It takes
+  `var(--pill-radius)` (half the one-line height, 0.9.0): one line still looks like a pill and
+  wrapped text becomes a rounded box. A piece that never holds text (a track, a dot, a switch
+  thumb, a bar) keeps its full round ends, and a square target that is meant to be a circle (the
+  icon-only chip, the toast action) says `max(var(--pill-radius), 22px)`. The test
+  `no_rule_that_can_hold_wrapping_text_has_a_999px_radius` in `src/theme.rs` fails on a new rule
+  with the literal; a rule that never holds text is named in its `NEVER_TEXT` list.
 - Every class a widget renders has a rule (`aba_contract::assert_styled` in its markup test),
   every rule a widget's selector starts with its block class.
 - After a change to a partial: `cargo xtask css`, then the tests (aba-kit compiles the bundle in).

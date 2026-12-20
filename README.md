@@ -39,7 +39,7 @@ repeats in the apps (settings, export and import, delete everything, confirm in 
 unsaved-changes guard, loading and errors, message pages, ...) lives here, in aba-ui and as a maud
 twin, tested in the gallery and in headless Chrome, so a UI bug fixed here is fixed in every app.
 [docs/adopt-v0.4.md](docs/adopt-v0.4.md) moves an app onto the kit in one
-change, [docs/adopt-v0.6.md](docs/adopt-v0.6.md) onto the 0.6.0 charts and data widgets [docs/adopt-v0.7.md](docs/adopt-v0.7.md) onto the 0.7.0 widgets and the pwa module and [docs/adopt-v0.8.md](docs/adopt-v0.8.md) onto the 0.8.0 tips, facts and browse widgets ([docs/kit-requests.md](docs/kit-requests.md) says how an app asks for a kit change); [docs/conventions.md](docs/conventions.md) is the rule book for a widget,
+change, [docs/adopt-v0.6.md](docs/adopt-v0.6.md) onto the 0.6.0 charts and data widgets [docs/adopt-v0.7.md](docs/adopt-v0.7.md) onto the 0.7.0 widgets and the pwa module, [docs/adopt-v0.8.md](docs/adopt-v0.8.md) onto the 0.8.0 tips, facts and browse widgets and [docs/adopt-v0.9.md](docs/adopt-v0.9.md) onto the 0.9.0 widgets ([docs/kit-requests.md](docs/kit-requests.md) says how an app asks for a kit change); [docs/conventions.md](docs/conventions.md) is the rule book for a widget,
 [docs/markup-contract.md](docs/markup-contract.md) its markup, [docs/themes.md](docs/themes.md)
 the theme system.
 
@@ -59,7 +59,7 @@ check) are under Feather's MIT licence; its copyright line and permission notice
 
 ```toml
 [dependencies]
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.8.0" }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.9.0" }
 ```
 
 A Leptos client takes `aba-ui` from the same tag in its own crate (see
@@ -90,7 +90,7 @@ names no feature gets everything, as before. A server that keeps no database, ab
 for musl without a C toolchain (a gate, a static site's server), leaves it out:
 
 ```toml
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.8.0", default-features = false }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.9.0", default-features = false }
 ```
 
 What stays is pure Rust: identity (the id rule, `AbaUser`), http (security headers, the CSRF
@@ -895,6 +895,20 @@ a plain text field.
 Both scripts are external files, write no HTML and set no style, so they run under the
 production CSP. A static app copies them from `assets/` next to `aba-theme.css`.
 
+## Avatars, cover cards, a key and value list, a row's end icon (0.9.0)
+
+- `Avatar` takes `lazy` (`loading="lazy"`, for a grid of many portraits) and `AvatarSize` has two
+  more sizes, `XSmall` (24 px) and `Compact` (36 px). `AvatarStack` puts a few faces over each other
+  with a `+n` for the rest. `initials()` skips a quote or a bracket in front of a word. The maud
+  twin is `aba_kit::ui::Avatar` and `AvatarStack::new(lang)` (initials or a picture; no colour, crop
+  or failed-picture swap, which need a script).
+- `CoverTiles` and `CoverTile` (`aba_ui`), `cover_tiles` and `cover_tiles_labelled` (`aba_kit::ui`):
+  a grid of link cards with a square cover, a title, a line and badges.
+- `KeyValueList` (`aba_ui`) and `key_value_list(pairs, columns)` (`aba_kit::ui`): the kit's `dl.kv`
+  with the pairs as data, optionally in a grid of two to four columns.
+- `Row` `end_icon` with `end_label` (the maud `Row::end_icon`): an icon after the value that the
+  row's one link covers, so it never takes the tap.
+
 ## Fields and forms (0.9.0)
 
 - `ColorField` (`aba_ui`) and `Field::color` (`aba_kit::ui`): the browser's colour input in the field
@@ -979,7 +993,7 @@ tag and serves `/aba/` (`theme::router()`, under "theme" above):
 
 ```toml
 [dependencies]
-aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.8.0" }
+aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.9.0" }
 leptos = { version = "0.8.23", features = ["csr"] }
 ```
 
