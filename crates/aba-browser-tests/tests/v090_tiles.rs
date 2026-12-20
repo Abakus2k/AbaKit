@@ -386,8 +386,14 @@ fn the_maud_cards_look_like_the_leptos_cards() {
     assert_eq!(columns(&maud), columns(&leptos));
     assert_eq!(columns(&maud), 2);
     for (card, cover) in [(maud[0], maud_cover), (leptos[0], leptos_cover)] {
-        assert!((cover[2] - cover[3]).abs() <= 1.0, "a square cover: {cover:?}");
-        assert!((cover[2] - card[2]).abs() <= 2.0, "as wide as its card: {cover:?} {card:?}");
+        assert!(
+            (cover[2] - cover[3]).abs() <= 1.0,
+            "a square cover: {cover:?}"
+        );
+        assert!(
+            (cover[2] - card[2]).abs() <= 2.0,
+            "as wide as its card: {cover:?} {card:?}"
+        );
     }
 }
 
