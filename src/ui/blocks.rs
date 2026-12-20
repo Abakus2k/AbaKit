@@ -9,14 +9,18 @@
 //! ([`Row::quiet`], `li.row.quiet`; `widgets/row-list-quiet`); a disclosure with a heading and an
 //! id ([`Disclosure`]; `widgets/disclosure-heading`).
 //!
+//! 0.9.0, the same as aba-ui's `Row`: an icon at the end of the value ([`Row::end_icon`],
+//! `span.row-value > ICON + span.sr-only`; `widgets/row-end-icon`).
+//!
 //! 0.7.0, the same as aba-ui's `Row`: a picture before the title ([`Row::lead`], `span.row-lead`;
 //! `widgets/row-lead`) and the whole row as one link ([`Row::link`], `a.row-main`;
 //! `widgets/row-link`; [`Row::link_external`], `widgets/row-link-external`).
 
-use aba_core::{Lang, fill, texts};
+use aba_core::{Icon, Lang, fill, texts};
 use maud::{Markup, Render, html};
 
 use super::badge::BadgeKind;
+use super::icon::icon;
 use super::util::{class_list, rendered};
 
 // ---- card head --------------------------------------------------------------------------------
@@ -70,6 +74,7 @@ pub struct Row {
     lead: Option<Markup>,
     link: Option<RowLink>,
     tone: BadgeKind,
+    end: Option<(Icon, String)>,
 }
 
 /// The whole row as one link ([`Row::link`]).
@@ -105,6 +110,7 @@ impl Row {
             lead: None,
             link: None,
             tone: BadgeKind::Neutral,
+            end: None,
         }
     }
 
@@ -176,6 +182,17 @@ impl Row {
         self
     }
 
+    /// An icon at the end of the value (0.9.0), in the same `span.row-value` (after the value's
+    /// text, or alone on a [`Row::titled`] row): a state the row shows by a picture (a heart for
+    /// liked, a minus for not wanted). It is part of the value, so the stretched target of a row
+    /// that is one link covers it and the icon never takes the tap. `label` is what the icon says
+    /// for a screen reader (`span.sr-only`; empty for none: then it is decoration). Twin of
+    /// aba-ui's `Row` with `end_icon` and `end_label`.
+    pub fn end_icon(mut self, icon: Icon, label: impl Into<String>) -> Row {
+        self.end = Some((icon, label.into()));
+        self
+    }
+
     /// A tinted row with a bar on its start side (`li.row.tone-ok`, `tone-warn`, `tone-danger`,
     /// `tone-info`; 0.8.0): a day that went well, a line that needs a look. The neutral kind is
     /// no tone. The tint is never the only sign: the row's text, an icon or a badge says it too.
@@ -220,7 +237,15 @@ pub fn rows(items: impl IntoIterator<Item = Row>) -> Markup {
                         }
                         None => { div class="row-main" { (inside) } }
                     }
-                    @if let Some(value) = &row.value { span class="row-value" { (value) } }
+                    @if row.value.is_some() || row.end.is_some() {
+                        span class="row-value" {
+                            @if let Some(value) = &row.value { (value) }
+                            @if let Some((which, label)) = &row.end {
+                                (icon(*which))
+                                @if !label.is_empty() { span class="sr-only" { (label) } }
+                            }
+                        }
+                    }
                     @if let Some(actions) = &row.actions { div class="row-actions" { (actions) } }
                     @if let Some(below) = &row.below { div class="row-below" { (below) } }
                 }

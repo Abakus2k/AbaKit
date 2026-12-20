@@ -1,12 +1,13 @@
 //! The crate-root names of the new widgets.
 
-pub use crate::widgets::avatar::{Avatar, AvatarSize, ImageWithFallback};
+pub use crate::widgets::avatar::{Avatar, AvatarSize, AvatarStack, ImageWithFallback};
 pub use crate::widgets::badge::{Badge, BadgeKind, Badges};
 pub use crate::widgets::button::{
     Button, ButtonKind, ButtonSize, Haspopup, IconButton, IconLinkButton, LinkButton,
 };
 pub use crate::widgets::card::{CardHead, Row, RowList, Tile, Tiles};
 pub use crate::widgets::chips::{CheckChips, Chips, LinkChips, RadioChips, RemovableChips};
+pub use crate::widgets::cover::{CoverTile, CoverTiles, KeyValueList};
 pub use crate::widgets::daygroup::DayGroupList;
 pub use crate::widgets::disclosure::Disclosure;
 pub use crate::widgets::dock::{Dock, DockSide, FloatingButton};

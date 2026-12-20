@@ -31,72 +31,17 @@
 //!   `widgets/avatar-crop`), its position and zoom set through CSSOM; `on_load` gives the app the
 //!   picture's size to choose the crop by.
 
+use aba_core::fill;
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
 use super::common::{class_attr, join_class};
 use crate::icon::{Icon, icon};
+use crate::lang::texts;
 use crate::util::in_browser;
 
-/// The letters an avatar shows for `name`: the first letter or digit of the first and of the
-/// last word ("Kai Muster" is "KM"), that of a single word, `?` for no name. A sign in front of a
-/// word (a quote, a bracket) is skipped, and a word with no letter or digit ("&") counts for
-/// nothing: "(Group) name" is "GN".
-pub fn initials(name: &str) -> String {
-    let mut words = name
-        .split_whitespace()
-        .filter_map(|w| w.chars().find(|c| c.is_alphanumeric()));
-    let first = words.next();
-    let last = words.next_back();
-    let letters: String = first.into_iter().chain(last).collect();
-    if letters.is_empty() {
-        "?".to_string()
-    } else {
-        letters.to_uppercase()
-    }
-}
-
-/// How large an avatar is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum AvatarSize {
-    /// 28 px.
-    Small,
-    /// 40 px.
-    #[default]
-    Medium,
-    /// 64 px.
-    Large,
-    /// 96 px: the head of a person's or a card's own page (0.5.0).
-    XLarge,
-    /// The width of its box, square (with rounded corners, not a circle): a tile's cover (0.5.0).
-    Fill,
-}
-
-impl AvatarSize {
-    /// The picture's width and height in px (and the size the stylesheet gives the initials).
-    /// For [`AvatarSize::Fill`] the size its picture is asked in (the stylesheet makes it as
-    /// wide as its box).
-    pub const fn pixels(self) -> u32 {
-        match self {
-            AvatarSize::Small => 28,
-            AvatarSize::Medium => 40,
-            AvatarSize::Large => 64,
-            AvatarSize::XLarge => 96,
-            AvatarSize::Fill => 256,
-        }
-    }
-
-    /// The class beside `.avatar`; none for the medium size.
-    pub const fn class(self) -> &'static str {
-        match self {
-            AvatarSize::Small => "avatar small",
-            AvatarSize::Medium => "avatar",
-            AvatarSize::Large => "avatar large",
-            AvatarSize::XLarge => "avatar xlarge",
-            AvatarSize::Fill => "avatar fill",
-        }
-    }
-}
+// The letters and the sizes both twins share (0.9.0: moved to aba-core for the maud twin).
+pub use aba_core::avatar::{AvatarSize, initials};
 
 /// The part of an avatar's picture that shows: the point (in % of the picture's width and
 /// height) that stays in view and the zoom around it. `AvatarCrop::new(50.0, 25.0, 1.7)` is a
@@ -213,9 +158,15 @@ pub fn Avatar(
     /// its shape).
     #[prop(optional)]
     on_load: Option<Callback<(u32, u32)>>,
+    /// Loads the picture lazily (0.9.0): `loading="lazy" decoding="async"` on the `img`, so a grid
+    /// of many portraits fetches only the ones that come into view. Initials draw no picture.
+    #[prop(optional)]
+    lazy: bool,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     let failed = RwSignal::new(false);
+    let loading = lazy.then_some("lazy");
+    let decoding = lazy.then_some("async");
     // A new picture gets its chance.
     Effect::new(move |_| {
         let _ = src.get();
@@ -271,6 +222,8 @@ pub fn Avatar(
                             alt=""
                             width=pixels
                             height=pixels
+                            loading=loading
+                            decoding=decoding
                             style:object-position=crop_position
                             style:transform-origin=crop_position
                             style:transform=crop_transform
@@ -294,6 +247,8 @@ pub fn Avatar(
                         alt=move || if decorative { String::new() } else { name.get() }
                         width=pixels
                         height=pixels
+                        loading=loading
+                        decoding=decoding
                         style:background-color=background
                         on:load=loaded
                         on:error=move |_| failed.set(true)
@@ -315,6 +270,59 @@ pub fn Avatar(
             }
             .into_any(),
         }
+    }
+}
+
+/// A few avatars that overlap (0.9.0): the faces of a group, with a `+n` for the rest.
+///
+/// The app decides how many faces show and passes them as children (give each `decorative=true`
+/// when the group is named by `label`, or leave them named); `more` is the number of people it
+/// left out. The counter is an avatar of its own, `span.avatar.avatar-more`, named "n more" in the
+/// page's language. The stack is a `span`, so it can stand in a row's `lead`.
+///
+/// ```ignore
+/// <AvatarStack label="Anna, Ben and 2 more" more=2>
+///     <Avatar name="Anna" size=AvatarSize::Small decorative=true />
+///     <Avatar name="Ben" size=AvatarSize::Small decorative=true />
+/// </AvatarStack>
+/// ```
+#[component]
+pub fn AvatarStack(
+    /// The people the stack shows, as [`Avatar`]s: they overlap, the first one at the bottom.
+    children: Children,
+    /// How many more people the group has than the avatars shown: `+n` after the last face, none
+    /// for 0.
+    #[prop(optional, into)]
+    more: Signal<usize>,
+    /// The size of the `+n` counter, the same as the avatars' (the medium one by default).
+    #[prop(optional)]
+    size: AvatarSize,
+    /// Names the group for a screen reader (`role="group"`); without it the avatars stand alone.
+    #[prop(optional, into)]
+    label: MaybeProp<String>,
+    #[prop(optional, into)] class: MaybeProp<String>,
+) -> impl IntoView {
+    let own = size.class();
+    let counter = move || {
+        let n = more.get();
+        (n > 0).then(|| {
+            let name = fill(texts().widgets.avatar_more, &[("n", &n.to_string())]);
+            view! {
+                <span class=format!("{own} avatar-more") role="img" aria-label=name>
+                    {format!("+{n}")}
+                </span>
+            }
+        })
+    };
+    view! {
+        <span
+            class=class_attr("avatar-stack", class)
+            role=move || label.get().map(|_| "group")
+            aria-label=move || label.get()
+        >
+            {children()}
+            {counter}
+        </span>
     }
 }
 
@@ -412,33 +420,6 @@ pub fn ImageWithFallback(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn initials_come_from_the_first_and_the_last_word() {
-        assert_eq!(initials("Kai Muster"), "KM");
-        assert_eq!(initials("kai de muster"), "KM");
-        assert_eq!(initials("  Kai  "), "K");
-        assert_eq!(initials("élan"), "É");
-        assert_eq!(initials(""), "?");
-        assert_eq!(initials("   "), "?");
-        // a sign in front of a word is skipped; a word of signs only counts for nothing
-        assert_eq!(initials("\"Quoted\" name"), "QN");
-        assert_eq!(initials("(Group) name"), "GN");
-        assert_eq!(initials("Kai & Muster"), "KM");
-        assert_eq!(initials("7 Eleven"), "7E");
-        assert_eq!(initials("((("), "?");
-    }
-
-    #[test]
-    fn a_size_has_its_pixels_and_class() {
-        assert_eq!(AvatarSize::default(), AvatarSize::Medium);
-        assert_eq!(AvatarSize::Medium.pixels(), 40);
-        assert_eq!(AvatarSize::Medium.class(), "avatar");
-        assert_eq!(AvatarSize::Large.class(), "avatar large");
-        assert_eq!(AvatarSize::XLarge.pixels(), 96);
-        assert_eq!(AvatarSize::XLarge.class(), "avatar xlarge");
-        assert_eq!(AvatarSize::Fill.class(), "avatar fill");
-    }
 
     #[test]
     fn the_initials_are_black_or_white_by_contrast() {

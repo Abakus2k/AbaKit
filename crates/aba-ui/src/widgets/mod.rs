@@ -10,6 +10,7 @@
 //! | `empty` | [`EmptyState`](empty::EmptyState) |
 //! | `notice` | [`Notice`](notice::Notice) |
 //! | `card` | [`CardHead`](card::CardHead), [`RowList`](card::RowList) and [`Row`](card::Row), [`Tiles`](card::Tiles) and [`Tile`](card::Tile) |
+//! | `cover` | [`CoverTiles`](cover::CoverTiles) and [`CoverTile`](cover::CoverTile) (a card with a cover), [`KeyValueList`](cover::KeyValueList) (0.9.0) |
 //! | `avatar` | [`Avatar`](avatar::Avatar), [`ImageWithFallback`](avatar::ImageWithFallback) |
 //! | `slider` | [`Slider`](slider::Slider) |
 //! | `radio` | [`RadioGroup`](radio::RadioGroup) |
@@ -35,6 +36,7 @@ pub mod button;
 pub mod card;
 pub mod chips;
 mod common;
+pub mod cover;
 pub mod data;
 pub mod daygroup;
 pub mod disclosure;

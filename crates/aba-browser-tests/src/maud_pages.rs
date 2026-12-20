@@ -25,6 +25,7 @@
 //! | `/maud/theme` | the theme picker |
 //! | `/maud/charts-line`, `charts-bars`, `charts-small` | the 0.6.0 charts (src/maud_pages/charts.rs) |
 //! | `/maud/data-stats`, `data-values`, `data-controls`, `data-tables`, `data-days` | the 0.6.0 data widgets (same file) |
+//! | `/maud/v090-tiles` | the 0.9.0 avatars, cards with a cover, key and value list, row end icon (src/maud_pages/v090_tiles.rs) |
 //!
 //! Two more switches belong to the 0.6.0 pages: `?density=compact` writes the data apps' compact
 //! density on `<html>`, and `?script=off` leaves `/aba/aba-chart.js` out of the head.
@@ -238,6 +239,8 @@ mod dock;
 mod numbers;
 // The 0.9.0 buttons that open something, the icon link, the file picker and the action menu.
 mod menu;
+// The 0.9.0 avatars, cards with a cover, key and value list and a row's end icon.
+mod v090_tiles;
 
 /// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
@@ -253,6 +256,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(dock::PAGES)
         .chain(numbers::PAGES)
         .chain(menu::PAGES)
+        .chain(v090_tiles::PAGES)
 }
 
 /// The routes of the maud gallery (absolute paths, merged into the test server).

@@ -95,6 +95,38 @@ Additive and fixes only; the next release picks them up.
   `buttons/action-menu-closed`, `action-menu-open` (Leptos) and `maud/action-menu`.
 - The browser-test harness (`aba_browser_tests::Session`) has `hover`, `move_mouse`, `tap`,
   `swipe`, `swipe_as` and `add_init_script`; the 0.8.0 tests that kept local copies use them.
+- **Breaking:** `aba_ui::AvatarSize` has two more variants, `XSmall` (24 px) and `Compact` (36
+  px). A `match` over it without a `_` arm names them; `pixels()` and `class()` give 24 and
+  `avatar xsmall`, 36 and `avatar compact`. The enum and `initials()` now live in
+  `aba_core::avatar` (aba-ui re-exports both under their old paths, `aba_ui::AvatarSize` and
+  `aba_ui::widgets::avatar::initials`), so the maud twin shares them.
+- `Avatar` takes `lazy`: `loading="lazy" decoding="async"` on the picture (and on the picture of a
+  crop's frame), so a grid of many portraits fetches the ones in view. Initials write nothing.
+  Fixture `widgets/avatar-lazy`.
+- Sizes `.avatar.xsmall` (24 px) and `.avatar.compact` (36 px) for a face beside a message and in a
+  list row; fixture `widgets/avatar-small-sizes`.
+- `AvatarStack` (aba-ui) and `AvatarStack::new(lang)` (aba-kit): overlapping faces, each over the
+  one before, a ring between them, and `+n` for the people left out (`more`; an avatar of its own,
+  `span.avatar.avatar-more`, named "n more" / "n weitere"). The page decides how many faces show
+  (`max` of the request is the app's `take(n)`; the kit cannot cut children). A `span`, so it
+  fits a row's `lead`. New text key `widgets.avatar_more`. Fixture `widgets/avatar-stack`.
+- aba-kit has an `Avatar` twin now (`aba_kit::ui::Avatar`, `AvatarSize`): initials or a picture,
+  `.src()`, `.size()`, `.decorative()`, `.whole()`, `.lazy()`. It cannot swap a failed picture for
+  the initials, and has no colour or crop (script and CSSOM), as the module doc says.
+- `CoverTiles` and `CoverTile` (aba-ui), `cover_tiles` and `CoverTile` (aba-kit): a grid of link
+  cards (`ul.tiles.covers > li > a.tile.with-cover`) with a square cover (an `Avatar` at
+  `AvatarSize::Fill` or an `ImageWithFallback` with `fill`), a title, a short line and a row of
+  badges (`span.badge`s). Two across at 320 px (cells of at least 120 px). aba-ui's `tint` sets a colour behind the cover
+  through CSSOM. Classes `.covers`, `.with-cover`, `.tile-cover`, `.tile-body`, `.tile-badges`.
+  Fixture `widgets/cover-tile`.
+- `KeyValueList` (aba-ui) and `key_value_list(items, columns)` (aba-kit): the kit's `dl.kv` with
+  the pairs as data. `columns` 2 to 4 (`.kv.cols-2` to `.cols-4`) lays the pairs out as a grid of
+  at most that many columns, each at least 12 rem wide, so a phone shows one. Fixtures
+  `widgets/key-value`, `widgets/key-value-columns`.
+- `Row` takes `end_icon` (and `end_label` for a screen reader), and the maud `Row::end_icon(icon,
+  label)`: the icon sits inside `span.row-value`, after the value's text, so the stretched link of
+  a row that is one target covers it and the icon never takes the tap (an app no longer needs
+  `pointer-events: none` on an icon put in `children`). Fixture `widgets/row-end-icon`.
 
 ## 0.8.0 (2026-12-17)
 

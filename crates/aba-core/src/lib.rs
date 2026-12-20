@@ -5,6 +5,7 @@
 //! |---|---|
 //! | [`lang`] | [`Lang`], the [`strings!`] macro, [`fill`], [`plural`], [`check_entries`] |
 //! | [`texts`] | the built-in German and English texts of every widget, one table per area |
+//! | [`avatar`] | `initials` and `AvatarSize`: what the avatar of both twins shares (0.9.0) |
 //! | [`icon`](mod@icon) | [`Icon`]: the drawings of the icon set |
 //! | [`theme`] | the palettes, the schemes and the `aba_theme` cookie value |
 //! | [`tokens`] | the token table and the token CSS generated from it |
@@ -19,6 +20,7 @@
 //! [aba-kit]: https://github.com/Abakus2k/AbaKit
 //! [aba-ui]: https://github.com/Abakus2k/AbaKit/tree/main/crates/aba-ui
 
+pub mod avatar;
 pub mod chart;
 pub mod contrast;
 pub mod format;

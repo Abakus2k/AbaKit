@@ -4,8 +4,8 @@
 //! CSP and the stylesheet, as the tests in `contract_maud.rs` do. Start with `use super::*;` to get
 //! `check`, `EN`, `aba_kit::ui::*` names imported there and `maud::{Markup, Render, html}`.
 //!
-//! The avatar and the image have no maud twin (a server-rendered page has no script for the
-//! fallback); their fixtures are compared by aba-ui's tests only.
+//! The image has no maud twin (a server-rendered page has no script for the fallback); since
+//! 0.9.0 the avatar has one, tested in `v090_tiles.rs`.
 
 use super::*;
 

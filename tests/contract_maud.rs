@@ -45,6 +45,9 @@ mod flows;
 // 0.9.0: the action menu.
 #[path = "contract_maud/menu.rs"]
 mod menu;
+// 0.9.0: avatars, cards with a cover, the key and value list, a row's end icon.
+#[path = "contract_maud/v090_tiles.rs"]
+mod v090_tiles;
 // 0.7.0: values that show (highlighted chips, a count's words).
 #[path = "contract_maud/shown.rs"]
 mod shown;
@@ -63,6 +66,7 @@ fn all_tested() -> Vec<&'static str> {
         .chain(fields::TESTED)
         .chain(choice::TESTED)
         .chain(blocks::TESTED)
+        .chain(v090_tiles::TESTED)
         .chain(shown::TESTED)
         .chain(flows::TESTED)
         .chain(charts::TESTED)

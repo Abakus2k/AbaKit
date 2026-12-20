@@ -221,6 +221,16 @@ The fixtures are in `tests/contract/buttons/` (and `maud/action-menu`); aba-ui's
 | FilePicker | `buttons/file-picker`, `file-picker-camera`, `file-picker-busy` | `label.btn.file-btn > icon? + span + input.sr-only[type=file]`; `accept`, `capture` (`user` or `environment`) and `multiple` only when set, a kind class (`primary`) before `file-btn`; busy: the input is `disabled aria-busy="true"` and the label looks it (`.file-btn:has(input:disabled)`). Tab reaches the input, the ring is drawn on the label. The Leptos picker clears the input after a pick (the same file twice fires twice) and gives `on_files` the `web_sys::File`s; the maud one takes `.name(..)` for the form that carries the file |
 | ActionMenu (Leptos) | `buttons/action-menu-closed`, `action-menu-open` | `div.menu > button.icon-btn.menu-trigger[aria-haspopup=menu][aria-expanded] + div.menu-list[role=menu][aria-labelledby=trigger id][hidden while closed] > button.menu-item[role=menuitem][tabindex=-1]` (`.danger`; `disabled` for an item that is off; an icon before the `span`). Behaviour (browser tests, `v090_menu.rs`): the focus goes to the first item when it opens (the last one for ArrowUp on the trigger), ArrowDown, ArrowUp, Home and End move (wrapping, skipping a disabled item), Escape (the keydown is stopped, so a sheet or a field around does not also close), a press outside, Tab and a choice close it, the focus goes back to the trigger before the app's callback runs, a press outside leaves it where it was pressed; the list flips above when there is no room below and is moved into the viewport with an 8 px margin (`--menu-x`, `.above`) |
 | ActionMenu (maud) | `maud/action-menu` | `details.menu > summary.icon-btn.menu-trigger[aria-label][title] + div.menu-list > a.menu-item[href] \| form.btn-form > button.menu-item[type=submit] \| span.menu-item[aria-disabled=true]`; no `role=menu` (the keys would not work without a script: plain links and buttons in a list), `.menu.start` for a trigger at the start of a row |
+## 5e. 0.9.0: avatars, tiles and rows
+
+| Piece | Fixtures | Notes |
+|---|---|---|
+| Avatar `lazy` | `widgets/avatar-lazy` | `loading="lazy" decoding="async"` on `img.avatar` (and on the `img.avatar-picture` of a crop); initials write nothing; without `lazy` no attribute |
+| Avatar small sizes | `widgets/avatar-small-sizes` | `.xsmall` (24 px) and `.compact` (36 px) beside `.avatar`, picture and initials; the maud `Avatar` twin is new (no fallback to initials, no colour, no crop: those are script and CSSOM) |
+| AvatarStack | `widgets/avatar-stack` | `span.avatar-stack[role=group][aria-label]` (the role and the name only with a label) holding the avatars and, for the people left out, `span.avatar.<size>.avatar-more[role=img][aria-label="n more"]` with the text `+n`; a `span`, so it fits a row's `lead` |
+| CoverTiles, CoverTile | `widgets/cover-tile` | `ul.tiles.covers > li > a.tile.with-cover > span.tile-cover (the picture) + span.tile-body (span.tile-name + span.tile-about? + span.tile-badges? of `span.badge`)`; the app's `tint` is CSSOM on `span.tile-cover` (Leptos only, no markup) |
+| KeyValueList | `widgets/key-value`, `widgets/key-value-columns` | the kit's `dl.kv > div > dt + dd`; `columns` 2 to 4 adds `.cols-2` to `.cols-4` (a grid of pairs at least 12 rem wide; more than 4 is 4, 0 and 1 the plain list) |
+| Row end icon | `widgets/row-end-icon` | `span.row-value` holds the value's text, then ICON, then `span.sr-only` with `end_label` (none without a label); a row with an icon and no text still has its `span.row-value`; the stretched `a.row-main` of a row that is one link covers the value, so the icon never takes the tap |
 
 ## 6. Which fixture each maud twin matches
 
@@ -230,7 +240,9 @@ The fixtures are in `tests/contract/buttons/` (and `maud/action-menu`); aba-ui's
 | error box | `existing/error-box`, `maud/error-box-link` |
 | spinner | `existing/spinner` |
 | progress, meter | `widgets/progress`, `widgets/progress-indeterminate`, `widgets/meter`, `widgets/progress-warn`, `widgets/progress-thin`, `widgets/progress-decorative`, `widgets/progress-announced`, `widgets/meter-hidden-label` |
-| card head, row list, tiles | `widgets/card-head`, `widgets/row-list`, `widgets/row-list-actions`, `widgets/row-list-current`, `widgets/row-list-quiet`, `widgets/tiles` |
+| card head, row list, tiles | `widgets/card-head`, `widgets/row-list`, `widgets/row-list-actions`, `widgets/row-list-current`, `widgets/row-list-quiet`, `widgets/tiles`, `widgets/row-end-icon` |
+| avatar, avatar stack (0.9.0) | `widgets/avatar-initials`, `widgets/avatar-image`, `widgets/avatar-fill`, `widgets/avatar-whole`, `widgets/avatar-lazy`, `widgets/avatar-small-sizes`, `widgets/avatar-stack` |
+| cards with a cover, key and value list (0.9.0) | `widgets/cover-tile`, `widgets/key-value`, `widgets/key-value-columns` |
 | notice | `widgets/notice-warn`, `widgets/notice-error-announced`, `widgets/notice-flash`, `widgets/notice-info` |
 | empty state | `widgets/empty-state` |
 | disclosure | `widgets/disclosure`, `widgets/disclosure-open`, `widgets/disclosure-heading`, `widgets/disclosure-count-label` |

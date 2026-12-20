@@ -165,3 +165,13 @@
   width: 900px;
   padding: 8px;
 }
+
+/* 0.9.0: a wrapping grid of small lazy avatars (avatars page). */
+.gallery-lazy-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}

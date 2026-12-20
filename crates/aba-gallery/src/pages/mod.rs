@@ -27,6 +27,9 @@ pub mod pwa;
 pub mod v090_theme;
 // Since 0.9.0 `menu.rs` adds the buttons that open something, the file picker and the action menu.
 pub mod menu;
+// Since 0.9.0 `v090_tiles.rs` shows the small avatar sizes, the stack, cards with a cover, the key
+// and value list and a row's end icon.
+pub mod v090_tiles;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -101,6 +104,7 @@ impl Area {
         pages.extend(pwa::pages(self));
         pages.extend(v090_theme::pages(self));
         pages.extend(menu::pages(self));
+        pages.extend(v090_tiles::pages(self));
         pages
     }
 }

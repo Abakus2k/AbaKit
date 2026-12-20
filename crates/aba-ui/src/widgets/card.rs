@@ -21,6 +21,10 @@
 //! (`widgets/row-button`). The target is stretched over the whole row by the stylesheet, at
 //! least 44 px high; the row's actions, fold and children stay their own targets.
 //!
+//! 0.9.0: an icon at the end of a row's value (`end_icon` with `end_label`: `span.row-value >
+//! ICON + span.sr-only`; fixture `widgets/row-end-icon`), inside the value so the stretched
+//! target of a row that is one link covers it and a tap on the icon follows the row.
+//!
 //! 0.8.0: a tinted row (`tone`: `li.row.tone-ok`, `tone-warn`, `tone-danger`, `tone-info`;
 //! fixture `widgets/row-tone`), a tint and a bar on the start side.
 
@@ -28,6 +32,7 @@ use leptos::prelude::*;
 
 use super::badge::BadgeKind;
 use super::common::{class_attr, join_class};
+use crate::icon::{Icon, icon};
 use crate::lang::text_or;
 
 /// A card's head: the heading on the left and what stands beside it (a link, a badge) on the
@@ -158,6 +163,17 @@ pub fn Row(
     /// [`Badge`](crate::Badge) says it too.
     #[prop(optional, into)]
     tone: MaybeProp<BadgeKind>,
+    /// An icon at the end of the value (0.9.0), in the same `span.row-value`: a state the row
+    /// shows by a picture (a heart for liked, a minus for not wanted). It is part of the value, so
+    /// when the row is one link or button the icon is covered by its stretched target and never
+    /// takes the tap. With `value` the text comes first. Give `end_label` for what it says: the
+    /// icon alone is decoration.
+    #[prop(optional, into)]
+    end_icon: MaybeProp<Icon>,
+    /// What the `end_icon` says for a screen reader and no one else (`span.sr-only` after the
+    /// icon): "Liked", "Not wanted".
+    #[prop(optional, into)]
+    end_label: MaybeProp<String>,
     /// More at the end of the row (a button), after the value.
     #[prop(optional)]
     children: Option<Children>,
@@ -215,7 +231,20 @@ pub fn Row(
     view! {
         <li class=row_class aria-current=move || current.get().then_some("step")>
             {main}
-            {move || value.get().map(|text| view! { <span class="row-value">{text}</span> })}
+            {move || {
+                let (text, end) = (value.get(), end_icon.get());
+                (text.is_some() || end.is_some())
+                    .then(|| {
+                        view! {
+                            <span class="row-value">
+                                {text}
+                                {end.map(icon)}
+                                {end.and(end_label.get())
+                                    .map(|label| view! { <span class="sr-only">{label}</span> })}
+                            </span>
+                        }
+                    })
+            }}
             {children.map(|children| children())}
             {actions.map(|actions| view! { <div class="row-actions">{actions.run()}</div> })}
             {below.map(|below| view! { <div class="row-below">{below.run()}</div> })}

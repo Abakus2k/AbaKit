@@ -282,6 +282,38 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Pairs side by side (0.9.0, KeyValueList columns): a grid of at most 2, 3 or 4 columns, each at
+   least 12rem wide, so a narrow screen shows fewer. Every pair keeps its line below it, the last
+   row too, because the pairs of the last row are not the last child. */
+.kv.cols-2 {
+  --kv-cols: 2;
+}
+
+.kv.cols-3 {
+  --kv-cols: 3;
+}
+
+.kv.cols-4 {
+  --kv-cols: 4;
+}
+
+.kv.cols-2,
+.kv.cols-3,
+.kv.cols-4 {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(12rem, calc((100% - 24px * (var(--kv-cols) - 1)) / var(--kv-cols)))), 1fr)
+  );
+  column-gap: 24px;
+}
+
+.kv.cols-2 > div:last-child,
+.kv.cols-3 > div:last-child,
+.kv.cols-4 > div:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
 /* A heading after the list (the next part of a card or a page) keeps its distance: headings
    have no top margin and the list no bottom margin. */
 .kv + h2,

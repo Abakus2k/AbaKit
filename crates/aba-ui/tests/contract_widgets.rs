@@ -46,6 +46,9 @@ mod shown;
 mod data;
 #[path = "contract_widgets/value.rs"]
 mod value;
+// 0.9.0: avatars, cards with a cover, the key and value list, a row's end icon.
+#[path = "contract_widgets/v090_tiles.rs"]
+mod v090_tiles;
 
 #[test]
 fn every_data_fixture_is_compared() {
@@ -990,6 +993,7 @@ fn every_fixture_is_compared() {
         .chain(choice::TESTED)
         .chain(blocks::TESTED)
         .chain(shown::TESTED)
+        .chain(v090_tiles::TESTED)
         .chain(TESTED_FILES)
         .copied()
         .collect();

@@ -19,6 +19,8 @@
 //! | [`Notice`] | `notice` | `Notice` | `widgets/notice-*` |
 //! | [`ProgressBar`], [`Meter`] (and [`ProgressTone`]) | `progress` | `ProgressBar`, `Meter` | `widgets/progress*`, `widgets/meter*` |
 //! | [`Badge`], [`badge`] | `badge` | `Badge` | `widgets/badge*` |
+//! | [`Avatar`] ([`AvatarSize`]), [`AvatarStack`] | `avatar` | `Avatar`, `AvatarStack` (0.9.0; no fallback to initials, no colour or crop: they need a script or CSSOM) | `widgets/avatar-*` |
+//! | [`cover_tiles`] ([`CoverTile`]), [`key_value_list`] | `cover` | `CoverTiles`, `CoverTile`, `KeyValueList` (0.9.0) | `widgets/cover-tile`, `widgets/key-value*` |
 //! | [`card_head`], [`rows`] ([`Row`]), [`tiles`], [`chips`], [`Disclosure`], [`disclosure`] | `blocks` | `CardHead`, `RowList`, `Tiles`, `Chips`, `Disclosure` | `widgets/card-head`, `widgets/row-list*`, `widgets/tiles`, `widgets/chips-static`, `widgets/disclosure*` |
 //! | [`link_chips`], [`check_chips`], [`radio_chips`] ([`ChipsLegend`]), [`RadioGroup`] ([`RadioOption`]), [`stars`] | `choice` | `LinkChips`, `CheckChips`, `RadioChips`, `RadioGroup`, `StarRating` (read-only) | `widgets/chips-*`, `widgets/radio-group*`, `widgets/star-rating-readonly` |
 //! | [`Table`] | `table` | `DataTable` (without sorting by script) | `widgets/table*` |
@@ -58,13 +60,16 @@
 //! | `value` (0.6.0) | value widgets |
 //! | `feedback`, `settings` (new) | flows |
 //! | `tooltip` (0.8.0) | choice |
+//! | `avatar`, `cover` (0.9.0) | blocks |
 //! | `icon`, `theme_picker`, `util`, this file | shared |
 
+mod avatar;
 mod badge;
 mod blocks;
 mod button;
 mod chart;
 mod choice;
+mod cover;
 mod data;
 mod dock;
 mod feedback;
@@ -88,6 +93,7 @@ pub use aba_core::chart as chart_spec;
 pub use aba_core::theme::{Palette, Scheme};
 // `texts(lang)` is how a page reads the built-in words ("Save", "Cancel") for a button of its own.
 pub use aba_core::{Icon, Texts, texts};
+pub use avatar::*;
 pub use badge::*;
 pub use blocks::*;
 pub use button::*;
@@ -95,6 +101,7 @@ pub use button::*;
 #[allow(unused_imports)]
 pub use chart::*;
 pub use choice::*;
+pub use cover::*;
 #[allow(unused_imports)]
 pub use data::*;
 pub use dock::*;

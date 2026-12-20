@@ -20,6 +20,7 @@
 //! | `load_more`, `loading_more` | `ScrollMore` (0.8.0): the quiet button's text, and its text while a load runs |
 //! | `previous`, `next`, `position` | `Sheet` with a pager (0.8.0): the arrows' names, and the "{i} of {n}" between them |
 //! | `more_actions` | `ActionMenu` (0.9.0): the trigger's name and tooltip when the app names none |
+//! | `avatar_more` | `AvatarStack` (0.9.0): the name of the `+n` counter, "{n} more" |
 //!
 //! `remove` is the bare word, for an app's own use next to a widget.
 
@@ -45,6 +46,7 @@ crate::strings! {
         next: "Next", "N\u{e4}chster";
         position: "{i} of {n}", "{i} von {n}";
         more_actions: "More actions", "Weitere Aktionen";
+        avatar_more: "{n} more", "{n} weitere";
     }
 }
 
