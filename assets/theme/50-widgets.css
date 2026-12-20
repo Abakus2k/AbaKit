@@ -652,3 +652,22 @@ a.chip[aria-current="page"]::before {
 .heart[aria-pressed="true"] .icon {
   fill: currentColor;
 }
+
+/* 0.9.0: a control beside an option (RadioGroup option_trailing, RadioOption::trailing): the card
+   takes the room, the control keeps its size and sits at the middle of the card's height. */
+.radio-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.radio-option .radio-card {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.radio-option-trailing {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}

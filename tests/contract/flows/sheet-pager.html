@@ -1,5 +1,5 @@
-<!-- flows/sheet-pager: an open Sheet with a pager (0.8.0), English, a following item but no previous one: two arrow buttons (the missing one aria-disabled) with the position between them in the header, a live region for the title and position, the dialog marked sheet-paged. The dialog's content is built only while it is open. -->
-<dialog class="sheet sheet-paged" aria-labelledby="{{t}}">
+<!-- flows/sheet-pager: an open Sheet with a pager (0.8.0), English, a following item but no previous one: two arrow buttons (the missing one aria-disabled) with the position between them in the header, a live region for the title and position, the dialog marked sheet-paged and focusable by script (tabindex -1: it takes the opening focus, 0.9.0). The dialog's content is built only while it is open. -->
+<dialog class="sheet sheet-paged" tabindex="-1" aria-labelledby="{{t}}">
   <div class="sheet-inner">
     <header class="sheet-head">
       <h2 id="{{t}}">Leek</h2>

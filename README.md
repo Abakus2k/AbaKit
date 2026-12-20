@@ -895,6 +895,31 @@ a plain text field.
 Both scripts are external files, write no HTML and set no style, so they run under the
 production CSP. A static app copies them from `assets/` next to `aba-theme.css`.
 
+## Fields and forms (0.9.0)
+
+- `ColorField` (`aba_ui`) and `Field::color` (`aba_kit::ui`): the browser's colour input in the field
+  frame, with the help and error lines of the other fields. `bind` is `Option<String>`: `Some("#rrggbb")`
+  for a colour, `None` for "automatic" (a colour the app derives itself, for example from a name). With
+  `automatic` (or your own `automatic_label`) there is a box "Automatic" beside the input; while the bind
+  is `None` the input shows `fallback`. A form post carries the input as `name` and the box as
+  `name_auto`; without a script the maud field does not untick the box when a colour is picked, so the
+  server takes a ticked box as automatic.
+- `TextField` takes `hide_label` (the label for a screen reader only, as `Select` has had; the maud
+  `Field::hide_label()` was there already) and `on_escape`: Escape in the field runs it and stays
+  with the field, so a `Sheet` around it does not also close. An inline rename that cancels on Escape
+  needs both.
+- `RadioGroup` takes `option_trailing`, and the maud `RadioOption` has `.trailing(..)`: a control
+  (a play or an info button) after an option's card, outside its `label`, so a tap on the card does
+  not press it. Each such option is a `div.radio-option`; the row form ignores it.
+- `EditorFrame` and `DiscardBar` take `can_save` and `save_hold`: while `can_save` is false Save is
+  `aria-disabled` (still in the Tab order), a press or Enter does nothing, and `save_hold` is a
+  status line in the bar that names the button. `EditorFrame` takes `guard`, a `LeaveGuard` the app
+  made with the same `dirty` where a Cancel of its own sits, and provides it to its children;
+  `guard.ask_leave(callback)` asks the bar's "Leave without saving?" and runs `callback` after
+  Discard (at once when nothing is unsaved).
+- A paged `Sheet` opens with the focus on the dialog itself (`tabindex="-1"`, named by its heading),
+  not on the previous arrow; the arrows stay in the Tab order and the keys step from the dialog.
+
 ## Tips, facts, tinted rows and browse widgets (0.8.0)
 
 - `Tooltip` (`aba_ui`, `aba_kit::ui`): a short extra on text, an icon or a control; hover (150 ms),
@@ -1190,7 +1215,7 @@ without export in `v053.rs`; those of 0.6.0 in `v060_charts.rs`, `v060_data.rs`,
 and `v060_nav.rs` (hover, tap and keys on the charts, no overflow at 320, 390 and 1280 px, a picked
 and a dropped file, the More tab); those of 0.7.0 in `v070_rows.rs`, `v070_sheets.rs`,
 `v070_buttons.rs`, `v070_shown.rs`, `v070_dock.rs`, `v070_frames.rs`, `number_input.rs` and
-`pwa_worker.rs`; those of 0.8.0 in `v080_tips.rs`, `v080_charts.rs` and `v080_browse.rs` (tips by hover, focus and tap in both twins, the pager's keys and swipes, ScrollMore's asks). Those of 0.9.0: `v090_maud.rs` (the maud chips with icons, the end-of-list link and the pager with their two scripts), `v090_buttons.rs` (aria-expanded and aria-haspopup, the icon link, the file picker) and `v090_menu.rs` (the action menu in both twins: keys, focus, flip, a sheet, contrast). A page load that never finishes fails after 30 s with its address
+`pwa_worker.rs`; those of 0.8.0 in `v080_tips.rs`, `v080_charts.rs` and `v080_browse.rs` (tips by hover, focus and tap in both twins, the pager's keys and swipes, ScrollMore's asks). Those of 0.9.0: `v090_maud.rs` (the maud chips with icons, the end-of-list link and the pager with their two scripts), `v090_buttons.rs` (aria-expanded and aria-haspopup, the icon link, the file picker) and `v090_menu.rs` (the action menu in both twins: keys, focus, flip, a sheet, contrast) and `v090_fields.rs` (the colour field, Escape in a text field inside a sheet, a control beside a radio option, a held Save, the paged sheet's opening focus). A page load that never finishes fails after 30 s with its address
 instead of hanging the run. The helpers are
 in docs/conventions.md, section 10. Since 0.5.1 a click lands only on the element it names: one
 that something else covers (a phone's fixed tab bar) is scrolled to the middle of the window first,

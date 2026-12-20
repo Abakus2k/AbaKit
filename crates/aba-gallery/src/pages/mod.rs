@@ -30,6 +30,9 @@ pub mod menu;
 // Since 0.9.0 `v090_tiles.rs` shows the small avatar sizes, the stack, cards with a cover, the key
 // and value list and a row's end icon.
 pub mod v090_tiles;
+// Since 0.9.0 `v090_fields.rs` shows the colour field, the text field that cancels on Escape, the
+// radio group with a control beside each option and the editor whose Save can be held.
+pub mod v090_fields;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -105,6 +108,7 @@ impl Area {
         pages.extend(v090_theme::pages(self));
         pages.extend(menu::pages(self));
         pages.extend(v090_tiles::pages(self));
+        pages.extend(v090_fields::pages(self));
         pages
     }
 }

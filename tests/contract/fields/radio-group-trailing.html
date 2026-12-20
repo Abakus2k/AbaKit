@@ -1,0 +1,18 @@
+<!-- fields/radio-group-trailing: RadioGroup with a control beside each option (option_trailing, 0.9.0): each option is a div.radio-option holding the card (label.radio-card) and, outside the label, span.radio-option-trailing with the app's control (here a play button). Twin: `RadioOption::trailing(..)`. -->
+<fieldset class="radio-group">
+  <legend>Clip</legend>
+  <div class="radio-option">
+    <label class="radio-card">
+      <input type="radio" name="clip" value="a" checked>
+      <span class="radio-card-text"><span class="radio-card-title">Bell</span></span>
+    </label>
+    <span class="radio-option-trailing"><button class="icon-btn" type="button" aria-label="Play Bell" title="Play Bell">P</button></span>
+  </div>
+  <div class="radio-option">
+    <label class="radio-card">
+      <input type="radio" name="clip" value="b">
+      <span class="radio-card-text"><span class="radio-card-title">Chime</span><span class="radio-card-hint">Soft</span></span>
+    </label>
+    <span class="radio-option-trailing"><button class="icon-btn" type="button" aria-label="Play Chime" title="Play Chime">P</button></span>
+  </div>
+</fieldset>

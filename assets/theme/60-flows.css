@@ -540,3 +540,16 @@ html:has(.fab) {
     display: none;
   }
 }
+
+/* 0.9.0: Save held (can_save false): the button keeps its place in the Tab order (so the reason
+   can be reached) and looks as a disabled one does; the reason is a line of its own. */
+.discard-bar .btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.discard-bar .discard-hold {
+  flex-basis: 100%;
+  order: 1;
+  color: var(--muted);
+}

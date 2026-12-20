@@ -91,6 +91,14 @@ label.chip > .icon {
   color: var(--muted);
 }
 
+/* 0.9.0: the opening focus of a paged sheet is the dialog itself (tabindex -1, named by its
+   heading), so a screen reader starts on the heading and no ring sits on an arrow that does
+   nothing. The dialog is no control: it has no ring of its own, the controls inside keep theirs. */
+.sheet-paged:focus,
+.sheet-paged:focus-visible {
+  outline: none;
+}
+
 .sheet-paged .sheet-head h2 {
   overflow-wrap: anywhere;
 }

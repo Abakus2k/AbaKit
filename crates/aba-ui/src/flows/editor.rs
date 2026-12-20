@@ -38,7 +38,8 @@ use crate::util::in_browser;
 pub enum Leaving {
     /// A link: its address.
     Link(String),
-    /// The back gesture, Escape or a sheet's close: the layer's way out.
+    /// The back gesture, Escape or a sheet's close: the layer's way out; also the app's own way
+    /// out that asked through [`LeaveGuard::ask_leave`] (0.9.0).
     Back,
 }
 
@@ -170,6 +171,10 @@ pub struct LeaveGuard {
     pub leaving: RwSignal<Option<Leaving>>,
     /// Discard was chosen: nothing is held until the form has changes again.
     released: StoredValue<bool>,
+    /// Whether the form holds changes (0.9.0, for [`LeaveGuard::ask_leave`]).
+    dirty: Signal<bool>,
+    /// What the app's own way out ([`LeaveGuard::ask_leave`]) does once Discard is chosen.
+    pending: StoredValue<Option<Callback<()>>>,
 }
 
 impl LeaveGuard {
@@ -178,16 +183,15 @@ impl LeaveGuard {
         let guard = LeaveGuard {
             leaving: RwSignal::new(None),
             released: StoredValue::new(false),
+            dirty,
+            pending: StoredValue::new(None),
         };
-        let keep = move || {
-            dirty.try_get_untracked().unwrap_or(false)
-                && !guard.released.try_get_value().unwrap_or(true)
-        };
+        let keep = move || guard.holds();
         // A clean form asks nothing; new changes after a Discard are guarded again.
         Effect::new(move |before: Option<bool>| {
             let now = dirty.get();
             if !now {
-                guard.leaving.set(None);
+                guard.clear();
             } else if before == Some(false) {
                 guard.released.set_value(false);
             }
@@ -196,6 +200,7 @@ impl LeaveGuard {
         // The layer's ways out (back, Escape, the sheet's x and backdrop).
         if let Some(layer) = use_context::<BackGuard>() {
             layer.set(keep, move || {
+                guard.pending.try_set_value(None);
                 guard.leaving.try_set(Some(Leaving::Back));
             });
             on_cleanup(move || layer.clear());
@@ -238,6 +243,7 @@ impl LeaveGuard {
                 .dyn_ref::<web_sys::HtmlAnchorElement>()
                 .map(|a| a.href())
                 .unwrap_or_default();
+            guard.pending.try_set_value(None);
             guard.leaving.try_set(Some(Leaving::Link(link)));
         });
         if let Some(w) = web_sys::window() {
@@ -262,17 +268,53 @@ impl LeaveGuard {
         guard
     }
 
+    /// Whether a way out is held back now: the form has changes and Discard was not chosen.
+    pub fn holds(self) -> bool {
+        self.dirty.try_get_untracked().unwrap_or(false)
+            && !self.released.try_get_value().unwrap_or(true)
+    }
+
+    /// Forgets the way out that was held back (the form was saved, or is clean).
+    pub(crate) fn clear(self) {
+        self.pending.try_set_value(None);
+        self.leaving.try_set(None);
+    }
+
+    /// The app's own way out (a Cancel of its own in the header, 0.9.0) asks the same question
+    /// as a link or the back gesture does. With unsaved changes the way out is held back, the
+    /// discard bar asks "Leave without saving?" and `on_leave` runs once Discard is chosen
+    /// (after the app's `on_discard`); `true` is returned. Without unsaved changes `on_leave`
+    /// runs at once and `false` is returned. Saving, or a way out of another kind held back
+    /// meanwhile, forgets `on_leave`.
+    pub fn ask_leave(self, on_leave: Callback<()>) -> bool {
+        if !self.holds() {
+            on_leave.run(());
+            return false;
+        }
+        self.pending.try_set_value(Some(on_leave));
+        self.leaving.try_set(Some(Leaving::Back));
+        true
+    }
+
     /// Discard was chosen: nothing is held until the form has changes again, and a link that
     /// was held back is followed (a click on a link to the same address, so the app's router
     /// handles it as any other). After a held-back step back the person goes back again.
     pub fn release(self) {
         self.released.try_set_value(true);
+        let pending = self.pending.try_update_value(|p| p.take()).flatten();
         let Some(leaving) = self.leaving.try_get_untracked().flatten() else {
             return;
         };
         self.leaving.try_set(None);
-        let Leaving::Link(href) = leaving else {
-            return;
+        let href = match leaving {
+            Leaving::Link(href) => href,
+            Leaving::Back => {
+                // The app's own way out ([`LeaveGuard::ask_leave`]) goes now.
+                if let Some(on_leave) = pending {
+                    super::next_tick(move || on_leave.run(()));
+                }
+                return;
+            }
         };
         super::next_tick(move || {
             let Some(document) = web_sys::window().and_then(|w| w.document()) else {
@@ -309,11 +351,31 @@ pub fn DiscardBar(
     label: MaybeProp<String>,
     #[prop(optional, into)] discard_label: MaybeProp<String>,
     #[prop(optional, into)] save_label: MaybeProp<String>,
+    /// While `false` Save is held (0.9.0): the button is `aria-disabled` (it stays in the Tab
+    /// order, so the reason can be reached) and a press does nothing. `true` without it.
+    #[prop(optional, into)]
+    can_save: MaybeProp<bool>,
+    /// Why Save is held (see `can_save`): a status line in the bar, named by the Save
+    /// button (`aria-describedby`), shown while Save is held.
+    #[prop(optional, into)]
+    save_hold: MaybeProp<String>,
 ) -> impl IntoView {
     let label = text_or(label, |t| t.flows.unsaved);
     let discard = text_or(discard_label, |t| t.flows.discard);
     let save = text_or(save_label, |t| t.flows.save);
     let question = text(|t| t.flows.leave_first);
+    let held = move || !can_save.get().unwrap_or(true);
+    let hold_id = crate::util::uid("save-hold");
+    let hold_text = move || {
+        save_hold
+            .get()
+            .filter(|t| !t.trim().is_empty())
+            .filter(|_| held())
+    };
+    let described = {
+        let hold_id = hold_id.clone();
+        move || hold_text().map(|_| hold_id.clone())
+    };
     let bar = NodeRef::<leptos::html::Div>::new();
     watch_bar_height(bar);
     Effect::new(move |_| {
@@ -339,6 +401,16 @@ pub fn DiscardBar(
                         }
                     })
             }}
+            {move || {
+                hold_text()
+                    .map(|why| {
+                        view! {
+                            <p id=hold_id.clone() class="discard-hold" role="status">
+                                {why}
+                            </p>
+                        }
+                    })
+            }}
             <div class="btn-row">
                 <button class="btn" type="button" on:click=move |_| on_discard.run(())>
                     <span>{move || discard.get()}</span>
@@ -347,7 +419,14 @@ pub fn DiscardBar(
                     class="btn primary"
                     type="submit"
                     disabled=move || saving.get()
+                    aria-disabled=move || held().then_some("true")
+                    aria-describedby=described
                     aria-busy=move || saving.get().then_some("true")
+                    on:click=move |ev| {
+                        if held() {
+                            ev.prevent_default();
+                        }
+                    }
                 >
                     <span>{move || save.get()}</span>
                 </button>
@@ -404,9 +483,23 @@ pub fn EditorFrame(
     /// When the bar shows: while dirty (the default), or only once a way out was held back.
     #[prop(optional)]
     bar_when: BarWhen,
+    /// While `false` Save is held (0.9.0), with the bar's Save and Enter in a field alike: a
+    /// content check that is pending or failed. `true` without it.
+    #[prop(optional, into)]
+    can_save: MaybeProp<bool>,
+    /// Why Save is held: a status line in the bar while `can_save` is `false`.
+    #[prop(optional, into)]
+    save_hold: MaybeProp<String>,
+    /// The guard to use in place of one of the frame's own (0.9.0): made by the app with
+    /// `LeaveGuard::new(dirty)` (the same `dirty`) where a Cancel of its own sits, so that
+    /// `guard.ask_leave(..)` asks the same question as the bar. The frame also provides its
+    /// guard to its children as context (`use_context::<LeaveGuard>()`).
+    #[prop(optional)]
+    guard: Option<LeaveGuard>,
     children: Children,
 ) -> impl IntoView {
-    let guard = LeaveGuard::new(dirty);
+    let guard = guard.unwrap_or_else(|| LeaveGuard::new(dirty));
+    provide_context(guard);
     let asking = Signal::derive(move || guard.leaving.with(Option::is_some));
     let discard = Callback::new(move |()| {
         on_discard.run(());
@@ -422,8 +515,8 @@ pub fn EditorFrame(
             novalidate
             on:submit=move |ev| {
                 ev.prevent_default();
-                if !saving.get_untracked() {
-                    guard.leaving.set(None);
+                if !saving.get_untracked() && can_save.get_untracked().unwrap_or(true) {
+                    guard.clear();
                     on_save.run(());
                 }
             }
@@ -433,7 +526,16 @@ pub fn EditorFrame(
                 bar_when
                     .shows(dirty.get(), asking.get())
                     .then(|| {
-                        view! { <DiscardBar on_discard=discard asking saving label /> }
+                        view! {
+                            <DiscardBar
+                                on_discard=discard
+                                asking
+                                saving
+                                label
+                                can_save
+                                save_hold
+                            />
+                        }
                     })
             }}
         </form>

@@ -243,11 +243,17 @@ pub fn Sheet(
                 // The content is in the document by now; the element that asks for the focus
                 // gets it (the safe button of a confirmation).
                 after(0, move || {
-                    if let Some(d) = dialog.get_untracked()
-                        && let Ok(Some(el)) = d.query_selector("[autofocus]")
+                    let Some(d) = dialog.get_untracked() else {
+                        return;
+                    };
+                    if let Ok(Some(el)) = d.query_selector("[autofocus]")
                         && let Ok(el) = el.dyn_into::<web_sys::HtmlElement>()
                     {
                         let _ = el.focus();
+                    } else if paged {
+                        // A paged sheet keeps the focus on itself (named by its heading), not
+                        // on the previous arrow the browser would pick first (0.9.0).
+                        let _ = d.focus();
                     }
                 });
             } else if !is_open && d.open() {
@@ -339,6 +345,7 @@ pub fn Sheet(
         <dialog
             node_ref=dialog
             class=if paged { "sheet sheet-paged" } else { "sheet" }
+            tabindex=paged.then_some("-1")
             aria-labelledby=title_id.clone()
             aria-describedby=move || described_by.get()
             on:cancel=on_cancel

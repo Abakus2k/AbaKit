@@ -133,6 +133,12 @@
     border-color: CanvasText;
   }
 
+  /* A colour input is the colour it shows: kept, with a system-colour edge. */
+  .color-input {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+  }
+
   .tab[aria-selected="true"] {
     border-bottom-color: Highlight;
     color: Highlight;

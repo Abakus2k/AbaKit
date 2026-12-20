@@ -1742,7 +1742,8 @@ html[data-density="compact"] body {
     color: HighlightText;
   }
 
-  .btn.primary:disabled {
+  .btn.primary:disabled,
+  .btn.primary[aria-disabled="true"] {
     border-color: GrayText;
     background: Canvas;
     color: GrayText;
@@ -1953,6 +1954,57 @@ legend {
   margin: 0 0 8px;
   padding-inline-start: 1.2rem;
   font-size: 0.9rem;
+}
+
+/* A colour field (0.9.0, ColorField and the maud Field::color): the browser's colour input, 44 px high
+like the other controls, and beside it the box "Automatic" for a colour the app derives. The row
+wraps on a narrow phone. The swatch fills the input; the edge is the control edge. */
+.color-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.color-input {
+  inline-size: 64px;
+  block-size: 44px;
+  padding: 4px;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.color-input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.color-input::-webkit-color-swatch {
+  border: 0;
+  border-radius: 6px;
+}
+
+.color-input::-moz-color-swatch {
+  border: 0;
+  border-radius: 6px;
+}
+
+.color-input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.color-input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.color-auto {
+  min-block-size: 44px;
+}
+
+.color-field {
+  min-width: 0;
 }
 
 /* Owner: fields. The classes of aba-ui's widgets of 0.3: spinner, toasts, sheet, segmented
@@ -3315,6 +3367,25 @@ a.chip[aria-current="page"]::before {
 
 .heart[aria-pressed="true"] .icon {
   fill: currentColor;
+}
+
+/* 0.9.0: a control beside an option (RadioGroup option_trailing, RadioOption::trailing): the card
+   takes the room, the control keeps its size and sits at the middle of the card's height. */
+.radio-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.radio-option .radio-card {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.radio-option-trailing {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
 }
 
 /* Owner: tips. Tooltip, FactList and the row tone (0.8.0); tokens only, docs/conventions.md says
@@ -4684,6 +4755,14 @@ label.chip > .icon {
 .sheet-pager .icon-btn[aria-disabled="true"]:hover {
   background: transparent;
   color: var(--muted);
+}
+
+/* 0.9.0: the opening focus of a paged sheet is the dialog itself (tabindex -1, named by its
+   heading), so a screen reader starts on the heading and no ring sits on an arrow that does
+   nothing. The dialog is no control: it has no ring of its own, the controls inside keep theirs. */
+.sheet-paged:focus,
+.sheet-paged:focus-visible {
+  outline: none;
 }
 
 .sheet-paged .sheet-head h2 {
@@ -6366,6 +6445,19 @@ html:has(.fab) {
   }
 }
 
+/* 0.9.0: Save held (can_save false): the button keeps its place in the Tab order (so the reason
+   can be reached) and looks as a disabled one does; the reason is a line of its own. */
+.discard-bar .btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.discard-bar .discard-hold {
+  flex-basis: 100%;
+  order: 1;
+  color: var(--muted);
+}
+
 /* Owner: blocks. The
    Markdown block (`div.md`) of aba-ui's Markdown flow and aba-kit's maud twin. */
 
@@ -6648,6 +6740,12 @@ html:has(.fab) {
   }
 
   .swatch-colors {
+    border-color: CanvasText;
+  }
+
+  /* A colour input is the colour it shows: kept, with a system-colour edge. */
+  .color-input {
+    forced-color-adjust: none;
     border-color: CanvasText;
   }
 

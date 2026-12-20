@@ -5,7 +5,7 @@
 //! only shows (the one the person sets would need a script to follow a click: no twin).
 
 use aba_core::{Icon, Lang, fill, texts};
-use maud::{Markup, Render, html};
+use maud::{Markup, PreEscaped, Render, html};
 
 use super::icon::icon;
 use super::util::class_list;
@@ -355,6 +355,7 @@ pub struct RadioOption {
     spoken: Option<String>,
     quiet: bool,
     class: Option<String>,
+    trailing: Option<String>,
 }
 
 impl RadioOption {
@@ -367,7 +368,18 @@ impl RadioOption {
             spoken: None,
             quiet: false,
             class: None,
+            trailing: None,
         }
+    }
+
+    /// A control beside the choice (0.9.0), a play button or a link: it is drawn after the card,
+    /// outside its `label`, so a tap on the card does not also press it. The option is then a
+    /// `div.radio-option` with the card and a `span.radio-option-trailing`. The stacked form
+    /// only (the row form ignores it); give the control a name that says which option it
+    /// belongs to. aba-ui's `RadioGroup` has the same as `option_trailing`.
+    pub fn trailing(mut self, control: impl Render) -> RadioOption {
+        self.trailing = Some(control.render().into_string());
+        self
     }
 
     /// A hint under the title ("low" under 1).
@@ -465,18 +477,29 @@ impl Render for RadioGroup {
                 @for option in &self.options {
                     @let spoken = option.spoken.as_deref().filter(|s| !s.trim().is_empty());
                     @let own = if option.quiet { "radio-card quiet" } else { "radio-card" };
-                    label class=(class_list(own, &[option.class.as_deref().map(str::trim)])) {
-                        input type="radio" name=(self.name) value=(option.value)
-                            checked[self.value.as_deref() == Some(option.value.as_str())];
-                        span class="radio-card-text" {
-                            span class="radio-card-title" aria-hidden=[spoken.map(|_| "true")] {
-                                (option.title)
-                            }
-                            @if let Some(words) = spoken { span class="sr-only" { (words) } }
-                            @if let Some(hint) = &option.hint {
-                                span class="radio-card-hint" { (hint) }
+                    @let card = html! {
+                        label class=(class_list(own, &[option.class.as_deref().map(str::trim)])) {
+                            input type="radio" name=(self.name) value=(option.value)
+                                checked[self.value.as_deref() == Some(option.value.as_str())];
+                            span class="radio-card-text" {
+                                span class="radio-card-title" aria-hidden=[spoken.map(|_| "true")] {
+                                    (option.title)
+                                }
+                                @if let Some(words) = spoken { span class="sr-only" { (words) } }
+                                @if let Some(hint) = &option.hint {
+                                    span class="radio-card-hint" { (hint) }
+                                }
                             }
                         }
+                    };
+                    @match option.trailing.as_ref().filter(|_| !self.row) {
+                        Some(control) => {
+                            div class="radio-option" {
+                                (card)
+                                span class="radio-option-trailing" { (PreEscaped(control.as_str())) }
+                            }
+                        }
+                        None => { (card) }
                     }
                 }
             }

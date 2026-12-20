@@ -53,6 +53,11 @@ enum Control {
     },
     Checkbox,
     Switch,
+    /// A colour input, with the box "Automatic" when `automatic` holds its text.
+    Color {
+        automatic: Option<String>,
+        fallback: Option<String>,
+    },
     File {
         accept: Option<String>,
         multiple: bool,
@@ -213,6 +218,56 @@ impl Field {
             name,
             label,
         )
+    }
+
+    /// A colour (0.9.0): the browser's colour input in the field frame, `name` in the post.
+    /// [`Field::value`] is the chosen colour (`#rrggbb`, or `#rgb`; it is written lower case with
+    /// six digits, and anything else counts as none). With [`Field::automatic`] there is a box
+    /// "Automatic" for a colour the app derives itself, posted as `<name>_auto`, ticked while
+    /// there is no value; the input then shows [`Field::fallback`] (black by default). aba-ui's
+    /// `ColorField` renders the same. Without a script, picking a colour does not untick the
+    /// box: the server takes a ticked box as "automatic", whatever the input holds.
+    ///
+    /// ```
+    /// use aba_kit::{Lang, ui::Field};
+    /// use maud::Render;
+    ///
+    /// let field = Field::color("accent", "Accent").id("a").automatic(Lang::English)
+    ///     .fallback("#2F6B3A").render().into_string();
+    /// assert!(field.contains(r##"type="color" value="#2f6b3a""##));
+    /// assert!(field.contains(r#"name="accent_auto" type="checkbox" checked"#));
+    /// ```
+    pub fn color(name: impl Into<String>, label: impl Into<String>) -> Field {
+        Field::base(
+            Control::Color {
+                automatic: None,
+                fallback: None,
+            },
+            name,
+            label,
+        )
+    }
+
+    /// A colour field's box "Automatic", in the built-in text of `lang`.
+    pub fn automatic(self, lang: Lang) -> Field {
+        self.automatic_label(aba_core::texts(lang).existing.color_automatic)
+    }
+
+    /// A colour field's box, with its own text.
+    pub fn automatic_label(mut self, text: impl Into<String>) -> Field {
+        if let Control::Color { automatic, .. } = &mut self.control {
+            *automatic = Some(text.into());
+        }
+        self
+    }
+
+    /// The colour a colour field's input shows while there is no value (the one the app
+    /// derives); black without it.
+    pub fn fallback(mut self, color: impl Into<String>) -> Field {
+        if let Control::Color { fallback, .. } = &mut self.control {
+            *fallback = Some(color.into());
+        }
+        self
     }
 
     /// A checkbox with its label on one line (a 44 px target).
@@ -529,8 +584,9 @@ impl Render for Field {
             None => label,
         };
 
+        let colour = matches!(self.control, Control::Color { .. });
         html! {
-            div class="field-group" {
+            div class=(if colour { "field-group color-field" } else { "field-group" }) {
                 @if !toggle_like { (head) }
                 @match &self.control {
                     Control::Text { input_type } => {
@@ -600,6 +656,25 @@ impl Render for Field {
                                 disabled[self.disabled];
                             @if switch { span class="toggle-track" aria-hidden="true" {} }
                             span { (label_text) }
+                        }
+                    }
+                    Control::Color { automatic, fallback } => {
+                        @let shown = value
+                            .and_then(aba_core::contrast::hex_colour)
+                            .or_else(|| fallback.as_deref().and_then(aba_core::contrast::hex_colour))
+                            .unwrap_or_else(|| "#000000".to_string());
+                        @let auto = value.and_then(aba_core::contrast::hex_colour).is_none();
+                        div class="color-row" {
+                            input id=(id) name=(name) class="color-input" type="color"
+                                value=(shown) autofocus[focus] aria-invalid=[invalid]
+                                aria-describedby=[described] disabled[self.disabled];
+                            @if let Some(text) = automatic {
+                                label class="check-line color-auto" {
+                                    input id={ (id) "-auto" } name={ (name) "_auto" }
+                                        type="checkbox" checked[auto] disabled[self.disabled];
+                                    span { (text) }
+                                }
+                            }
                         }
                     }
                     Control::File { accept, multiple } => {

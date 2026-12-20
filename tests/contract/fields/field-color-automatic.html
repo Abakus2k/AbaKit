@@ -1,0 +1,11 @@
+<!-- fields/field-color-automatic: ColorField (0.9.0) with no colour chosen: the box "Automatic" is ticked and the input shows the fallback colour (the one the app derives; `#2F6B3A` is written `#2f6b3a`). Twin: a field row (`Field::color(..).automatic(lang).fallback(..)` without a value). -->
+<div class="field-group color-field">
+  <label class="field" for="{{f}}">Accent colour</label>
+  <div class="color-row">
+    <input id="{{f}}" name="accent" class="color-input" type="color" value="#2f6b3a">
+    <label class="check-line color-auto">
+      <input id="{{f}}-auto" name="accent_auto" type="checkbox" checked>
+      <span>Automatic</span>
+    </label>
+  </div>
+</div>

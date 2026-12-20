@@ -244,6 +244,8 @@ mod menu;
 mod v090_tiles;
 // The 0.9.0 maud twins of the browse widgets: chips with icons, the end-of-list link, the pager.
 mod v090_maud;
+// The 0.9.0 colour field, the text field with a hidden label and the radio option with a control.
+mod v090_fields;
 
 /// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
@@ -261,6 +263,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(menu::PAGES)
         .chain(v090_tiles::PAGES)
         .chain(v090_maud::PAGES)
+        .chain(v090_fields::PAGES)
 }
 
 /// The routes of the maud gallery (absolute paths, merged into the test server).

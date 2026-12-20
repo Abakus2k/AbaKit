@@ -223,6 +223,7 @@ The fixtures are in `tests/contract/buttons/` (and `maud/action-menu`); aba-ui's
 | FilePicker | `buttons/file-picker`, `file-picker-camera`, `file-picker-busy` | `label.btn.file-btn > icon? + span + input.sr-only[type=file]`; `accept`, `capture` (`user` or `environment`) and `multiple` only when set, a kind class (`primary`) before `file-btn`; busy: the input is `disabled aria-busy="true"` and the label looks it (`.file-btn:has(input:disabled)`). Tab reaches the input, the ring is drawn on the label. The Leptos picker clears the input after a pick (the same file twice fires twice) and gives `on_files` the `web_sys::File`s; the maud one takes `.name(..)` for the form that carries the file |
 | ActionMenu (Leptos) | `buttons/action-menu-closed`, `action-menu-open` | `div.menu > button.icon-btn.menu-trigger[aria-haspopup=menu][aria-expanded] + div.menu-list[role=menu][aria-labelledby=trigger id][hidden while closed] > button.menu-item[role=menuitem][tabindex=-1]` (`.danger`; `disabled` for an item that is off; an icon before the `span`). Behaviour (browser tests, `v090_menu.rs`): the focus goes to the first item when it opens (the last one for ArrowUp on the trigger), ArrowDown, ArrowUp, Home and End move (wrapping, skipping a disabled item), Escape (the keydown is stopped, so a sheet or a field around does not also close), a press outside, Tab and a choice close it, the focus goes back to the trigger before the app's callback runs, a press outside leaves it where it was pressed; the list flips above when there is no room below and is moved into the viewport with an 8 px margin (`--menu-x`, `.above`) |
 | ActionMenu (maud) | `maud/action-menu` | `details.menu > summary.icon-btn.menu-trigger[aria-label][title] + div.menu-list > a.menu-item[href] \| form.btn-form > button.menu-item[type=submit] \| span.menu-item[aria-disabled=true]`; no `role=menu` (the keys would not work without a script: plain links and buttons in a list), `.menu.start` for a trigger at the start of a row |
+
 ## 5e. 0.9.0: avatars, tiles and rows
 
 | Piece | Fixtures | Notes |
@@ -247,6 +248,26 @@ A maud `Sheet` does not exist and is not built. Behaviour the fixtures do not sh
 growing by the next page (once per approach, never while busy, the focus kept, the link
 followed when the request fails or the page has no such list, the request stopped on `pagehide`)
 and the pager's keys and swipe (and what they leave alone).
+
+## 5g. Added in 0.9.0: fields and forms
+
+The fixtures are in `tests/contract/fields/` (and the changed `flows/sheet-pager`); aba-ui's
+`tests/contract_fields.rs` and aba-kit's `tests/contract_fields.rs` compare each with its twin.
+
+| Piece | Fixtures | Notes |
+|---|---|---|
+| ColorField, `Field::color` | `fields/field-color`, `field-color-automatic`, `field-color-plain` | `div.field-group.color-field > label.field[for] + div.color-row > input.color-input[type=color][value=#rrggbb][name] + (label.check-line.color-auto > input[type=checkbox][id=<id>-auto][name=<name>_auto] + span)? ` and the help and error lines; the value is lower case with six digits (a colour the input cannot take is the fallback, black without one); the box is ticked while there is no colour, and it is there only when the app asks for it (the built-in `existing.color_automatic` or its own text) |
+| TextField (hidden label) | `fields/field-text-hidden-label` | `label.field.sr-only`, as the select's (the maud field's `hide_label()` was there before) |
+| RadioGroup with a control beside an option | `fields/radio-group-trailing` | `div.radio-option > label.radio-card + span.radio-option-trailing > (the app's control)`; without `option_trailing` / `RadioOption::trailing` (and in the row form) the card is written as before, no wrapper |
+| EditorFrame, DiscardBar with Save held (Leptos only) | `fields/editor-save-held` | `button.btn.primary[type=submit][aria-disabled=true][aria-describedby]` (no `disabled`: it stays in the Tab order and a press is refused) and `p.discard-hold[role=status]` before `div.btn-row`; nothing of it is written while Save is free, so `flows/editor-dirty` and `flows/discard-bar` are unchanged |
+| Sheet with a pager | `flows/sheet-pager` | **changed**: `dialog.sheet.sheet-paged[tabindex=-1]`; the opening focus is the dialog itself |
+
+Behaviour (browser tests, `v090_fields.rs`): picking a colour sets the bind and unticks the box,
+ticking it sets `None`, unticking gives the colour picked last; Escape in a `TextField` with
+`on_escape` runs it and neither closes a sheet around it nor reaches a window listener; a control
+beside a radio option presses nothing but itself and the card chooses nothing but its own option;
+a held Save does nothing on a press, on Enter in a field and on a click, and `ask_leave` asks the
+bar's question first and runs its callback after Discard.
 
 ## 6. Which fixture each maud twin matches
 
@@ -276,5 +297,6 @@ and the pager's keys and swipe (and what they leave alone).
 | settings section, theme section | `flows/settings-section`, `flows/settings-theme`, `maud/settings-theme-german` |
 | action menu | `maud/action-menu` |
 | end-of-list link, pager (0.9.0) | `maud/scroll-more`, `maud/scroll-more-busy`, `maud/pager`, `maud/pager-first` (and the Leptos `widgets/scroll-more`, `widgets/scroll-more-busy`) |
+| colour field, hidden text label, radio option with a control | `fields/field-color`, `fields/field-color-automatic`, `fields/field-color-plain`, `fields/field-text-hidden-label`, `fields/radio-group-trailing` |
 | ThemePicker form | `themes/theme-picker` |
 

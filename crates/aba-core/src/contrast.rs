@@ -28,6 +28,11 @@ impl Rgb {
         }
     }
 
+    /// `#rrggbb` in lower case: the one form an `input type=color` takes as its value (0.9.0).
+    pub fn hex(self) -> String {
+        format!("#{:02x}{:02x}{:02x}", self.0, self.1, self.2)
+    }
+
     /// `rgb(r, g, b)`: how a browser's `getComputedStyle` writes an opaque colour (the browser
     /// tests compare with it).
     pub fn css_rgb(self) -> String {
@@ -59,6 +64,12 @@ impl Rgb {
         };
         0.2126 * linear(self.0) + 0.7152 * linear(self.1) + 0.0722 * linear(self.2)
     }
+}
+
+/// A colour as an `input type=color` takes it: `#rrggbb` in lower case, from `#rrggbb` or `#rgb` in
+/// any case; `None` for anything else (0.9.0).
+pub fn hex_colour(text: &str) -> Option<String> {
+    Rgb::parse_hex(text).map(Rgb::hex)
 }
 
 /// The contrast ratio of two colours, 1 to 21, whichever is lighter.
@@ -166,6 +177,16 @@ mod tests {
 
     fn rgb(hex: &str) -> Rgb {
         Rgb::parse_hex(hex).unwrap_or_else(|| panic!("{hex}"))
+    }
+
+    #[test]
+    fn a_colour_is_written_the_way_a_colour_input_takes_it() {
+        assert_eq!(hex_colour("#2F6B3A").as_deref(), Some("#2f6b3a"));
+        assert_eq!(hex_colour(" #abc ").as_deref(), Some("#aabbcc"));
+        assert_eq!(hex_colour("2f6b3a"), None);
+        assert_eq!(hex_colour("#12345"), None);
+        assert_eq!(hex_colour("red"), None);
+        assert_eq!(Rgb(0, 15, 255).hex(), "#000fff");
     }
 
     /// Every way `data` fails the gates in `set` (one line each); empty when it passes. The

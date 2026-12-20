@@ -1,0 +1,12 @@
+<!-- fields/field-color: ColorField (0.9.0) with a chosen colour, the box "Automatic" not ticked, a help line. The input is the browser's colour input; the colour is `#rrggbb` in lower case. Twin: a field row (`Field::color(..).automatic(lang)`). -->
+<div class="field-group color-field">
+  <label class="field" for="{{f}}">Accent colour</label>
+  <div class="color-row">
+    <input id="{{f}}" name="accent" class="color-input" type="color" value="#2f6b3a" aria-describedby="{{f}}-help">
+    <label class="check-line color-auto">
+      <input id="{{f}}-auto" name="accent_auto" type="checkbox">
+      <span>Automatic</span>
+    </label>
+  </div>
+  <p id="{{f}}-help" class="hint">Used for the item's tag.</p>
+</div>

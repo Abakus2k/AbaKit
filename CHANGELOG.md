@@ -166,6 +166,46 @@ Additive and fixes only; the next release picks them up.
   - `theme::router` serves the two new scripts; `theme::MORE_JS` and `PAGER_JS` are for a static
     app to copy next to `aba-theme.css` (they are not in `http::STATIC_APP_FILES`, as the chart
     and number scripts are not).
+- `ColorField` (aba-ui) and `aba_kit::ui::Field::color`: the browser's colour input in the field
+  frame (label, help and error lines like the other fields, 44 px high). `bind` is
+  `Option<String>`: `Some("#rrggbb")` for a colour (written lower case with six digits), `None`
+  for automatic. With `automatic` (the built-in text, new key `existing.color_automatic`,
+  "Automatic" / "Automatisch") or `automatic_label` there is a box beside the input, ticked while
+  the bind is `None`, which then shows `fallback` (the colour the app derives; black without
+  one); unticking gives back the colour picked last. A form post carries the input as `name` and
+  the box as `name_auto`. The maud field has `.automatic(lang)`, `.automatic_label(..)` and
+  `.fallback(..)`; without a script its box is not unticked by a pick, so the server takes a
+  ticked box as automatic. `aba_core::contrast::hex_colour` and `Rgb::hex` write a colour the
+  input takes. Fixtures `fields/field-color`, `field-color-automatic`, `field-color-plain`.
+- aba-ui `TextField` takes `hide_label` (the label is `label.field.sr-only`, for a one-line field in
+  a list row with no room for a visible label; the maud `Field::hide_label()` already did this;
+  fixture `fields/field-text-hidden-label` in both twins) and `on_escape`: Escape in the field
+  runs it, the key stays with the field (default prevented and not passed on), so a `Sheet` or a
+  menu around it does not also close; a key an input method uses to compose a word is left alone.
+- aba-ui `RadioGroup` takes `option_trailing` (`Callback<T, AnyView>`) and the maud `RadioOption`
+  has `.trailing(..)`: a control (a play or an info button) after an option's card, outside its
+  `label`, so a tap on the card does not press it. Such an option is `div.radio-option >
+  label.radio-card + span.radio-option-trailing`; without the prop the markup is as before, and the
+  row form ignores it. Fixture `fields/radio-group-trailing` in both twins.
+- aba-ui `EditorFrame` and `DiscardBar` take `can_save` (`MaybeProp<bool>`) and `save_hold`
+  (`MaybeProp<String>`): while `can_save` is false the bar's Save is `aria-disabled` (not
+  `disabled`: it stays in the Tab order), a click, Enter in a field and a submit do nothing, and
+  `save_hold` is a status line in the bar (`p.discard-hold[role=status]`) that names the button
+  (`aria-describedby`). Nothing is written while Save is free. Fixture `fields/editor-save-held`.
+- `LeaveGuard` has `ask_leave(on_leave) -> bool`, `holds()`, and `EditorFrame` takes a `guard` made
+  by the app (`LeaveGuard::new(dirty)` with the same `dirty`, where a Cancel of its own sits) and
+  provides its guard to its children as context: `guard.ask_leave(callback)` holds the way out
+  back with the bar's "Leave without saving?" and runs `callback` after Discard, or runs it at once
+  when nothing is unsaved. The way out is reported as `Leaving::Back`.
+- **Breaking:** the dialog of a `Sheet` with a pager (`on_prev` or `on_next`) is written with
+  `tabindex="-1"` (fixture `flows/sheet-pager`), and it opens with the focus on the dialog itself,
+  named by its heading, not on the previous arrow; the arrows stay in the Tab order and the keys
+  step from the dialog. A sheet without a pager is unchanged. The markup of an existing widget
+  changed, so a test of an app that compares a paged sheet's markup follows it.
+- New partial rules: `.color-row`, `.color-input`, `.color-auto` (`35-forms.css`), `.radio-option`,
+  `.radio-option-trailing` (`50-widgets.css`), `.discard-hold` and the aria-disabled Save
+  (`60-flows.css`), `.sheet-paged:focus` (`56-browse.css`) and the colour input in forced-colors
+  (`70-themes.css`).
 
 ## 0.8.0 (2026-12-17)
 

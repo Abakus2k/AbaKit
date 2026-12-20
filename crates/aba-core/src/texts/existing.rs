@@ -25,6 +25,8 @@ crate::strings! {
         range_between: "Between {min} and {max}.", "Zwischen {min} und {max}.";
         range_at_least: "At least {min}.", "Mindestens {min}.";
         range_at_most: "At most {max}.", "Höchstens {max}.";
+        /// The box of a colour field that leaves the colour to the app (0.9.0).
+        color_automatic: "Automatic", "Automatisch";
     }
 }
 

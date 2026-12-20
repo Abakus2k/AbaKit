@@ -30,7 +30,7 @@ use std::str::FromStr;
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
-use crate::lang::{Lang, text, use_lang};
+use crate::lang::{Lang, text, text_or, use_lang};
 use crate::stepper::{self, decimals_of, number};
 use crate::util::uid;
 
@@ -289,6 +289,23 @@ fn field_label(
     }
 }
 
+/// Runs `on_escape` when Escape is pressed (not while an input method composes a word) and keeps
+/// the key to the field: a sheet or a menu around it does not close with it (0.9.0).
+fn escape_handler(
+    on_escape: Option<Callback<()>>,
+) -> impl Fn(leptos::ev::KeyboardEvent) + Clone + 'static {
+    move |ev: leptos::ev::KeyboardEvent| {
+        if let Some(callback) = on_escape
+            && ev.key() == "Escape"
+            && !ev.is_composing()
+        {
+            ev.prevent_default();
+            ev.stop_propagation();
+            callback.run(());
+        }
+    }
+}
+
 /// Runs `on_enter` with the field's text when Enter is pressed (not while an input method
 /// composes a word); the form around it is not submitted then.
 fn enter_handler(
@@ -456,6 +473,15 @@ pub fn TextField(
     /// A small control of the app's beside the label ([`Field`]).
     #[prop(optional, into)]
     label_aside: Option<ViewFn>,
+    /// The label is for a screen reader only (`label.field.sr-only`, 0.9.0): a one-line field in
+    /// a list row that has no room for a visible one.
+    #[prop(optional)]
+    hide_label: bool,
+    /// Runs when Escape is pressed in the field (0.9.0), for a rename that cancels. The key stays
+    /// with the field: it does not also close a [`crate::Sheet`] or a menu around it. A key that
+    /// an input method uses to compose a word is left alone.
+    #[prop(optional)]
+    on_escape: Option<Callback<()>>,
 ) -> impl IntoView {
     let id = control_id(id);
     let required = required || native_required;
@@ -479,9 +505,11 @@ pub fn TextField(
         error,
         required,
         class,
-        hide_label: false,
+        hide_label,
         aside: label_aside,
     };
+    let on_enter_key = enter_handler(on_enter);
+    let on_escape_key = escape_handler(on_escape);
     frame.around(view! {
             <input
                 node_ref=node
@@ -508,7 +536,10 @@ pub fn TextField(
                 value=move || bind.value.get()
                 prop:value=move || bind.value.get()
                 on:input=move |ev| bind.set.run(event_target_value(&ev))
-                on:keydown=enter_handler(on_enter)
+                on:keydown=move |ev| {
+                    on_escape_key(ev.clone());
+                    on_enter_key(ev);
+                }
                 on:change=change_handler(on_change)
             />
     })
@@ -1172,9 +1203,167 @@ pub fn Checkbox(
     }
 }
 
+/// What a [`ColorField`] shows: the colour in `value` when it is one `input type=color` takes
+/// (`#rrggbb` or `#rgb`, any case), else `fallback`, else black. `None` for `value` is "automatic".
+fn shown_color(value: Option<&str>, fallback: Option<&str>) -> String {
+    value
+        .and_then(aba_core::contrast::hex_colour)
+        .or_else(|| fallback.and_then(aba_core::contrast::hex_colour))
+        .unwrap_or_else(|| "#000000".to_string())
+}
+
+/// The name of a colour field's "automatic" box in a form post: the field's name and `_auto`.
+fn automatic_name(name: Option<String>) -> Option<String> {
+    name.filter(|n| !n.is_empty()).map(|n| format!("{n}_auto"))
+}
+
+/// A colour in the field frame (0.9.0): a label, the browser's colour input, and, with `automatic`,
+/// a box "Automatic" for a colour the app derives itself. `bind` is `Some("#rrggbb")` for a chosen
+/// colour and `None` for automatic; while it is `None` the input shows `fallback` (the colour the
+/// app derives, black without one). Picking a colour sets the bind; ticking "Automatic" sets it to
+/// `None`, and unticking gives the colour picked last (the fallback before any). Help and error
+/// lines as the other fields have them. In a form post the input is `name` and the box
+/// `name_auto`.
+///
+/// ```ignore
+/// <ColorField label="Accent colour" bind=accent automatic=true fallback=derived_from_name />
+/// ```
+#[component]
+pub fn ColorField(
+    #[prop(into)] label: Signal<String>,
+    /// The chosen colour (`#rrggbb`), or `None` for automatic.
+    #[prop(into)]
+    bind: Bind<Option<String>>,
+    /// Offers the "Automatic" box (the built-in text, or `automatic_label`).
+    #[prop(optional)]
+    automatic: bool,
+    /// The box's text; setting it offers the box too.
+    #[prop(optional, into)]
+    automatic_label: MaybeProp<String>,
+    /// The colour the input shows while the bind is `None`; black by default.
+    #[prop(optional, into)]
+    fallback: MaybeProp<String>,
+    #[prop(optional, into)] help: MaybeProp<String>,
+    #[prop(optional, into)] error: MaybeProp<String>,
+    #[prop(optional, into)] disabled: Signal<bool>,
+    /// The input's name in a form post (the box gets `<name>_auto`).
+    #[prop(optional, into)]
+    name: MaybeProp<String>,
+    /// The input's id; a generated one by default.
+    #[prop(optional, into)]
+    id: MaybeProp<String>,
+    /// More classes on the group, for the app's layout.
+    #[prop(optional, into)]
+    class: MaybeProp<String>,
+) -> impl IntoView {
+    let id = control_id(id);
+    let auto_text = text_or(automatic_label, |t| t.existing.color_automatic);
+    let offer = automatic || automatic_label.get_untracked().is_some();
+    let group = Signal::derive(move || {
+        Some(match class.get().filter(|c| !c.trim().is_empty()) {
+            Some(more) => format!("color-field {more}"),
+            None => "color-field".to_string(),
+        })
+    });
+    // The colour picked last, for the box to give back when it is unticked.
+    let last = StoredValue::new(bind.value.get_untracked());
+    let shown = move || {
+        shown_color(
+            bind.value
+                .with(|c| c.as_deref().map(str::to_string))
+                .as_deref(),
+            fallback.get().as_deref(),
+        )
+    };
+    let described = {
+        let id = id.clone();
+        move || described_by(&id, help.get().is_some(), error.get().is_some())
+    };
+    let is_auto = move || bind.value.with(Option::is_none);
+    let auto_id = format!("{id}-auto");
+    let frame = Frame {
+        label,
+        id: id.clone(),
+        help,
+        error,
+        required: false,
+        class: group.into(),
+        hide_label: false,
+        aside: None,
+    };
+    frame.around(view! {
+        <div class="color-row">
+            <input
+                id=id.clone()
+                name=move || name.get()
+                class="color-input"
+                type="color"
+                value=shown
+                prop:value=shown
+                disabled=move || disabled.get()
+                aria-invalid=move || error.get().map(|_| "true")
+                aria-describedby=described
+                on:input=move |ev| {
+                    let picked = shown_color(Some(&event_target_value(&ev)), None);
+                    last.set_value(Some(picked.clone()));
+                    bind.set.run(Some(picked));
+                }
+            />
+            {offer
+                .then(|| {
+                    let auto_name = move || automatic_name(name.get());
+                    view! {
+                        <label class="check-line color-auto">
+                            <input
+                                id=auto_id.clone()
+                                name=auto_name
+                                type="checkbox"
+                                checked=is_auto
+                                prop:checked=is_auto
+                                disabled=move || disabled.get()
+                                on:change=move |ev| {
+                                    if event_target_checked(&ev) {
+                                        bind.set.run(None);
+                                    } else {
+                                        let back = last
+                                            .get_value()
+                                            .unwrap_or_else(|| {
+                                                shown_color(None, fallback.get_untracked().as_deref())
+                                            });
+                                        bind.set.run(Some(back));
+                                    }
+                                }
+                            />
+                            <span>{move || auto_text.get()}</span>
+                        </label>
+                    }
+                })}
+        </div>
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_colour_field_shows_the_chosen_colour_else_the_fallback_else_black() {
+        assert_eq!(shown_color(Some("#2F6B3A"), Some("#ffffff")), "#2f6b3a");
+        assert_eq!(shown_color(None, Some("#ABC")), "#aabbcc");
+        assert_eq!(shown_color(Some("green"), Some("#ffffff")), "#ffffff");
+        assert_eq!(shown_color(None, None), "#000000");
+        assert_eq!(shown_color(None, Some("nonsense")), "#000000");
+    }
+
+    #[test]
+    fn the_automatic_box_posts_under_the_fields_name() {
+        assert_eq!(
+            automatic_name(Some("accent".into())).as_deref(),
+            Some("accent_auto")
+        );
+        assert_eq!(automatic_name(Some(String::new())), None);
+        assert_eq!(automatic_name(None), None);
+    }
 
     fn keys(text: &str, up: bool, times: u32, by: f64, lo: Option<f64>, hi: Option<f64>) -> String {
         step_text(text, up, times, by, lo, hi, false).unwrap_or_else(|| "none".to_string())

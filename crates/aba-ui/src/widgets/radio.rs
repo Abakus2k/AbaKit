@@ -169,6 +169,14 @@ pub fn RadioGroup<T>(
     /// the quieter surface, muted words, a 2 px muted edge), not filled like an answer.
     #[prop(optional)]
     option_quiet: Option<Callback<T, bool>>,
+    /// A control beside an option (0.9.0), a play button or an info button: it is drawn after the
+    /// option's card, outside its `label`, so a tap on the card does not also press it (and the
+    /// control's own tap does not choose the option). Each option is then a
+    /// `div.radio-option` holding the card and a `span.radio-option-trailing` with what the
+    /// callback returns. The stacked form only; the row form (`row`) ignores it. An app names
+    /// the control for a screen reader itself (it says which option it belongs to).
+    #[prop(optional)]
+    option_trailing: Option<Callback<T, AnyView>>,
 ) -> impl IntoView
 where
     T: Clone + PartialEq + ToString + Send + Sync + 'static,
@@ -202,7 +210,8 @@ where
                         let spoken = spoken.clone();
                         move || spoken().map(|_| "true")
                     };
-                    view! {
+                    let beside = option_trailing.filter(|_| !row).map(|f| f.run(value.clone()));
+                    let card = view! {
                         <label class=card>
                             <input
                                 type="radio"
@@ -226,6 +235,17 @@ where
                                 {hint.map(|hint| view! { <span class="radio-card-hint">{hint}</span> })}
                             </span>
                         </label>
+                    };
+                    match beside {
+                        Some(control) => {
+                            view! {
+                                <div class="radio-option">
+                                    {card} <span class="radio-option-trailing">{control}</span>
+                                </div>
+                            }
+                                .into_any()
+                        }
+                        None => card.into_any(),
                     }
                 }
             />

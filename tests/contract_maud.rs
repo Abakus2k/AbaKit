@@ -42,6 +42,9 @@ mod choice;
 mod fields;
 #[path = "contract_maud/flows.rs"]
 mod flows;
+// 0.9.0: fields and forms (colour field, hidden text label, a control beside a radio option).
+#[path = "contract_maud/fields_v090.rs"]
+mod fields_v090;
 // 0.9.0: the action menu.
 #[path = "contract_maud/menu.rs"]
 mod menu;
@@ -77,6 +80,7 @@ fn all_tested() -> Vec<&'static str> {
         .chain(data::TESTED)
         .chain(value::TESTED)
         .chain(menu::TESTED)
+        .chain(fields_v090::TESTED)
         .copied()
         .collect()
 }

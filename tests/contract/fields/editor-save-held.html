@@ -1,0 +1,12 @@
+<!-- fields/editor-save-held: EditorFrame with unsaved changes while Save is held (can_save false, save_hold, 0.9.0), English: the bar's Save is aria-disabled and named by the status line that says why. Leptos only (an EditorFrame has no maud twin). -->
+<form class="editor" novalidate>
+  <p>Fields</p>
+  <div class="discard-bar" role="region" aria-label="Unsaved changes">
+    <p>Unsaved changes</p>
+    <p id="{{h}}" class="discard-hold" role="status">Checking the text ...</p>
+    <div class="btn-row">
+      <button class="btn" type="button"><span>Discard</span></button>
+      <button class="btn primary" type="submit" aria-disabled="true" aria-describedby="{{h}}"><span>Save</span></button>
+    </div>
+  </div>
+</form>
