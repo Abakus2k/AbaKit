@@ -9,9 +9,6 @@ use aba_browser_tests::{Session, View, js_string};
 use aba_kit::theme::Palette;
 use aba_kit::theme::contrast::{Rgb, ratio};
 use aba_kit::theme::tokens::{self, Check};
-use chromiumoxide::cdp::browser_protocol::input::{
-    DispatchMouseEventParams, DispatchMouseEventType, GestureSourceType, SynthesizeTapGestureParams,
-};
 
 const GALLERY: &str = "/widgets/tips";
 const MAUD: &str = "/maud/blocks-tips";
@@ -20,45 +17,6 @@ const SMALL: View = View::small_phone().lang("en");
 
 fn at(name: &str, rest: &str) -> String {
     format!("[data-state='{name}'] {rest}")
-}
-
-/// The middle of the first element at `selector`, after it was scrolled to the middle of the window.
-fn middle(s: &Session, selector: &str) -> (f64, f64) {
-    let at: Vec<f64> = s.eval(&format!(
-        "(() => {{ const t = document.querySelector({}); t.scrollIntoView({{ block: 'center' }}); \
-         const r = t.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }})()",
-        js_string(selector)
-    ));
-    (at[0], at[1])
-}
-
-/// Moves the mouse to the middle of `selector` (a hover).
-fn hover(s: &Session, selector: &str) {
-    let (x, y) = middle(s, selector);
-    move_mouse(s, x, y);
-}
-
-fn move_mouse(s: &Session, x: f64, y: f64) {
-    let event = DispatchMouseEventParams::builder()
-        .r#type(DispatchMouseEventType::MouseMoved)
-        .x(x)
-        .y(y)
-        .build()
-        .expect("a mouse event");
-    s.block_on(s.page().execute(event)).expect("a mouse move");
-}
-
-/// A finger's tap on the middle of `selector` (a synthesized touch gesture: pointer events of type
-/// touch, then the click).
-fn tap(s: &Session, selector: &str) {
-    let (x, y) = middle(s, selector);
-    let gesture = SynthesizeTapGestureParams::builder()
-        .x(x)
-        .y(y)
-        .gesture_source_type(GestureSourceType::Touch)
-        .build()
-        .expect("a tap");
-    s.block_on(s.page().execute(gesture)).expect("a tap");
 }
 
 /// The JavaScript condition "the tip inside `anchor` is shown and in its place".
@@ -161,20 +119,20 @@ fn a_tip_shows_on_hover_and_goes_when_the_pointer_leaves() {
         s.exists(&at("tip-text", ".tip[hidden]")),
         "hidden for a screen reader too"
     );
-    hover(&s, &at("tip-text", "#tip-text-trigger"));
+    s.hover(&at("tip-text", "#tip-text-trigger"));
     wait_shown(&s, &anchor);
     assert!(!s.exists(&at("tip-text", ".tip[hidden]")));
     assert!(s.text(&at("tip-text", ".tip")).contains("20 minutes"));
     // The pointer may move onto the tip: it stays (WCAG 1.4.13).
     let (l, t, r, b) = tip_box(&s, &anchor);
-    move_mouse(&s, (l + r) / 2.0, (t + b) / 2.0);
+    s.move_mouse((l + r) / 2.0, (t + b) / 2.0);
     s.sleep_ms(400);
     assert!(
         is_shown(&s, &anchor),
         "the tip stays while the pointer is on it"
     );
     // And away: it goes.
-    move_mouse(&s, 5.0, 5.0);
+    s.move_mouse(5.0, 5.0);
     wait_hidden(&s, &anchor);
     s.assert_clean();
 }
@@ -221,20 +179,20 @@ fn a_tap_opens_the_tip_of_text_and_a_tap_elsewhere_or_escape_closes_it() {
     let mut s = Session::new();
     s.open(GALLERY, EN);
     let anchor = at("tip-text", ".tip-anchor");
-    tap(&s, &at("tip-text", "#tip-text-trigger"));
+    s.tap(&at("tip-text", "#tip-text-trigger"));
     wait_shown(&s, &anchor);
     // A tap on the heading of another state closes it.
-    tap(&s, &at("tip-below", "h2"));
+    s.tap(&at("tip-below", "h2"));
     wait_hidden(&s, &anchor);
     // Again, then Escape.
-    tap(&s, &at("tip-text", "#tip-text-trigger"));
+    s.tap(&at("tip-text", "#tip-text-trigger"));
     wait_shown(&s, &anchor);
     s.press("Escape");
     wait_hidden(&s, &anchor);
     // A tap on the trigger again toggles.
-    tap(&s, &at("tip-text", "#tip-text-trigger"));
+    s.tap(&at("tip-text", "#tip-text-trigger"));
     wait_shown(&s, &anchor);
-    tap(&s, &at("tip-text", "#tip-text-trigger"));
+    s.tap(&at("tip-text", "#tip-text-trigger"));
     wait_hidden(&s, &anchor);
     s.assert_clean();
 }
@@ -244,7 +202,7 @@ fn a_tip_below_stands_under_its_trigger_and_one_above_over_it() {
     let mut s = Session::new();
     s.open(GALLERY, View::desktop().lang("en"));
     let below = at("tip-below", ".tip-anchor");
-    hover(&s, &at("tip-below", "#tip-below-trigger"));
+    s.hover(&at("tip-below", "#tip-below-trigger"));
     wait_shown(&s, &below);
     let (_, top, _, _) = tip_box(&s, &below);
     let trigger: f64 = s.eval(&format!(
@@ -255,9 +213,9 @@ fn a_tip_below_stands_under_its_trigger_and_one_above_over_it() {
         top >= trigger,
         "the tip starts at {top}, under the trigger's {trigger}"
     );
-    move_mouse(&s, 5.0, 5.0);
+    s.move_mouse(5.0, 5.0);
     let above = at("tip-text", ".tip-anchor");
-    hover(&s, &at("tip-text", "#tip-text-trigger"));
+    s.hover(&at("tip-text", "#tip-text-trigger"));
     wait_shown(&s, &above);
     let (_, _, _, bottom) = tip_box(&s, &above);
     let trigger: f64 = s.eval(&format!(
@@ -282,7 +240,7 @@ fn a_tip_stays_inside_a_320_px_viewport_at_both_edges() {
             ("tip-facts", "#tip-facts-trigger"),
         ] {
             let anchor = at(state, &format!(".tip-anchor:has({trigger})"));
-            hover(&s, &at(state, trigger));
+            s.hover(&at(state, trigger));
             wait_shown(&s, &anchor);
             let width = viewport_width(&s);
             let (l, _, r, _) = tip_box(&s, &anchor);
@@ -293,7 +251,7 @@ fn a_tip_stays_inside_a_320_px_viewport_at_both_edges() {
             );
             s.assert_no_overflow();
             s.screenshot(&format!("tip-edge-{}-{}", view.slug(), &trigger[5..]));
-            move_mouse(&s, 5.0, 5.0);
+            s.move_mouse(5.0, 5.0);
             wait_hidden(&s, &anchor);
         }
         s.assert_clean();
@@ -321,7 +279,7 @@ fn a_tip_that_has_no_room_above_flips_below() {
         ));
         (at[0], at[1])
     };
-    move_mouse(&s, x, y);
+    s.move_mouse(x, y);
     wait_shown(&s, &anchor);
     assert!(
         s.exists(&at("tip-text", ".tip-anchor.tip-below")),
@@ -346,10 +304,10 @@ fn the_maud_tip_shows_on_hover_and_on_focus_with_css_alone() {
         Some(id.as_str())
     );
     assert!(!is_shown(&s, &anchor));
-    hover(&s, &at("tip-text", "#tip-text-trigger"));
+    s.hover(&at("tip-text", "#tip-text-trigger"));
     wait_shown(&s, &anchor);
     s.screenshot("tip-maud-hover");
-    move_mouse(&s, 5.0, 5.0);
+    s.move_mouse(5.0, 5.0);
     wait_hidden(&s, &anchor);
     // The keyboard: Tab onto the anchor.
     s.focus(&anchor);
@@ -366,7 +324,7 @@ fn the_maud_tip_shows_on_hover_and_on_focus_with_css_alone() {
     );
     // A tip below, a tip with facts in it.
     assert!(s.exists(&at("tip-below", ".tip-anchor.tip-below")));
-    hover(&s, &at("tip-facts", "#tip-facts-trigger"));
+    s.hover(&at("tip-facts", "#tip-facts-trigger"));
     wait_shown(&s, &at("tip-facts", ".tip-anchor"));
     assert_eq!(s.count(&at("tip-facts", ".tip .fact-item")), 6);
     s.assert_clean();

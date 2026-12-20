@@ -48,7 +48,7 @@ use chromiumoxide::cdp::browser_protocol::emulation::{
 };
 use chromiumoxide::cdp::browser_protocol::input::{
     DispatchKeyEventParams, DispatchKeyEventType, DispatchMouseEventParams, DispatchMouseEventType,
-    InsertTextParams, MouseButton,
+    GestureSourceType, InsertTextParams, MouseButton, SynthesizeTapGestureParams,
 };
 use chromiumoxide::cdp::browser_protocol::log::{EventEntryAdded, LogEntryLevel};
 use chromiumoxide::cdp::browser_protocol::network::{
@@ -1155,6 +1155,89 @@ impl Session {
                     .await
             })
             .unwrap_or_else(|e| panic!("drag {selector}: {e}"));
+    }
+
+    /// The middle of the first element at `selector` in the window, after it was scrolled to the
+    /// middle of the window.
+    pub fn middle(&self, selector: &str) -> (f64, f64) {
+        let at: Vec<f64> = self.eval(&format!(
+            "(() => {{ const t = document.querySelector({}); t.scrollIntoView({{ block: 'center' }}); \
+             const r = t.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }})()",
+            js_string(selector)
+        ));
+        (at[0], at[1])
+    }
+
+    /// Moves the mouse to the middle of `selector` (a hover; no button pressed). Note that
+    /// [`Session::screenshot`] clears the pointer's hover: take a shot of a hover-shown tip after
+    /// showing it by focus instead.
+    pub fn hover(&self, selector: &str) {
+        let (x, y) = self.middle(selector);
+        self.move_mouse(x, y);
+    }
+
+    /// Moves the mouse to the point (`x`, `y`) of the window (no button pressed).
+    pub fn move_mouse(&self, x: f64, y: f64) {
+        let event = DispatchMouseEventParams::builder()
+            .r#type(DispatchMouseEventType::MouseMoved)
+            .x(x)
+            .y(y)
+            .build()
+            .expect("a mouse event");
+        self.rt
+            .block_on(self.page.execute(event))
+            .unwrap_or_else(|e| panic!("move the mouse to {x},{y}: {e}"));
+    }
+
+    /// A finger's tap on the middle of `selector`: a synthesized touch gesture (pointer events of
+    /// type touch, then the click). chromiumoxide 0.9.1 cannot send a `TouchEnd`, so the gesture
+    /// is made by the browser itself.
+    pub fn tap(&self, selector: &str) {
+        let (x, y) = self.middle(selector);
+        let gesture = SynthesizeTapGestureParams::builder()
+            .x(x)
+            .y(y)
+            .gesture_source_type(GestureSourceType::Touch)
+            .build()
+            .expect("a tap");
+        self.rt
+            .block_on(self.page.execute(gesture))
+            .unwrap_or_else(|e| panic!("tap {selector}: {e}"));
+    }
+
+    /// A touch swipe on `selector`: a `pointerdown` of type touch 20 px inside its start edge,
+    /// `ms` milliseconds later a `pointerup` (`dx`, `dy`) px away. Pointer events, dispatched by a
+    /// script (a swipe of the same speed as a hand is the page's `ms` rule to judge).
+    pub fn swipe(&self, selector: &str, dx: f64, dy: f64, ms: u64) {
+        self.swipe_as(selector, dx, dy, ms, "touch");
+    }
+
+    /// [`Session::swipe`] with another pointer type (`touch`, `pen` or `mouse`).
+    pub fn swipe_as(&self, selector: &str, dx: f64, dy: f64, ms: u64, pointer_type: &str) {
+        let target = format!("document.querySelector({})", js_string(selector));
+        self.eval_json(&format!(
+            "(() => {{ const t = {target}; const r = t.getBoundingClientRect(); \
+             window.__swipe = {{ t, x: r.left + 20, y: r.top + r.height / 2 }}; \
+             t.dispatchEvent(new PointerEvent('pointerdown', {{ bubbles: true, pointerType: {kind}, isPrimary: true, clientX: window.__swipe.x, clientY: window.__swipe.y }})); }})()",
+            kind = js_string(pointer_type)
+        ));
+        self.sleep_ms(ms);
+        self.eval_json(&format!(
+            "(() => {{ const w = window.__swipe; w.t.dispatchEvent(new PointerEvent('pointerup', {{ bubbles: true, pointerType: {kind}, isPrimary: true, clientX: w.x + ({dx}), clientY: w.y + ({dy}) }})); }})()",
+            kind = js_string(pointer_type)
+        ));
+        self.sleep_ms(60);
+    }
+
+    /// Adds a script that runs in every page of this session before the page's own code (a stub, a
+    /// probe of the first frame). It stays for the pages opened after it.
+    pub fn add_init_script(&self, script: &str) {
+        self.rt
+            .block_on(
+                self.page
+                    .execute(AddScriptToEvaluateOnNewDocumentParams::new(script)),
+            )
+            .unwrap_or_else(|e| panic!("init script: {e}"));
     }
 
     /// The element that has the focus.

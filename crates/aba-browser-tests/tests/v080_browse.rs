@@ -3,7 +3,6 @@
 //! sheet's pager (`/flows/sheet-pager`) and the fallback icon of a picture that failed.
 
 use aba_browser_tests::{Session, View, js_string};
-use chromiumoxide::cdp::browser_protocol::page::AddScriptToEvaluateOnNewDocumentParams;
 
 const EN: View = View::phone().lang("en");
 const SMALL: View = View::small_phone().lang("en");
@@ -327,13 +326,7 @@ fn the_button_works_by_hand_and_by_key_and_is_named() {
 fn without_an_observer_the_button_still_loads() {
     let mut s = Session::new();
     // The observer is gone before the page's own code runs.
-    s.block_on(
-        s.page()
-            .execute(AddScriptToEvaluateOnNewDocumentParams::new(
-                "delete window.IntersectionObserver;",
-            )),
-    )
-    .expect("the stub");
+    s.add_init_script("delete window.IntersectionObserver;");
     s.open("/widgets/scroll-more", EN);
     assert!(s.eval::<bool>("typeof window.IntersectionObserver === 'undefined'"));
     s.wait_for(".scroll-more-btn", 3000);
@@ -410,24 +403,6 @@ fn open_pager(s: &mut Session, view: View) {
     s.open("/flows/sheet-pager", view);
     s.click("[data-open=pager]");
     s.wait_for(DIALOG, 2000);
-}
-
-/// A synthetic touch swipe on the element at `selector`: pressed at (`x0`, `y0`) in the window,
-/// let go `dx`, `dy` px away `ms` ms later. `kind` is the pointer type.
-fn swipe_on(s: &Session, selector: &str, dx: f64, dy: f64, ms: u64, kind: &str) {
-    let target = format!("document.querySelector({})", js_string(selector));
-    s.eval_json(&format!(
-        "(() => {{ const t = {target}; const r = t.getBoundingClientRect(); \
-         window.__swipe = {{ t, x: r.left + 20, y: r.top + r.height / 2 }}; \
-         t.dispatchEvent(new PointerEvent('pointerdown', {{ bubbles: true, pointerType: {kind}, isPrimary: true, clientX: window.__swipe.x, clientY: window.__swipe.y }})); }})()",
-        kind = js_string(kind)
-    ));
-    s.sleep_ms(ms);
-    s.eval_json(&format!(
-        "(() => {{ const w = window.__swipe; w.t.dispatchEvent(new PointerEvent('pointerup', {{ bubbles: true, pointerType: {kind}, isPrimary: true, clientX: w.x + ({dx}), clientY: w.y + ({dy}) }})); }})()",
-        kind = js_string(kind)
-    ));
-    s.sleep_ms(60);
 }
 
 #[test]
@@ -584,23 +559,23 @@ fn a_swipe_steps_but_a_vertical_drag_a_short_one_and_a_mouse_do_not() {
     open_pager(&mut s, EN);
     let plain = "#pager-plain";
     // To the left: the next item. To the right: back.
-    swipe_on(&s, plain, -120.0, 8.0, 50, "touch");
+    s.swipe(plain, -120.0, 8.0, 50);
     assert_eq!(index(&s), 1, "swipe left");
-    swipe_on(&s, plain, 120.0, -8.0, 50, "pen");
+    s.swipe_as(plain, 120.0, -8.0, 50, "pen");
     assert_eq!(index(&s), 0, "swipe right");
     let count = steps(&s);
     // A vertical drag, a short swipe, a diagonal one, a slow one, and a mouse drag: none.
-    swipe_on(&s, plain, -20.0, 160.0, 50, "touch");
-    swipe_on(&s, plain, -40.0, 0.0, 50, "touch");
-    swipe_on(&s, plain, -100.0, 90.0, 50, "touch");
-    swipe_on(&s, plain, -120.0, 0.0, 700, "touch");
-    swipe_on(&s, plain, -120.0, 0.0, 50, "mouse");
+    s.swipe(plain, -20.0, 160.0, 50);
+    s.swipe(plain, -40.0, 0.0, 50);
+    s.swipe(plain, -100.0, 90.0, 50);
+    s.swipe(plain, -120.0, 0.0, 700);
+    s.swipe_as(plain, -120.0, 0.0, 50, "mouse");
     assert_eq!(steps(&s), count);
     assert_eq!(index(&s), 0);
     // A press that starts in a range input or in something that scrolls sideways is theirs.
-    swipe_on(&s, "#pager-range", -120.0, 0.0, 50, "touch");
-    swipe_on(&s, "#pager-scroll", -120.0, 0.0, 50, "touch");
-    swipe_on(&s, "#pager-scroll .demo-wide", -120.0, 0.0, 50, "touch");
+    s.swipe("#pager-range", -120.0, 0.0, 50);
+    s.swipe("#pager-scroll", -120.0, 0.0, 50);
+    s.swipe("#pager-scroll .demo-wide", -120.0, 0.0, 50);
     assert_eq!(steps(&s), count);
     // The body leaves vertical scrolling and zoom to the browser, and takes the sideways moves.
     assert_eq!(
@@ -611,7 +586,7 @@ fn a_swipe_steps_but_a_vertical_drag_a_short_one_and_a_mouse_do_not() {
         "pan-y pinch-zoom"
     );
     // No swipe past the ends: right from the first item does nothing.
-    swipe_on(&s, plain, 120.0, 0.0, 50, "touch");
+    s.swipe(plain, 120.0, 0.0, 50);
     assert_eq!(index(&s), 0);
     assert_eq!(steps(&s), count);
     s.assert_clean();

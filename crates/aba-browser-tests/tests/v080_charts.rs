@@ -10,7 +10,6 @@
 //! with Escape and stays inside the viewport with 8 px at both edges of a 320 px screen.
 
 use aba_browser_tests::{Session, View, js_string};
-use chromiumoxide::layout::Point;
 
 /// Which twin a page is: the pages of each.
 #[derive(Clone, Copy, Debug)]
@@ -82,11 +81,7 @@ fn rect(s: &Session, selector: &str) -> [f64; 4] {
 /// Moves the mouse to the point (`fx`, `fy`) (fractions of the box) of the element at `selector`.
 fn hover(s: &Session, selector: &str, fx: f64, fy: f64) {
     let r = rect(s, selector);
-    s.block_on(
-        s.page()
-            .move_mouse(Point::new(r[0] + r[2] * fx, r[1] + r[3] * fy)),
-    )
-    .unwrap_or_else(|e| panic!("move the mouse over {selector}: {e}"));
+    s.move_mouse(r[0] + r[2] * fx, r[1] + r[3] * fy);
 }
 
 /// A touch on the element at `selector`: a `pointerdown` of type touch in its middle.
@@ -330,8 +325,7 @@ fn hovering_a_dot_row_shows_its_tip_and_it_stays_while_the_pointer_is_on_it() {
             "{twin:?}: {rows:?}"
         );
         // away from the chart it goes
-        s.block_on(s.page().move_mouse(Point::new(2.0, 2.0)))
-            .expect("move away");
+        s.move_mouse(2.0, 2.0);
         wait_hidden(&s, "dots-lead");
         assert!(
             on_index(&s, "dots-lead").is_empty(),
@@ -592,8 +586,7 @@ fn a_tip_stays_inside_a_320_px_screen_at_both_edges() {
             }
         }
         // by key the tip centres on the row and is still held inside
-        s.block_on(s.page().move_mouse(Point::new(2.0, 2.0)))
-            .expect("move away");
+        s.move_mouse(2.0, 2.0);
         rect(&s, "#dots-lead");
         s.focus("#dots-lead");
         for key in ["ArrowDown", "End", "Home"] {
@@ -629,8 +622,7 @@ fn a_tip_flips_below_a_row_at_the_top_of_the_screen() {
             "(() => { const r = document.querySelector('#dots-lead .dot-row[data-i=\"0\"]').getBoundingClientRect(); \
              return [r.left + r.width / 2, r.top + r.height / 2]; })()",
         );
-        s.block_on(s.page().move_mouse(Point::new(r[0], r[1])))
-            .expect("move the mouse");
+        s.move_mouse(r[0], r[1]);
         wait_shown(&s, "dots-lead");
         let below: bool = s.eval(
             "(() => { const t = document.querySelector('#dots-lead .chart-tip').getBoundingClientRect(); \
