@@ -9,6 +9,40 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
 Additive and fixes only; the next release picks them up.
 
+- **Breaking:** `aba_core::tokens::Tokens` has two more public fields, `scrim` and `scrim_strong`
+  (the dim layer behind a popup, see the next point). A struct literal of `Tokens` (only the
+  kit's own tests build one) names them or spreads another set; `BASE_COUNT` is 26 and `TOKEN_COUNT`
+  47, `entries()` returns the two pairs after `--shadow`, and `FOR_THE_APP` is
+  `["--scrim-strong"]` (its type is `[&str; 1]`, was `[&str; 0]`).
+- Tokens `--scrim` and `--scrim-strong` per scheme (black at an alpha: `rgb(0 0 0 / 0.5)` and
+  `0.8` in light, `0.6` and `0.85` in dark, a deeper pair in `contrast`), for a popup menu's or an
+  image viewer's backdrop. The kit's Sheet draws its backdrop with `--scrim` (light is the 50 %
+  it always had; a dark page is dimmed a little more, 60 %); `--scrim-strong` is declared for
+  the apps. docs/themes.md.
+- Token `--pill-radius` (16 px, half the height of a one-line chip): a chip, a badge and a toast's
+  action button take it instead of `999px`, so one line still looks like a pill and a piece whose
+  text wraps to two or more lines is a rounded box whose round ends no longer cut into the words.
+  The switch track, the progress and meter bars, the tab bar's icon pill and the round month step
+  never hold text and keep their full round ends. `aba_kit::theme::wrapping_pill_rules(css,
+  never_text)` (in `aba_core::theme`) returns the rules of a stylesheet that have a `999px`-style
+  radius where text can wrap; the kit tests its own stylesheet with it and an app can run it over
+  its own.
+- The action button of a toast is 44 px high (was 40), the touch target size.
+- The toast stack takes the tokens `--toasts-left` and `--toasts-right` (the app's to set on
+  `:root`, 0 without them): an app with a side rail or a narrow column keeps the toasts over its
+  content column. From 900 px the stack's width gives way when the column is narrower than 400 px.
+- `aba-boot.js` (its `set` and `apply`) and aba-ui's theme picker, theme switch and
+  `ThemeState` rewrite the page's `meta[name=theme-color]` entries after a change at run time:
+  one entry for a picked scheme, a light and a dark one for the system's, in the new look's bar
+  colour (the accent in light, the page in dark, as the server writes them). A page without such
+  a meta keeps none, and the first paint leaves the page's own metas alone. New:
+  `aba_ui::apply_theme_color(look)`.
+- aba-ui `NumberField` takes `width` (`NumberWidth::Narrow` for 8 characters, `Medium` for 16,
+  `Full`, the default, for the whole line) and the maud `Field::number(..).width(..)` writes the
+  same class on the input (`w-narrow`, `w-medium`; never wider than its row); fixture
+  `existing/field-number-width` in both twins.
+- aba-ui `DeleteEverything` takes `safety_copy_label` (the checkbox's text) and `second_text`
+  (the explanation in the second confirmation's sheet); both default to the built-in texts.
 - A line chart whose day axis is thinned to one label (a week on a narrow plot) now ends that
   label at the plot's right edge (`Anchor::End`) instead of centring it there, where half of it
   hung outside. `aba_core::chart::scale::anchor_at` keeps an edge anchor for a lone mark that

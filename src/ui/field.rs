@@ -60,6 +60,30 @@ enum Control {
     Custom(Markup),
 }
 
+/// How wide a number field's input is (0.9.0): the whole line (the default), or a short box for a
+/// small count. aba-ui's `NumberWidth` is the same three words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum NumberWidth {
+    /// 8 characters wide: a count from 1 to 4, a year, a small number.
+    Narrow,
+    /// 16 characters wide: an amount, a token count.
+    Medium,
+    /// The whole line, as before.
+    #[default]
+    Full,
+}
+
+impl NumberWidth {
+    /// The classes of the input: `input`, and `w-narrow` or `w-medium` for a shorter box.
+    pub const fn class(self) -> &'static str {
+        match self {
+            NumberWidth::Narrow => "input w-narrow",
+            NumberWidth::Medium => "input w-medium",
+            NumberWidth::Full => "input",
+        }
+    }
+}
+
 /// A form field: a label and its control, with a help line and an error line when it has them.
 #[derive(Debug, Clone)]
 pub struct Field {
@@ -87,6 +111,7 @@ pub struct Field {
     hide_label: bool,
     label_markup: Option<Markup>,
     label_aside: Option<Markup>,
+    width: NumberWidth,
 }
 
 impl Field {
@@ -116,6 +141,7 @@ impl Field {
             hide_label: false,
             label_markup: None,
             label_aside: None,
+            width: NumberWidth::Full,
         }
     }
 
@@ -334,6 +360,15 @@ impl Field {
         self
     }
 
+    /// How wide a number field's input is (0.9.0): [`NumberWidth::Narrow`] (8 characters) or
+    /// [`NumberWidth::Medium`] (16) keep a small count from stretching over a wide screen; the
+    /// default is the whole line. The input gets the class `w-narrow` or `w-medium`, never wider
+    /// than its row. Only a number field takes it.
+    pub fn width(mut self, width: NumberWidth) -> Field {
+        self.width = width;
+        self
+    }
+
     /// The earliest value of a date or time field (`min`: `YYYY-MM-DD`, `HH:MM`); the browser's
     /// picker offers nothing before it. On a number field the lowest value the arrow keys reach,
     /// written as a number (`"0"`, `"0.5"`; see [`Field::step`]). The server still checks.
@@ -509,7 +544,7 @@ impl Render for Field {
                     }
                     Control::Number { unit } => {
                         div class="input-unit" {
-                            input id=(id) name=(name) class="input" type="text"
+                            input id=(id) name=(name) class=(self.width.class()) type="text"
                                 role=[stepping.then_some("spinbutton")]
                                 aria-valuemin=[self.min.as_deref()]
                                 aria-valuemax=[self.max.as_deref()]

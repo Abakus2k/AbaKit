@@ -12,6 +12,12 @@
 // A part the person never picked is left as the page has it. The same rules in Rust:
 // aba_core::theme (docs/themes.md). It also offers window.abaTheme for a page's own script:
 // read(), set({ scheme, palette }), apply({ scheme, palette }), domain(host).
+//
+// A change at run time (set, apply) also rewrites the page's meta[name=theme-color] entries to the
+// bar colour of the new look, as the server's pages write them (the accent in light, the page in
+// dark; one entry for a picked scheme, a light and a dark one for the system's), so the browser
+// bar follows the picker without a reload. A page without such a meta keeps none, and the first
+// paint (the cookie read above) leaves the page's own metas as they are.
 (function () {
   "use strict";
   var NAME = "aba_theme";
@@ -19,6 +25,15 @@
   var SHARED = "abaserver.net";
   var SCHEMES = ["system", "light", "dark"];
   var PALETTES = ["aba", "ember", "ocean", "plum", "contrast"];
+  // The bar colour of each palette: [light (its accent), dark (its page)]. The same values as
+  // aba_core::tokens::theme_color; a test of aba-kit holds this table to the token table.
+  var BAR = {
+    aba: ["#2f6b3a", "#141713"],
+    ember: ["#c64816", "#0b0f14"],
+    ocean: ["#1d5fa8", "#0d1520"],
+    plum: ["#6b3fa0", "#151019"],
+    contrast: ["#00419e", "#000000"]
+  };
   var root = document.documentElement;
   var tag = document.currentScript;
   var data = (tag && tag.dataset) || {};
@@ -82,11 +97,45 @@
     return back !== null && format(back) === format(choice);
   }
 
-  // Sets what a look names: data-theme (removed for "system") and data-palette.
-  function apply(look) {
+  // Puts what a look names on <html>: data-theme (removed for "system") and data-palette.
+  function paint(look) {
     if (look.scheme === "light" || look.scheme === "dark") root.setAttribute("data-theme", look.scheme);
     else if (look.scheme === "system") root.removeAttribute("data-theme");
     if (known(PALETTES, look.palette)) root.setAttribute("data-palette", look.palette);
+  }
+
+  // Rewrites the page's theme-color metas to the look <html> shows now: one without a media query
+  // for a picked scheme, a light and a dark one for the system's. Missing ones are added after the
+  // last, extra ones are removed; a page that has none keeps none.
+  function bar() {
+    var metas = Array.prototype.slice.call(document.querySelectorAll('meta[name="theme-color"]'));
+    if (!metas.length || !document.head) return;
+    var palette = known(PALETTES, root.getAttribute("data-palette")) || "aba";
+    var scheme = root.getAttribute("data-theme");
+    var want = scheme === "light" ? [[BAR[palette][0], null]]
+      : scheme === "dark" ? [[BAR[palette][1], null]]
+      : [[BAR[palette][0], "(prefers-color-scheme: light)"], [BAR[palette][1], "(prefers-color-scheme: dark)"]];
+    want.forEach(function (entry, i) {
+      var meta = metas[i];
+      if (!meta) {
+        meta = document.createElement("meta");
+        meta.setAttribute("name", "theme-color");
+        metas[i - 1].insertAdjacentElement("afterend", meta);
+        metas[i] = meta;
+      }
+      meta.setAttribute("content", entry[0]);
+      if (entry[1]) meta.setAttribute("media", entry[1]);
+      else meta.removeAttribute("media");
+    });
+    metas.slice(want.length).forEach(function (meta) {
+      meta.parentNode.removeChild(meta);
+    });
+  }
+
+  // A change at run time: the look on <html>, then the bar colour.
+  function apply(look) {
+    paint(look);
+    bar();
   }
 
   var defaults = {
@@ -123,7 +172,7 @@
         // Storage refused (a private window, blocked site data): nothing to move.
       }
     }
-    apply(look(choice));
+    paint(look(choice));
   } catch (error) {
     // The page shows its default look; a broken cookie must not stop it.
   }

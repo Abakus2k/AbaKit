@@ -98,7 +98,7 @@ pub use crate::ui::Density;
 // `?default=<palette>`), and the token table.
 pub use aba_core::theme::{
     COOKIE_MAX_AGE, COOKIE_NAME, Look, Palette, SHARED_DOMAIN, Scheme, THEME_PATH, ThemeChoice,
-    cookie_domain, set_cookie_headers,
+    cookie_domain, set_cookie_headers, wrapping_pill_rules,
 };
 pub use aba_core::{contrast, tokens};
 
@@ -973,7 +973,7 @@ mod tests {
     /// palette.
     fn declared() -> BTreeSet<&'static str> {
         let mut names: BTreeSet<&str> = tokens::ABA_LIGHT.entries().iter().map(|e| e.0).collect();
-        names.extend(["--radius", "--nav-h", "--safe-b"]);
+        names.extend(["--radius", "--pill-radius", "--nav-h", "--safe-b"]);
         names
     }
 
@@ -1005,8 +1005,11 @@ mod tests {
     /// `--sticky-top` (0.6.0) is the height of an app's own sticky header: the sticky FilterBar
     /// and the sticky day headings sit under it (0 without it). `--filter-bar-h` (0.6.0) is the
     /// height of a sticky FilterBar on a page that also has sticky DayGroups (0 without it).
-    const SET_BY_THE_APP: [&str; 6] = [
+    const SET_BY_THE_APP: [&str; 8] = [
         "--toasts-top",
+        // 0.9.0: the side anchors of the toast stack, 0 without them.
+        "--toasts-left",
+        "--toasts-right",
         "--discard-h",
         "--sticky-top",
         "--filter-bar-h",
@@ -1056,6 +1059,49 @@ mod tests {
         // Every one is declared in the stylesheet, as the table generates it.
         for name in &tokens {
             assert!(CSS.contains(&format!("  {name}: ")), "{name}");
+        }
+    }
+
+    /// The pieces of the stylesheet that never hold text, so a full pill is right for them: the
+    /// tab bar's icon pill, the switch track, the progress and meter bars (and their value parts)
+    /// and the round month step (an icon).
+    const NEVER_TEXT: [&str; 5] = [
+        ".nav-link .icon",
+        ".toggle-track",
+        ".progress",
+        ".meter",
+        ".month-step",
+    ];
+
+    #[test]
+    fn no_rule_that_can_hold_wrapping_text_has_a_999px_radius() {
+        let found = wrapping_pill_rules(CSS, &NEVER_TEXT);
+        assert!(
+            found.is_empty(),
+            "use var(--pill-radius) (or white-space: nowrap): {found:?}"
+        );
+        // The check sees the old rules: a chip with the literal is found.
+        let old = CSS.replacen(
+            "border-radius: var(--pill-radius);",
+            "border-radius: 999px;",
+            1,
+        );
+        assert_eq!(wrapping_pill_rules(&old, &NEVER_TEXT).len(), 1);
+        // The pieces that never hold text keep their literal on purpose.
+        assert!(CSS.contains("border-radius: 999px;"));
+    }
+
+    #[test]
+    fn the_boot_scripts_bar_colours_are_the_token_tables() {
+        // aba-boot.js writes the theme-color metas after a change at run time from its own table.
+        for palette in aba_core::theme::Palette::ALL {
+            let line = format!(
+                "{}: [\"{}\", \"{}\"]",
+                palette.name(),
+                tokens::theme_color(palette, false),
+                tokens::theme_color(palette, true)
+            );
+            assert!(BOOT_JS.contains(&line), "aba-boot.js lacks {line}");
         }
     }
 

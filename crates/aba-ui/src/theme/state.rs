@@ -21,6 +21,54 @@ pub fn apply_look(look: Look) {
     }
 }
 
+/// Rewrites the page's `meta[name=theme-color]` entries to the bar colour of `look` (0.9.0), as
+/// the server's pages write them: one entry without a media query for a picked scheme, a light
+/// and a dark one for the system's; a missing one is added after the last, an extra one removed.
+/// A page without such a meta keeps none (the app opted out). [`ThemeState`] calls it after
+/// every pick, so the browser bar follows the picker without a reload; `aba-boot.js` does the
+/// same for `window.abaTheme.set`. Nothing off a browser.
+pub fn apply_theme_color(look: Look) {
+    let Some(document) = crate::util::document_of_page() else {
+        return;
+    };
+    let Some(head) = document.head() else {
+        return;
+    };
+    let children = head.children();
+    let mut metas = Vec::new();
+    for i in 0..children.length() {
+        if let Some(el) = children.item(i)
+            && el.tag_name().eq_ignore_ascii_case("meta")
+            && el.get_attribute("name").as_deref() == Some("theme-color")
+        {
+            metas.push(el);
+        }
+    }
+    if metas.is_empty() {
+        return;
+    }
+    let want = aba_core::tokens::theme_color_metas(look);
+    for (i, (color, media)) in want.iter().enumerate() {
+        if metas.len() <= i {
+            let Ok(made) = document.create_element("meta") else {
+                return;
+            };
+            let _ = made.set_attribute("name", "theme-color");
+            let _ = metas[i - 1].insert_adjacent_element("afterend", &made);
+            metas.push(made);
+        }
+        let meta = &metas[i];
+        let _ = meta.set_attribute("content", color);
+        let _ = match media {
+            Some(media) => meta.set_attribute("media", media),
+            None => meta.remove_attribute("media"),
+        };
+    }
+    for extra in metas.iter().skip(want.len()) {
+        extra.remove();
+    }
+}
+
 /// The look `<html>` shows now (its `data-theme` and `data-palette`): the app's default where
 /// the person picked nothing, because the boot script changes only what was picked. The default
 /// look off a browser.
@@ -100,7 +148,7 @@ impl ThemeState {
     /// Changes the app's default look (what shows while the person picked nothing).
     pub fn set_default(&self, default: impl Into<Look>) {
         self.default.set(default.into());
-        self.apply();
+        self.changed();
     }
 
     /// The person picks the parts `choice` picks: stored in the cookie (for every app), put on
@@ -112,7 +160,7 @@ impl ThemeState {
             write_theme_cookie(next);
             self.seen.set_value(read_theme_cookie());
         }
-        self.apply();
+        self.changed();
     }
 
     /// The person picks a scheme.
@@ -130,6 +178,13 @@ impl ThemeState {
         apply_look(self.look_untracked());
     }
 
+    /// A change at run time: the look on `<html>` and the bar colour of the page's
+    /// `theme-color` metas ([`apply_theme_color`]).
+    fn changed(&self) {
+        self.apply();
+        apply_theme_color(self.look_untracked());
+    }
+
     /// Reads the cookie again: when another app or tab changed it, the state and `<html>`
     /// follow. A cookie the browser refused leaves the state as it is.
     pub fn refresh(&self) {
@@ -138,7 +193,7 @@ impl ThemeState {
             self.seen.set_value(now);
             if let Some(choice) = now {
                 self.choice.set(choice);
-                self.apply();
+                self.changed();
             }
         }
     }

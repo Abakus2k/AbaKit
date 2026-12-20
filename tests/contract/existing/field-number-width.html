@@ -1,0 +1,9 @@
+<!-- existing/field-number-width: NumberField with a narrow input (width, 0.9.0): a small number with its unit that does not stretch over a wide line; the input carries the class w-narrow (w-medium for 16 characters). Twin: a field row (`Field::number(..).width(NumberWidth::Narrow)`). -->
+<div class="field-group">
+  <label class="field" for="{{f}}">Duration</label>
+  <div class="input-unit">
+    <input id="{{f}}" name="duration" class="input w-narrow" type="text" inputmode="decimal" autocomplete="off"
+      value="20" aria-describedby="{{f}}-unit">
+    <span id="{{f}}-unit" class="unit">min</span>
+  </div>
+</div>

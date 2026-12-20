@@ -45,12 +45,18 @@
 
    The top offset: an app with a sticky header of its own sets the header's height as the token
    --toasts-top on :root (for example 56px), and .top starts below it. The theme never declares
-   the token, so the app's value wins wherever the app sets it; without it the offset is 0. */
+   the token, so the app's value wins wherever the app sets it; without it the offset is 0.
+
+   The side anchors (0.9.0): --toasts-left and --toasts-right on :root keep the stack inside the
+   content column of an app with a side rail or a narrow column (for example --toasts-left: 240px
+   for a rail of that width); both default to 0, the full width, and are the app's to set like
+   --toasts-top. The stack is physically left and right, as the names say. */
 
 .toasts {
   position: fixed;
   z-index: 40;
-  inset-inline: 12px;
+  left: calc(12px + var(--toasts-left, 0px));
+  right: calc(12px + var(--toasts-right, 0px));
   bottom: calc(var(--nav-h) + var(--safe-b) + 12px);
   display: flex;
   flex-direction: column;
@@ -66,9 +72,10 @@
 
 @media (min-width: 900px) {
   .toasts {
-    inset-inline: auto 24px;
+    left: auto;
+    right: calc(24px + var(--toasts-right, 0px));
     bottom: 24px;
-    width: 400px;
+    width: min(400px, calc(100% - 48px - var(--toasts-left, 0px) - var(--toasts-right, 0px)));
   }
 
   .toasts.top {
@@ -139,10 +146,10 @@
 
 .toast-action {
   flex-shrink: 0;
-  min-height: 40px;
+  min-height: 44px;
   padding: 4px 12px;
   border: 2px solid currentColor;
-  border-radius: 999px;
+  border-radius: max(var(--pill-radius), 22px);
   background: none;
   color: inherit;
   font: inherit;
@@ -188,7 +195,7 @@ dialog.sheet {
 }
 
 dialog.sheet::backdrop {
-  background: rgb(0 0 0 / 0.5);
+  background: var(--scrim);
 }
 
 @media (min-width: 700px) {

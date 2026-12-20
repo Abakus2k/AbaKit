@@ -4,6 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
+    <!-- The browser bar's colours, as an app writes them: aba-boot.js and the theme picker rewrite
+         them after a change at run time. -->
+    <meta name="theme-color" content="#2f6b3a" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141713" media="(prefers-color-scheme: dark)" />
     <title>AbaKit gallery</title>
     <!-- The theme on <html> before the first paint, then the shared look, both served by aba-kit's
          theme router (/aba/) in the browser tests' server; then the gallery's own frame. -->

@@ -53,7 +53,8 @@ writes. Never edit `00-tokens.css` by hand.
 | `--ok`, `--ok-bg`, `--ok-text` (0.5.3) | an app's own good state: `--ok` a word, a number or an icon on the page or a card (a correct answer, a gain), `--ok-bg` a good note's or box's background, `--ok-text` its text | `--ok` 4.5:1 on `--bg` and `--surface`; `--ok-text` and `--text` 4.5:1 on `--ok-bg` |
 | `--info`, `--info-bg`, `--info-text` (0.5.3) | an app's own information, neither good nor bad (a hint, a rest, a reference line), the same three roles | `--info` 4.5:1 on `--bg` and `--surface`; `--info-text` and `--text` 4.5:1 on `--info-bg` |
 | `--shadow` | cards, toasts, sheets | |
-| `--radius`, `--nav-h`, `--safe-b` | the same in every palette | |
+| `--scrim`, `--scrim-strong` (0.9.0) | the dim layer behind a popup that takes the page's place (a sheet's backdrop, a menu's, an image viewer's); `rgb(0 0 0 / a)` per scheme, not a hex colour | none |
+| `--radius`, `--pill-radius`, `--nav-h`, `--safe-b` | the same in every palette | |
 
 The rules are `aba_core::tokens::CHECKS`; the test `every_palette_passes_the_contrast_checks`
 runs them over every palette times variant (WCAG 2.2: 1.4.3 for text, 1.4.11 for the focus ring
@@ -70,9 +71,38 @@ correct answer, a cooking app's fresh and cool tints, a chart's up and reference
 kit's own `ok` and `info` badges and notices kept their 0.5.2 colours (the accent's tint, the
 second surface) in 0.5.x; from 0.6.0 they are drawn with these tokens (`.badge.ok`, `.notice.ok`,
 `.badge.info` with a 1 px `--info` ring), so `aba_core::tokens::FOR_THE_APP`, the list of tokens
-the theme declares and its own rules need not use, is empty. Like `--danger`, the word colour is
+the theme declares and its own rules need not use, was empty from 0.6.0 to 0.8.0 (since 0.9.0 it names
+`--scrim-strong`, below). Like `--danger`, the word colour is
 for a word, a number or an icon (never colour alone: the word says it), the `-bg` and `-text`
 pair for a note or a box.
+
+**Scrims (0.9.0).** `--scrim` and `--scrim-strong` are the dim layer behind a popup that takes the
+page's place: black at an alpha per scheme (`rgb(0 0 0 / 0.5)` and `0.8` in light, `0.6` and
+`0.85` in dark, a deeper pair in `contrast`), so an app that draws its own backdrop (a menu, an
+image viewer) takes them instead of a colour and an alpha of its own per scheme. The kit's own
+Sheet draws `--scrim`; `--scrim-strong` is declared for the apps (a full-screen viewer, which
+should hide the page almost completely) and is `aba_core::tokens::FOR_THE_APP`. They are
+`rgb()` values with an alpha, so unlike the other colours they are not `#rrggbb`, and no contrast
+check applies (a layer behind a popup is no text).
+
+**The pill radius (0.9.0).** `--pill-radius` (16 px, the same in every palette) is half the height
+of a one-line chip; a chip, a badge and a toast's action button take it instead of `999px`. One
+line still looks like a pill (a radius above half the height is cut down to it), but a piece
+that holds a sentence and wraps to two or more lines becomes a rounded box instead of a pill whose
+round ends cut into the first and last words. Only pieces that never hold text (a switch track, the
+progress and meter bars, the tab bar's icon pill, the round month step) keep a `999px` radius. The
+test `no_rule_that_can_hold_wrapping_text_has_a_999px_radius` of aba-kit holds the stylesheet to
+it, and an app can run the same check over its own: `aba_kit::theme::wrapping_pill_rules(css,
+never_text)` returns the selectors of the rules with a pill radius that can hold wrapping text.
+
+**The browser bar follows a change (0.9.0).** After a change at run time (`window.abaTheme.set`
+or `apply` of `aba-boot.js`, a pick of aba-ui's `ThemeState`, `ThemePicker`, `ThemeSwitch`) both
+`meta[name=theme-color]` entries are rewritten to the new look's bar colour, as the server writes
+them (`aba_core::tokens::theme_color_metas`: the accent in light, the page in dark; one entry for a
+picked scheme, a light and a dark one for the system's), so a phone's browser bar no longer keeps
+the old colour until a reload. A page without such a meta keeps none, and the first paint leaves
+the page's own metas as they are. `aba-boot.js` holds the colours in a small table that a test
+holds to the token table.
 
 **Chart and data colours (0.6.0).** `Tokens::data` holds 21 more tokens: `--series-0` (the neutral
 context line: a ninth series and beyond, a reference line) and `--series-1` to `--series-8` (the
@@ -96,7 +126,10 @@ contrast is checked. Do not put an icon-only control or a bare field on a tint.
 set on `:root`: `--toasts-top`, the height of the app's own sticky header (`--toasts-top: 56px;`).
 The toasts at the top read it as `var(--toasts-top, 0px)`, so without it the offset is 0.
 aba-kit's token test lists it in `SET_BY_THE_APP`; a later token of this kind goes there too.
-`--discard-h` (0.5.2) is the second: aba-ui's `DiscardBar` writes its own height there on
+`--toasts-left` and `--toasts-right` (0.9.0) keep the toast stack inside the content column of an
+app with a side rail: the stack's offsets are `12px + var(--toasts-left, 0px)` on the left and
+`12px + var(--toasts-right, 0px)` on the right (24 px from 900 px, and its width gives way when the
+column is narrower than 400 px); both are 0 without the app's value. `--discard-h` (0.5.2) is the second: aba-ui's `DiscardBar` writes its own height there on
 `<html>` while it is in the page (through CSSOM, which the CSP allows), and the document's
 scroll padding adds it, `var(--discard-h, 64px)`, so a focused field ends above the sticky bar.
 A page that draws a `.discard-bar` of its own may set it the same way.

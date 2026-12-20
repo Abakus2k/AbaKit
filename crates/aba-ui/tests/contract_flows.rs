@@ -337,6 +337,52 @@ fn delete_everything_before_and_after_the_first_confirmation() {
 }
 
 #[test]
+fn delete_everything_takes_the_apps_copy_for_the_checkbox_and_the_second_sheet() {
+    // 0.9.0: `safety_copy_label` and `second_text`; the defaults are the built-in texts.
+    let own = en(|| {
+        let step = RwSignal::new(DeleteStep::Typing);
+        view! {
+            <DeleteEverything
+                on_delete=Callback::new(|()| ())
+                safety_copy=SafetyCopy::now(|| Ok(()))
+                safety_copy_label="Save a backup of my plans first"
+                second_text="Every plan goes for good."
+                step
+            />
+        }
+        .to_html()
+    });
+    let norm = aba_contract::norm(&own);
+    assert!(norm.contains("Save a backup of my plans first"), "{norm}");
+    assert!(!norm.contains("Download a safety copy first"), "{norm}");
+    assert!(norm.contains("Every plan goes for good."), "{norm}");
+    assert!(!norm.contains("There is no way back."), "{norm}");
+    let builtin = en(|| {
+        let step = RwSignal::new(DeleteStep::Typing);
+        view! {
+            <DeleteEverything
+                on_delete=Callback::new(|()| ())
+                safety_copy=SafetyCopy::now(|| Ok(()))
+                step
+            />
+        }
+        .to_html()
+    });
+    let norm = aba_contract::norm(&builtin);
+    assert!(norm.contains("Download a safety copy first"), "{norm}");
+    assert!(
+        norm.contains("Type DELETE to delete every entry. There is no way back."),
+        "{norm}"
+    );
+    // The label is the checkbox's own: without a safety copy there is no line to label.
+    let none = en(|| {
+        view! { <DeleteEverything on_delete=Callback::new(|()| ()) safety_copy_label="Nope" /> }
+            .to_html()
+    });
+    assert!(!aba_contract::norm(&none).contains("Nope"));
+}
+
+#[test]
 fn every_flow_text_follows_the_language() {
     let html = in_lang(Lang::German, || {
         view! {

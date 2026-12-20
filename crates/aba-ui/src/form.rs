@@ -84,6 +84,29 @@ where
     }
 }
 
+/// How wide a [`NumberField`]'s input is (0.9.0).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum NumberWidth {
+    /// 8 characters wide: a count from 1 to 4, a year, a small number.
+    Narrow,
+    /// 16 characters wide: an amount, a token count.
+    Medium,
+    /// The whole line, as before.
+    #[default]
+    Full,
+}
+
+impl NumberWidth {
+    /// The classes of the input: `input`, and `w-narrow` or `w-medium` for a shorter box.
+    pub const fn class(self) -> &'static str {
+        match self {
+            NumberWidth::Narrow => "input w-narrow",
+            NumberWidth::Medium => "input w-medium",
+            NumberWidth::Full => "input",
+        }
+    }
+}
+
 /// What a text field is for: its `type`, what the browser may fill in, and whether the
 /// keyboard's help (suggestions, autocorrect, capitals, spell check) stays on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -650,6 +673,10 @@ pub fn NumberField(
     /// Adds the range to the help line ("Between 0 and 500.").
     #[prop(optional)]
     show_range: bool,
+    /// How wide the input is (0.9.0, as the maud `Field::number(..).width(..)`): `Narrow` (8
+    /// characters) or `Medium` (16) for a small count, `Full` (the default) fills the line.
+    #[prop(optional)]
+    width: NumberWidth,
 ) -> impl IntoView {
     let id = control_id(id);
     let required = required || native_required;
@@ -743,7 +770,7 @@ pub fn NumberField(
             node_ref=node
             id=id.clone()
             name=move || name.get()
-            class="input"
+            class=width.class()
             type="text"
             role=stepping.then_some("spinbutton")
             aria-valuemin=min.map(|v| v.to_string())

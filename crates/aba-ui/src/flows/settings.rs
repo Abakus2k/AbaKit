@@ -317,6 +317,15 @@ pub fn DeleteEverything(
     /// The word the second confirmation asks to type: "DELETE" ("LÖSCHEN") by default.
     #[prop(optional, into)]
     word: MaybeProp<String>,
+    /// The label of the safety-copy checkbox (0.9.0): "Download a safety copy first" by default.
+    /// Only shown with a `safety_copy`.
+    #[prop(optional, into)]
+    safety_copy_label: MaybeProp<String>,
+    /// The explanation in the second confirmation's sheet, above the field that asks for the
+    /// word (0.9.0): "Type DELETE to delete every entry. There is no way back." by default. The
+    /// app's text is shown as it is (it may name the word itself).
+    #[prop(optional, into)]
+    second_text: MaybeProp<String>,
     /// The step, for an app or a gallery that shows one; the section keeps its own otherwise.
     #[prop(optional)]
     step: Option<RwSignal<DeleteStep>>,
@@ -433,7 +442,7 @@ pub fn DeleteEverything(
     };
 
     let copy_line = has_copy.then(|| {
-        let label = builtin(|t| t.flows.safety_copy);
+        let label = text_or(safety_copy_label, |t| t.flows.safety_copy);
         view! {
             <label class="check-line">
                 <input
@@ -493,10 +502,12 @@ pub fn DeleteEverything(
     let final_title = builtin(|t| t.flows.delete_all_final);
     let close_label = builtin(|t| t.existing.close);
     let explain = Signal::derive(move || {
-        aba_core::fill(
-            aba_core::texts(lang.get()).flows.delete_all_type,
-            &[("word", &word.get())],
-        )
+        second_text.get().unwrap_or_else(|| {
+            aba_core::fill(
+                aba_core::texts(lang.get()).flows.delete_all_type,
+                &[("word", &word.get())],
+            )
+        })
     });
     let type_label = Signal::derive(move || {
         aba_core::fill(

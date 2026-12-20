@@ -5,7 +5,7 @@
 //! `check`, `EN`, `aba_kit::ui::*` names imported there and `maud::{Markup, Render, html}`.
 
 use super::*;
-use aba_kit::ui::toasts_top;
+use aba_kit::ui::{NumberWidth, toasts_top};
 
 #[test]
 fn a_date_field_takes_its_earliest_and_latest_day() {
@@ -92,6 +92,25 @@ fn a_number_field_takes_a_step_a_range_and_shows_the_range() {
 }
 
 #[test]
+fn a_number_field_may_be_narrow_or_medium() {
+    let field = Field::number("duration", "Duration")
+        .unit("min")
+        .value("20")
+        .width(NumberWidth::Narrow);
+    check("existing/field-number-width", field.render());
+    let medium = Field::number("tokens", "Tokens")
+        .width(NumberWidth::Medium)
+        .render()
+        .into_string();
+    assert!(medium.contains(r#"class="input w-medium""#), "{medium}");
+    let full = Field::number("tokens", "Tokens").render().into_string();
+    assert!(
+        full.contains(r#"class="input""#) && !full.contains("w-"),
+        "{full}"
+    );
+}
+
+#[test]
 fn a_file_field_is_a_native_input_in_the_frame() {
     let field = Field::file("savefile", "Save file")
         .accept(".json,application/json")
@@ -110,6 +129,7 @@ fn the_toast_area_may_sit_at_the_top() {
 pub(super) const TESTED: &[&str] = &[
     "existing/field-date-range",
     "existing/field-number-step",
+    "existing/field-number-width",
     "existing/field-text-keyboard",
     "existing/field-textarea-keyboard",
     "existing/field-text-native-required",

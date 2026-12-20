@@ -43,7 +43,7 @@ fn hex(set: &Tokens, name: &str) -> Rgb {
 /// Panics unless the page under `scope` draws `set` and every check passes as drawn.
 fn assert_ember_drawn(s: &Session, scope: &str, set: &Tokens, what: &str) {
     for (name, _) in set.entries() {
-        if name == "--shadow" {
+        if matches!(name, "--shadow" | "--scrim" | "--scrim-strong") {
             continue;
         }
         assert_eq!(token(s, scope, name), hex(set, name), "{what}: {name}");

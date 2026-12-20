@@ -1421,6 +1421,39 @@ fn contract_field_number_maxlength() {
 }
 
 #[test]
+fn contract_field_number_width() {
+    // 0.9.0: a narrow (8 characters) or medium (16) input for a small count; the whole line
+    // stays the default.
+    let html = raw_en(|| {
+        let duration = RwSignal::new("20".to_string());
+        view! {
+            <NumberField
+                label="Duration"
+                bind=duration
+                name="duration"
+                unit="min"
+                decimal=true
+                width=NumberWidth::Narrow
+            />
+        }
+    });
+    contract("existing/field-number-width", &html);
+    let medium = raw_en(|| {
+        let tokens = RwSignal::new("4096".to_string());
+        view! { <NumberField label="Tokens" bind=tokens width=NumberWidth::Medium /> }
+    });
+    assert!(medium.contains(r#"class="input w-medium""#), "{medium}");
+    let full = raw_en(|| {
+        let tokens = RwSignal::new("4096".to_string());
+        view! { <NumberField label="Tokens" bind=tokens /> }
+    });
+    assert!(
+        full.contains(r#"class="input""#) && !full.contains("w-"),
+        "{full}"
+    );
+}
+
+#[test]
 fn contract_field_number_step() {
     // 0.7.0: a step and a range make the arrow keys step the number; the range may show in the
     // help line. The maud field row writes the same attributes.
@@ -1824,6 +1857,7 @@ fn every_fixture_of_the_existing_widgets_is_compared() {
             "existing/field-label-aside",
             "existing/field-number-maxlength",
             "existing/field-number-step",
+            "existing/field-number-width",
             "existing/field-number-unit",
             "existing/field-select",
             "existing/field-select-groups",

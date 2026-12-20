@@ -22,6 +22,24 @@ textarea.input {
   max-width: 140px;
 }
 
+/* A number field that is not the whole line (0.9.0, NumberField width): 8 or 16 characters of the
+   input's own font, plus its side padding (2 x 12 px) and edge (2 x 1 px), and never wider than
+   its row. With a unit the box keeps that width and the unit stays right beside it. */
+.input.w-narrow {
+  width: calc(8ch + 26px);
+  max-width: 100%;
+}
+
+.input.w-medium {
+  width: calc(16ch + 26px);
+  max-width: 100%;
+}
+
+.input-unit .input.w-narrow,
+.input-unit .input.w-medium {
+  flex: 0 1 auto;
+}
+
 /* A control that cannot be changed: dimmed and not clickable; a read-only one keeps its text
    colour (it can be read and copied) on the quieter surface. */
 .input:disabled,

@@ -13,6 +13,9 @@
 //!   swatches, the same form as aba-kit's maud twin;
 //! - [`migrate_legacy_theme`] moves 0.3's `localStorage` word into the cookie once.
 //!
+//! A pick also rewrites the page's `theme-color` metas ([`apply_theme_color`], 0.9.0), so the
+//! browser bar follows the picker; `aba-boot.js` does the same for its own `set`.
+//!
 //! The 0.3 pieces stay: [`Theme`] (now the name of `aba_core::theme::Scheme`), [`ThemeSwitch`],
 //! [`init_theme`], [`apply_theme`], [`stored_theme`] and [`store_theme`]. They now read and
 //! write the scheme in the cookie (their `localStorage` key is read once and moved, and is the
@@ -32,7 +35,9 @@ mod state;
 
 pub use cookie::{migrate_legacy_theme, read_theme_cookie, write_theme_cookie};
 pub use picker::ThemePicker;
-pub use state::{ThemeState, apply_look, document_look, provide_theme, use_theme};
+pub use state::{
+    ThemeState, apply_look, apply_theme_color, document_look, provide_theme, use_theme,
+};
 
 use crate::choice::Segmented;
 use crate::lang::text_or;
@@ -138,6 +143,7 @@ pub fn ThemeSwitch(
         .collect();
     let on_change = Callback::new(move |theme: Theme| {
         apply_theme(theme);
+        apply_theme_color(document_look());
         store_theme(&storage_key, theme);
     });
     view! { <Segmented label options value on_change hide_label /> }

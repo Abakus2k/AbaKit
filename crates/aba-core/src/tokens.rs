@@ -70,6 +70,11 @@ pub struct Tokens {
     pub info_text: &'static str,
     /// The shadow of cards, toasts and sheets.
     pub shadow: &'static str,
+    /// The dim layer behind a popup that takes the page's place: a menu, a sheet, an image viewer
+    /// (0.9.0). A `rgb(0 0 0 / a)` colour, not a hex one; the kit's Sheet draws its backdrop with it.
+    pub scrim: &'static str,
+    /// The stronger dim layer, for a viewer that should hide the page almost completely (0.9.0).
+    pub scrim_strong: &'static str,
     /// The colours of the charts and the data widgets (0.6.0): the series, the sequential and
     /// the diverging steps. The same in four palettes (a series keeps its colour in every
     /// look); the `contrast` palette has its own deeper set.
@@ -93,18 +98,18 @@ pub struct DataColours {
     pub div: [&'static str; 7],
 }
 
-/// The number of tokens of the base set (`bg` to `shadow`).
-pub const BASE_COUNT: usize = 24;
+/// The number of tokens of the base set (`bg` to `scrim_strong`).
+pub const BASE_COUNT: usize = 26;
 
 /// The number of tokens of one set: the base set, the 9 series, 5 sequential and 7 diverging
 /// steps.
 pub const TOKEN_COUNT: usize = BASE_COUNT + 9 + 5 + 7;
 
 /// The tokens the theme declares for an app's own rules and the kit's stylesheet does not use.
-/// Empty since 0.6.0: the six status tokens (`--ok`, `--ok-bg`, `--ok-text`, `--info`,
-/// `--info-bg`, `--info-text`) of 0.5.3 are now drawn by the kit's own `ok` and `info` badges
-/// and `ok` notices.
-pub const FOR_THE_APP: [&str; 0] = [];
+/// Empty from 0.6.0 to 0.8.0 (the six status tokens of 0.5.3 are drawn by the kit's own `ok` and
+/// `info` badges and `ok` notices); since 0.9.0 it names `--scrim-strong`, the stronger dim
+/// layer behind an app's full-screen image viewer (the kit's own Sheet draws `--scrim`).
+pub const FOR_THE_APP: [&str; 1] = ["--scrim-strong"];
 
 /// The custom property of each field.
 const NAMES: [&str; TOKEN_COUNT] = [
@@ -132,6 +137,8 @@ const NAMES: [&str; TOKEN_COUNT] = [
     "--info-bg",
     "--info-text",
     "--shadow",
+    "--scrim",
+    "--scrim-strong",
     "--series-0",
     "--series-1",
     "--series-2",
@@ -183,6 +190,8 @@ impl Tokens {
             self.info_bg,
             self.info_text,
             self.shadow,
+            self.scrim,
+            self.scrim_strong,
         ];
         let mut out = [("", ""); TOKEN_COUNT];
         let mut i = 0;
@@ -281,6 +290,16 @@ pub const CONTRAST_DATA_DARK: DataColours = DataColours {
 const SHADOW_LIGHT: &str = "0 1px 2px rgb(0 0 0 / 0.05), 0 4px 18px rgb(0 0 0 / 0.05)";
 const SHADOW_DARK: &str = "0 1px 2px rgb(0 0 0 / 0.4)";
 
+// The scrims (0.9.0): black at an alpha, per scheme. Light keeps the 50 % the Sheet always had;
+// a dark page needs more to dim; the `contrast` palette dims harder in both.
+const SCRIM_LIGHT: &str = "rgb(0 0 0 / 0.5)";
+const SCRIM_STRONG_LIGHT: &str = "rgb(0 0 0 / 0.8)";
+const SCRIM_DARK: &str = "rgb(0 0 0 / 0.6)";
+const SCRIM_STRONG_DARK: &str = "rgb(0 0 0 / 0.85)";
+const SCRIM_CONTRAST_LIGHT: &str = "rgb(0 0 0 / 0.7)";
+const SCRIM_CONTRAST_DARK: &str = "rgb(0 0 0 / 0.8)";
+const SCRIM_STRONG_CONTRAST: &str = "rgb(0 0 0 / 0.92)";
+
 /// aba, light: the green look of 0.3 (its values, plus `control_border`).
 pub const ABA_LIGHT: Tokens = Tokens {
     bg: "#f6f5f0",
@@ -307,6 +326,8 @@ pub const ABA_LIGHT: Tokens = Tokens {
     info_bg: "#e3eaf6",
     info_text: "#22406c",
     shadow: SHADOW_LIGHT,
+    scrim: SCRIM_LIGHT,
+    scrim_strong: SCRIM_STRONG_LIGHT,
     data: &DATA_LIGHT,
 };
 
@@ -336,6 +357,8 @@ pub const ABA_DARK: Tokens = Tokens {
     info_bg: "#1c2a3d",
     info_text: "#cfe0f7",
     shadow: SHADOW_DARK,
+    scrim: SCRIM_DARK,
+    scrim_strong: SCRIM_STRONG_DARK,
     data: &DATA_DARK,
 };
 
@@ -372,6 +395,8 @@ pub const EMBER_LIGHT: Tokens = Tokens {
     info_bg: "#e0e9fc",
     info_text: "#1c5cea",
     shadow: SHADOW_LIGHT,
+    scrim: SCRIM_LIGHT,
+    scrim_strong: SCRIM_STRONG_LIGHT,
     data: &DATA_LIGHT,
 };
 
@@ -407,6 +432,8 @@ pub const EMBER_DARK: Tokens = Tokens {
     info_bg: "#223349",
     info_text: "#60a5fa",
     shadow: SHADOW_DARK,
+    scrim: SCRIM_DARK,
+    scrim_strong: SCRIM_STRONG_DARK,
     data: &DATA_DARK,
 };
 
@@ -436,6 +463,8 @@ pub const OCEAN_LIGHT: Tokens = Tokens {
     info_bg: "#ddf1f4",
     info_text: "#0b4d59",
     shadow: SHADOW_LIGHT,
+    scrim: SCRIM_LIGHT,
+    scrim_strong: SCRIM_STRONG_LIGHT,
     data: &DATA_LIGHT,
 };
 
@@ -465,6 +494,8 @@ pub const OCEAN_DARK: Tokens = Tokens {
     info_bg: "#123540",
     info_text: "#c2eef3",
     shadow: SHADOW_DARK,
+    scrim: SCRIM_DARK,
+    scrim_strong: SCRIM_STRONG_DARK,
     data: &DATA_DARK,
 };
 
@@ -494,6 +525,8 @@ pub const PLUM_LIGHT: Tokens = Tokens {
     info_bg: "#e2eaf7",
     info_text: "#1d4479",
     shadow: SHADOW_LIGHT,
+    scrim: SCRIM_LIGHT,
+    scrim_strong: SCRIM_STRONG_LIGHT,
     data: &DATA_LIGHT,
 };
 
@@ -523,6 +556,8 @@ pub const PLUM_DARK: Tokens = Tokens {
     info_bg: "#1e2a40",
     info_text: "#d0e1f9",
     shadow: SHADOW_DARK,
+    scrim: SCRIM_DARK,
+    scrim_strong: SCRIM_STRONG_DARK,
     data: &DATA_DARK,
 };
 
@@ -552,6 +587,8 @@ pub const CONTRAST_LIGHT: Tokens = Tokens {
     info_bg: "#e0f2ff",
     info_text: "#002a4d",
     shadow: "none",
+    scrim: SCRIM_CONTRAST_LIGHT,
+    scrim_strong: SCRIM_STRONG_CONTRAST,
     data: &CONTRAST_DATA_LIGHT,
 };
 
@@ -581,6 +618,8 @@ pub const CONTRAST_DARK: Tokens = Tokens {
     info_bg: "#002838",
     info_text: "#c2efff",
     shadow: "none",
+    scrim: SCRIM_CONTRAST_DARK,
+    scrim_strong: SCRIM_STRONG_CONTRAST,
     data: &CONTRAST_DATA_DARK,
 };
 
@@ -847,7 +886,7 @@ pub fn generated_css() -> Option<String> {
     let mut out = String::from(HEADER);
     out.push_str(
         "\n/* The same in every palette, and the scheme of the browser's own controls. */\n\n\
-         :root {\n  --radius: 14px;\n  --nav-h: 64px;\n  --safe-b: env(safe-area-inset-bottom, 0px);\n  \
+         :root {\n  --radius: 14px;\n  --pill-radius: 16px;\n  --nav-h: 64px;\n  --safe-b: env(safe-area-inset-bottom, 0px);\n  \
          color-scheme: light dark;\n}\n\n\
          [data-theme=\"light\"] {\n  color-scheme: light;\n}\n\n\
          [data-theme=\"dark\"] {\n  color-scheme: dark;\n}\n",
@@ -908,7 +947,7 @@ mod tests {
             for dark in [false, true] {
                 let set = tokens(palette, dark);
                 for (name, value) in set.entries() {
-                    if name != "--shadow" {
+                    if !matches!(name, "--shadow" | "--scrim" | "--scrim-strong") {
                         assert!(
                             value.len() == 7 && Rgb::parse_hex(value).is_some(),
                             "{} {name}: {value}",
@@ -925,6 +964,34 @@ mod tests {
             assert!(ABA_LIGHT.get(check.fg).is_some(), "{}", check.fg);
             assert!(ABA_LIGHT.get(check.bg).is_some(), "{}", check.bg);
         }
+    }
+
+    #[test]
+    fn the_scrims_are_black_at_an_alpha_and_the_strong_one_dims_more() {
+        fn alpha(value: &str) -> f64 {
+            let inner = value
+                .strip_prefix("rgb(0 0 0 / ")
+                .and_then(|rest| rest.strip_suffix(')'))
+                .unwrap_or_else(|| panic!("{value}"));
+            inner.parse().unwrap()
+        }
+        for palette in Palette::ALL {
+            for dark in [false, true] {
+                let set = tokens(palette, dark);
+                let (scrim, strong) = (alpha(set.scrim), alpha(set.scrim_strong));
+                assert!(
+                    0.4 <= scrim && scrim < strong && strong <= 0.95,
+                    "{} {dark}: {scrim} {strong}",
+                    palette.name()
+                );
+                assert_eq!(set.get("--scrim"), Some(set.scrim));
+                assert_eq!(set.get("--scrim-strong"), Some(set.scrim_strong));
+            }
+        }
+        // The Sheet's backdrop of 0.8.0 was 50 % black: light keeps it.
+        assert_eq!(ABA_LIGHT.scrim, "rgb(0 0 0 / 0.5)");
+        // A dark page needs a deeper layer than a light one to be dimmed as much.
+        assert!(alpha(ABA_DARK.scrim) > alpha(ABA_LIGHT.scrim));
     }
 
     #[test]
@@ -1036,7 +1103,7 @@ mod tests {
             "--info-bg",
             "--info-text",
         ];
-        assert!(FOR_THE_APP.is_empty());
+        assert_eq!(FOR_THE_APP, ["--scrim-strong"]);
         for palette in Palette::ALL {
             for dark in [false, true] {
                 let set = tokens(palette, dark);

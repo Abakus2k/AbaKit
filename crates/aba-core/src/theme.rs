@@ -336,6 +336,91 @@ pub fn legacy_choice(stored: &str) -> Option<ThemeChoice> {
     })
 }
 
+/// The rules of a stylesheet whose `border-radius` is a pill literal (`999px` and the like, 100 px
+/// or more) while the rule can hold wrapping text (0.9.0): a piece with such a radius cuts into
+/// the words once its text wraps to a second line, so a piece that may hold a sentence takes
+/// `var(--pill-radius)` (half the one-line height: one line still looks like a pill, wrapped
+/// text becomes a rounded box) or says `white-space: nowrap`. A rule that never holds text (a
+/// track, a dot, a switch thumb) is named in `never_text`: a rule whose selector contains one of
+/// those words is skipped. Returns the selector of each rule that breaks the rule, written as
+/// the stylesheet has it (whitespace folded). The kit tests its own stylesheet with it; an app
+/// can run it over its own.
+///
+/// ```
+/// let css = ".tag { border-radius: 999px; } .dot { border-radius: 999px; } .ok { border-radius: 16px; }";
+/// assert_eq!(aba_core::theme::wrapping_pill_rules(css, &[".dot"]), [".tag"]);
+/// ```
+pub fn wrapping_pill_rules(css: &str, never_text: &[&str]) -> Vec<String> {
+    // Comments out first, so a brace or a word in one is never read.
+    let mut plain = String::with_capacity(css.len());
+    let mut rest = css;
+    while let Some(start) = rest.find("/*") {
+        plain.push_str(&rest[..start]);
+        rest = match rest[start + 2..].find("*/") {
+            Some(end) => &rest[start + 2 + end + 2..],
+            None => "",
+        };
+    }
+    plain.push_str(rest);
+    let mut found = Vec::new();
+    // The text between the last `{`, `}` or `;` and a `{` that has no `{` inside is a rule.
+    let mut prelude_start = 0;
+    let bytes = plain.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'{' => {
+                let Some(close) = plain[i + 1..].find('}').map(|n| n + i + 1) else {
+                    break;
+                };
+                let body = &plain[i + 1..close];
+                if body.contains('{') {
+                    // An at-rule that holds rules: go in.
+                    prelude_start = i + 1;
+                    i += 1;
+                    continue;
+                }
+                let selector = plain[prelude_start..i]
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                let pill = body.split(';').any(|decl| {
+                    let Some((name, value)) = decl.split_once(':') else {
+                        return false;
+                    };
+                    name.trim() == "border-radius" && has_big_px(value)
+                });
+                let one_line = body.split(';').any(|decl| {
+                    decl.split_once(':').is_some_and(|(name, value)| {
+                        name.trim() == "white-space" && value.trim() == "nowrap"
+                    })
+                });
+                if pill && !one_line && !never_text.iter().any(|word| selector.contains(word)) {
+                    found.push(selector);
+                }
+                i = close + 1;
+                prelude_start = i;
+                continue;
+            }
+            b'}' | b';' => prelude_start = i + 1,
+            _ => {}
+        }
+        i += 1;
+    }
+    found
+}
+
+/// A `100px` or larger length (or a `vmax`) in a `border-radius` value.
+fn has_big_px(value: &str) -> bool {
+    value.split_whitespace().any(|word| {
+        let word = word.trim_end_matches(',');
+        if let Some(n) = word.strip_suffix("px") {
+            return n.parse::<f64>().is_ok_and(|n| n >= 100.0);
+        }
+        word.ends_with("vmax") || word.ends_with("vmin")
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -521,5 +606,19 @@ mod tests {
         );
         assert_eq!(legacy_choice("blossom"), None);
         assert_eq!(legacy_choice(""), None);
+    }
+
+    #[test]
+    fn a_pill_radius_on_a_rule_that_can_wrap_is_found() {
+        let css = "/* .x { border-radius: 999px; } */\n.chip,\n.badge {\n  border-radius: 999px;\n}\n\
+                   @media (min-width: 1px) { .big { border-radius: 9999px; padding: 0 } }\n\
+                   .one { border-radius: 999px; white-space: nowrap; }\n\
+                   .track { border-radius: 999px; }\n\
+                   .ok { border-radius: var(--pill-radius); }\n.round { border-radius: 50%; }";
+        assert_eq!(
+            wrapping_pill_rules(css, &[".track"]),
+            [".chip, .badge", ".big"]
+        );
+        assert!(wrapping_pill_rules("", &[]).is_empty());
     }
 }

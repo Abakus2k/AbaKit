@@ -22,6 +22,9 @@ pub mod data;
 pub mod dock;
 // Since 0.7.0 `pwa.rs` shows the offline page of the installable-app module.
 pub mod pwa;
+// Since 0.9.0 `v090_theme.rs` shows the pill radius, the number field width and the delete
+// flow's own copy.
+pub mod v090_theme;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,6 +97,7 @@ impl Area {
         pages.extend(data::pages(self));
         pages.extend(dock::pages(self));
         pages.extend(pwa::pages(self));
+        pages.extend(v090_theme::pages(self));
         pages
     }
 }

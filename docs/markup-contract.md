@@ -35,6 +35,7 @@ widget and its maud twin in the same commit; section 6 says which fixture each t
 | TextField (native required) | `existing/field-text-native-required` | `native_required`: the native `required` next to `aria-required` and the star (0.5.0) |
 | NumberField | `existing/field-number-unit` | a negative value is kept (`-`), a unit suffix sits in `div.input-unit` as `span.unit` named by `aria-describedby` |
 | NumberField with a limit (0.5.2) | `existing/field-number-maxlength` | `input[maxlength]`, as on a text field |
+| NumberField with a width (0.9.0) | `existing/field-number-width` | the input's class `w-narrow` (8 characters) or `w-medium` (16); `input` alone is the whole line |
 | Select | `existing/field-select` | `option[selected]` for the value; the empty choice `option[value=""]` with the app's text |
 | Select (groups) | `existing/field-select-groups` | `optgroup[label]` after the plain options; the chosen option is marked in its group (0.5.0) |
 | Select (hidden label) | `existing/field-select-hidden-label` | `label.field.sr-only` (0.5.0) |
@@ -226,7 +227,7 @@ tested in `v080_tips.rs`, `v080_charts.rs` and `v080_browse.rs`.
 | radio group | `widgets/radio-group-row`, `widgets/radio-group-quiet` |
 | buttons | `widgets/button-named`, `widgets/link-button-named`, `widgets/link-button-download` |
 | button form | `maud/button-form`, `maud/button-form-icon` |
-| field rows | `existing/field-text`, `existing/field-number-unit`, `existing/field-number-maxlength`, `existing/field-select`, `existing/field-textarea`, `existing/field-switch`, `existing/field-date-range`, `existing/field-text-keyboard`, `existing/field-textarea-keyboard`, `existing/field-text-native-required`, `existing/field-select-groups`, `existing/field-select-hidden-label`, `existing/field-checkbox-label-view`, `existing/field-label-aside`, `maud/field-file` |
+| field rows | `existing/field-text`, `existing/field-number-unit`, `existing/field-number-maxlength`, `existing/field-number-width`, `existing/field-select`, `existing/field-textarea`, `existing/field-switch`, `existing/field-date-range`, `existing/field-text-keyboard`, `existing/field-textarea-keyboard`, `existing/field-text-native-required`, `existing/field-select-groups`, `existing/field-select-hidden-label`, `existing/field-checkbox-label-view`, `existing/field-label-aside`, `maud/field-file` |
 | message page | `flows/message-not-found`, `flows/message-fault`, `flows/message-no-access`, `flows/message-secondary`, `flows/message-no-home-extra` |
 | table | `widgets/table`, `widgets/table-footer`, `widgets/table-row-class`, `widgets/table-stacked` |
 | rating (shown) | `widgets/star-rating-readonly` |
