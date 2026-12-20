@@ -187,9 +187,10 @@ fn the_stack_overlaps_its_faces_and_counts_the_rest_in_both_languages() {
         assert_eq!(s.text(&counter), "+2");
         assert_eq!(s.attr(&counter, "aria-label").as_deref(), Some("2 more"));
         let on_top: String = s.eval(&format!(
-            "(() => {{ const r = document.querySelector({}).getBoundingClientRect(); \
+            "(() => {{ const t = document.querySelector({}); t.scrollIntoView({{ block: 'center' }}); \
+             const r = t.getBoundingClientRect(); \
              const e = document.elementFromPoint(r.left + 2, r.top + r.height / 2); \
-             return e.closest('.avatar').className; }})()",
+             const a = e && e.closest('.avatar'); return a ? a.className : ''; }})()",
             js_string(&format!("{stack}:first-of-type > .avatar:nth-child(2)"))
         ));
         assert!(
