@@ -127,6 +127,45 @@ Additive and fixes only; the next release picks them up.
   label)`: the icon sits inside `span.row-value`, after the value's text, so the stretched link of
   a row that is one target covers it and the icon never takes the tap (an app no longer needs
   `pointer-events: none` on an icon put in `children`). Fixture `widgets/row-end-icon`.
+- The maud twins of the 0.8.0 browse widgets (all additive):
+  - `ChoiceChips` (aba-kit): the builder behind `check_chips` and `radio_chips`
+    (`ChoiceChips::check(legend, name)` or `::radio(..)`, `.chip(..)`, `.chips(..)`) with
+    `.icons_only()`, and `ChoiceChip::icon(Icon)`: chips with an icon before the text, or icons
+    only (`label.chip.icon-only`, a 44 px square, the text `span.sr-only` names it, the input's
+    `title` is its own title or else its text), the markup of aba-ui's `CheckChips` with
+    `option_icon` and `icons_only`. No script; a form posts them as before. `check_chips` and
+    `radio_chips` write what they wrote. The two existing fixtures `widgets/chips-icons` and
+    `widgets/chips-icons-only` are now compared by both twins.
+  - `ScrollMore::new(lang, next_href)` (aba-kit; `.list(id)`, `.label(..)`, `.busy(..)`,
+    `.margin_px(..)`, `.class(..)`): the end of a list that goes on over several pages, as a link
+    to the next page (`div.scroll-more > a.btn.ghost.scroll-more-btn[href]`; an `a` where aba-ui's
+    button is, so a page without a script still goes on). The new script `assets/aba-more.js`
+    (`theme::MORE_JS`, served at `theme::MORE_PATH` = `/aba/aba-more.js`, load it with `defer`)
+    fetches the next page when the element comes within `margin_px` of the window (800 by default)
+    or when the link is pressed, once per approach and never while one loads, appends the children
+    of the element with the list's id (`data-list`, from `.list(id)`) to the list on the page, takes
+    the next link from the new page's own element and removes the element when the new page has
+    none (the focus then goes to the first new control). A request that fails, a page without the
+    list and a link to another origin are left to the link: the page goes there. A request in
+    flight is stopped when the page goes away. The script writes no HTML and sets no style. New
+    fixtures `maud/scroll-more`, `maud/scroll-more-busy`, and for the Leptos `ScrollMore`, which
+    had none, `widgets/scroll-more` and `widgets/scroll-more-busy`.
+  - `Pager::new(lang, previous, next)` (aba-kit; `.position(i, n)`, `.labels(..)`, `.label(..)`):
+    the pager of a detail page, `div.sheet-pager` with two `a.icon-btn` (`rel=prev`, `rel=next`,
+    named "Previous" and "Next" or the app's words; at an end an `a[role=link][aria-disabled]`
+    without `href`, so it takes no focus) around `span.sheet-position` ("3 of 40"), the markup of the
+    Sheet's pager. The new script `assets/aba-pager.js` (`theme::PAGER_JS`, `theme::PAGER_PATH` =
+    `/aba/aba-pager.js`) follows the links with the left and right arrow keys and with a quick
+    swipe sideways (60 px, 1.5 times more sideways than up or down, under 600 ms, finger or pen);
+    it leaves a text field, a slider, a radio group, a menu, a scrolling region, an open dialog and
+    a key with a modifier alone, and a page written right to left turns both round. `main` keeps
+    scrolling up and down and pinch zoom (`touch-action: pan-y pinch-zoom`, only on a page whose
+    pager has links). A maud `Sheet` does not exist and is not built: a page that shows one item
+    of a list steps through it with `Pager`. Fixtures `maud/pager`, `maud/pager-first`. No new
+    text key: `widgets.previous`, `next`, `position`, `load_more` and `loading_more` serve both.
+  - `theme::router` serves the two new scripts; `theme::MORE_JS` and `PAGER_JS` are for a static
+    app to copy next to `aba-theme.css` (they are not in `http::STATIC_APP_FILES`, as the chart
+    and number scripts are not).
 
 ## 0.8.0 (2026-12-17)
 

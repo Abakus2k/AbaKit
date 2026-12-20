@@ -200,14 +200,16 @@ The chart tips and lead colours are in [charts.md](charts.md) (fixtures `charts/
 | Tooltip | `widgets/tooltip`, `tooltip-focusable`, `tooltip-below` | `span.tip-anchor[.tip-below]` holds the trigger and `span.tip[role=tooltip][id]`; `focusable` adds `tabindex="0"` and `aria-describedby` to the anchor; a control inside the trigger is described at run time (Leptos) or by the app (maud `Tooltip::id`); the maud twin shows the tip by CSS (hover, focus-within), the Leptos twin by `.open` and `hidden` (the markup on the host is the same) |
 | FactList | `widgets/fact-list` | `ul.fact-list > li.fact-item[.tone-ok\|.tone-warn\|.tone-danger\|.tone-info][title=LABEL]` > icon, `span.sr-only "LABEL: "`, `span.fact-text` |
 | Row tone | `widgets/row-tone` | `li.row.tone-ok\|tone-warn\|tone-danger\|tone-info`; no tone is the plain row |
-| CheckChips icons | `widgets/chips-icons`, `chips-icons-only` | `label.chip > input.chip-input + svg.icon + span`; icons only: `label.chip.icon-only` with `input[title]`, the icon and `span.sr-only` (Leptos only) |
+| CheckChips icons | `widgets/chips-icons`, `chips-icons-only` | `label.chip > input.chip-input + svg.icon + span`; icons only: `label.chip.icon-only` with `input[title]`, the icon and `span.sr-only` (0.9.0: the maud `ChoiceChips` and `ChoiceChip::icon` write the same, fixtures compared by both twins) |
 | ImageWithFallback icon | `widgets/image-fallback-icon` | the failed frame `span.img-fallback[role=img][aria-label]` holds the named icon |
 | Sheet pager | `flows/sheet-pager` | `dialog.sheet.sheet-paged`, in the header `div.sheet-pager` with two `button.icon-btn` (`aria-disabled` at an end) around `span.sheet-position`; a `role=status` live region for the title and the position (Leptos only) |
 
-Not a fixture (no state-independent markup): `ScrollMore` is `div.scroll-more >
+Not a fixture of the 0.8.0 widget (no state-independent markup): `ScrollMore` is `div.scroll-more >
 button.btn.ghost.scroll-more-btn` (`aria-busy` and `aria-disabled` while a load runs; nothing when
-done), asserted by the browser tests in `v080_browse.rs`. Behaviour the fixtures do not show is
-tested in `v080_tips.rs`, `v080_charts.rs` and `v080_browse.rs`.
+done), asserted by the browser tests in `v080_browse.rs`; from 0.9.0 its idle and busy states are
+the fixtures `widgets/scroll-more` and `widgets/scroll-more-busy` (Leptos host test
+`contract_widgets/v090_maud.rs`), and the maud twin is section 5f. Behaviour the fixtures do not
+show is tested in `v080_tips.rs`, `v080_charts.rs` and `v080_browse.rs`.
 
 ## 5d. Added in 0.9.0: buttons that open something, the icon link, the file picker, the action menu
 
@@ -232,6 +234,20 @@ The fixtures are in `tests/contract/buttons/` (and `maud/action-menu`); aba-ui's
 | KeyValueList | `widgets/key-value`, `widgets/key-value-columns` | the kit's `dl.kv > div > dt + dd`; `columns` 2 to 4 adds `.cols-2` to `.cols-4` (a grid of pairs at least 12 rem wide; more than 4 is 4, 0 and 1 the plain list) |
 | Row end icon | `widgets/row-end-icon` | `span.row-value` holds the value's text, then ICON, then `span.sr-only` with `end_label` (none without a label); a row with an icon and no text still has its `span.row-value`; the stretched `a.row-main` of a row that is one link covers the value, so the icon never takes the tap |
 
+## 5f. 0.9.0: the maud twins of the browse widgets
+
+| Piece | Fixtures | Notes |
+|---|---|---|
+| Chips with an icon, icon-only chips | `widgets/chips-icons`, `widgets/chips-icons-only` | the Leptos fixtures of 0.8.0, now compared by the maud `ChoiceChips` too: `label.chip[.icon-only] > input.chip-input + svg.icon + span` (icon-only: `span.sr-only`, and the input's `title` is the chip's own title or its text); a form posts them, no script |
+| ScrollMore (maud) | `maud/scroll-more`, `maud/scroll-more-busy` | `div.scroll-more[data-list][data-loading][data-margin] > a.btn.ghost.scroll-more-btn[href]`: an `a` to the next page where the Leptos widget (`widgets/scroll-more`, `scroll-more-busy`) has a `button`, the rest the same (the classes, the texts, `aria-busy` and `aria-disabled` and the small spinner while busy). `data-list` is the id of the list's container, `data-loading` the text while a page loads, `data-margin` only when set. `/aba/aba-more.js` fetches the next page; without it the link is a plain link |
+| Pager (maud) | `maud/pager`, `maud/pager-first` | `div.sheet-pager` (`role=group` and `aria-label` only with a name) around `a.icon-btn[rel=prev]`, `span.sheet-position` and `a.icon-btn[rel=next]`, each arrow named and titled; at an end `a.icon-btn[role=link][aria-disabled=true]` with no `href` and no `rel`; no live region (the page loads in full) and no dialog: the Sheet's pager is `flows/sheet-pager`. `/aba/aba-pager.js` adds the arrow keys and the swipe |
+
+A maud `Sheet` does not exist and is not built. Behaviour the fixtures do not show is tested in
+`crates/aba-browser-tests/tests/v090_maud.rs`: the 44 px chips and their form post, the list
+growing by the next page (once per approach, never while busy, the focus kept, the link
+followed when the request fails or the page has no such list, the request stopped on `pagehide`)
+and the pager's keys and swipe (and what they leave alone).
+
 ## 6. Which fixture each maud twin matches
 
 | Twin | Fixtures |
@@ -248,7 +264,7 @@ The fixtures are in `tests/contract/buttons/` (and `maud/action-menu`); aba-ui's
 | disclosure | `widgets/disclosure`, `widgets/disclosure-open`, `widgets/disclosure-heading`, `widgets/disclosure-count-label` |
 | badge | `widgets/badge`, `widgets/badge-ok-icon`, `widgets/badge-title`, `widgets/badge-breaks` |
 | chips (static) | `widgets/chips-static`, `widgets/chips-highlighted` |
-| chips that act | `widgets/chips-check-options`, `widgets/chips-radio-options` |
+| chips that act | `widgets/chips-check-options`, `widgets/chips-radio-options`, `widgets/chips-icons`, `widgets/chips-icons-only` |
 | radio group | `widgets/radio-group-row`, `widgets/radio-group-quiet` |
 | buttons | `widgets/button-named`, `widgets/link-button-named`, `widgets/link-button-download` |
 | button form | `maud/button-form`, `maud/button-form-icon` |
@@ -259,5 +275,6 @@ The fixtures are in `tests/contract/buttons/` (and `maud/action-menu`); aba-ui's
 | Markdown | `flows/markdown`, `flows/markdown-heading-ids`, `flows/markdown-heading-links`, `flows/markdown-external-links`, `flows/markdown-task-lists`, `flows/markdown-text-hook`, `flows/markdown-footnotes`, `flows/markdown-html-comments`, `flows/markdown-address-hook` |
 | settings section, theme section | `flows/settings-section`, `flows/settings-theme`, `maud/settings-theme-german` |
 | action menu | `maud/action-menu` |
+| end-of-list link, pager (0.9.0) | `maud/scroll-more`, `maud/scroll-more-busy`, `maud/pager`, `maud/pager-first` (and the Leptos `widgets/scroll-more`, `widgets/scroll-more-busy`) |
 | ThemePicker form | `themes/theme-picker` |
 

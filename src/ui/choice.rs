@@ -67,6 +67,7 @@ pub struct ChoiceChip {
     disabled: bool,
     class: Option<String>,
     title: Option<String>,
+    icon: Option<Icon>,
 }
 
 impl ChoiceChip {
@@ -78,7 +79,15 @@ impl ChoiceChip {
             disabled: false,
             class: None,
             title: None,
+            icon: None,
         }
+    }
+
+    /// An icon before the text (0.9.0), as aba-ui's `option_icon`: the text still names the chip.
+    /// In a group made with [`ChoiceChips::icons_only`] the icon is all that shows.
+    pub fn icon(mut self, icon: Icon) -> ChoiceChip {
+        self.icon = Some(icon);
+        self
     }
 
     pub fn checked(mut self, checked: bool) -> ChoiceChip {
@@ -159,16 +168,106 @@ impl From<String> for ChipsLegend {
     }
 }
 
-fn input_chips(kind: &str, legend: ChipsLegend, name: &str, items: Vec<ChoiceChip>) -> Markup {
-    html! {
-        fieldset class="chips" {
-            legend class=[(!legend.shown).then_some("sr-only")] { (legend.text) }
-            @for chip in items {
-                label class=(class_list("chip", &[chip.class.as_deref()])) {
-                    input class="chip-input" type=(kind) name=(name) value=(chip.value)
-                        title=[chip.title.as_deref().filter(|t| !t.trim().is_empty())]
-                        disabled[chip.disabled] checked[chip.checked];
-                    span { (chip.text) }
+/// A group of choosing chips with every option the twin has (0.9.0): [`ChoiceChips::check`] (several
+/// of a few) or [`ChoiceChips::radio`] (one of a few), [`ChoiceChips::chip`] for each option, and
+/// [`ChoiceChips::icons_only`] for a row of toggles that show only their icon. [`check_chips`] and
+/// [`radio_chips`] are this with no icon. It is the twin of aba-ui's `CheckChips` with
+/// `option_icon` and `icons_only` (fixtures `widgets/chips-icons` and `widgets/chips-icons-only`),
+/// and it needs no script: a form posts the chips as it always did.
+///
+/// An icon-only chip is a 44 px square (`label.chip.icon-only`); its text stays in the markup as
+/// `span.sr-only`, which names it for a screen reader, and the input's `title` is the tooltip: the
+/// chip's own [`ChoiceChip::title`], else its text. A chip without an icon in such a group shows
+/// nothing but its hidden text, so give every chip one.
+///
+/// ```
+/// use aba_kit::ui::{ChoiceChip, ChoiceChips, Icon};
+/// use maud::Render;
+///
+/// let diet = ChoiceChips::check("Diet", "diet")
+///     .icons_only()
+///     .chip(ChoiceChip::new("veg", "Vegetarian").icon(Icon::Check).checked(true))
+///     .chip(ChoiceChip::new("quick", "Quick").icon(Icon::Clock).title("Under 30 minutes"))
+///     .render()
+///     .into_string();
+/// assert!(diet.contains(r#"<label class="chip icon-only"><input class="chip-input" type="checkbox" name="diet" value="veg" title="Vegetarian" checked>"#));
+/// assert!(diet.contains(r#"<span class="sr-only">Quick</span>"#));
+/// assert!(diet.contains(r#"title="Under 30 minutes""#));
+/// ```
+#[derive(Debug, Clone)]
+pub struct ChoiceChips {
+    kind: &'static str,
+    legend: ChipsLegend,
+    name: String,
+    items: Vec<ChoiceChip>,
+    icons_only: bool,
+}
+
+impl ChoiceChips {
+    fn new(kind: &'static str, legend: impl Into<ChipsLegend>, name: &str) -> ChoiceChips {
+        ChoiceChips {
+            kind,
+            legend: legend.into(),
+            name: name.to_owned(),
+            items: Vec::new(),
+            icons_only: false,
+        }
+    }
+
+    /// Several of a few, as checkboxes: every chosen chip sends `name=value`.
+    pub fn check(legend: impl Into<ChipsLegend>, name: &str) -> ChoiceChips {
+        ChoiceChips::new("checkbox", legend, name)
+    }
+
+    /// One of a few, as radio buttons.
+    pub fn radio(legend: impl Into<ChipsLegend>, name: &str) -> ChoiceChips {
+        ChoiceChips::new("radio", legend, name)
+    }
+
+    /// Adds an option.
+    pub fn chip(mut self, chip: ChoiceChip) -> ChoiceChips {
+        self.items.push(chip);
+        self
+    }
+
+    /// Adds every option of `chips`.
+    pub fn chips(mut self, chips: impl IntoIterator<Item = ChoiceChip>) -> ChoiceChips {
+        self.items.extend(chips);
+        self
+    }
+
+    /// Every chip shows its icon only (`label.chip.icon-only`, 44 px square): the text is for a
+    /// screen reader, the input's `title` the tooltip.
+    pub fn icons_only(mut self) -> ChoiceChips {
+        self.icons_only = true;
+        self
+    }
+}
+
+impl Render for ChoiceChips {
+    fn render(&self) -> Markup {
+        let base = if self.icons_only {
+            "chip icon-only"
+        } else {
+            "chip"
+        };
+        html! {
+            fieldset class="chips" {
+                legend class=[(!self.legend.shown).then_some("sr-only")] { (self.legend.text) }
+                @for chip in &self.items {
+                    @let own_title = chip.title.as_deref().filter(|t| !t.trim().is_empty());
+                    // An icon-only chip always has a tooltip: its text.
+                    @let title = own_title.or_else(|| self.icons_only.then_some(chip.text.as_str()));
+                    label class=(class_list(base, &[chip.class.as_deref()])) {
+                        input class="chip-input" type=(self.kind) name=(self.name) value=(chip.value)
+                            title=[title] disabled[chip.disabled] checked[chip.checked];
+                        @if let Some(which) = chip.icon { (icon(which)) }
+                        @if self.icons_only {
+                            span class="sr-only" { (chip.text) }
+                        } @else {
+                            span { (chip.text) }
+                        }
+                    }
                 }
             }
         }
@@ -190,7 +289,7 @@ pub fn check_chips(
     name: &str,
     items: impl IntoIterator<Item = ChoiceChip>,
 ) -> Markup {
-    input_chips("checkbox", legend.into(), name, items.into_iter().collect())
+    ChoiceChips::check(legend, name).chips(items).render()
 }
 
 /// One of a few, as radio buttons (the arrow keys move inside the group, past a disabled chip).
@@ -199,7 +298,7 @@ pub fn radio_chips(
     name: &str,
     items: impl IntoIterator<Item = ChoiceChip>,
 ) -> Markup {
-    input_chips("radio", legend.into(), name, items.into_iter().collect())
+    ChoiceChips::radio(legend, name).chips(items).render()
 }
 
 // ---- radio group ------------------------------------------------------------------------------

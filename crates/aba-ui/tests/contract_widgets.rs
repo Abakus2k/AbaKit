@@ -49,6 +49,9 @@ mod value;
 // 0.9.0: avatars, cards with a cover, the key and value list, a row's end icon.
 #[path = "contract_widgets/v090_tiles.rs"]
 mod v090_tiles;
+// 0.9.0: the Leptos ScrollMore gets its fixtures, beside the maud twins' own.
+#[path = "contract_widgets/v090_maud.rs"]
+mod v090_maud;
 
 #[test]
 fn every_data_fixture_is_compared() {
@@ -994,6 +997,7 @@ fn every_fixture_is_compared() {
         .chain(blocks::TESTED)
         .chain(shown::TESTED)
         .chain(v090_tiles::TESTED)
+        .chain(v090_maud::TESTED)
         .chain(TESTED_FILES)
         .copied()
         .collect();

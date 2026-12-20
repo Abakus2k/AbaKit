@@ -22,7 +22,7 @@
 //! | [`Avatar`] ([`AvatarSize`]), [`AvatarStack`] | `avatar` | `Avatar`, `AvatarStack` (0.9.0; no fallback to initials, no colour or crop: they need a script or CSSOM) | `widgets/avatar-*` |
 //! | [`cover_tiles`] ([`CoverTile`]), [`key_value_list`] | `cover` | `CoverTiles`, `CoverTile`, `KeyValueList` (0.9.0) | `widgets/cover-tile`, `widgets/key-value*` |
 //! | [`card_head`], [`rows`] ([`Row`]), [`tiles`], [`chips`], [`Disclosure`], [`disclosure`] | `blocks` | `CardHead`, `RowList`, `Tiles`, `Chips`, `Disclosure` | `widgets/card-head`, `widgets/row-list*`, `widgets/tiles`, `widgets/chips-static`, `widgets/disclosure*` |
-//! | [`link_chips`], [`check_chips`], [`radio_chips`] ([`ChipsLegend`]), [`RadioGroup`] ([`RadioOption`]), [`stars`] | `choice` | `LinkChips`, `CheckChips`, `RadioChips`, `RadioGroup`, `StarRating` (read-only) | `widgets/chips-*`, `widgets/radio-group*`, `widgets/star-rating-readonly` |
+//! | [`link_chips`], [`check_chips`], [`radio_chips`] ([`ChipsLegend`]), [`ChoiceChips`] ([`ChoiceChip`], with icons since 0.9.0), [`RadioGroup`] ([`RadioOption`]), [`stars`] | `choice` | `LinkChips`, `CheckChips`, `RadioChips`, `RadioGroup`, `StarRating` (read-only) | `widgets/chips-*`, `widgets/radio-group*`, `widgets/star-rating-readonly` |
 //! | [`Table`] | `table` | `DataTable` (without sorting by script) | `widgets/table*` |
 //! | [`Field`] | `field` | `TextField`, `NumberField`, `Select`, `TextArea`, `Checkbox` | `existing/field-*`, `maud/field-file` |
 //! | [`Markdown`], [`markdown`] | `markdown` | `Markdown` | `flows/markdown*` |
@@ -31,8 +31,10 @@
 //! | [`FloatingButton`], [`Dock`] ([`DockSide`]) | `dock` | `FloatingButton`, `Dock` (0.7.0) | `dock/*` |
 //! | [`Tooltip`] ([`TipPlace`]), [`FactList`] ([`Fact`]) | `tooltip` | `Tooltip`, `FactList` (0.8.0) | `widgets/tooltip*`, `widgets/fact-list*` |
 //! | [`ActionMenu`] ([`MenuItem`]) | `menu` | `ActionMenu` (0.9.0; a native `details`, no script) | `maud/action-menu*` |
+//! | [`ScrollMore`], [`Pager`] | `browse` | `ScrollMore`, the pager of `Sheet` (0.9.0; links, with `/aba/aba-more.js` and `/aba/aba-pager.js` as the progressive script) | `widgets/scroll-more*`, `maud/scroll-more*`, `maud/pager*` |
 //!
-//! What a maud page cannot have (it needs a script): sheets and confirm sheets, tabs, the stepper,
+//! What a maud page cannot have (it needs a script): sheets (a maud `Sheet` is not built; a page that
+//! steps through items uses [`Pager`]) and confirm sheets, tabs, the stepper,
 //! sortable table headers, removable chips, the slider's live value, the heart toggle, the image
 //! fallback, the confirm-in-place and the settings flows other than the plain section and the
 //! theme section (the data, delete-everything, language and about sections). A page does the same
@@ -61,11 +63,13 @@
 //! | `feedback`, `settings` (new) | flows |
 //! | `tooltip` (0.8.0) | choice |
 //! | `avatar`, `cover` (0.9.0) | blocks |
+//! | `browse` (0.9.0) | choice |
 //! | `icon`, `theme_picker`, `util`, this file | shared |
 
 mod avatar;
 mod badge;
 mod blocks;
+mod browse;
 mod button;
 mod chart;
 mod choice;
@@ -96,6 +100,7 @@ pub use aba_core::{Icon, Texts, texts};
 pub use avatar::*;
 pub use badge::*;
 pub use blocks::*;
+pub use browse::*;
 pub use button::*;
 // (allowed while a module is still empty: its widgets come in 0.6.0)
 #[allow(unused_imports)]

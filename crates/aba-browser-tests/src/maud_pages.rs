@@ -26,6 +26,7 @@
 //! | `/maud/charts-line`, `charts-bars`, `charts-small` | the 0.6.0 charts (src/maud_pages/charts.rs) |
 //! | `/maud/data-stats`, `data-values`, `data-controls`, `data-tables`, `data-days` | the 0.6.0 data widgets (same file) |
 //! | `/maud/v090-tiles` | the 0.9.0 avatars, cards with a cover, key and value list, row end icon (src/maud_pages/v090_tiles.rs) |
+//! | `/maud/v090-chips`, `v090-more*`, `v090-pager-1` to `-5` | the 0.9.0 chips with icons, the end-of-list link and the pager (src/maud_pages/v090_maud.rs) |
 //!
 //! Two more switches belong to the 0.6.0 pages: `?density=compact` writes the data apps' compact
 //! density on `<html>`, and `?script=off` leaves `/aba/aba-chart.js` out of the head.
@@ -241,6 +242,8 @@ mod numbers;
 mod menu;
 // The 0.9.0 avatars, cards with a cover, key and value list and a row's end icon.
 mod v090_tiles;
+// The 0.9.0 maud twins of the browse widgets: chips with icons, the end-of-list link, the pager.
+mod v090_maud;
 
 /// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
@@ -257,6 +260,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(numbers::PAGES)
         .chain(menu::PAGES)
         .chain(v090_tiles::PAGES)
+        .chain(v090_maud::PAGES)
 }
 
 /// The routes of the maud gallery (absolute paths, merged into the test server).

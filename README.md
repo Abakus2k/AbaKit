@@ -561,7 +561,8 @@ html! {
 | `card_head(heading, aside)`, `card_head_level`, `rows([Row::new(title, value).meta(..)])` (`Row::titled(title)` without a value, `.actions(markup)`, `.below(markup)`, `.current()`, `.quiet()`), `tiles([Tile::link(name, href).about(..), Tile::planned(name)])`, `chips(items)`, `disclosure(summary, open, body)` and `Disclosure::new(summary, body)` (`.open(..)`, `.heading(level)`, `.id(..)`, `.class(..)`) | `CardHead`, `RowList`, `Tiles`, `Chips`, `Disclosure` |
 | `Avatar::new(name)` (`.src(..)`, `.size(AvatarSize)`, `.decorative()`, `.whole()`, `.lazy()`), `AvatarStack::new(lang)` (`.face(avatar)`, `.more(n)`, `.size(..)`, `.label(..)`), `cover_tiles([CoverTile::new(title, href, cover).about(..).badges(..)])`, `key_value_list(pairs, columns)`, `Row::end_icon(icon, label)` (0.9.0) | `Avatar`, `AvatarStack`, `CoverTiles`/`CoverTile`, `KeyValueList`, `Row` `end_icon` |
 | `badge(kind, icon, text)` and `Badge::new(text)` (`.kind`, `.icon`, `.title`, `.class`, `.breaks()` 0.5.2) | `Badge` |
-| `link_chips(label, [LinkChip::new(text, href).current(..)])`, `check_chips`, `radio_chips` (`ChoiceChip` with `.disabled(..)`, `.class(..)`, `.title(..)`; the legend a text, screen-reader only, or `ChipsLegend::shown(text)`), `RadioGroup::new(legend, name).option(..)` (`.row()`: up to six short choices on one line; `.choice(RadioOption::new(value, title))` with `.hint(..)`, `.spoken(words)`: read in place of the title, `.quiet()`: not filled like an answer when chosen, `.class(..)`, 0.5.2), `stars(lang, value, max)` | `LinkChips`, `CheckChips`, `RadioChips`, `RadioGroup`, `Stars` |
+| `link_chips(label, [LinkChip::new(text, href).current(..)])`, `check_chips`, `radio_chips` (`ChoiceChip` with `.disabled(..)`, `.class(..)`, `.title(..)`; the legend a text, screen-reader only, or `ChipsLegend::shown(text)`), `RadioGroup::new(legend, name).option(..)` (`.row()`: up to six short choices on one line; `.choice(RadioOption::new(value, title))` with `.hint(..)`, `.spoken(words)`: read in place of the title, `.quiet()`: not filled like an answer when chosen, `.class(..)`, 0.5.2), `stars(lang, value, max)`; since 0.9.0 `ChoiceChips::check(legend, name)` / `::radio` with `.chip(ChoiceChip::new(v, t).icon(Icon))` and `.icons_only()` | `LinkChips`, `CheckChips` (`option_icon`, `icons_only`), `RadioChips`, `RadioGroup`, `Stars` |
+| `ScrollMore::new(lang, next_href)` (`.list(id)`, `.label(..)`, `.busy(..)`, `.margin_px(..)`; `/aba/aba-more.js`), `Pager::new(lang, previous, next)` (`.position(i, n)`, `.labels(..)`, `.label(..)`; `/aba/aba-pager.js`) (0.9.0) | `ScrollMore`, the pager of `Sheet` |
 | `Table::new(caption).column(..).numeric_column(..).row([..])` (`.row_with_class(class, [..])`, `.footer_row([..])`, `.stacked()`: labelled cells below 700 px) | `DataTable` (without sorting) |
 | `Field::text`, `::number` (`.unit`), `::textarea`, `::select` (`.group(label, options)`), `::checkbox`, `::switch`, `::file` (`.accept(types)`, `.multiple()`), `::custom` (`.id`, `.value`, `.checked`, `.help`, `.error`, `.required`, `.native_required()`, `.maxlength(n)` (a number's too since 0.5.2), `.width(NumberWidth)` (a number's, since 0.9.0), `.autofocus()`, `.min`, `.max`, `.inputmode`, `.enterkeyhint`, `.hide_label()`, `.label_markup(markup)`, `.label_aside(markup)`) | `TextField`, `NumberField`, `TextArea`, `Select`, `Checkbox`, `Field` |
 | `markdown(source)` (the rules of 0.4) and `Markdown::new(lang, source)` (`.heading_ids()`, `.external_links()`, `.task_lists()`, `.text_hook(&fn)`, `.footnotes()`, `.drop_html_comments()`, `.address_hook(&fn)` (0.7.0), `.content_lang(..)`, `.class(..)`): the same renderer as aba-ui (`aba_core::markdown`) | `Markdown` |
@@ -874,6 +875,26 @@ a plain text field.
   `details` with links (`MenuItem::link`) and one-button forms (`MenuItem::post`) and no script,
   without a `role=menu` it could not keep.
 
+## The maud twins of the browse widgets (0.9.0)
+
+- `ChoiceChips::check(legend, name)` (or `::radio`) with `.chip(ChoiceChip::new(value, text).icon(Icon))`
+  and `.icons_only()`: chips with an icon, or only the icon (a 44 px square named by its hidden
+  text, the text as tooltip), posted by the form as before. `check_chips` and `radio_chips` are
+  the same without icons.
+- `ScrollMore::new(lang, next_href).list(id)` after a list whose container has that id: a quiet
+  link to the next page. Load `/aba/aba-more.js` (`theme::MORE_PATH`, `defer`) and the next page
+  is fetched when the link nears the window or is pressed, its list items are appended to the list
+  and the link takes the next address (the element goes when the new page has none). The server
+  renders page `n` of the list with its own `ScrollMore` to `n + 1` and none on the last page.
+  Without the script, or when a request fails, it is a link to the next page.
+- `Pager::new(lang, previous, next).position(i, n)` on a detail page: two arrow links around "3 of
+  40". Load `/aba/aba-pager.js` (`theme::PAGER_PATH`, `defer`) and the left and right arrow keys
+  and a swipe sideways follow them. A maud `Sheet` does not exist; a page that steps through
+  items uses this.
+
+Both scripts are external files, write no HTML and set no style, so they run under the
+production CSP. A static app copies them from `assets/` next to `aba-theme.css`.
+
 ## Tips, facts, tinted rows and browse widgets (0.8.0)
 
 - `Tooltip` (`aba_ui`, `aba_kit::ui`): a short extra on text, an icon or a control; hover (150 ms),
@@ -882,9 +903,9 @@ a plain text field.
 - Charts: `DotPair` lead colours (`Better`, `Lead`, `dot_pair_by`: the line between the dots says
   who is ahead), tips on the DotPair, the ranked BarChart and HeatTiles with the app's own extra,
   a static legend for a ranked chart (both twins; markup in docs/charts.md).
-- aba-ui only: `CheckChips` `option_icon` and `icons_only`, `ScrollMore` (infinite scroll with a
+- aba-ui first: `CheckChips` `option_icon` and `icons_only`, `ScrollMore` (infinite scroll with a
   quiet button), the `Sheet` pager (arrows, keys, swipe), `ImageWithFallback` `fallback_icon`.
-  Their maud twins are follow-ups.
+  Their maud twins came in 0.9.0 (`ChoiceChips`, `ScrollMore`, `Pager`, as links and two small scripts).
 - 23 food and kitchen icons (22 are Lucide's drawings under its ISC licence, `Mushroom` is drawn
   for the set).
 
@@ -1169,7 +1190,7 @@ without export in `v053.rs`; those of 0.6.0 in `v060_charts.rs`, `v060_data.rs`,
 and `v060_nav.rs` (hover, tap and keys on the charts, no overflow at 320, 390 and 1280 px, a picked
 and a dropped file, the More tab); those of 0.7.0 in `v070_rows.rs`, `v070_sheets.rs`,
 `v070_buttons.rs`, `v070_shown.rs`, `v070_dock.rs`, `v070_frames.rs`, `number_input.rs` and
-`pwa_worker.rs`; those of 0.8.0 in `v080_tips.rs`, `v080_charts.rs` and `v080_browse.rs` (tips by hover, focus and tap in both twins, the pager's keys and swipes, ScrollMore's asks). Those of 0.9.0: `v090_buttons.rs` (aria-expanded and aria-haspopup, the icon link, the file picker) and `v090_menu.rs` (the action menu in both twins: keys, focus, flip, a sheet, contrast). A page load that never finishes fails after 30 s with its address
+`pwa_worker.rs`; those of 0.8.0 in `v080_tips.rs`, `v080_charts.rs` and `v080_browse.rs` (tips by hover, focus and tap in both twins, the pager's keys and swipes, ScrollMore's asks). Those of 0.9.0: `v090_maud.rs` (the maud chips with icons, the end-of-list link and the pager with their two scripts), `v090_buttons.rs` (aria-expanded and aria-haspopup, the icon link, the file picker) and `v090_menu.rs` (the action menu in both twins: keys, focus, flip, a sheet, contrast). A page load that never finishes fails after 30 s with its address
 instead of hanging the run. The helpers are
 in docs/conventions.md, section 10. Since 0.5.1 a click lands only on the element it names: one
 that something else covers (a phone's fixed tab bar) is scrolled to the middle of the window first,

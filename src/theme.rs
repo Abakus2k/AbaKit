@@ -2,7 +2,8 @@
 //! shell for maud.
 //!
 //! - [`router`] serves the stylesheet at [`CSS_PATH`], the boot script at [`BOOT_PATH`] and the
-//!   chart script at [`CHART_PATH`], the number script at [`NUMBER_PATH`], and
+//!   chart script at [`CHART_PATH`], the number script at [`NUMBER_PATH`], the more script at
+//!   [`MORE_PATH`], the pager script at [`PAGER_PATH`], and
 //!   answers [`THEME_PATH`]: `POST` stores the person's theme (the form of the theme picker, with
 //!   no script) and `GET` is a theme page every app gets. A Leptos app links the stylesheet and
 //!   the boot script from its `index.html`; a maud app gets both from [`Shell::page`].
@@ -134,6 +135,23 @@ pub const NUMBER_JS: &str = include_str!("../assets/aba-number.js");
 /// Where [`router`] serves [`NUMBER_JS`].
 pub const NUMBER_PATH: &str = "/aba/aba-number.js";
 
+/// The more script (0.9.0): loads the next page of a list into the page when the end-of-list link
+/// of [`ScrollMore`](crate::ui::ScrollMore) nears the window or is pressed. A page with one loads
+/// it with `<script src=MORE_PATH defer>`; without it the element is a link to the next page. A
+/// static app copies it next to the stylesheet.
+pub const MORE_JS: &str = include_str!("../assets/aba-more.js");
+
+/// Where [`router`] serves [`MORE_JS`].
+pub const MORE_PATH: &str = "/aba/aba-more.js";
+
+/// The pager script (0.9.0): the arrow keys and a swipe that follow the links of a
+/// [`Pager`](crate::ui::Pager). A page with one loads it with `<script src=PAGER_PATH defer>`;
+/// without it the pager is two links. A static app copies it next to the stylesheet.
+pub const PAGER_JS: &str = include_str!("../assets/aba-pager.js");
+
+/// Where [`router`] serves [`PAGER_JS`].
+pub const PAGER_PATH: &str = "/aba/aba-pager.js";
+
 /// Changes with the stylesheet, so a browser revalidates with one cheap request.
 static ETAG: LazyLock<String> = LazyLock::new(|| format!("\"{:016x}\"", fnv1a(CSS.as_bytes())));
 
@@ -149,6 +167,14 @@ static CHART_ETAG: LazyLock<String> =
 static NUMBER_ETAG: LazyLock<String> =
     LazyLock::new(|| format!("\"{:016x}\"", fnv1a(NUMBER_JS.as_bytes())));
 
+/// The same for the more script.
+static MORE_ETAG: LazyLock<String> =
+    LazyLock::new(|| format!("\"{:016x}\"", fnv1a(MORE_JS.as_bytes())));
+
+/// The same for the pager script.
+static PAGER_ETAG: LazyLock<String> =
+    LazyLock::new(|| format!("\"{:016x}\"", fnv1a(PAGER_JS.as_bytes())));
+
 /// FNV-1a, 64 bit: a content hash for the ETag (not for anything security related).
 fn fnv1a(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
@@ -157,7 +183,8 @@ fn fnv1a(bytes: &[u8]) -> u64 {
 }
 
 /// `GET /aba/aba-theme.css` (the stylesheet), `GET /aba/aba-boot.js` (the boot script) and
-/// `GET /aba/aba-chart.js` (the chart script), `GET /aba/aba-number.js` (the number script), each
+/// `GET /aba/aba-chart.js` (the chart script), `GET /aba/aba-number.js` (the number script),
+/// `GET /aba/aba-more.js` (the more script), `GET /aba/aba-pager.js` (the pager script), each
 /// `Cache-Control: no-cache` with an ETag (the browser asks every time and gets a 304 while the
 /// file is the same), and [`THEME_PATH`]: `POST` stores the person's theme in the `aba_theme`
 /// cookie and answers `303 See Other` back to the form's `back` (a path of this app); `GET` is a
@@ -172,6 +199,8 @@ where
         .route(BOOT_PATH, get(boot_js))
         .route(CHART_PATH, get(chart_js))
         .route(NUMBER_PATH, get(number_js))
+        .route(MORE_PATH, get(more_js))
+        .route(PAGER_PATH, get(pager_js))
         .route(THEME_PATH, get(theme_page).post(store_theme))
 }
 
@@ -203,6 +232,24 @@ async fn number_js(headers: HeaderMap) -> Response {
         NUMBER_ETAG.as_str(),
         "text/javascript; charset=utf-8",
         NUMBER_JS,
+    )
+}
+
+async fn more_js(headers: HeaderMap) -> Response {
+    revalidated(
+        &headers,
+        MORE_ETAG.as_str(),
+        "text/javascript; charset=utf-8",
+        MORE_JS,
+    )
+}
+
+async fn pager_js(headers: HeaderMap) -> Response {
+    revalidated(
+        &headers,
+        PAGER_ETAG.as_str(),
+        "text/javascript; charset=utf-8",
+        PAGER_JS,
     )
 }
 
@@ -1326,6 +1373,51 @@ mod tests {
             ".style",
         ] {
             assert!(!NUMBER_JS.contains(forbidden), "{forbidden}");
+        }
+    }
+
+    #[tokio::test]
+    async fn the_more_and_pager_scripts_are_served_as_javascript_and_are_csp_clean() {
+        for (path, script) in [(MORE_PATH, MORE_JS), (PAGER_PATH, PAGER_JS)] {
+            let get = |etag: Option<String>| async move {
+                let mut request = Request::builder().uri(path);
+                if let Some(etag) = etag {
+                    request = request.header(header::IF_NONE_MATCH, etag);
+                }
+                router::<()>()
+                    .oneshot(request.body(Body::empty()).unwrap())
+                    .await
+                    .unwrap()
+            };
+            let response = get(None).await;
+            assert_eq!(response.status(), StatusCode::OK, "{path}");
+            assert_eq!(
+                header_of(&response, "content-type"),
+                "text/javascript; charset=utf-8"
+            );
+            assert_eq!(header_of(&response, "cache-control"), "no-cache");
+            let etag = header_of(&response, "etag").to_owned();
+            assert_eq!(body_string(response).await, script);
+            assert_eq!(
+                get(Some(etag)).await.status(),
+                StatusCode::NOT_MODIFIED,
+                "{path} revalidates with its ETag"
+            );
+            // Neither writes HTML, runs a string as code or touches a style (the CSP).
+            for forbidden in [
+                "innerHTML",
+                "outerHTML",
+                "insertAdjacentHTML",
+                "document.write",
+                "eval(",
+                "new Function",
+                ".cssText",
+                "setAttribute(\"style\"",
+                "setAttribute('style'",
+                ".style",
+            ] {
+                assert!(!script.contains(forbidden), "{path}: {forbidden}");
+            }
         }
     }
 

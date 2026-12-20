@@ -48,6 +48,9 @@ mod menu;
 // 0.9.0: avatars, cards with a cover, the key and value list, a row's end icon.
 #[path = "contract_maud/v090_tiles.rs"]
 mod v090_tiles;
+// 0.9.0: chips with icons, the end-of-list link and the pager of a detail page.
+#[path = "contract_maud/v090_maud.rs"]
+mod v090_maud;
 // 0.7.0: values that show (highlighted chips, a count's words).
 #[path = "contract_maud/shown.rs"]
 mod shown;
@@ -67,6 +70,7 @@ fn all_tested() -> Vec<&'static str> {
         .chain(choice::TESTED)
         .chain(blocks::TESTED)
         .chain(v090_tiles::TESTED)
+        .chain(v090_maud::TESTED)
         .chain(shown::TESTED)
         .chain(flows::TESTED)
         .chain(charts::TESTED)

@@ -99,6 +99,14 @@ label.chip > .icon {
   touch-action: pan-y pinch-zoom;
 }
 
+/* The pager of a server-rendered page (aba_kit::ui::Pager: links, not buttons): the page's main
+   leaves the horizontal moves to /aba/aba-pager.js, whose swipe is read from pointer events;
+   scrolling up and down and pinch zoom stay. A scrolling region of the page (a table's frame)
+   keeps its own sideways scrolling. */
+main:has(.sheet-pager > a) {
+  touch-action: pan-y pinch-zoom;
+}
+
 @media (max-width: 479px) {
   .sheet-paged .sheet-head {
     flex-wrap: wrap;
