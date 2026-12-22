@@ -1,0 +1,19 @@
+<!-- live/gauge: Gauge as a bar: the zones (the stronger the thicker), the marker at 72.5 %, a meter that says the value, its unit and its state. The zone the value is in gives the state. Twin (0.10.0). -->
+<div class="gauge caution" role="group" aria-labelledby="{{id}}">
+  <p class="live-label" id="{{id}}">Tank pressure</p>
+  <p class="live-value">
+    <span class="live-number"><span class="live-size" aria-hidden="true">80.0</span><span class="live-digits">58.0</span></span>
+    <span class="live-unit">bar</span>
+  </p>
+  <div class="gauge-dial" role="meter" aria-labelledby="{{id}}" aria-valuemin="0" aria-valuemax="80" aria-valuenow="58" aria-valuetext="58.0 bar, Caution">
+    <svg width="100%" height="32" aria-hidden="true" focusable="false">
+      <rect class="gauge-track" x="0" y="19" width="100%" height="4"></rect>
+      <rect class="gauge-zone" x="25%" y="17" width="43.75%" height="8"></rect>
+      <rect class="gauge-zone caution" x="68.75%" y="15" width="12.5%" height="12"></rect>
+      <rect class="gauge-zone warning" x="81.25%" y="13" width="18.75%" height="16"></rect>
+      <svg class="gauge-mark" x="72.5%"><path class="gauge-needle" d="M-8 0H8L1.5 11V32H-1.5V11Z"></path></svg>
+    </svg>
+  </div>
+  <p class="gauge-ends" aria-hidden="true"><span>0</span><span>80</span></p>
+  <p class="live-state"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span>Caution</span></p>
+</div>

@@ -22,6 +22,7 @@
 //! | `filedrop` | [`FileDrop`](filedrop::FileDrop), [`FileButton`](filedrop::FileButton) and `PickedFile` (0.6.0) |
 //! | `daygroup` | DayGroupList (0.6.0) |
 //! | `dock` | FloatingButton, Dock (0.7.0) |
+//! | `gauge` | [`Gauge`](gauge::Gauge) (0.10.0) |
 //! | `live` | [`Readout`](live::Readout), [`Readouts`](live::Readouts) (0.10.0) |
 //! | `menu` | [`ActionMenu`](menu::ActionMenu), [`use_menu`](menu::use_menu), [`MenuAnchor`](menu::MenuAnchor), [`MenuList`](menu::MenuList), [`MenuItem`](menu::MenuItem) (0.9.0) |
 //! | `more` | [`ScrollMore`](more::ScrollMore) (0.8.0) |
@@ -44,6 +45,7 @@ pub mod disclosure;
 pub mod dock;
 pub mod empty;
 pub mod filedrop;
+pub mod gauge;
 pub mod live;
 pub mod menu;
 pub mod more;

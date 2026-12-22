@@ -17,7 +17,11 @@ What a page that shows live values needs. Everything is additive.
   number's place is as wide as the widest value, so ten values a second move nothing; a screen
   reader is told nothing when the value changes, and with `announce` once when the state changed
   for a second. Fixtures `live/readout*`; docs/markup-contract.md section 5h.
-- `aba_core::live` (the states, their words and icons) and the icon `Icon::WarningOctagon`.
+- `Gauge` (aba-ui and maud): where a live value stands between `min` and `max`, with zones
+  (`GaugeZone::normal`, `caution`, `warning`, told apart by their thickness as well as by colour)
+  and a marker, as a horizontal bar or a half circle (`GaugeShape::Arc`); the number and the zone's
+  state stand beside it, and the drawing is a `role=meter`. Fixtures `live/gauge*`.
+- `aba_core::live` (the states, their words and icons), `aba_core::gauge` (the geometry) and the icon `Icon::WarningOctagon`.
 
 ## 0.9.0 (2026-12-20)
 

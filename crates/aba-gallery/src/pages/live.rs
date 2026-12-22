@@ -12,13 +12,22 @@ use super::{Area, Frame, PageDef, state};
 /// The pages this file adds to `area`.
 pub fn pages(area: Area) -> Vec<PageDef> {
     match area {
-        Area::Data => vec![PageDef {
-            slug: "readout",
-            title: "Readout",
-            about: "0.10.0: one big live number with its unit, trend, extremes and state; ten values a second move nothing beside it.",
-            frame: Frame::Gallery,
-            view: readout,
-        }],
+        Area::Data => vec![
+            PageDef {
+                slug: "readout",
+                title: "Readout",
+                about: "0.10.0: one big live number with its unit, trend, extremes and state; ten values a second move nothing beside it.",
+                frame: Frame::Gallery,
+                view: readout,
+            },
+            PageDef {
+                slug: "gauge",
+                title: "Gauge",
+                about: "0.10.0: where a live value stands in its range: a bar or an arc with zones and a marker.",
+                frame: Frame::Gallery,
+                view: gauge,
+            },
+        ],
         _ => Vec::new(),
     }
 }
@@ -93,6 +102,89 @@ fn readout() -> AnyView {
                     <Button id="to-caution" label="Caution" on_click=set(LiveState::Caution) />
                     <Button id="to-warning" label="Warning" on_click=set(LiveState::Warning) />
                 </div>
+            },
+        )}
+    }
+    .into_any()
+}
+
+// ---- gauge ------------------------------------------------------------------------------------
+
+/// The zones of the pressure gauges.
+fn pressure_zones() -> Vec<GaugeZone> {
+    vec![
+        GaugeZone::warning(0.0, 10.0),
+        GaugeZone::caution(10.0, 20.0),
+        GaugeZone::normal(20.0, 55.0),
+        GaugeZone::caution(55.0, 65.0),
+        GaugeZone::warning(65.0, 80.0),
+    ]
+}
+
+fn gauge() -> AnyView {
+    let count = ticks();
+    let pressure =
+        Signal::derive(move || (f64::from(count.get()) * 0.05).sin().mul_add(45.0, 40.0));
+    let bar = |label: &'static str, value: Option<f64>, state: Option<LiveState>| {
+        view! {
+            <Gauge label=label value=value unit="bar" min=0.0 max=80.0 zones=pressure_zones() state=state />
+        }
+    };
+    let arc = |label: &'static str, value: Option<f64>, state: Option<LiveState>| {
+        view! {
+            <Gauge
+                label=label
+                value=value
+                unit="bar"
+                min=0.0
+                max=80.0
+                zones=pressure_zones()
+                shape=GaugeShape::Arc
+                state=state
+            />
+        }
+    };
+    view! {
+        {state(
+            "gauge-bars",
+            view! {
+                <Readouts>
+                    {bar("In the normal zone", Some(40.0), None)}
+                    {bar("In a caution zone", Some(58.0), None)}
+                    {bar("Beyond the range", Some(92.5), None)}
+                    {bar("Stale", Some(40.0), Some(LiveState::Stale))}
+                    {bar("Without a value", None, None)}
+                </Readouts>
+            },
+        )}
+        {state(
+            "gauge-arcs",
+            view! {
+                <Readouts>
+                    {arc("In the normal zone", Some(40.0), None)}
+                    {arc("In a caution zone", Some(58.0), None)}
+                    {arc("At the start", Some(0.0), None)}
+                    {arc("Stale", Some(40.0), Some(LiveState::Stale))}
+                    {arc("Without a value", None, None)}
+                </Readouts>
+            },
+        )}
+        {state(
+            "gauge-live",
+            view! {
+                <p data-ticks=move || count.get().to_string()>"Ten values a second."</p>
+                <Readouts>
+                    <Gauge label="Pressure" value=pressure unit="bar" min=0.0 max=80.0 zones=pressure_zones() />
+                    <Gauge
+                        label="Pressure as an arc"
+                        value=pressure
+                        unit="bar"
+                        min=0.0
+                        max=80.0
+                        zones=pressure_zones()
+                        shape=GaugeShape::Arc
+                    />
+                </Readouts>
             },
         )}
     }

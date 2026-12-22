@@ -1,0 +1,8 @@
+<!-- live/lamps: Annunciator with a StatusLight in every state: a light with a drawing of its own, the name, the state's word (the app's own on the second) and, where it is known, the time since the last change. Twin (0.10.0; the Leptos panel with announce=false, else it ends with an empty span.sr-only[role=status]). -->
+<div class="lamps" role="group" aria-label="Systems">
+  <div class="lamp off"><span class="lamp-light" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></span><span class="lamp-name">Heater</span><span class="lamp-state">Off</span></div>
+  <div class="lamp ok"><span class="lamp-light" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></span><span class="lamp-name">Radio link</span><span class="lamp-state">Connected</span><span class="lamp-age">for 12 s</span></div>
+  <div class="lamp caution"><span class="lamp-light" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></span><span class="lamp-name">Battery</span><span class="lamp-state">Caution</span><span class="lamp-age">for 1 min 12 s</span></div>
+  <div class="lamp warning"><span class="lamp-light" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></span><span class="lamp-name">Pump</span><span class="lamp-state">Warning</span><span class="lamp-age">for 0 s</span></div>
+  <div class="lamp unknown"><span class="lamp-light" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></span><span class="lamp-name">Camera</span><span class="lamp-state">Unknown</span></div>
+</div>

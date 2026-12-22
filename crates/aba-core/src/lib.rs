@@ -11,6 +11,7 @@
 //! | [`tokens`] | the token table and the token CSS generated from it |
 //! | [`contrast`] | the contrast ratio of two colours |
 //! | [`chart`] | the chart geometry both chart twins share: scales, ticks, paths, line and bar layouts (0.6.0) |
+//! | [`gauge`] | the geometry of the gauge: zones, marker, bar and arc (0.10.0) |
 //! | [`live`] | the states of a live value, their words and icons (0.10.0) |
 //! | [`format`] | numbers, money, percent and durations as a page writes them, in both languages (0.6.0) |
 //! | `markdown` | `to_html` and `safe_url`: the Markdown renderer of both twins (feature `markdown`) |
@@ -25,6 +26,7 @@ pub mod avatar;
 pub mod chart;
 pub mod contrast;
 pub mod format;
+pub mod gauge;
 pub mod icon;
 pub mod lang;
 pub mod live;

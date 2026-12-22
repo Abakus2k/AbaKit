@@ -31,7 +31,7 @@ use crate::util::{after, in_browser, uid};
 use aba_core::fill;
 
 /// How long a state must last before it is announced.
-const SETTLE_MS: u64 = 1000;
+pub(super) const SETTLE_MS: u64 = 1000;
 
 /// How large the number of a [`Readout`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -156,6 +156,20 @@ pub(super) fn state_word(state: Signal<LiveState>, own: MaybeProp<String>) -> Si
     })
 }
 
+/// The live region of a value that announces: empty, then "NAME: STATE" for each state that lasted.
+pub(super) fn announced(label: Signal<String>, state: Signal<LiveState>) -> impl IntoView {
+    let change = Signal::derive(move || {
+        // The built-in word: an app's own text may count seconds.
+        let word = state.get().word(lang());
+        fill(
+            texts().live.changed,
+            &[("name", &label.get()), ("state", word)],
+        )
+    });
+    let said = settled(change, SETTLE_MS);
+    view! { <span class="sr-only" role="status">{move || said.get()}</span> }
+}
+
 /// The width a value's place keeps: the widest value the app names, else the longest text shown
 /// so far.
 pub(super) fn kept_size(shown: Signal<String>, widest: Option<f64>, digits: u8) -> Signal<String> {
@@ -236,18 +250,6 @@ pub fn Readout(
         let (low, high) = (end(t.lowest, lowest.get()), end(t.highest, highest.get()));
         (low.is_some() || high.is_some()).then(|| view! { <p class="live-range">{low} {high}</p> })
     };
-    let said = announce.then(|| {
-        let change = Signal::derive(move || {
-            // The built-in word: an app's own text may count seconds.
-            let word = state.get().word(lang());
-            fill(
-                texts().live.changed,
-                &[("name", &label.get()), ("state", word)],
-            )
-        });
-        let said = settled(change, SETTLE_MS);
-        view! { <span class="sr-only" role="status">{move || said.get()}</span> }
-    });
     view! {
         <div
             class=move || join_class(&live_class("readout", size.class(), state.get()), class.get())
@@ -260,7 +262,7 @@ pub fn Readout(
             {value_line(shown, kept, unit, trend)}
             {range}
             {state_line(state, word)}
-            {said}
+            {announce.then(|| announced(label, state))}
         </div>
     }
 }

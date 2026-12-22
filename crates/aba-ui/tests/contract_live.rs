@@ -1,6 +1,6 @@
 //! The markup contract of the live displays of 0.10.0 (docs/markup-contract.md, section 5h):
 //! each state is rendered on the host (Leptos' `ssr`) and compared with its fixture in
-//! tests/contract/live/, which the maud twin matches too (tests/contract_live.rs of aba-kit).
+//! tests/contract/live/, which the maud twin matches too (tests/contract_maud/live.rs of aba-kit).
 //! What moves (ten values a second, the announcements) is tested in the browser
 //! (crates/aba-browser-tests/tests/v0100_live.rs).
 
@@ -20,6 +20,9 @@ fn check<V: IntoView + 'static>(name: &str, build: impl FnOnce() -> V) {
 
 /// Every fixture of tests/contract/live/ this file compares.
 const TESTED: &[&str] = &[
+    "live/gauge",
+    "live/gauge-arc",
+    "live/gauge-no-data",
     "live/readout",
     "live/readout-full",
     "live/readout-stale",
@@ -108,4 +111,64 @@ fn only_an_announcing_readout_has_a_live_region_and_it_starts_empty() {
     let region = told.split(r#"role="status""#).nth(1).expect("a region");
     let text = region.split("</span>").next().unwrap_or_default();
     assert!(!text.contains("Warning"), "{told}");
+}
+
+// ---- gauge ------------------------------------------------------------------------------------
+
+#[test]
+fn a_gauge_is_a_meter_with_zones_and_a_marker() {
+    check("live/gauge", || {
+        view! {
+            <Gauge
+                label="Tank pressure"
+                value=58.0
+                unit="bar"
+                min=0.0
+                max=80.0
+                zones=vec![
+                    GaugeZone::warning(65.0, 90.0),
+                    GaugeZone::normal(20.0, 55.0),
+                    GaugeZone::caution(55.0, 65.0),
+                ]
+            />
+        }
+    });
+}
+
+#[test]
+fn an_arc_takes_the_apps_state_over_the_zones() {
+    check("live/gauge-arc", || {
+        view! {
+            <Gauge
+                label="Signal"
+                value=-75.0
+                unit="dBm"
+                min=-120.0
+                max=-30.0
+                digits=0
+                zones=vec![GaugeZone::warning(-120.0, -90.0)]
+                shape=GaugeShape::Arc
+                state=LiveState::Stale
+            />
+        }
+    });
+}
+
+#[test]
+fn a_gauge_without_a_value_is_no_meter() {
+    check("live/gauge-no-data", || {
+        view! { <Gauge label="Level" min=0.0 max=1.5 state=LiveState::Warning /> }
+    });
+}
+
+#[test]
+fn a_value_beyond_the_range_stays_at_the_end_and_the_number_says_it() {
+    let html = render(Lang::German, || {
+        view! {
+            <Gauge label="Druck" value=1234.5 min=0.0 max=80.0 zones=vec![GaugeZone::warning(65.0, 80.0)] />
+        }
+    });
+    assert!(html.contains(r#"aria-valuenow="80""#), "{html}");
+    assert!(html.contains("1.234,5, Warnung"), "{html}");
+    assert!(html.contains(r#"x="100%""#), "{html}");
 }

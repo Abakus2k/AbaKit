@@ -6057,25 +6057,208 @@ label.chart-key {
   color: var(--muted);
 }
 
+/* Gauge: the same card, never filled (its zones need the plain ground): the edge and the state's
+   line take the colour. The bar's drawing keeps room at both ends for half a marker. */
+
+.gauge {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.readouts > .gauge {
+  margin: 0;
+}
+
+.gauge-dial {
+  padding-inline: 8px;
+}
+
+.gauge-dial svg {
+  display: block;
+}
+
+/* Half of the marker stands over the end of the bar when the value is there. */
+.gauge-dial svg,
+.gauge-mark {
+  overflow: visible;
+}
+
+.gauge.arc .gauge-dial {
+  order: -1;
+  width: 100%;
+  max-width: 16rem;
+  margin-inline: auto;
+  padding-inline: 0;
+}
+
+.gauge.arc .live-label {
+  order: -2;
+}
+
+.gauge.arc .gauge-ends {
+  order: -1;
+  width: 100%;
+  max-width: 16rem;
+  margin-inline: auto;
+}
+
+.gauge.arc .live-value,
+.gauge.arc .live-state {
+  justify-content: center;
+}
+
+.gauge.arc .live-label {
+  text-align: center;
+}
+
+.gauge-track {
+  fill: var(--control-border);
+}
+
+.gauge-zone {
+  fill: var(--ok);
+}
+
+.gauge-zone.caution {
+  fill: var(--warn-text);
+}
+
+.gauge-zone.warning {
+  fill: var(--danger);
+}
+
+.gauge.arc .gauge-track,
+.gauge.arc .gauge-zone {
+  fill: none;
+  stroke: var(--control-border);
+  stroke-width: 4px;
+}
+
+.gauge.arc .gauge-zone {
+  stroke: var(--ok);
+  stroke-width: 8px;
+}
+
+.gauge.arc .gauge-zone.caution {
+  stroke: var(--warn-text);
+  stroke-width: 12px;
+}
+
+.gauge.arc .gauge-zone.warning {
+  stroke: var(--danger);
+  stroke-width: 16px;
+}
+
+/* The marker is the text's colour with an edge of the ground, so it shows on every zone. */
+.gauge-needle {
+  fill: var(--text);
+  stroke: var(--surface);
+  stroke-width: 2px;
+  paint-order: stroke;
+}
+
+.gauge-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.gauge.caution {
+  border-color: var(--warn-text);
+}
+
+.gauge.caution .live-state {
+  color: var(--warn-text);
+}
+
+.gauge.warning {
+  border-color: var(--danger);
+}
+
+.gauge.warning .live-state {
+  color: var(--danger);
+}
+
+.gauge.stale,
+.gauge.no-data {
+  border-style: dashed;
+  border-color: var(--control-border);
+}
+
+.gauge.stale .live-value,
+.gauge.no-data .live-value {
+  color: var(--muted);
+}
+
+.gauge.stale .gauge-needle {
+  fill: var(--muted);
+}
+
 /* Forced colours: the fills go, so the edge says how strong the state is. */
 @media (forced-colors: active) {
-  .readout {
+  .readout,
+  .gauge {
     border-color: CanvasText;
   }
 
-  .readout.caution {
+  .readout.caution,
+  .gauge.caution {
     border-width: 4px;
   }
 
-  .readout.warning {
+  .readout.warning,
+  .gauge.warning {
     border-width: 4px;
     border-style: double;
     border-color: Highlight;
   }
 
   .readout.stale,
-  .readout.no-data {
+  .readout.no-data,
+  .gauge.stale,
+  .gauge.no-data {
     border-color: GrayText;
+  }
+
+  /* SVG fills stay as written: system colours, the zones told apart by their thickness. */
+  .gauge-track,
+  .gauge-zone,
+  .gauge-zone.caution {
+    fill: GrayText;
+  }
+
+  .gauge-zone.warning {
+    fill: Highlight;
+  }
+
+  .gauge.arc .gauge-track,
+  .gauge.arc .gauge-zone,
+  .gauge.arc .gauge-zone.caution {
+    fill: none;
+    stroke: GrayText;
+  }
+
+  .gauge.arc .gauge-zone.warning {
+    fill: none;
+    stroke: Highlight;
+  }
+
+  .gauge-needle,
+  .gauge.stale .gauge-needle {
+    fill: CanvasText;
+    stroke: Canvas;
   }
 }
 

@@ -2,7 +2,9 @@
 //! the names of the Leptos pages (`/data/readout` and the others), so a test can open both and
 //! compare what they draw.
 
-use aba_kit::ui::{Direction, LiveState, Readout, ReadoutSize, readouts};
+use aba_kit::ui::{
+    Direction, Gauge, GaugeShape, GaugeZone, LiveState, Readout, ReadoutSize, readouts,
+};
 use maud::{Markup, html};
 
 use super::{Ctx, Page, state};
@@ -14,6 +16,29 @@ pub(super) const PAGES: &[Page] = &[Page {
     about: "0.10.0: the maud twins of Readout and the other live displays, as they were when the page was rendered.",
     body: live_page,
 }];
+
+/// The Leptos page's pressure gauges, as bars or arcs.
+fn gauges(ctx: &Ctx, shape: GaugeShape, third: (&str, f64)) -> Markup {
+    let gauge = |label: &str, value: Option<f64>| {
+        Gauge::new(ctx.lang, label, value, 0.0, 80.0)
+            .unit("bar")
+            .shape(shape)
+            .zones([
+                GaugeZone::warning(0.0, 10.0),
+                GaugeZone::caution(10.0, 20.0),
+                GaugeZone::normal(20.0, 55.0),
+                GaugeZone::caution(55.0, 65.0),
+                GaugeZone::warning(65.0, 80.0),
+            ])
+    };
+    readouts([
+        gauge("In the normal zone", Some(40.0)),
+        gauge("In a caution zone", Some(58.0)),
+        gauge(third.0, Some(third.1)),
+        gauge("Stale", Some(40.0)).state(LiveState::Stale),
+        gauge("Without a value", None),
+    ])
+}
 
 fn live_page(ctx: &Ctx) -> Markup {
     let lang = ctx.lang;
@@ -32,5 +57,7 @@ fn live_page(ctx: &Ctx) -> Markup {
             (Readout::new(lang, "Altitude above the start", Some(-1234.5)).unit("m")
                 .trend(Direction::Flat).lowest(-1300.0).highest(12.25).size(ReadoutSize::Big))
         }))
+        (state("gauge-bars", gauges(ctx, GaugeShape::Bar, ("Beyond the range", 92.5))))
+        (state("gauge-arcs", gauges(ctx, GaugeShape::Arc, ("At the start", 0.0))))
     }
 }

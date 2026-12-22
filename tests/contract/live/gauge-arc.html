@@ -1,0 +1,17 @@
+<!-- live/gauge-arc: Gauge as an arc, stale by the app's word: the state is the app's, not the zone's. Twin (0.10.0). -->
+<div class="gauge arc stale" role="group" aria-labelledby="{{id}}">
+  <p class="live-label" id="{{id}}">Signal</p>
+  <p class="live-value">
+    <span class="live-number"><span class="live-size" aria-hidden="true">−120</span><span class="live-digits">−75</span></span>
+    <span class="live-unit">dBm</span>
+  </p>
+  <div class="gauge-dial" role="meter" aria-labelledby="{{id}}" aria-valuemin="-120" aria-valuemax="-30" aria-valuenow="-75" aria-valuetext="−75 dBm, Stale">
+    <svg viewBox="0 0 200 108" aria-hidden="true" focusable="false">
+      <path class="gauge-track" d="M16 100A84 84 0 0 1 184 100"></path>
+      <path class="gauge-zone warning" d="M16 100A84 84 0 0 1 58 27.25"></path>
+      <path class="gauge-needle" d="M100 3L95 62H105Z" transform="rotate(0 100 100)"></path>
+    </svg>
+  </div>
+  <p class="gauge-ends" aria-hidden="true"><span>−120</span><span>−30</span></p>
+  <p class="live-state"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span>Stale</span></p>
+</div>

@@ -7,7 +7,7 @@ const EN: View = View::phone().lang("en");
 const PALETTES: [&str; 5] = ["aba", "ember", "ocean", "plum", "contrast"];
 
 /// The Leptos pages of this file.
-const PAGES: [&str; 1] = ["/data/readout"];
+const PAGES: [&str; 2] = ["/data/readout", "/data/gauge"];
 
 fn at(name: &str, rest: &str) -> String {
     format!("[data-state='{name}'] {rest}")
@@ -48,7 +48,7 @@ fn the_live_pages_are_clean_in_every_palette() {
     }
 }
 
-/// The two twins draw the same: the size of every piece of a state's blocks.
+/// The two twins draw the same (an arc is as high as its column is wide, so it is left out): the size of every piece of a state's blocks.
 fn sizes(s: &Session, state: &str, block: &str) -> Vec<Vec<f64>> {
     s.eval(&format!(
         "[...document.querySelectorAll({})].map(b => [...b.children]).flat()\
@@ -60,7 +60,10 @@ fn sizes(s: &Session, state: &str, block: &str) -> Vec<Vec<f64>> {
 #[test]
 fn the_twins_draw_the_same_blocks() {
     let mut s = Session::new();
-    let blocks = [("/data/readout", "readout-states", ".readout")];
+    let blocks = [
+        ("/data/readout", "readout-states", ".readout"),
+        ("/data/gauge", "gauge-bars", ".gauge"),
+    ];
     for (page, state, block) in blocks {
         s.open(page, View::desktop().lang("en"));
         let leptos: Vec<f64> = sizes(&s, state, block).iter().map(|b| b[1]).collect();
@@ -198,4 +201,73 @@ fn a_readout_reads_as_a_group_with_its_value_and_its_state() {
     ));
     assert_eq!(style, "double");
     s.forced_colors(false);
+}
+
+// ---- gauge ------------------------------------------------------------------------------------
+
+#[test]
+fn the_marker_stands_where_the_value_is_and_nothing_else_moves() {
+    let mut s = Session::new();
+    s.open("/data/gauge", EN);
+    // The marker of the bar at 40 of 80 is over the middle of the track, the one beyond the range
+    // over its end, and it stays inside the card.
+    let at = |s: &Session, n: usize| -> Vec<f64> {
+        s.eval(&format!(
+            "(() => {{ const g = document.querySelectorAll({})[{n}]; \
+             const t = g.querySelector('.gauge-track').getBoundingClientRect(); \
+             const m = g.querySelector('.gauge-needle').getBoundingClientRect(); \
+             const c = g.getBoundingClientRect(); \
+             return [((m.left + m.right) / 2 - t.left) / t.width, c.right - m.right]; }})()",
+            js_string(&at("gauge-bars", ".gauge"))
+        ))
+    };
+    assert!((at(&s, 0)[0] - 0.5).abs() < 0.01, "{:?}", at(&s, 0));
+    let beyond = at(&s, 2);
+    assert!(
+        (beyond[0] - 1.0).abs() < 0.01 && beyond[1] >= 2.0,
+        "{beyond:?}"
+    );
+    // The live ones: only the marker moves.
+    let still = format!(
+        "{}, {}, {}, {}",
+        self::at("gauge-live", ".gauge"),
+        self::at("gauge-live", ".live-number"),
+        self::at("gauge-live", ".live-unit"),
+        self::at("gauge-live", ".gauge-zone")
+    );
+    let marker = format!(
+        "document.querySelector({}).getBoundingClientRect().left",
+        js_string(&self::at("gauge-live", ".gauge-needle"))
+    );
+    let before: f64 = s.eval(&marker);
+    let (layouts, said) = watch(&s, &still, 2500);
+    let after: f64 = s.eval(&marker);
+    assert_eq!((layouts, said), (1, 0));
+    assert!((after - before).abs() > 1.0, "the marker stood still");
+    s.assert_clean();
+}
+
+#[test]
+fn a_gauge_reads_as_a_meter_with_its_value() {
+    let mut s = Session::new();
+    s.open("/data/gauge", EN);
+    let dial = self::at("gauge-bars", ".gauge.caution .gauge-dial");
+    let meter = s.ax_of(&dial);
+    assert_eq!(
+        (meter.role.as_str(), meter.name.as_str()),
+        ("meter", "In a caution zone")
+    );
+    assert_eq!(
+        s.attr(&dial, "aria-valuetext").as_deref(),
+        Some("58.0 bar, Caution")
+    );
+    // Without a value it is a picture, not a meter without a value.
+    let none = s.ax_of(&self::at("gauge-bars", ".gauge.no-data .gauge-dial"));
+    assert_eq!(none.role, "image");
+    // The zones differ in thickness, not only in colour.
+    let heights: Vec<f64> = s.eval(&format!(
+        "[...document.querySelector({}).querySelectorAll('.gauge-zone')].map(z => z.getBoundingClientRect().height)",
+        js_string(&self::at("gauge-bars", ".gauge"))
+    ));
+    assert_eq!(heights, [8.0, 12.0, 12.0, 16.0, 16.0]);
 }

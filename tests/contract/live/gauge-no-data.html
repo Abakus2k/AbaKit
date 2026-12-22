@@ -1,0 +1,14 @@
+<!-- live/gauge-no-data: Gauge without a value: no marker, a dash, and a picture named by the label in the place of the meter (a meter must have a value). Twin (0.10.0). -->
+<div class="gauge no-data" role="group" aria-labelledby="{{id}}">
+  <p class="live-label" id="{{id}}">Level</p>
+  <p class="live-value">
+    <span class="live-number"><span class="live-size" aria-hidden="true">1.5</span><span class="live-digits">–</span></span>
+  </p>
+  <div class="gauge-dial" role="img" aria-labelledby="{{id}}">
+    <svg width="100%" height="32" aria-hidden="true" focusable="false">
+      <rect class="gauge-track" x="0" y="19" width="100%" height="4"></rect>
+    </svg>
+  </div>
+  <p class="gauge-ends" aria-hidden="true"><span>0</span><span>1.5</span></p>
+  <p class="live-state"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span>No data</span></p>
+</div>
