@@ -53,6 +53,8 @@ pub mod v0110_live;
 // Since 0.11.0 `v0110_rows.rs` shows the row body, the disclosure line, cards without a cover, the
 // Stat that is a target, the colour key and two fields side by side.
 pub mod v0110_rows;
+// Since 0.11.0 `v0110_frame.rs` shows the app frame whose title comes from its navigation.
+pub mod v0110_frame;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -138,6 +140,7 @@ impl Area {
         pages.extend(v0110_hold::pages(self));
         pages.extend(v0110_live::pages(self));
         pages.extend(v0110_rows::pages(self));
+        pages.extend(v0110_frame::pages(self));
         pages
     }
 }

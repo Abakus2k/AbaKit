@@ -283,8 +283,15 @@ fonts and would not be stable on one platform either (font hinting, GPU); none i
 
 The gallery's `dist` (`crates/aba-gallery/dist`, git-ignored) is built by the harness with
 `trunk build` when it is missing or older than its sources (aba-ui, aba-core, the gallery); the
-build waits for the shared target folder's lock like any build. CI builds it in a step of its own
-and sets `ABA_GALLERY_DIST`.
+build waits for the shared target folder's lock like any build. Since 0.11.0 the harness also
+holds a lock of its own (`crates/aba-gallery/.dist-lock`), so test programs started side by side
+build once and never at the same time, notes what the sources were when its build began
+(`.dist-stamp`: a source saved while trunk ran is built again), and serves each program a copy
+of its own under `<target>/aba-dist/` (the copies of ended runs are removed by the next one). CI
+builds the gallery in a step of its own and sets `ABA_GALLERY_DIST`, which is served as it is.
+
+An app's own build is served with `Session::app(dist)` ([testing-an-app.md](testing-an-app.md)):
+`server::Precedence::Dist`, a file of `dist` before any route of the test server.
 
 ## 11. Dependencies and the changelog
 
@@ -306,7 +313,7 @@ and sets `ABA_GALLERY_DIST`.
 |---|---|
 | shared | `Cargo.toml`, `crates/*/Cargo.toml`, `rust-toolchain.toml`, `.cargo/config.toml`, `.github/workflows/ci.yml`, `crates/aba-core/src/{lib.rs,lang.rs,texts/mod.rs}`, `crates/aba-ui/src/{lib.rs,lang.rs,api/mod.rs}`, `crates/aba-contract/**`, `crates/xtask/**`, `crates/aba-gallery/{Trunk.toml,index.html,boot.js,style/gallery.css,src/main.rs,src/app.rs,src/pages/mod.rs}`, `crates/aba-browser-tests/{src/lib.rs,src/server.rs,src/bin/**,tests/smoke.rs}`, `assets/theme/10-base.css`, `assets/aba-theme.css` (generated), `src/{lib.rs,language.rs,http.rs,identity.rs,sqlite.rs,time.rs,telemetry.rs}`, the docs, `CHANGELOG.md`, `README.md` |
 | widgets of 0.3 | `crates/aba-ui/src/{choice,feedback,form,icon,layer,search,sheet,shell,stepper,toast,util}.rs`, `crates/aba-ui/src/api/existing.rs`, `crates/aba-ui/tests/markup.rs`, `crates/aba-core/src/icon.rs`, `crates/aba-core/src/texts/existing.rs`, `assets/theme/{20-shell,35-forms,40-existing}.css`, `tests/contract/existing/*`, `crates/aba-gallery/src/pages/existing.rs`, `crates/aba-browser-tests/tests/w1_existing.rs` |
-| new widgets | `crates/aba-ui/src/widgets/**`, `crates/aba-ui/src/api/widgets.rs`, `crates/aba-ui/tests/contract_widgets.rs`, `crates/aba-core/src/texts/widgets.rs`, `assets/theme/{30-blocks,50-widgets,51-tips,53-menu,55-blocks}.css`, `tests/contract/widgets/*`, `tests/contract/buttons/*`, `crates/aba-gallery/src/pages/widgets.rs`, `crates/aba-browser-tests/tests/w2_widgets.rs` |
+| new widgets | `crates/aba-ui/src/widgets/**`, `crates/aba-ui/src/api/widgets.rs`, `crates/aba-ui/tests/contract_widgets.rs`, `crates/aba-core/src/texts/widgets.rs`, `assets/theme/{30-blocks,50-widgets,51-tips,53-menu,55-blocks}.css`, `tests/contract/widgets/*`, `crates/aba-gallery/src/pages/widgets.rs`, `crates/aba-browser-tests/tests/w2_widgets.rs` |
 | flows | `crates/aba-ui/src/flows/**`, `crates/aba-core/src/markdown.rs`, `crates/aba-ui/src/api/flows.rs`, `crates/aba-ui/tests/contract_flows.rs`, `crates/aba-core/src/texts/flows.rs`, `assets/theme/{60-flows,65-markdown}.css`, `tests/contract/flows/*`, `crates/aba-gallery/src/pages/flows.rs`, `crates/aba-browser-tests/tests/w3_flows.rs` |
 | maud twins | `src/ui/**`, `tests/contract_maud.rs`, `crates/aba-core/src/texts/maud.rs`, `assets/theme/80-maud.css`, `tests/contract/maud/*`, `crates/aba-browser-tests/src/maud_pages.rs`, `crates/aba-browser-tests/tests/w4_maud.rs` |
 | themes | `crates/aba-core/src/{theme,tokens,contrast}.rs`, `crates/aba-core/src/texts/themes.rs`, `crates/aba-ui/src/theme.rs`, `crates/aba-ui/src/theme/**`, `crates/aba-ui/src/api/themes.rs`, `crates/aba-ui/tests/contract_themes.rs`, `src/theme.rs`, `assets/aba-boot.js`, `assets/theme/{00-tokens,70-themes}.css`, `tests/contract/themes/*`, `crates/aba-gallery/src/pages/themes.rs`, `crates/aba-browser-tests/tests/w5_themes.rs`, `docs/themes.md` |

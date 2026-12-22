@@ -22,9 +22,13 @@
 //! | a file of `dist` | the file |
 //! | any other path without a dot | `dist/index.html` (the gallery's client routes) |
 //! | any other path with a dot | 404 |
+//!
+//! With [`Precedence::Dist`] ([`start_with`], `Session::app`, 0.11.0) a file of `dist` is served
+//! before any of these routes: an app's own `/sw.js`, `/manifest.webmanifest` and `/aba/pwa.js`
+//! are then the ones it built, and the routes answer only the paths its `dist` does not have.
 
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path as FilePath, PathBuf};
 
 use aba_kit::Lang;
 use aba_kit::theme::{Look, NavLink, Shell};
@@ -32,8 +36,8 @@ use aba_kit::ui::{MessageKind, MessagePage};
 use axum::{
     Router,
     extract::{Path, Request, State},
-    http::{StatusCode, header},
-    middleware,
+    http::{Method, StatusCode, header},
+    middleware::{self, Next},
     response::{Html, IntoResponse, Response},
     routing::get,
 };
@@ -235,9 +239,26 @@ pub fn flaky_asks(fails: usize) -> Vec<Vec<std::time::Instant>> {
         .collect()
 }
 
+/// Which answers when a path is both a file of `dist` and a route of the test server.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Precedence {
+    /// The route. The default, and what the kit's own tests need: their service worker and
+    /// manifest are the server's (`/pwa-demo`).
+    #[default]
+    Routes,
+    /// The file of `dist`: an app's own build is served as it is, and the routes answer only
+    /// what it does not have.
+    Dist,
+}
+
 /// The router of the test server for the gallery built into `dist`.
 pub fn router(dist: PathBuf) -> Router {
-    Router::new()
+    router_with(dist, Precedence::Routes)
+}
+
+/// [`router`] with the say on which wins, a route or a file of `dist`.
+pub fn router_with(dist: PathBuf, precedence: Precedence) -> Router {
+    let routes = Router::new()
         .merge(aba_kit::theme::router())
         .merge(maud_pages::router())
         .merge(crate::pwa_demo::router())
@@ -280,7 +301,13 @@ pub fn router(dist: PathBuf) -> Router {
         .route("/favicon.ico", get(|| async { StatusCode::NO_CONTENT }))
         .route("/look/refused", get(|| async { Refused }))
         .fallback(static_file)
-        .with_state(dist)
+        .with_state(dist.clone());
+    // The innermost layer: the app's files get the security headers as every answer does.
+    let routes = match precedence {
+        Precedence::Routes => routes,
+        Precedence::Dist => routes.layer(middleware::from_fn_with_state(dist, dist_first)),
+    };
+    routes
         .layer(middleware::from_fn_with_state(
             Look::default(),
             aba_kit::theme::with_look,
@@ -289,25 +316,22 @@ pub fn router(dist: PathBuf) -> Router {
         .layer(middleware::from_fn(aba_kit::http::security_headers))
 }
 
-/// A file of `dist`, or its `index.html` for a client route.
-async fn static_file(State(dist): State<PathBuf>, request: Request) -> Response {
-    let path = request.uri().path().to_string();
-    let relative = path.trim_start_matches('/');
-    if relative
+/// Whether no part of `path` leaves `dist` or names a hidden file.
+fn stays_inside(path: &str) -> bool {
+    !path
         .split('/')
-        .any(|part| part == ".." || part.starts_with('.'))
-    {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    let last = relative.rsplit('/').next().unwrap_or("");
-    let file = if relative.is_empty() || !last.contains('.') {
-        dist.join("index.html")
-    } else {
-        dist.join(relative)
-    };
-    if !file.is_file() {
-        return (StatusCode::NOT_FOUND, "not found").into_response();
-    }
+        .any(|part| part == ".." || part.starts_with('.') || part.contains(['\\', ':']))
+}
+
+/// The file of `dist` that `path` names, when there is one.
+fn file_of(dist: &FilePath, path: &str) -> Option<PathBuf> {
+    let relative = path.trim_start_matches('/');
+    let file = dist.join(relative);
+    (stays_inside(relative) && file.is_file()).then_some(file)
+}
+
+/// A file of `dist` as the answer.
+async fn serve_file(file: PathBuf, request: Request) -> Response {
     let mut response = match ServeFile::new(&file).try_call(request).await {
         Ok(response) => response.into_response(),
         Err(error) => {
@@ -321,13 +345,70 @@ async fn static_file(State(dist): State<PathBuf>, request: Request) -> Response 
     response
 }
 
+/// [`Precedence::Dist`]: a file of `dist` answers before any route.
+async fn dist_first(State(dist): State<PathBuf>, request: Request, next: Next) -> Response {
+    let reads = matches!(*request.method(), Method::GET | Method::HEAD);
+    match file_of(&dist, request.uri().path()) {
+        Some(file) if reads => serve_file(file, request).await,
+        _ => next.run(request).await,
+    }
+}
+
+/// A file of `dist`, or its `index.html` for a client route.
+async fn static_file(State(dist): State<PathBuf>, request: Request) -> Response {
+    let path = request.uri().path().to_string();
+    let relative = path.trim_start_matches('/');
+    if !stays_inside(relative) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let last = relative.rsplit('/').next().unwrap_or("");
+    let file = if relative.is_empty() || !last.contains('.') {
+        dist.join("index.html")
+    } else {
+        dist.join(relative)
+    };
+    if !file.is_file() {
+        return (StatusCode::NOT_FOUND, "not found").into_response();
+    }
+    serve_file(file, request).await
+}
+
 /// Serves `dist` on 127.0.0.1 (`port` 0: a free one) until the runtime stops; the address.
 pub async fn start(dist: PathBuf, port: u16) -> std::io::Result<SocketAddr> {
+    start_with(dist, port, Precedence::Routes).await
+}
+
+/// [`start`] with the say on which wins, a route or a file of `dist`.
+pub async fn start_with(
+    dist: PathBuf,
+    port: u16,
+    precedence: Precedence,
+) -> std::io::Result<SocketAddr> {
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
     let addr = listener.local_addr()?;
-    let app = router(dist);
+    let app = router_with(dist, precedence);
     tokio::spawn(async move {
         let _ = axum::serve(listener, app).await;
     });
     Ok(addr)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_names_only_a_file_inside_the_dist() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let dist = folder.path().join("dist");
+        std::fs::create_dir_all(dist.join("aba")).expect("a folder");
+        std::fs::write(dist.join("aba").join("pwa.js"), "x").expect("a file");
+        std::fs::write(dist.join(".secret"), "x").expect("a file");
+        std::fs::write(folder.path().join("outside.js"), "x").expect("a file");
+        assert!(file_of(&dist, "/aba/pwa.js").is_some());
+        for path in ["/", "/aba", "/sw.js", "/.secret", "/../outside.js"] {
+            assert_eq!(file_of(&dist, path), None, "{path}");
+        }
+        assert_eq!(file_of(&dist, "/..\\outside.js"), None);
+    }
 }

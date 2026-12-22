@@ -1180,7 +1180,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `NumberField` | as TextField without `kind`, `min`, `max`, `inputmode`, `enterkeyhint` (`maxlength` since 0.5.2), plus (`decimal`, `negative`, `unit`, `width: NumberWidth` Narrow (8 characters), Medium (16) or Full, since 0.9.0); without `decimal` a typed separator stays and the field is invalid with the built-in `existing.whole_number` error | `.input`, `.input-unit`, `.unit` |
 | `TextArea` | as NumberField without its own three, plus (`rows` 4, `grow`) | `textarea.input` (`.grow`) |
 | `Select<T>` | `label`, `options: Signal<Vec<(T, String)>>`, `bind: Bind<Option<T>>`, (`groups: Signal<Vec<OptionGroup<T>>>` as `optgroup`s after the options, `none`, `help`, `error`, `required`, `native_required`, `hide_label`, `autofocus`, `disabled`, `name`, `id`, `label_aside`) | `select.input` |
-| `Checkbox` | `label` or children (markup in the label: a formula with a subscript), `bind: Bind<bool>`, (`switch`, `help`, `error`, `required`, `native_required`, `autofocus`, `disabled`, `name`, `id`) | `.check-line` (`.toggle`), `.toggle-track` |
+| `Checkbox` | `label` or children (markup in the label: a formula with a subscript; one of the two must be there: without both the box has no accessible name), `bind: Bind<bool>`, (`switch`, `help`, `error`, `required`, `native_required`, `autofocus`, `disabled`, `name`, `id`) | `.check-line` (`.toggle`), `.toggle-track` |
 | `Button` | `label`, (`kind: ButtonKind` Default, Primary, Danger, Ghost, DangerText, Practice; `size` Normal, Big or Huge; `icon`, `submit`, `disabled`, `busy`, `pressed`, `on_click`, `id`, `aria_label` (a longer name that starts with the label: "Replace Tomato soup"), `title`) | `.btn` (+ kind) |
 | `IconButton` | `icon`, `label` (its name and tooltip), (`submit`, `disabled`, `pressed`, `on_click`, `id`) | `.icon-btn` |
 | `LinkButton` | `href`, `label`, (`kind`, `size`, `icon`, `external`, `id`, `aria_label`, `title`, `on_click`: runs before the navigation and does not stop it) | `a.btn` |
@@ -1340,6 +1340,14 @@ Environment: `ABA_CHROME` (the browser; else Chrome's usual place on Windows, el
 test binary at once, default 2), `ABA_GALLERY_DIST` (use a built `dist` as it is; CI does),
 `ABA_GALLERY_NO_BUILD` (never run trunk). Screenshots go to
 `<target>/aba-screens/<checkout>/<test>/`; they are for looking at, not compared.
+
+A stale gallery is built under a lock in `crates/aba-gallery`, so test programs started side by
+side build it once, and each serves a copy of its own (`<target>/aba-dist/`): a later rebuild
+leaves a run that is going on as it is (0.11.0).
+
+An app tests its own build with `Session::app(dist)`: its files win over the server's routes, so
+its own `/sw.js`, manifest and `/aba/pwa.js` are served. How, and how to test a view as HTML on
+the host: [docs/testing-an-app.md](docs/testing-an-app.md).
 
 ## Checks
 

@@ -19,8 +19,13 @@
 //! ```
 //!
 //! What every helper checks is in docs/conventions.md, "Browser tests". The gallery's `dist` is
-//! built with trunk when it is missing or older than its sources ([`gallery_dist`]); with
-//! `ABA_GALLERY_DIST` set the harness uses that folder as it is (CI builds it in a step before).
+//! built with trunk when it is missing or older than its sources ([`gallery_dist`]), under a lock
+//! that test programs started side by side share, and each program serves a copy of its own
+//! (`<target>/aba-dist/`); with `ABA_GALLERY_DIST` set the harness uses that folder as it is (CI
+//! builds it in a step before).
+//!
+//! An app tests its own build with [`Session::app`]: its `dist` is served under the same CSP, and
+//! its files win over the server's own routes.
 //!
 //! Environment: `ABA_CHROME` (the browser; else Chrome's usual place on Windows, else
 //! `google-chrome`, `google-chrome-stable`, `chromium` on the PATH), `ABA_BROWSERS` (how many
@@ -28,6 +33,7 @@
 //! (never run trunk; fail when `dist` is stale), `CARGO_TARGET_DIR` (screenshots go to
 //! `<target>/aba-screens/<checkout>/<test>/`).
 
+mod dist;
 pub mod maud_pages;
 pub mod pwa_demo;
 pub mod server;
@@ -314,61 +320,93 @@ fn gallery_sources(root: &Path) -> Vec<PathBuf> {
     ]
 }
 
+/// The folder `ABA_GALLERY_DIST` names, to be used as it is.
+fn given_dist() -> Option<Result<PathBuf, String>> {
+    let dist = PathBuf::from(std::env::var_os("ABA_GALLERY_DIST")?);
+    Some(if dist.join("index.html").is_file() {
+        Ok(dist)
+    } else {
+        Err(format!(
+            "ABA_GALLERY_DIST={} holds no index.html",
+            dist.display()
+        ))
+    })
+}
+
+/// Builds the gallery of this checkout with trunk when its `dist` is missing or stale, and runs
+/// `then` on the folder while no other test program can build it.
+fn built_gallery<T>(then: impl FnOnce(&Path) -> Result<T, String>) -> Result<T, String> {
+    let root = repo_root();
+    let gallery = root.join("crates").join("aba-gallery");
+    let dist = gallery.join("dist");
+    let command = format!(
+        "cd {} && trunk build   (with CARGO_TARGET_DIR={})",
+        gallery.display(),
+        target_dir().display()
+    );
+    dist::locked_build(
+        &gallery.join(".dist-lock"),
+        &dist,
+        &gallery.join(".dist-stamp"),
+        || {
+            gallery_sources(&root)
+                .iter()
+                .filter_map(|p| newest(p))
+                .max()
+        },
+        || {
+            if std::env::var_os("ABA_GALLERY_NO_BUILD").is_some() {
+                return Err(format!(
+                    "the gallery's dist is missing or stale; run: {command}"
+                ));
+            }
+            eprintln!("aba-browser-tests: building the gallery: {command}");
+            let status = Command::new("trunk")
+                .env("TRUNK_SKIP_VERSION_CHECK", "true")
+                .arg("build")
+                .current_dir(&gallery)
+                .status()
+                .map_err(|e| format!("trunk did not start ({e}); run: {command}"))?;
+            if status.success() && dist.join("index.html").is_file() {
+                Ok(())
+            } else {
+                Err(format!("trunk build failed ({status}); run: {command}"))
+            }
+        },
+        then,
+    )
+}
+
 /// The gallery's built `dist` folder, built with trunk first when it is missing or stale (once
-/// per test binary). `ABA_GALLERY_DIST` names a folder to use as it is.
+/// per test binary; test programs started side by side take turns). `ABA_GALLERY_DIST` names a
+/// folder to use as it is.
 pub fn gallery_dist() -> PathBuf {
     static DIST: OnceLock<Result<PathBuf, String>> = OnceLock::new();
     DIST.get_or_init(|| {
-        if let Some(dist) = std::env::var_os("ABA_GALLERY_DIST") {
-            let dist = PathBuf::from(dist);
-            return if dist.join("index.html").is_file() {
-                Ok(dist)
-            } else {
-                Err(format!(
-                    "ABA_GALLERY_DIST={} holds no index.html",
-                    dist.display()
-                ))
-            };
-        }
-        let root = repo_root();
-        let gallery = root.join("crates").join("aba-gallery");
-        let dist = gallery.join("dist");
-        let built = std::fs::metadata(dist.join("index.html"))
-            .and_then(|m| m.modified())
-            .ok();
-        let sources = gallery_sources(&root)
-            .iter()
-            .filter_map(|p| newest(p))
-            .max();
-        let fresh = matches!((built, sources), (Some(b), Some(s)) if b >= s);
-        if fresh {
-            return Ok(dist);
-        }
-        let command = format!(
-            "cd {} && trunk build   (with CARGO_TARGET_DIR={})",
-            gallery.display(),
-            target_dir().display()
-        );
-        if std::env::var_os("ABA_GALLERY_NO_BUILD").is_some() {
-            return Err(format!(
-                "the gallery's dist is missing or stale; run: {command}"
-            ));
-        }
-        eprintln!("aba-browser-tests: building the gallery: {command}");
-        let status = Command::new("trunk")
-            .env("TRUNK_SKIP_VERSION_CHECK", "true")
-            .arg("build")
-            .current_dir(&gallery)
-            .status()
-            .map_err(|e| format!("trunk did not start ({e}); run: {command}"))?;
-        if status.success() && dist.join("index.html").is_file() {
-            Ok(dist)
-        } else {
-            Err(format!("trunk build failed ({status}); run: {command}"))
-        }
+        given_dist().unwrap_or_else(|| built_gallery(|dist| Ok(dist.to_path_buf())))
     })
     .clone()
     .unwrap_or_else(|error| panic!("{error}"))
+}
+
+/// The folder the sessions of this test binary serve: a copy of the built gallery of its own, so
+/// that a rebuild by another program leaves this run as it is. `ABA_GALLERY_DIST`'s folder is
+/// served itself.
+fn run_dist() -> PathBuf {
+    /// The folder, and the lock that keeps a copy from being removed while this program lives.
+    type Run = Result<(PathBuf, Option<std::fs::File>), String>;
+    static RUN: OnceLock<Run> = OnceLock::new();
+    match RUN.get_or_init(|| match given_dist() {
+        Some(given) => given.map(|dist| (dist, None)),
+        None => built_gallery(|built| {
+            dist::snapshot(built, &target_dir().join("aba-dist"))
+                .map(|(copy, held)| (copy, Some(held)))
+                .map_err(|e| format!("a copy of the gallery's dist: {e}"))
+        }),
+    }) {
+        Ok((dist, _)) => dist.clone(),
+        Err(error) => panic!("{error}"),
+    }
 }
 
 /// At most `ABA_BROWSERS` (default 2) browsers at once in one test binary.
@@ -522,6 +560,17 @@ const FOCUSED_JS: &str = r#"(() => {
   };
 })()"#;
 
+/// The running test's name (its thread's).
+fn test_name() -> String {
+    std::thread::current()
+        .name()
+        .unwrap_or("session")
+        .rsplit("::")
+        .next()
+        .unwrap_or("session")
+        .to_string()
+}
+
 /// A browser with one page, and the test server. Every method panics on a failure, with a
 /// message that says what was expected.
 pub struct Session {
@@ -549,19 +598,29 @@ const LOAD_TIMEOUT: Duration = Duration::from_secs(30);
 impl Session {
     /// A session named after the running test (its thread's name).
     pub fn new() -> Session {
-        let name = std::thread::current()
-            .name()
-            .unwrap_or("session")
-            .rsplit("::")
-            .next()
-            .unwrap_or("session")
-            .to_string();
-        Session::named(&name)
+        Session::named(&test_name())
     }
 
     /// A session whose screenshots go to `<target>/aba-screens/<checkout>/<name>/`.
     pub fn named(name: &str) -> Session {
-        let dist = gallery_dist();
+        Session::serving(name, run_dist(), server::Precedence::Routes)
+    }
+
+    /// A session on an app's own build (0.11.0): `dist` is served under the production CSP with
+    /// aba-kit's `/aba/` routes, and a file of `dist` wins over every route of the test server
+    /// ([`server::Precedence::Dist`]), so the app's own service worker, manifest and
+    /// `/aba/pwa.js` are the ones it built. Named after the running test, as [`Session::new`].
+    pub fn app(dist: impl Into<PathBuf>) -> Session {
+        let dist = dist.into();
+        assert!(
+            dist.join("index.html").is_file(),
+            "{} holds no index.html: build the app first",
+            dist.display()
+        );
+        Session::serving(&test_name(), dist, server::Precedence::Dist)
+    }
+
+    fn serving(name: &str, dist: PathBuf, precedence: server::Precedence) -> Session {
         take_slot();
         let rt = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
@@ -573,7 +632,7 @@ impl Session {
             .tempdir()
             .expect("a scratch profile folder");
         let (addr, browser, page, problems) = rt.block_on(async {
-            let addr = server::start(dist, 0)
+            let addr = server::start_with(dist, 0, precedence)
                 .await
                 .expect("the test server starts");
             let mut config = BrowserConfig::builder()

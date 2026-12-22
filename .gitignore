@@ -4,3 +4,6 @@
 /crates/aba-gallery/dist
 # The infrastructure map fragment: local to the machine, not part of the kit.
 /infra.toml
+# The browser tests lock the gallery build and note what it saw.
+/crates/aba-gallery/.dist-lock
+/crates/aba-gallery/.dist-stamp

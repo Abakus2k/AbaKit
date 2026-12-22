@@ -26,6 +26,18 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   of swatches (a chart series slot or a tone; solid, dashed or outline) and their texts, outside a
   chart (`ul.color-key`).
 - `FieldPair` (maud `field_pair`): two fields side by side, stacked on a phone (`div.field-pair`).
+- Tests: the drawings of 0.10.0 and 0.11.0 are checked in forced colours (`v0110_forced_colors.rs`).
+  The button fixtures moved from `tests/contract/buttons/` to `tests/contract/widgets/`.
+- Browser-test harness (`aba-browser-tests`): `Session::app(dist)` serves an app's own build with
+  its files winning over the server's routes, so its own `/sw.js`, `/manifest.webmanifest` and
+  `/aba/pwa.js` are served (`server::Precedence`, `server::start_with`, `router_with`);
+  `Session::new` is as before. See docs/testing-an-app.md.
+- Fixed (harness): two test programs started side by side both ran trunk into the one gallery
+  `dist`, and a source saved while it built left a stale one. The build now takes a file lock and
+  notes what it saw, and each program serves a copy of its own.
+- Docs: testing-an-app.md, how an app tests a view rendered to HTML (its own `ssr`
+  dev-dependency) and its build in Chrome. `Checkbox` without a label or children has no
+  accessible name (said in the README).
 - **Breaking:** `chart::LiveSpec` has two new fields, `floor` and `no_end_label` (a `LiveSpec`
   written with `..LiveSpec::new(lang)` needs no change).
 - **Breaking:** a `LiveChart` (aba-ui and maud) writes no value beside the plot for a series whose
