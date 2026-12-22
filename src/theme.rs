@@ -1103,8 +1103,8 @@ mod tests {
             .filter(|name| !local.contains(*name))
             .collect();
         assert!(missing.is_empty(), "used but not declared: {missing:?}");
-        // The status tokens of 0.5.3 are declared for an app's own rules; the kit's own ok and
-        // info badges and notices keep their 0.5.2 colours.
+        // Every declared token is used by a rule of the kit (the status tokens by its own ok and
+        // info badges and notices among them), except those listed as only for an app's rules.
         let unused: Vec<_> = tokens
             .difference(&used)
             .filter(|name| !aba_core::tokens::FOR_THE_APP.contains(*name))

@@ -1184,6 +1184,24 @@ fn a_select_lists_none_the_options_and_an_unknown_current_value() {
 }
 
 #[test]
+fn a_checkbox_without_a_label_or_children_has_an_empty_one() {
+    // Such a box has no accessible name (README, `Checkbox`): the kit writes no words of its own
+    // for it and no `aria-label`, so what is on the page shows the missing label. (The space is
+    // how Leptos writes an empty text on a server.)
+    let bare = html(|| {
+        let on = RwSignal::new(false);
+        view! { <Checkbox bind=on /> }
+    });
+    let id = attr(&bare, "id");
+    assert_eq!(
+        bare,
+        norm(&format!(
+            r#"<div class="field-group"><label class="check-line"><input id="{id}" type="checkbox"><span> </span></label></div>"#
+        ))
+    );
+}
+
+#[test]
 fn a_checkbox_and_a_switch() {
     let checkbox = html(|| {
         let on = RwSignal::new(true);

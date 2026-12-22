@@ -15,15 +15,34 @@ use leptos::prelude::*;
 /// Renders `build` in `lang`: the HTML, which nothing inline may be in and every class of which
 /// has a rule in the theme.
 fn render<V: IntoView + 'static>(lang: Lang, build: impl FnOnce() -> V) -> String {
+    render_with(lang, &[], build)
+}
+
+/// [`render`] for markup that carries classes of an app's own (`app_classes`), which the theme
+/// has no rule for.
+fn render_with<V: IntoView + 'static>(
+    lang: Lang,
+    app_classes: &[&str],
+    build: impl FnOnce() -> V,
+) -> String {
     let html = in_lang(lang, || build().to_html());
     aba_contract::assert_csp_clean(&html);
-    aba_contract::assert_styled(&html, aba_kit::theme::CSS, &[]);
+    aba_contract::assert_styled(&html, aba_kit::theme::CSS, app_classes);
     html
 }
 
 /// `build` in English against the fixture `name`.
 fn check<V: IntoView + 'static>(name: &str, build: impl FnOnce() -> V) -> String {
-    let html = render(Lang::English, build);
+    check_with(name, &[], build)
+}
+
+/// [`check`] for markup with classes of an app's own.
+fn check_with<V: IntoView + 'static>(
+    name: &str,
+    app_classes: &[&str],
+    build: impl FnOnce() -> V,
+) -> String {
+    let html = render_with(Lang::English, app_classes, build);
     aba_contract::assert_fixture(name, &html);
     html
 }
@@ -32,6 +51,10 @@ fn text(s: &str) -> String {
     s.to_string()
 }
 
+// 0.7.0 and 0.9.0: the buttons with a face of their own, what opens something, the file picker
+// and the action menu.
+#[path = "contract_widgets/buttons.rs"]
+mod buttons;
 // The tests of 0.5.0 are in their own modules (tests/contract_widgets/<key>.rs), which use `check`,
 // `render` and `text` above through `use super::*;` and list what they compare in their `TESTED`.
 #[path = "contract_widgets/blocks.rs"]
@@ -1030,6 +1053,7 @@ fn every_fixture_is_compared() {
         .chain(v090_maud::TESTED)
         .chain(v0110_rows::TESTED)
         .chain(TESTED_FILES)
+        .chain(buttons::TESTED)
         .copied()
         .collect();
     aba_contract::assert_every_fixture_tested("widgets", &tested);

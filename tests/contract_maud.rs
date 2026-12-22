@@ -26,10 +26,17 @@ const EN: Lang = Lang::English;
 /// One twin's output against its fixture, the CSP and the stylesheet.
 #[track_caller]
 fn check(name: &str, markup: Markup) {
+    check_with(name, &[], markup);
+}
+
+/// [`check`] for markup that carries classes of an app's own (`app_classes`), which the theme has
+/// no rule for.
+#[track_caller]
+fn check_with(name: &str, app_classes: &[&str], markup: Markup) {
     let html = markup.into_string();
     assert_fixture(name, &html);
     assert_csp_clean(&html);
-    assert_styled(&html, CSS, &[]);
+    assert_styled(&html, CSS, app_classes);
 }
 
 // The maud tests of 0.5.0 are in their own modules (tests/contract_maud/<key>.rs), which use `check` and `EN`
@@ -66,6 +73,9 @@ mod sideview;
 // 0.11.0: rows, disclosures, tiles, the Stat link, the colour key, two fields.
 #[path = "contract_maud/v0110_rows.rs"]
 mod v0110_rows;
+// 0.7.0 and 0.9.0: the buttons with a face of their own, what opens something, the file picker.
+#[path = "contract_maud/buttons.rs"]
+mod buttons;
 // 0.7.0: values that show (highlighted chips, a count's words).
 #[path = "contract_maud/shown.rs"]
 mod shown;
@@ -97,6 +107,7 @@ fn all_tested() -> Vec<&'static str> {
         .chain(tools::TESTED)
         .chain(sideview::TESTED)
         .chain(v0110_rows::TESTED)
+        .chain(buttons::TESTED)
         .copied()
         .collect()
 }

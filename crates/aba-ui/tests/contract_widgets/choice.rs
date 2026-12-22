@@ -29,15 +29,6 @@ pub(super) const TESTED: &[&str] = &[
 /// The class an app puts on a chip of its own (`option_class`): the theme has no rule for it.
 const APP_CLASS: &str = "struck";
 
-/// `build` in English against the fixture `name`, allowing the app's own chip class.
-fn check_with_app_class<V: IntoView + 'static>(name: &str, build: impl FnOnce() -> V) -> String {
-    let html = in_lang(Lang::English, || build().to_html());
-    aba_contract::assert_csp_clean(&html);
-    aba_contract::assert_styled(&html, aba_kit::theme::CSS, &[APP_CLASS]);
-    aba_contract::assert_fixture(name, &html);
-    html
-}
-
 // ---- buttons ---------------------------------------------------------------------------
 
 #[test]
@@ -86,7 +77,7 @@ fn a_link_button_may_save_a_file() {
 
 #[test]
 fn check_chips_show_their_legend_and_lock_mark_and_describe_options() {
-    check_with_app_class("widgets/chips-check-options", || {
+    check_with("widgets/chips-check-options", &[APP_CLASS], || {
         let on = RwSignal::new(vec![text("whey"), text("pea")]);
         let options = vec![
             (text("whey"), text("Whey")),
@@ -245,7 +236,7 @@ fn quiet_scale() -> Vec<RadioOption<String>> {
 fn a_radio_option_speaks_its_own_words_is_quiet_and_carries_the_apps_class() {
     // 0.5.2: the "no entry" dash of a check-in is read as words, not as a sign, and is not
     // filled like an answer when it is chosen.
-    let html = in_lang(Lang::English, || {
+    check_with("widgets/radio-group-quiet", &[RADIO_APP_CLASS], || {
         let sleep = RwSignal::new(String::new());
         view! {
             <RadioGroup
@@ -263,11 +254,7 @@ fn a_radio_option_speaks_its_own_words_is_quiet_and_carries_the_apps_class() {
                 })
             />
         }
-        .to_html()
     });
-    aba_contract::assert_csp_clean(&html);
-    aba_contract::assert_styled(&html, aba_kit::theme::CSS, &[RADIO_APP_CLASS]);
-    aba_contract::assert_fixture("widgets/radio-group-quiet", &html);
     // Without the three callbacks the options render as in 0.5.1 (the row fixture's form).
     let plain = render(Lang::English, || {
         let sleep = RwSignal::new(String::new());

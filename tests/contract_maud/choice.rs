@@ -77,7 +77,7 @@ fn a_link_button_may_save_a_file() {
 
 #[test]
 fn chips_with_a_shown_legend_and_option_states_match_their_fixtures() {
-    let html = check_chips(
+    let powders = check_chips(
         ChipsLegend::shown("Powders"),
         "powder",
         [
@@ -90,12 +90,8 @@ fn chips_with_a_shown_legend_and_option_states_match_their_fixtures() {
                 .title("Set by the variant"),
             ChoiceChip::new("oat", "Oat").class("struck"),
         ],
-    )
-    .into_string();
-    // The app's own class has no rule in the theme.
-    aba_contract::assert_fixture("widgets/chips-check-options", &html);
-    assert_csp_clean(&html);
-    assert_styled(&html, CSS, &["struck"]);
+    );
+    check_with("widgets/chips-check-options", &["struck"], powders);
     check(
         "widgets/chips-radio-options",
         radio_chips(
@@ -163,11 +159,7 @@ fn a_radio_option_with_its_own_words_a_quiet_state_and_a_class_matches_its_fixtu
         .option("4", "4", None)
         .option("5", "5", Some("high"))
         .value("");
-    let html = sleep.render().into_string();
-    aba_contract::assert_fixture("widgets/radio-group-quiet", &html);
-    assert_csp_clean(&html);
-    // The app's own class has no rule in the theme.
-    assert_styled(&html, CSS, &["marked"]);
+    check_with("widgets/radio-group-quiet", &["marked"], sleep.render());
 }
 
 // ---- progress and meter ----------------------------------------------------------------

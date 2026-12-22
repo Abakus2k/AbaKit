@@ -40,7 +40,7 @@ widget and its maud twin in the same commit; section 6 says which fixture each t
 | Select (groups) | `existing/field-select-groups` | `optgroup[label]` after the plain options; the chosen option is marked in its group (0.5.0) |
 | Select (hidden label) | `existing/field-select-hidden-label` | `label.field.sr-only` (0.5.0) |
 | TextArea | `existing/field-textarea` | the value as its text |
-| Checkbox / switch | `existing/field-switch` | the input stays (keyboard, screen reader), `role="switch"` for the switch look, `span.toggle-track[aria-hidden]` |
+| Checkbox / switch | `existing/field-switch` | the input stays (keyboard, screen reader), `role="switch"` for the switch look, `span.toggle-track[aria-hidden]`; the label's words are the box's only name, so a box without them (Leptos `Checkbox` without `label` and children: an empty `span`) has none |
 | Checkbox (label markup) | `existing/field-checkbox-label-view` | the children in the label's `span` in place of the text; `required` with the native check, an error (0.5.0) |
 | Field (label aside) | `existing/field-label-aside` | `div.field-head > label.field + div.field-aside > (the app's control)` before the control (0.5.0) |
 | Page | `existing/page-class` | `div.page` plus the app's class (Leptos only: the maud shell writes its page frame) (0.5.0) |
@@ -370,7 +370,7 @@ maud one needs no script. The CSS is `assets/theme/59-sideview.css`.
 | chips (static) | `widgets/chips-static`, `widgets/chips-highlighted` |
 | chips that act | `widgets/chips-check-options`, `widgets/chips-radio-options`, `widgets/chips-icons`, `widgets/chips-icons-only` |
 | radio group | `widgets/radio-group-row`, `widgets/radio-group-quiet` |
-| buttons | `widgets/button-named`, `widgets/link-button-named`, `widgets/link-button-download` |
+| buttons | `widgets/button-named`, `widgets/link-button-named`, `widgets/link-button-download`, `widgets/button-autofocus`, `widgets/button-disclosure`, `widgets/button-expanded`, `widgets/button-expanded-open`, `widgets/button-face`, `widgets/button-face-named`, `widgets/button-practice`, `widgets/file-picker`, `widgets/file-picker-busy`, `widgets/file-picker-camera`, `widgets/icon-button-menu`, `widgets/icon-link-button` |
 | button form | `maud/button-form`, `maud/button-form-icon` |
 | field rows | `existing/field-text`, `existing/field-number-unit`, `existing/field-number-maxlength`, `existing/field-number-width`, `existing/field-select`, `existing/field-textarea`, `existing/field-switch`, `existing/field-date-range`, `existing/field-text-keyboard`, `existing/field-textarea-keyboard`, `existing/field-text-native-required`, `existing/field-select-groups`, `existing/field-select-hidden-label`, `existing/field-checkbox-label-view`, `existing/field-label-aside`, `maud/field-file` |
 | message page | `flows/message-not-found`, `flows/message-fault`, `flows/message-no-access`, `flows/message-secondary`, `flows/message-no-home-extra` |

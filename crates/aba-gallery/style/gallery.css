@@ -95,6 +95,12 @@
   gap: 16px;
 }
 
+/* The place of a picture in the image states: a narrow one, apart from the next. */
+.gallery-frame {
+  max-width: 320px;
+  margin: 0 0 12px;
+}
+
 .gallery-boot-error {
   padding: 16px;
   color: var(--danger);

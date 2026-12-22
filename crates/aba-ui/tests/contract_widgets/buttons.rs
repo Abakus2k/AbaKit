@@ -2,7 +2,7 @@
 //! button's own face (children), `autofocus`, an icon that is a signal, and the segmented
 //! control with options that are data and options that are switched off. Each widget is
 //! rendered on the host (Leptos' `ssr`) and compared with its fixture in
-//! tests/contract/buttons/, which the maud twin matches too (tests/contract_buttons.rs of
+//! tests/contract/widgets/, which the maud twin matches too (tests/contract_maud/buttons.rs of
 //! aba-kit). What a click or a key does is tested in the browser
 //! (crates/aba-browser-tests/tests/v070_buttons.rs).
 //!
@@ -10,48 +10,30 @@
 //! the German and the English page differ only where the app's texts do (the second test of each
 //! kind below renders in German to show that nothing is written in English by the widget).
 
-use aba_ui::*;
-use leptos::prelude::*;
+use super::*;
 
-fn render<V: IntoView + 'static>(lang: Lang, build: impl FnOnce() -> V) -> String {
-    let html = in_lang(lang, || build().to_html());
-    aba_contract::assert_csp_clean(&html);
-    aba_contract::assert_styled(&html, aba_kit::theme::CSS, &[]);
-    html
-}
-
-fn check<V: IntoView + 'static>(name: &str, build: impl FnOnce() -> V) -> String {
-    let html = render(Lang::English, build);
-    aba_contract::assert_fixture(name, &html);
-    html
-}
-
-/// Every fixture of tests/contract/buttons/ this file compares.
-const TESTED: &[&str] = &[
-    "buttons/action-menu-closed",
-    "buttons/action-menu-open",
-    "buttons/button-autofocus",
-    "buttons/button-disclosure",
-    "buttons/button-expanded",
-    "buttons/button-expanded-open",
-    "buttons/button-face",
-    "buttons/button-face-named",
-    "buttons/button-practice",
-    "buttons/file-picker",
-    "buttons/file-picker-busy",
-    "buttons/file-picker-camera",
-    "buttons/icon-button-menu",
-    "buttons/icon-link-button",
+/// Every fixture this file compares; the coverage test in `contract_widgets.rs` joins it with
+/// the others.
+pub(super) const TESTED: &[&str] = &[
+    "widgets/action-menu-closed",
+    "widgets/action-menu-open",
+    "widgets/button-autofocus",
+    "widgets/button-disclosure",
+    "widgets/button-expanded",
+    "widgets/button-expanded-open",
+    "widgets/button-face",
+    "widgets/button-face-named",
+    "widgets/button-practice",
+    "widgets/file-picker",
+    "widgets/file-picker-busy",
+    "widgets/file-picker-camera",
+    "widgets/icon-button-menu",
+    "widgets/icon-link-button",
 ];
 
 #[test]
-fn every_button_fixture_is_compared() {
-    aba_contract::assert_every_fixture_tested("buttons", TESTED);
-}
-
-#[test]
 fn a_button_with_children_is_a_pressed_toggle_named_by_its_label() {
-    check("buttons/button-face", || {
+    check("widgets/button-face", || {
         view! {
             <Button label="Squat" pressed=true>
                 <img src="/squat.png" alt="" />
@@ -74,7 +56,7 @@ fn a_button_with_children_is_a_pressed_toggle_named_by_its_label() {
 
 #[test]
 fn a_face_takes_the_apps_own_name_and_markup() {
-    check("buttons/button-face-named", || {
+    check("widgets/button-face-named", || {
         view! {
             <Button label="Yes" aria_label="Yes, move it">
                 <strong>"Yes"</strong>
@@ -102,7 +84,7 @@ fn a_face_with_a_label_the_same_as_its_name_still_writes_the_name() {
 
 #[test]
 fn autofocus_is_the_attribute_and_only_when_asked() {
-    check("buttons/button-autofocus", || {
+    check("widgets/button-autofocus", || {
         view! { <Button label="No" autofocus=true /> }
     });
     let plain = render(Lang::English, || view! { <Button label="No" /> });
@@ -248,17 +230,17 @@ fn a_disabled_control_disables_every_option() {
 
 #[test]
 fn a_button_that_opens_a_popup_says_what_and_whether_it_is_open() {
-    check("buttons/button-expanded", || {
+    check("widgets/button-expanded", || {
         view! { <Button label="Add" haspopup=Haspopup::Dialog expanded=false /> }
     });
-    check("buttons/button-expanded-open", || {
+    check("widgets/button-expanded-open", || {
         view! { <Button label="Options" haspopup=Haspopup::Menu expanded=true /> }
     });
 }
 
 #[test]
 fn expanded_follows_a_signal_and_a_disclosure_has_no_haspopup() {
-    check("buttons/button-disclosure", || {
+    check("widgets/button-disclosure", || {
         view! { <Button label="Filters" expanded=true /> }
     });
     let open = RwSignal::new(false);
@@ -294,7 +276,7 @@ fn neither_attribute_is_written_when_the_app_sets_none() {
 
 #[test]
 fn an_icon_button_that_opens_a_menu_keeps_its_name_and_tooltip() {
-    check("buttons/icon-button-menu", || {
+    check("widgets/icon-button-menu", || {
         view! {
             <IconButton
                 icon=Icon::DotsVertical
@@ -319,7 +301,7 @@ fn an_icon_button_that_opens_a_menu_keeps_its_name_and_tooltip() {
 
 #[test]
 fn an_icon_link_is_a_link_with_a_name_and_the_same_tooltip() {
-    check("buttons/icon-link-button", || {
+    check("widgets/icon-link-button", || {
         view! { <IconLinkButton href="/recipes" icon=Icon::Back label="All recipes" /> }
     });
     // A German page: the app's own words, nothing of the widget's.
@@ -350,10 +332,10 @@ fn an_icon_link_is_a_link_with_a_name_and_the_same_tooltip() {
 
 #[test]
 fn a_file_picker_is_a_label_button_around_a_hidden_input() {
-    check("buttons/file-picker", || {
+    check("widgets/file-picker", || {
         view! { <FilePicker on_files=Callback::new(|_files: Vec<web_sys::File>| {}) /> }
     });
-    check("buttons/file-picker-camera", || {
+    check("widgets/file-picker-camera", || {
         view! {
             <FilePicker
                 label="Take a photo"
@@ -365,7 +347,7 @@ fn a_file_picker_is_a_label_button_around_a_hidden_input() {
             />
         }
     });
-    check("buttons/file-picker-busy", || {
+    check("widgets/file-picker-busy", || {
         view! {
             <FilePicker
                 label="Choose an audio file"
@@ -408,14 +390,14 @@ fn tomato_soup_menu() -> Vec<MenuItem> {
 
 #[test]
 fn a_closed_menu_is_a_trigger_and_a_hidden_list_named_by_it() {
-    check("buttons/action-menu-closed", || {
+    check("widgets/action-menu-closed", || {
         view! { <ActionMenu trigger_label="More actions for Tomato soup" items=tomato_soup_menu() /> }
     });
 }
 
 #[test]
 fn an_open_menu_shows_its_list_and_says_so_on_the_trigger() {
-    check("buttons/action-menu-open", || {
+    check("widgets/action-menu-open", || {
         let open = RwSignal::new(true);
         let items = vec![MenuItem::new("Edit", nothing())];
         view! { <ActionMenu items open=open /> }
@@ -493,7 +475,7 @@ fn a_menu_is_the_menu_button_pattern_and_nothing_inline() {
 
 #[test]
 fn a_rehearsal_in_the_largest_size() {
-    check("buttons/button-practice", || {
+    check("widgets/button-practice", || {
         view! { <Button label="Practice" kind=ButtonKind::Practice size=ButtonSize::Huge /> }
     });
 }

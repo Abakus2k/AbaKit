@@ -3,7 +3,7 @@
 //! action menu in its places (`/widgets/menu`). `pages(area)` returns the pages this file adds to
 //! `area`; `mod.rs` appends them to the area's own pages.
 //!
-//! A state that is the example of a fixture (tests/contract/buttons/) keeps the fixture's names
+//! A state that is the example of a fixture (tests/contract/widgets/) keeps the fixture's names
 //! and texts, so the browser tests compare the live markup. What the demos did is written into
 //! `data-*` attributes and lists, which the browser tests read.
 

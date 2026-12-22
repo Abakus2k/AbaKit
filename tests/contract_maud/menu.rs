@@ -1,6 +1,6 @@
 //! The maud twin of the action menu (0.9.0, docs/markup-contract.md section 5d): a native
 //! `details` with links and one-button forms in its list, compared with `maud/action-menu`. The
-//! Leptos widget has its own markup (a popup with `role=menu`, tests/contract/buttons/action-menu-*)
+//! Leptos widget has its own markup (a popup with `role=menu`, tests/contract/widgets/action-menu-*)
 //! because a script gives it the keys; the twin keeps to what works without one.
 
 use super::*;
