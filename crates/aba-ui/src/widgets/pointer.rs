@@ -7,10 +7,14 @@
 //! small mark of north on the rim turns with it; without one north is up. The arrow turns the
 //! short way round and smoothly (at once with reduced motion). The angles are
 //! [`aba_core::bearing`]'s.
+//!
+//! 0.11.0: `size` as a [`Readout`](super::live::Readout) has it, [`ReadoutSize::Big`] and
+//! [`ReadoutSize::Fill`], for the direction and the distance read at arm's length or while
+//! walking.
 
 use aba_core::bearing::{
     DIAL_ARROW, DIAL_NORTH, DIAL_VIEW, compass, compass_word, degrees_text, dial_turn,
-    distance_text, next_angle, normal, turn_text,
+    distance_text, next_angle, normal, pointer_room, turn_text,
 };
 use aba_core::{fill, format};
 use leptos::prelude::*;
@@ -20,7 +24,7 @@ use wasm_bindgen::JsCast;
 pub use aba_core::bearing::PointerState;
 
 use super::common::join_class;
-use super::live::{SETTLE_MS, settled};
+use super::live::{ReadoutSize, SETTLE_MS, settled};
 use crate::icon::{Icon, icon as draw};
 use crate::lang::{lang, texts};
 use crate::util::uid;
@@ -109,6 +113,12 @@ pub fn BearingPointer(
     /// The viewer's own position is known; while it is not the widget says so.
     #[prop(default = Signal::stored(true), into)]
     position_known: Signal<bool>,
+    /// How large the dial and the words are (0.11.0): [`ReadoutSize::Big`] is as large as its
+    /// width allows, [`ReadoutSize::Fill`] takes the height and the width of its box: give the box a
+    /// height (without one it is 16 rem high and its sizes follow the width). `Normal` and
+    /// `Compact` are the size as before.
+    #[prop(optional)]
+    size: ReadoutSize,
     /// Tells a screen reader when it arrived and when the target or the position is lost or found
     /// (never each new direction).
     #[prop(optional)]
@@ -116,6 +126,11 @@ pub fn BearingPointer(
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     let id = uid("pointer");
+    let size_class = match size {
+        ReadoutSize::Big => "big",
+        ReadoutSize::Fill => "fill",
+        ReadoutSize::Normal | ReadoutSize::Compact => "",
+    };
     let state = Memo::new(move |_| {
         PointerState::of(
             known(bearing.get()),
@@ -163,6 +178,23 @@ pub fn BearingPointer(
             </span>
         }
     };
+    // The large sizes make their words small enough for their place.
+    let main_class = move || {
+        if size_class.is_empty() {
+            return "pointer-main".to_string();
+        }
+        let now = state.get();
+        let points = now == PointerState::Pointing;
+        let way = points.then(|| {
+            let to = to.get();
+            format!("{} {}", compass(lang(), to), degrees_text(to))
+        });
+        let far = matches!(now, PointerState::Pointing | PointerState::Arrived)
+            .then(far)
+            .flatten();
+        let room = pointer_room(way.as_deref(), far.as_deref(), now.word(lang()));
+        format!("pointer-main {room}")
+    };
     let said = announce.then(|| {
         let change = Signal::derive(move || {
             let word = state
@@ -181,10 +213,12 @@ pub fn BearingPointer(
     view! {
         <div
             class=move || {
-                join_class(
-                    &["pointer", state.get().class().unwrap_or_default()].join(" "),
-                    class.get(),
-                )
+                let own = ["pointer", size_class, state.get().class().unwrap_or_default()]
+                    .into_iter()
+                    .filter(|part| !part.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                join_class(&own, class.get())
             }
             role="group"
             aria-labelledby=id.clone()
@@ -215,7 +249,7 @@ pub fn BearingPointer(
                     {move || label.get()}
                 </p>
                 {move || from.get().map(|from| view! { <p class="pointer-from">{from}</p> })}
-                <p class="pointer-main">
+                <p class=main_class>
                     {move || {
                         state
                             .get()

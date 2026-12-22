@@ -552,7 +552,7 @@ html! {
 |---|---|
 | `spinner(lang)`, `spinner_text(text)` | `Spinner` |
 | `ErrorBox::new(message)` (`.details`, `.retry(lang, href)` as a link, `.retry_as`, `.extra`), `error_box` | `ErrorBox` |
-| `Notice::new(kind, text)` (`.title`, `.actions`, `.announced()`, `.flash()`: fades and folds away after 3 s, CSS only), `NoticeKind` (Info draws the i in a circle) | `Notice` |
+| `Notice::new(kind, text)` (`.title`, `.actions`, `.announced()`, `.size(NoticeSize::Big)` (0.11.0), `.flash()`: fades and folds away after 3 s, CSS only), `NoticeKind` (Info draws the i in a circle) | `Notice` |
 | `EmptyState::new(title)` (`.text`, `.icon`, `.action`) | `EmptyState` |
 | `MessagePage::new(lang, kind)` (`.title`, `.text`, `.home(href, label)`, `.secondary(href, label)`, `.no_home()`, `.extra(markup)`, `.icon(icon)`), `MessageKind::{NotFound, Fault, NoAccess}` | `MessagePage` |
 | `Toast` and `toasts(..)`, `toasts_top(..)` (the top place, below `--toasts-top`): the flash toast after a form post; it fades by CSS after 6 s (12 s for an error), not while hovered or focused, and stays in the accessibility tree. It comes with the page, so a screen reader reads it in page order instead of announcing it: put the area first in the page's content | `ToastArea` |
@@ -883,10 +883,10 @@ a plain text field.
 | `StatusStrip` | `label`, children (four to eight `Readout`s with `size=ReadoutSize::Compact`), (`end`: a control); the app frame shows one above every page with `AppFrame strip=..` | `StatusStrip::new(label, values)` (`.end(control)`, `.sticky()`) |
 | `LiveChart` | `title`, `series: Vec<LiveSeries>` (`LiveSeries::new(label, points)`, `.slot(..)`, `.dash(..)`, `.end_label(false)`; the points a signal of `(seconds, value)`; `Dash` is at the crate's root), (`floor`: the y axis never goes below it, `unit`, `digits` 1, `window` in seconds, `now`, `gap` 2 s, `marks: Vec<LiveMark>`, `limits: Vec<LiveLimit>`, `height` 200, `paused`, `pause_button` true) | `LiveChart::new(title, &LiveSpec, &[LiveLine])` |
 | `GroundTrack` | `label`, (`track`: metres east and north of the origin, `markers: Vec<TrackMarker>` (`TrackMarker::new(MarkerKind::Moving, east, north, label).course(135.0).old(true).outside_fit()`), `doubt: Doubt`, `areas: Vec<TrackArea>` (`TrackArea::new(AreaShape::Ellipse { .. } or AreaShape::Polygon(..), label).stroke(AreaStroke::Dashed).old(true)`, six at most, with a key), `dots: Vec<(f64, f64)>` (300 at most, one path), `rings`, `origin`, `known` true) | `GroundTrack::new(lang, label, &track)` (`.marker(..)`, `.area(..)`, `.dots(..)`): no zoom |
-| `BearingPointer` | `label`, (`from`, `bearing`, `heading`, `distance` in metres, `unit` and `digits` of its own, `arrive_within`, `position_known` true, `announce`) | `BearingPointer::new(lang, label, bearing)` |
+| `BearingPointer` | `label`, (`from`, `bearing`, `heading`, `distance` in metres, `unit` and `digits` of its own, `arrive_within`, `position_known` true, `announce`, `size: ReadoutSize` `Big` or `Fill`, 0.11.0) | `BearingPointer::new(lang, label, bearing)` |
 | `Gauge` | `label`, `value`, `min`, `max`, (`zones: Vec<GaugeZone>`, `unit`, `digits`, `shape: GaugeShape` Bar or Arc, `state`, `state_text`, `announce`) | `Gauge::new(lang, label, value, min, max)` |
 | `StatusLight`, `Annunciator` | `label`, `state: LampState`, (`state_text`, `changed_at` in ms since 1970); the panel: `label`, children, (`announce` true) | `StatusLight::new(lang, label, state)` (`.age(seconds)`), `Annunciator::new(label, lamps)` |
-| `EventTimeline` | `label`, `steps: Vec<TimelineStep>`, (`now` in seconds from the zero time, `grace`, `digits`, `zero` "T", `announce`) | `EventTimeline::new(lang, label, steps)` |
+| `EventTimeline` | `label`, `steps: Vec<TimelineStep>` (`.at`, `.done`, `.skipped()`, `.problem()` for one that happened and is bad, 0.11.0, `.state`), (`now` in seconds from the zero time, `grace`, `digits`, `zero` "T", `announce`) | `EventTimeline::new(lang, label, steps)` |
 | `HoldButton` | `label`, `on_hold`, (`on_start`, `on_release: Callback<Duration>`, `hold_ms` 1000, `gap_ms` 0, `hold_key`: a `KeyboardEvent.code`, `hold_key_label`, `detail`, `holding_label`, `confirm`: the effect a second step names, `sheet_text`, `kind`, `size`, `icon`, `disabled`, `busy`, `back_closes`) | none (a script) |
 | `Button`, `IconButton` with `on_long_press` | a resting finger, a right click, the menu key and Shift+F10; with `use_menu` its `menu.open()`, or a sheet's `open.set(true)` | none (a script) |
 | `PictureViewer` | `label`, `pictures: Vec<Picture>` (`Picture::new(src, alt)`, `.caption(..)`, `.full(src)`), (`index: Bind<usize>`) | `PictureStrip::new(lang, label, pictures)`: a row to scroll |
@@ -1191,7 +1191,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `RemovableChips<T>` | `items`, `on_remove`, (`remove_label` built-in, `label`, `empty_focus`) | `.chip.removable`, `.chip-remove` |
 | `Disclosure` | `title`, children, (`open`, `count`, `on_toggle`, `heading` (2 to 6: the title as a heading in the summary), `id`, `bind: Bind<bool>` (the open state the app holds; the person's toggle writes back)) | `details.disclosure`, `.disclosure-body` |
 | `EmptyState` | `title`, (`text`, `icon`, children: the action) | `.empty`, `.empty-title`, `.empty-text` |
-| `Notice` | (`kind: NoticeKind` Info, Ok, Warn, Error; `title`, `text`, `announce`, `icon`, children, `actions`, `flash`: fades and folds away after 3 s, CSS only, stays under reduced motion; a kept flash starts over when its `text` or `title` changes) | `.notice` (+ kind, `.flash`), `.notice-body`, `.notice-title`, `.notice-actions` |
+| `Notice` | (`kind: NoticeKind` Info, Ok, Warn, Error; `size: NoticeSize` `Big` for one urgent prompt at arm's length, 0.11.0; `title`, `text`, `announce`, `icon`, children, `actions`, `flash`: fades and folds away after 3 s, CSS only, stays under reduced motion; a kept flash starts over when its `text` or `title` changes) | `.notice` (+ kind, `.flash`), `.notice-body`, `.notice-title`, `.notice-actions` |
 | `CardHead` | `title`, (`level` 2 or 3, `id`, children: the aside) | `.card-head` |
 | `RowList`, `Row` | `RowList` (`label`), children; `Row` `title`, (`meta`, `value`, `href`, children: an action, `actions` (buttons or forms after the value), `below` (a fold the row wide), `current` (`aria-current="step"`, an edge and a bold title), `quiet` (muted), `tone`, `end_icon` with `end_label`: an icon inside the value, covered by the row's one link (0.9.0)) | `.rows`, `.row` (`.quiet`), `.row-main`, `.row-title`, `.row-meta`, `.row-value`, `.row-actions`, `.row-below` |
 | `Tiles`, `Tile` | `Tiles` (`label`), children; `Tile` `name`, (`about`, `href`, `planned`) | `.tiles`, `.tile`, `.tile-name`, `.tile-about` |
@@ -1262,17 +1262,21 @@ goes first, so an undo stays as long as it can. A sideways swipe dismisses a toa
 
 ### Icons and helpers
 
-**The icons** (`Icon::ALL`, 24 px grid, stroked in `currentColor`, inline SVG; the drawings are in
-`aba_core::icon`, so the maud twins draw the same): ArrowDown, ArrowDownToLines (an arrow down
-onto two lines), ArrowRightToBar, ArrowUp, Back, Book, Bottle, Branch, Broom, Bulb, Calendar,
-Camera, Canister, Cart, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsRight, Clear (a
-small x for a field), Clock, Close, CloudOff, Database, DotsHorizontal, DotsVertical, Edit (the
-pencil), External, Heart, Image, Info (an i in a circle), Leaf, MapPin, Menu (three lines),
-MessageCircle, MessageSquare, Microphone, Minus, Pause, Pen (a pen on a line), People, Person, Pin
-(a pushpin), Play, Plus, Pot, Refresh, RefreshCheck (the refresh turn around a check), Search,
-Send, Shaker, Sliders, SoundFile, Spark, Speaker, Star, Stop, Swap, Trash, Warning (60). Each name
-says what is drawn, not what an app uses it for. Seventeen follow Feather Icons (MIT), two more
-take a Feather outline (SoundFile, RefreshCheck).
+**The icons** (`Icon::ALL`, 101 of them, 24 px grid, stroked in `currentColor`, inline SVG; the
+drawings are in `aba_core::icon`, so the maud twins draw the same): Apple, ArrowDown,
+ArrowDownToLines (an arrow down onto two lines), ArrowRightToBar, ArrowUp, Back, Basket, Bean,
+Book, Bottle, Branch, Broom, Bulb, Cake, Calendar, Camera, Canister, Carrot, Cart, Check,
+ChevronDown, ChevronLeft, ChevronRight, ChevronsRight, Clear (a small x for a field), Clock,
+Close, CloudOff, Coffee, Copy, Cup, Database, DotsHorizontal, DotsVertical, Download, Droplet,
+Drumstick, Edit (the pencil), Egg, External, Fish, Flame, Fridge, Gear, Gem, Heart, IceCream,
+Image, Info (an i in a circle), Leaf, Lock, MapPin, Maximize, Menu (three lines), MessageCircle,
+MessageSquare, Microphone, Milk, Minimize, Minus, Moon, Mushroom, Nut, Package, Pause, Pen (a pen
+on a line), People, Person, Pin (a pushpin), Play, Plus, Pot, Refresh, RefreshCheck (the refresh
+turn around a check), Sandwich, Scale, Search, Send, Shaker, ShieldCheck, SkipBack, SkipForward,
+Sliders, Snowflake, SoundFile, Soup, Spark, Speaker, Star, Stop, Sun, SunBright (a solid disc
+and long rays: bright sunlight), Swap, Timer, Trash, Trophy, Utensils, VolumeOff, Warning, WarningOctagon,
+Wheat. Each name says what is drawn, not what an app uses it for. Which drawings follow Feather
+Icons (MIT) and which are Lucide's (ISC) is written in `aba_core::icon`.
 
 **Helpers.** `uid(prefix)` (an id for `for` and `aria-*`), `Load<T, E>` with `spawn_load` (`type
 Load<T> = aba_ui::Load<T, ApiError>;`), `bind` and `Bind`, `nav_active`, `stepper::step` and

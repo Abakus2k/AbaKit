@@ -20,6 +20,7 @@ pub(super) const TESTED: &[&str] = &[
     "live/lamps",
     "maud/picture-strip",
     "live/timeline",
+    "live/timeline-problem",
     "live/readout",
     "live/readout-fill",
     "live/readout-full",
@@ -34,6 +35,8 @@ pub(super) const TESTED: &[&str] = &[
     "live/track-areas",
     "live/track-moving",
     "live/pointer",
+    "live/pointer-big",
+    "live/pointer-fill",
     "live/pointer-arrived",
     "live/pointer-no-target",
     "live/pointer-no-position",
@@ -211,6 +214,19 @@ fn a_timeline_with_a_step_in_every_state() {
     check(
         "live/timeline",
         EventTimeline::new(EN, "Test run", steps).now(20.0).render(),
+    );
+}
+
+#[test]
+fn a_timeline_with_a_problem_step() {
+    let steps = [
+        TimelineStep::new("Start").at(0.0).done(0.0),
+        TimelineStep::new("Pump jammed").done(4.0).problem(),
+        TimelineStep::new("Full power").at(12.0),
+    ];
+    check(
+        "live/timeline-problem",
+        EventTimeline::new(EN, "Test run", steps).now(10.0).render(),
     );
 }
 
@@ -407,6 +423,31 @@ fn a_pointer_with_a_heading() {
             .heading(100.0)
             .distance(380.0)
             .render(),
+    );
+}
+
+#[test]
+fn a_big_pointer_and_one_that_fills_its_box() {
+    check(
+        "live/pointer-big",
+        BearingPointer::new(EN, "Landing point", Some(42.0))
+            .distance(380.0)
+            .size(ReadoutSize::Big)
+            .render(),
+    );
+    check(
+        "live/pointer-fill",
+        BearingPointer::new(EN, "Landing point", None)
+            .size(ReadoutSize::Fill)
+            .render(),
+    );
+    let compact = BearingPointer::new(EN, "Landing point", Some(42.0))
+        .size(ReadoutSize::Compact)
+        .render()
+        .into_string();
+    assert!(
+        compact.contains(r#"class="pointer""#) && compact.contains(r#"class="pointer-main""#),
+        "{compact}"
     );
 }
 

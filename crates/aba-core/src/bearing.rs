@@ -2,8 +2,10 @@
 //! both twins share. An angle is in degrees clockwise from north.
 
 use crate::chart::coord;
+use crate::chart::scale::text_px;
 use crate::format;
 use crate::lang::{Lang, fill};
+use crate::live::room_class;
 use crate::texts::texts;
 
 /// `degrees` between 0 and 360.
@@ -148,6 +150,20 @@ impl PointerState {
     }
 }
 
+/// The `n-N` class of a large pointer's words (`.pointer.big`, `.pointer.fill`, 0.11.0): how many
+/// digits wide its widest piece is that must not be broken (the direction `way`, the distance
+/// `far`, the longest word of the state), so that the stylesheet makes it small enough for its
+/// place.
+pub fn pointer_room(way: Option<&str>, far: Option<&str>, state: Option<&str>) -> String {
+    let widest = way
+        .into_iter()
+        .chain(far)
+        .chain(state.into_iter().flat_map(str::split_whitespace))
+        .max_by(|a, b| text_px(a).total_cmp(&text_px(b)))
+        .unwrap_or_default();
+    room_class(widest, None, false, 0.0)
+}
+
 /// The view box of the pointer's dial.
 pub const DIAL_VIEW: &str = "0 0 100 100";
 /// The arrow, pointing north.
@@ -180,6 +196,22 @@ pub fn turn_text(lang: Lang, bearing: f64, heading: Option<f64>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_room_of_a_large_pointer_is_its_widest_unbroken_piece() {
+        assert_eq!(
+            pointer_room(Some("NE 42\u{b0}"), Some("380 m"), None),
+            "n-6"
+        );
+        // A state's words may stand under each other: its longest one counts.
+        assert_eq!(
+            pointer_room(None, None, Some("Own position unknown")),
+            pointer_room(None, None, Some("unknown"))
+        );
+        let far = pointer_room(None, Some("12,345,678 yd"), None);
+        assert_eq!(far, "n-12");
+        assert_eq!(pointer_room(None, None, None), "n-1");
+    }
 
     #[test]
     fn a_phone_looks_the_same_way_flat_and_upright_and_turned() {

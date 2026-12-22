@@ -89,6 +89,9 @@ const GALLERY_CSS: &str = "\
   align-items: flex-start;
   gap: 8px;
 }
+.gallery-box-wide {
+  height: 300px;
+}
 ";
 
 /// `?lang=de|en&scheme=&palette=` (as the Leptos gallery), and for the 0.6.0 pages
@@ -259,6 +262,8 @@ mod tools;
 // The 0.11.0 ground track: areas, dots, moving marks.
 mod v0110_sideview;
 mod v0110_track;
+// The 0.11.0 problem step, large bearing pointer and big notice.
+mod v0110_live;
 
 /// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
@@ -282,6 +287,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(tools::PAGES)
         .chain(v0110_track::PAGES)
         .chain(v0110_sideview::PAGES)
+        .chain(v0110_live::PAGES)
 }
 
 /// The routes of the maud gallery (absolute paths, merged into the test server).

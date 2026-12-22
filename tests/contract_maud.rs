@@ -162,6 +162,15 @@ fn notice_matches_its_fixtures() {
 }
 
 #[test]
+fn a_big_notice_matches_its_fixture() {
+    let big = Notice::new(NoticeKind::Warn, "The room is getting cold.")
+        .title("Close the window")
+        .size(aba_kit::ui::NoticeSize::Big)
+        .announced();
+    check("widgets/notice-big", big.render());
+}
+
+#[test]
 fn empty_state_matches_its_fixture() {
     let twin = EmptyState::new("No recipes yet")
         .icon(Icon::Book)
@@ -411,6 +420,7 @@ const TESTED: &[&str] = &[
     "existing/spinner",
     "existing/error-box",
     "widgets/notice-warn",
+    "widgets/notice-big",
     "widgets/notice-error-announced",
     "widgets/empty-state",
     "flows/message-not-found",

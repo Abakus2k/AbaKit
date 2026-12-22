@@ -156,6 +156,44 @@
   color: var(--danger);
 }
 
+/* A big notice (0.11.0): one urgent prompt read at arm's length. Larger text and icon, a thicker
+   edge; larger again in the legible look. The kind's colours stay. */
+.notice.big {
+  gap: 10px 16px;
+  padding: 16px;
+  border-width: 3px;
+  font-size: clamp(1.5rem, 6vw, 2.25rem);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.notice.big > .icon {
+  width: clamp(40px, 12vw, 72px);
+  height: clamp(40px, 12vw, 72px);
+  margin-top: 0;
+}
+
+.notice.big .notice-body {
+  flex-basis: 10rem;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.notice.big .notice-title {
+  font-weight: 800;
+}
+
+.legible .notice.big {
+  border-width: 6px;
+  font-size: clamp(1.75rem, 7vw, 2.75rem);
+  font-weight: 700;
+}
+
+.legible .notice.big > .icon {
+  width: clamp(48px, 14vw, 88px);
+  height: clamp(48px, 14vw, 88px);
+}
+
 /* A flash (0.5.0): the sign of what just happened, in its place ("Saved."). After 3 s it fades,
    then folds its height (and margins, padding and edge) away, so what follows moves up into its
    place; CSS only, so a page without a script does it too. It stays in the accessibility tree

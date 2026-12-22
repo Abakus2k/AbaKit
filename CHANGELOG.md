@@ -85,6 +85,25 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 - Fixed: an Escape that ends a hold runs no shortcut of the page.
 - Fixed: `KeyboardShortcuts` were dead while the focus was on a checkbox, a radio or a slider. Those keep only
   the keys they use: the arrows, and Space where the keyboard brought the focus.
+- **Breaking** (only code that names every case): `aba_core::timeline::StepState` has one more
+  variant, `Problem` (`StepState::ALL` holds 6), and `aba_core::Icon` three more, `Sun`,
+  `SunBright` and `Moon` (`Icon::ALL` holds 101), so a `match` over either without a `_` arm
+  needs them; the live texts have one more public field, `problem`.
+- A problem step of `EventTimeline` (aba-ui and maud): `TimelineStep::problem()`
+  (`StepState::Problem`) for something that happened and is bad. A square filled mark with its own
+  sign (the octagon) and the word "Problem" ("Störung") in the danger colour, told apart without
+  colour too. It is never the current step and does not make an open step before it "skipped". With
+  `announce` the Leptos one also says the latest problem, after the current step. Fixture
+  `live/timeline-problem`; docs/markup-contract.md section 5h.
+- `Icon::Sun`, `Icon::SunBright` (a sun with a solid disc and long rays: bright sunlight) and `Icon::Moon`,
+  for a switch of the look.
+- `BearingPointer` `size` (`ReadoutSize`, aba-ui and maud): `Big` grows with its width, `Fill` takes
+  the height and the width of its box. The words are as large as their widest piece allows and
+  never run out; the dial goes above them where there is no room beside it. `Normal` (and
+  `Compact`) look as before. Fixtures `live/pointer-big`, `pointer-fill`.
+- `Notice` `size=NoticeSize::Big` (maud `.size(..)`): one urgent prompt read at arm's length, larger
+  text and icon and a thicker edge, larger still in the legible look. The same kinds and roles.
+  Fixture `widgets/notice-big`.
 
 ## 0.10.0 (2026-12-22)
 

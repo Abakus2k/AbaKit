@@ -1,0 +1,38 @@
+<!-- live/pointer-big: BearingPointer in the large size, north up: .big on the root, and the room class (the widest piece that is not broken, in digit widths) on p.pointer-main. Twin (0.11.0). -->
+<div aria-labelledby="{{id}}" class="pointer big" role="group">
+  <div aria-hidden="true" class="pointer-dial">
+    <svg focusable="false" viewbox="0 0 100 100">
+      <circle class="pointer-rim" cx="50" cy="50" r="47">
+      </circle>
+      <g class="pointer-north" transform="rotate(0 50 50)">
+        <path d="M50 2 L55 9 L45 9 Z">
+        </path>
+      </g>
+      <g class="pointer-arrow" transform="rotate(42 50 50)">
+        <path d="M50 10 L74 72 L50 60 L26 72 Z">
+        </path>
+      </g>
+    </svg>
+  </div>
+  <div class="pointer-words">
+    <p class="pointer-label" id="{{id}}">
+      Landing point
+    </p>
+    <p class="pointer-main n-6">
+      <span class="pointer-way">
+        <span aria-hidden="true">
+          NE 42°
+        </span>
+        <span class="sr-only">
+          northeast, 42°
+        </span>
+      </span>
+      <span class="pointer-far">
+        380 m
+      </span>
+    </p>
+    <p class="pointer-turn">
+      North is up
+    </p>
+  </div>
+</div>

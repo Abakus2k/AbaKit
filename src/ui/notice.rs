@@ -2,6 +2,7 @@
 //! section 2): an inline note with a kind, an icon, an optional title, the text and actions.
 //! Moved here from `feedback.rs` in 0.5.0. New in 0.5.0: [`Notice::flash`] (the sign of what
 //! just happened, which fades and folds away in its place, CSS only) and the Info icon for [`NoticeKind::Info`] (it was the speech bubble).
+//! New in 0.11.0: [`NoticeSize::Big`], one urgent prompt read at arm's length.
 
 use aba_core::Icon;
 use maud::{Markup, Render, html};
@@ -43,6 +44,16 @@ impl NoticeKind {
     }
 }
 
+/// How large a notice is (0.11.0).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum NoticeSize {
+    /// The size of the page's own text.
+    #[default]
+    Normal,
+    /// One urgent prompt, read at arm's length: larger text and icon.
+    Big,
+}
+
 /// A notice (`div.notice.<kind>`): an icon, an optional title, the text and optional actions.
 /// Static by default, as a page's own text is; [`Notice::announced`] makes it a live region
 /// (`role="status"`, or `role="alert"` for an error) for one that appears after the page loaded.
@@ -62,6 +73,7 @@ pub struct Notice {
     actions: Option<Markup>,
     announced: bool,
     flash: bool,
+    size: NoticeSize,
     class: Option<String>,
 }
 
@@ -75,6 +87,7 @@ impl Notice {
             actions: None,
             announced: false,
             flash: false,
+            size: NoticeSize::Normal,
             class: None,
         }
     }
@@ -114,6 +127,24 @@ impl Notice {
         self
     }
 
+    /// [`NoticeSize::Big`] for one urgent prompt read at arm's length (`.big`, 0.11.0): larger
+    /// text and icon, the same kinds and roles.
+    ///
+    /// ```
+    /// use aba_kit::ui::{Notice, NoticeKind, NoticeSize};
+    /// use maud::Render;
+    ///
+    /// let html = Notice::new(NoticeKind::Warn, "Close the window.")
+    ///     .size(NoticeSize::Big)
+    ///     .render()
+    ///     .into_string();
+    /// assert!(html.starts_with(r#"<div class="notice warn big">"#));
+    /// ```
+    pub fn size(mut self, size: NoticeSize) -> Notice {
+        self.size = size;
+        self
+    }
+
     /// Extra classes of the app, for layout only.
     pub fn class(mut self, class: impl Into<String>) -> Notice {
         self.class = Some(class.into());
@@ -131,6 +162,7 @@ impl Render for Notice {
             "notice",
             &[
                 Some(self.kind.class()),
+                (self.size == NoticeSize::Big).then_some("big"),
                 self.flash.then_some("flash"),
                 self.class.as_deref(),
             ],

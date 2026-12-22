@@ -1,5 +1,6 @@
 //! An ordered list of expected steps and where it stands (0.10.0): done, current, overdue,
-//! skipped or waiting, with times before and after a zero time.
+//! skipped or waiting, and since 0.11.0 a problem (it happened and is bad), with times before and
+//! after a zero time.
 //!
 //! Markup: docs/markup-contract.md, section 5h, and the fixtures `live/timeline*`, which the maud
 //! twin (`aba_kit::ui::EventTimeline`) matches. The rules (what is overdue, what was skipped) are
@@ -9,8 +10,8 @@
 //! room of its own place counts, not the window's). The app gives `now` as often as it likes: the
 //! list is written anew only when a step changes its state or its time.
 
-use aba_core::fill;
-use aba_core::timeline::{TimelineSpec, rows};
+use aba_core::timeline::{TimelineRow, TimelineSpec, rows};
+use aba_core::{Lang, fill};
 use leptos::prelude::*;
 
 pub use aba_core::format::relative_time;
@@ -19,7 +20,48 @@ pub use aba_core::timeline::{StepState, TimelineStep};
 use super::common::class_attr;
 use super::live::{SETTLE_MS, settled};
 use crate::icon::icon as draw;
-use crate::lang::{lang, texts};
+use crate::lang::lang;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_voice_says_the_current_step_and_the_latest_problem() {
+        let said = |steps: &[TimelineStep]| {
+            let spec = TimelineSpec::default();
+            said_of(Lang::English, &rows(Lang::English, steps, Some(5.0), &spec))
+        };
+        let open = TimelineStep::new("Cut-off").at(12.0);
+        assert_eq!(said(std::slice::from_ref(&open)), "Cut-off: Current");
+        let first = TimelineStep::new("Pump jammed").done(2.0).problem();
+        let second = TimelineStep::new("Valve stuck").done(3.0).problem();
+        assert_eq!(
+            said(&[first.clone(), second, open]),
+            "Cut-off: Current. Valve stuck: Problem"
+        );
+        assert_eq!(said(&[first]), "Pump jammed: Problem");
+        assert_eq!(said(&[]), "");
+    }
+}
+
+/// What the live region says: the current (or overdue) step, and behind it the latest step that
+/// is a problem. Without a problem it is the current step alone.
+fn said_of(lang: Lang, rows: &[TimelineRow]) -> String {
+    let sentence = |row: &TimelineRow| {
+        fill(
+            aba_core::texts::texts(lang).live.changed,
+            &[("name", &row.label), ("state", row.state.word(lang))],
+        )
+    };
+    let now = rows.iter().find(|row| row.now);
+    let problem = rows.iter().rfind(|row| row.state == StepState::Problem);
+    now.into_iter()
+        .chain(problem)
+        .map(sentence)
+        .collect::<Vec<_>>()
+        .join(". ")
+}
 
 /// Expected steps in their order, each with its state (a drawing and a word) and its time.
 ///
@@ -50,7 +92,8 @@ pub fn EventTimeline(
     /// The name of the zero time, written in front of every time ("T").
     #[prop(default = "T".to_string(), into)]
     zero: String,
-    /// Tells a screen reader which step is current or overdue when that changes.
+    /// Tells a screen reader which step is current or overdue when that changes, and the latest
+    /// step that is a problem.
     #[prop(optional)]
     announce: bool,
     #[prop(optional, into)] class: MaybeProp<String>,
@@ -65,20 +108,7 @@ pub fn EventTimeline(
         steps.with(|steps| rows(lang(), steps, now, &spec))
     });
     let said = announce.then(|| {
-        let change = Signal::derive(move || {
-            shown.with(|rows| {
-                rows.iter()
-                    .find(|row| row.now)
-                    .map(|row| {
-                        let word = row.state.word(lang());
-                        fill(
-                            texts().live.changed,
-                            &[("name", &row.label), ("state", word)],
-                        )
-                    })
-                    .unwrap_or_default()
-            })
-        });
+        let change = Signal::derive(move || shown.with(|rows| said_of(lang(), rows)));
         let said = settled(change, SETTLE_MS);
         view! { <span class="sr-only" role="status">{move || said.get()}</span> }
     });

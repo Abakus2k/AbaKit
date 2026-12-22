@@ -1,0 +1,22 @@
+<!-- live/pointer-fill: BearingPointer that takes its box, without a target: .fill and .no-target on the root, the icon in the dial, the room class on p.pointer-main. Twin (0.11.0). -->
+<div aria-labelledby="{{id}}" class="pointer fill no-target" role="group">
+  <div aria-hidden="true" class="pointer-dial">
+    <svg focusable="false" viewbox="0 0 100 100">
+      <circle class="pointer-rim" cx="50" cy="50" r="47">
+      </circle>
+    </svg>
+    <svg class="icon" viewbox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg>
+  </div>
+  <div class="pointer-words">
+    <p class="pointer-label" id="{{id}}">
+      Landing point
+    </p>
+    <p class="pointer-main n-5">
+      <span class="pointer-state">
+        No target
+      </span>
+    </p>
+    <p class="pointer-turn">
+    </p>
+  </div>
+</div>

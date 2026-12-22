@@ -12,8 +12,9 @@
 //! dots vertical (more-horizontal, more-vertical); the outline of sound file is Feather's file and
 //! the turn of refresh with a check is Feather's rotate-cw, made smaller. Of the 0.6.0 icons, trophy (Feather's
 //! award), volume off (volume-x), skip forward, timer (watch), lock, download and gear (settings)
-//! follow Feather too, and so does the octagon with an exclamation mark of 0.10.0 (Feather's
-//! alert-octagon); flame, scale and gem are drawn in the same style. The others were drawn
+//! follow Feather too, and so do the octagon with an exclamation mark of 0.10.0 (Feather's
+//! alert-octagon) and the sun and the moon of 0.11.0 (Feather's sun and moon); flame, scale, gem
+//! and the bright sun of 0.11.0 are drawn in the same style. The others were drawn
 //! for the apps this set came from, in the same style (24 px grid, a 2 px stroke with round caps
 //! and joins, no fill). The names say what is drawn; [`Icon::Back`] is the long chevron of a
 //! "back" link (kept under its 0.3 name), [`Icon::ChevronLeft`] the short one of a pager.
@@ -163,6 +164,8 @@ pub enum Icon {
     /// Four corners inwards (0.10.0): leave the full screen (Feather's minimize).
     Minimize,
     Minus,
+    /// A crescent moon (0.11.0): night (Feather's moon).
+    Moon,
     /// A mushroom (0.8.0).
     Mushroom,
     /// A nut in its shell (0.8.0).
@@ -207,6 +210,10 @@ pub enum Icon {
     Speaker,
     Star,
     Stop,
+    /// A sun with short rays (0.11.0): day (Feather's sun).
+    Sun,
+    /// A sun with a solid disc and long rays (0.11.0): bright sunlight.
+    SunBright,
     Swap,
     /// A stopwatch-like watch face with its strap (0.6.0): a timer (Feather's watch).
     Timer,
@@ -227,7 +234,7 @@ pub enum Icon {
 
 impl Icon {
     /// Every icon, in the order of the enum.
-    pub const ALL: [Icon; 98] = [
+    pub const ALL: [Icon; 101] = [
         Icon::Apple,
         Icon::ArrowDown,
         Icon::ArrowDownToLines,
@@ -326,6 +333,9 @@ impl Icon {
         Icon::Warning,
         Icon::WarningOctagon,
         Icon::Wheat,
+        Icon::Moon,
+        Icon::Sun,
+        Icon::SunBright,
     ];
 
     /// The path data: one or more `d` values of `<path>` elements.
@@ -580,6 +590,8 @@ impl Icon {
                 "M3 16h3a2 2 0 0 1 2 2v3",
             ],
             Icon::Minus => &["M5 12h14"],
+            // Feather's moon.
+            Icon::Moon => &["M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"],
             // Drawn for the set (Lucide has none): a dome with two spots, on a stem.
             Icon::Mushroom => &[
                 "M3 12a9 9 0 0 1 18 0z",
@@ -708,6 +720,31 @@ impl Icon {
                 &["M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2-6.2 3.2L7 14.2 2 9.3l6.9-1z"]
             }
             Icon::Stop => &["M7 7h10v10H7z"],
+            // Feather's sun: a disc and eight short rays.
+            Icon::Sun => &[
+                "M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10z",
+                "M12 1v2",
+                "M12 21v2",
+                "M4.22 4.22l1.42 1.42",
+                "M18.36 18.36l1.42 1.42",
+                "M1 12h2",
+                "M21 12h2",
+                "M4.22 19.78l1.42-1.42",
+                "M18.36 5.64l1.42-1.42",
+            ],
+            // Drawn for the set: a disc that looks filled (two rings that meet) and eight long rays.
+            Icon::SunBright => &[
+                "M12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7z",
+                "M12 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3z",
+                "M12 .5v4.5",
+                "M12 19v4.5",
+                "M.5 12h4.5",
+                "M19 12h4.5",
+                "M3.9 3.9l3.2 3.2",
+                "M16.9 16.9l3.2 3.2",
+                "M3.9 20.1l3.2-3.2",
+                "M16.9 7.1l3.2-3.2",
+            ],
             Icon::Swap => &["M7 7h13l-4-4M17 17H4l4 4"],
             // Feather's watch: the face and the two halves of the strap.
             Icon::Timer => &[
@@ -862,6 +899,9 @@ mod tests {
             Icon::Warning => 95,
             Icon::WarningOctagon => 96,
             Icon::Wheat => 97,
+            Icon::Moon => 98,
+            Icon::Sun => 99,
+            Icon::SunBright => 100,
         }
     }
 
@@ -924,6 +964,9 @@ mod tests {
         Icon::Bean,
         Icon::Mushroom,
     ];
+
+    /// The icons of 0.11.0: named by what is drawn.
+    const NEW_IN_0_11: [Icon; 3] = [Icon::Sun, Icon::SunBright, Icon::Moon];
 
     /// The end points a path's commands reach (absolute and relative moves, lines and curves;
     /// arcs and curves by their end point), to check that a drawing stays on the 24 px grid.
@@ -1050,7 +1093,45 @@ mod tests {
         }
         let distinct: std::collections::HashSet<Icon> = NEW_IN_0_8.into_iter().collect();
         assert_eq!(distinct.len(), NEW_IN_0_8.len(), "an icon listed twice");
-        assert_eq!(Icon::ALL.len(), 70 + NEW_IN_0_8.len() + 5);
+        assert_eq!(
+            Icon::ALL.len(),
+            70 + NEW_IN_0_8.len() + 5 + NEW_IN_0_11.len()
+        );
+    }
+
+    #[test]
+    fn the_icons_of_0_11_are_in_the_set_and_on_the_grid() {
+        for icon in NEW_IN_0_11 {
+            assert!(Icon::ALL.contains(&icon), "{icon:?} not in ALL");
+            assert!(
+                !NEW_IN_0_5.contains(&icon)
+                    && !NEW_IN_0_6.contains(&icon)
+                    && !NEW_IN_0_8.contains(&icon),
+                "{icon:?} is older"
+            );
+            for d in icon.paths() {
+                for (x, y) in end_points(d) {
+                    assert!(
+                        (0.0..=24.0).contains(&x) && (0.0..=24.0).contains(&y),
+                        "{icon:?} leaves the 24 px grid at ({x}, {y}): {d}"
+                    );
+                }
+            }
+        }
+        // The bright sun is told from the sun by its drawing: a solid disc and longer rays.
+        let longest = |icon: Icon| {
+            icon.paths()
+                .iter()
+                .skip(1)
+                .map(|d| {
+                    let ends = end_points(d);
+                    let (a, b) = (ends[0], ends[ends.len() - 1]);
+                    (a.0 - b.0).hypot(a.1 - b.1)
+                })
+                .fold(0.0_f64, f64::max)
+        };
+        assert!(Icon::SunBright.paths().len() > Icon::Sun.paths().len());
+        assert!(longest(Icon::SunBright) > longest(Icon::Sun) + 2.0);
     }
 
     #[test]

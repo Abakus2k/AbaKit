@@ -10,8 +10,9 @@ use maud::{Markup, Render, html};
 use super::icon::icon;
 use super::util::class_list;
 
-/// Expected steps in their order, each with its state (done, current, overdue, skipped, waiting:
-/// a drawing and a word) and its time before or after a zero time. Upright on a phone, along the
+/// Expected steps in their order, each with its state (done, current, overdue, skipped, waiting,
+/// and since 0.11.0 problem, [`TimelineStep::problem`]: a drawing and a word) and its time before
+/// or after a zero time. Upright on a phone, along the
 /// line where there is room.
 ///
 /// ```

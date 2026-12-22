@@ -376,6 +376,28 @@ fn an_announced_error_notice_is_an_alert() {
     assert!(status.contains(r#"role="status""#), "{status}");
 }
 
+#[test]
+fn a_big_notice_has_its_class_and_keeps_its_role() {
+    check("widgets/notice-big", || {
+        view! {
+            <Notice
+                kind=NoticeKind::Warn
+                size=NoticeSize::Big
+                title="Close the window"
+                text="The room is getting cold."
+                announce=true
+            />
+        }
+    });
+    let error = render(Lang::English, || {
+        view! { <Notice kind=NoticeKind::Error size=NoticeSize::Big text="Stop." announce=true /> }
+    });
+    assert!(
+        error.contains(r#"class="notice error big""#) && error.contains(r#"role="alert""#),
+        "{error}"
+    );
+}
+
 // ---- card head, rows, tiles ------------------------------------------------------------------
 
 #[test]
@@ -1033,6 +1055,7 @@ const TESTED_0_4: &[&str] = &[
     "widgets/meter",
     "widgets/notice-error-announced",
     "widgets/notice-warn",
+    "widgets/notice-big",
     "widgets/progress",
     "widgets/progress-indeterminate",
     "widgets/radio-group",

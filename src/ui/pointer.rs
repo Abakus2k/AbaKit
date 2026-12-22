@@ -5,12 +5,13 @@
 pub use aba_core::bearing::PointerState;
 use aba_core::bearing::{
     DIAL_ARROW, DIAL_NORTH, DIAL_VIEW, compass, compass_word, degrees_text, dial_turn,
-    distance_text, normal, turn_text,
+    distance_text, normal, pointer_room, turn_text,
 };
 use aba_core::{Icon, Lang};
 use maud::{Markup, Render, html};
 
 use super::icon::icon;
+use super::live::ReadoutSize;
 use super::util::{class_list, uid};
 
 /// Where to go: an arrow along a bearing, with a compass word, the degrees and the distance.
@@ -36,6 +37,7 @@ pub struct BearingPointer {
     unit: Option<(String, u8)>,
     arrive_within: Option<f64>,
     position_known: bool,
+    size: ReadoutSize,
     class: Option<String>,
 }
 
@@ -52,6 +54,7 @@ impl BearingPointer {
             unit: None,
             arrive_within: None,
             position_known: true,
+            size: ReadoutSize::Normal,
             class: None,
         }
     }
@@ -92,6 +95,26 @@ impl BearingPointer {
         self
     }
 
+    /// How large the dial and the words are (0.11.0): [`ReadoutSize::Big`] is as large as its
+    /// width allows, [`ReadoutSize::Fill`] takes the height and the width of its box: give the box a
+    /// height (without one it is 16 rem high and its sizes follow the width). `Normal` and
+    /// `Compact` are the size as before.
+    ///
+    /// ```
+    /// use aba_kit::{Lang, ui::{BearingPointer, ReadoutSize}};
+    /// use maud::Render;
+    ///
+    /// let html = BearingPointer::new(Lang::English, "Landing point", Some(42.0))
+    ///     .size(ReadoutSize::Fill)
+    ///     .render()
+    ///     .into_string();
+    /// assert!(html.contains(r#"class="pointer fill""#));
+    /// ```
+    pub fn size(mut self, size: ReadoutSize) -> BearingPointer {
+        self.size = size;
+        self
+    }
+
     /// Extra classes of the app, for layout only.
     pub fn class(mut self, class: impl Into<String>) -> BearingPointer {
         self.class = Some(class.into());
@@ -120,8 +143,23 @@ impl Render for BearingPointer {
             html! { g class=(class) transform=(dial_turn(normal(angle))) { path d=(d) {} } }
         };
         let id = uid("pointer");
+        let size_class = match self.size {
+            ReadoutSize::Big => Some("big"),
+            ReadoutSize::Fill => Some("fill"),
+            ReadoutSize::Normal | ReadoutSize::Compact => None,
+        };
+        // The large sizes make their words small enough for their place.
+        let main_class = match size_class {
+            None => "pointer-main".to_string(),
+            Some(_) => {
+                let way = points.then(|| format!("{} {}", compass(lang, to), degrees_text(to)));
+                let room = pointer_room(way.as_deref(), far.as_deref(), state.word(lang));
+                format!("pointer-main {room}")
+            }
+        };
         html! {
-            div class=(class_list("pointer", &[state.class(), self.class.as_deref()])) role="group"
+            div class=(class_list("pointer", &[size_class, state.class(), self.class.as_deref()]))
+                role="group"
                 aria-labelledby=(id) {
                 div class="pointer-dial" aria-hidden="true" {
                     svg viewBox=(DIAL_VIEW) focusable="false" {
@@ -143,7 +181,7 @@ impl Render for BearingPointer {
                     @if let Some(from) = &self.from {
                         p class="pointer-from" { (from) }
                     }
-                    p class="pointer-main" {
+                    p class=(main_class) {
                         @if let Some(word) = state.word(lang) {
                             span class="pointer-state" { (word) }
                         }

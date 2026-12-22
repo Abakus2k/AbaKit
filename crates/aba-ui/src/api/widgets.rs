@@ -17,7 +17,7 @@ pub use crate::widgets::menu::{
     ActionMenu, MenuAnchor, MenuControl, MenuItem, MenuList, MenuPlace, use_menu,
 };
 pub use crate::widgets::more::ScrollMore;
-pub use crate::widgets::notice::{Notice, NoticeKind};
+pub use crate::widgets::notice::{Notice, NoticeKind, NoticeSize};
 pub use crate::widgets::progress::{Meter, ProgressBar};
 pub use crate::widgets::radio::{RadioGroup, RadioOption};
 pub use crate::widgets::rating::{Heart, StarRating, Stars};

@@ -25,6 +25,7 @@ const TESTED: &[&str] = &[
     "live/gauge-no-data",
     "live/lamps",
     "live/timeline",
+    "live/timeline-problem",
     "live/readout",
     "live/readout-fill",
     "live/readout-full",
@@ -39,6 +40,8 @@ const TESTED: &[&str] = &[
     "live/track-areas",
     "live/track-moving",
     "live/pointer",
+    "live/pointer-big",
+    "live/pointer-fill",
     "live/pointer-arrived",
     "live/pointer-no-target",
     "live/pointer-no-position",
@@ -324,6 +327,26 @@ fn a_timeline_in_german_with_its_own_zero_time_and_one_voice() {
     assert_eq!(html.matches("aria-current").count(), 1);
 }
 
+fn lost() -> Vec<TimelineStep> {
+    vec![
+        TimelineStep::new("Start").at(0.0).done(0.0),
+        TimelineStep::new("Pump jammed").done(4.0).problem(),
+        TimelineStep::new("Full power").at(12.0),
+    ]
+}
+
+#[test]
+fn a_timeline_with_a_problem_step() {
+    check("live/timeline-problem", || {
+        view! { <EventTimeline label="Test run" steps=lost() now=10.0 /> }
+    });
+    let german = render(
+        Lang::German,
+        || view! { <EventTimeline label="Lauf" steps=lost() now=10.0 /> },
+    );
+    assert!(german.contains("Störung"), "{german}");
+}
+
 // ---- live chart -------------------------------------------------------------------------------
 
 #[test]
@@ -511,6 +534,28 @@ fn a_pointer_with_a_heading() {
             />
         }
     });
+}
+
+#[test]
+fn a_big_pointer_and_one_that_fills_its_box() {
+    check("live/pointer-big", || {
+        view! {
+            <BearingPointer label="Landing point" bearing=42.0 distance=380.0 size=ReadoutSize::Big />
+        }
+    });
+    check("live/pointer-fill", || {
+        view! { <BearingPointer label="Landing point" size=ReadoutSize::Fill /> }
+    });
+    // Compact has no pointer of its own: it is the size as before, without a room class.
+    let compact = render(Lang::English, || {
+        view! {
+            <BearingPointer label="Landing point" bearing=42.0 size=ReadoutSize::Compact />
+        }
+    });
+    assert!(
+        compact.contains(r#"class="pointer""#) && compact.contains(r#"class="pointer-main""#),
+        "{compact}"
+    );
 }
 
 #[test]

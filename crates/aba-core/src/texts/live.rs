@@ -22,6 +22,8 @@ crate::strings! {
         done: "Done", "Erledigt";
         overdue: "Overdue", "Überfällig";
         skipped: "Skipped", "Übersprungen";
+        /// A step that happened and is bad (0.11.0).
+        problem: "Problem", "Störung";
         /// Beside a step that happened at another time than planned.
         planned: "planned {time}", "geplant {time}";
         /// Under a button that acts after it was held ("1.5 s").

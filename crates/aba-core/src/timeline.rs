@@ -7,6 +7,8 @@ use crate::lang::{Lang, fill};
 use crate::texts::texts;
 
 /// Where one step stands.
+///
+/// [`StepState::Problem`] is new in 0.11.0, so a `match` over every state needs it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum StepState {
     /// Its turn comes later.
@@ -19,15 +21,18 @@ pub enum StepState {
     Overdue,
     /// It was left out.
     Skipped,
+    /// It happened, and it is bad (a lost connection, a jammed pump).
+    Problem,
 }
 
 impl StepState {
-    pub const ALL: [StepState; 5] = [
+    pub const ALL: [StepState; 6] = [
         StepState::Waiting,
         StepState::Current,
         StepState::Done,
         StepState::Overdue,
         StepState::Skipped,
+        StepState::Problem,
     ];
 
     /// The class beside `.timeline-step`.
@@ -38,6 +43,7 @@ impl StepState {
             StepState::Done => "done",
             StepState::Overdue => "overdue",
             StepState::Skipped => "skipped",
+            StepState::Problem => "problem",
         }
     }
 
@@ -49,6 +55,7 @@ impl StepState {
             StepState::Done => Icon::Check,
             StepState::Overdue => Icon::Warning,
             StepState::Skipped => Icon::SkipForward,
+            StepState::Problem => Icon::WarningOctagon,
         }
     }
 
@@ -60,6 +67,7 @@ impl StepState {
             StepState::Done => t.done,
             StepState::Overdue => t.overdue,
             StepState::Skipped => t.skipped,
+            StepState::Problem => t.problem,
         }
     }
 }
@@ -103,6 +111,22 @@ impl TimelineStep {
     /// It was left out.
     pub fn skipped(self) -> TimelineStep {
         self.state(StepState::Skipped)
+    }
+
+    /// It happened, and it is bad: the step shows its own sign and word in the danger colour.
+    /// When it happened is [`TimelineStep::done`]. It does not count as done for the rule that an
+    /// open step before a done one was skipped: a lost connection says nothing about the steps
+    /// before it, so a step that the sequence did pass is marked [`TimelineStep::skipped`] by the
+    /// app.
+    ///
+    /// ```
+    /// use aba_core::timeline::{StepState, TimelineStep, states};
+    ///
+    /// let lost = TimelineStep::new("Pump jammed").done(21.0).problem();
+    /// assert_eq!(states(&[lost], Some(30.0), 0.0), [StepState::Problem]);
+    /// ```
+    pub fn problem(self) -> TimelineStep {
+        self.state(StepState::Problem)
     }
 
     /// The app's own state in the place of the one [`rows`] works out (a step that is done at an
@@ -284,11 +308,40 @@ mod tests {
     #[test]
     fn every_state_has_a_drawing_and_a_word_of_its_own() {
         let icons: std::collections::HashSet<_> = StepState::ALL.iter().map(|s| s.icon()).collect();
-        assert_eq!(icons.len(), 5);
+        assert_eq!(icons.len(), StepState::ALL.len());
         for lang in [Lang::English, Lang::German] {
             let words: std::collections::HashSet<_> =
                 StepState::ALL.iter().map(|s| s.word(lang)).collect();
-            assert_eq!(words.len(), 5);
+            assert_eq!(words.len(), StepState::ALL.len());
         }
+    }
+
+    #[test]
+    fn a_problem_step_happened_is_never_open_and_skips_nothing() {
+        // Between two reached steps: it keeps its time and is not the current one.
+        let steps = [
+            step(0.0).done(0.0),
+            TimelineStep::new("Pump jammed").done(4.0).problem(),
+            step(10.0).done(10.0),
+            step(20.0),
+        ];
+        assert_eq!(
+            states(&steps, Some(12.0), 0.0),
+            [Done, Problem, Done, Current]
+        );
+        let shown = rows(Lang::English, &steps, Some(12.0), &TimelineSpec::default());
+        assert_eq!(shown[1].time.as_deref(), Some("T+0:04"));
+        let now: Vec<_> = shown.iter().map(|r| r.now).collect();
+        assert_eq!(now, [false, false, false, true]);
+        // A problem after an open step does not say that the open one was left out, and one that
+        // is late is not overdue: it happened.
+        let steps = [step(0.0), step(10.0).done(30.0).problem()];
+        assert_eq!(states(&steps, Some(35.0), 0.0), [Overdue, Problem]);
+        let planned = rows(Lang::German, &steps, Some(35.0), &TimelineSpec::default());
+        assert_eq!(planned[1].plan.as_deref(), Some("geplant T+0:10"));
+        assert_eq!(planned[1].state.word(Lang::German), "Störung");
+        // Builder order does not matter.
+        let other = TimelineStep::new("x").problem().done(1.0);
+        assert_eq!(other, TimelineStep::new("x").done(1.0).problem());
     }
 }

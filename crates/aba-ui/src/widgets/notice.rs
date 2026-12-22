@@ -10,6 +10,10 @@
 //! (so the maud twin does the same without a script); it waits while hovered or focused, and
 //! under reduced motion it stays. A notice of the kind Info draws the Info icon (an i in a
 //! circle), no longer the speech bubble.
+//!
+//! 0.11.0: [`NoticeSize::Big`] (`div.notice.<kind>.big`, fixture `widgets/notice-big`) is one urgent
+//! prompt read at arm's length: larger text and icon and a thicker edge, larger still in the
+//! legible look. The kinds and the roles are the same.
 
 use leptos::prelude::*;
 
@@ -60,6 +64,16 @@ impl NoticeKind {
     }
 }
 
+/// How large a notice is (0.11.0).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum NoticeSize {
+    /// The size of the page's own text.
+    #[default]
+    Normal,
+    /// One urgent prompt, read at arm's length: larger text and icon.
+    Big,
+}
+
 /// An inline note: a kind, an optional title, a line of text, more content and actions.
 ///
 /// ```ignore
@@ -91,6 +105,9 @@ pub fn Notice(
     /// Another icon than the kind's.
     #[prop(optional)]
     icon: Option<Icon>,
+    /// [`NoticeSize::Big`] for one urgent prompt read at arm's length (0.11.0).
+    #[prop(optional)]
+    size: NoticeSize,
     /// More content in the body, below the text (a list, a link).
     #[prop(optional)]
     children: Option<Children>,
@@ -99,7 +116,7 @@ pub fn Notice(
     actions: Option<ViewFn>,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
-    let own = notice_class(kind, flash);
+    let own = notice_class(kind, size, flash);
     let root = NodeRef::<leptos::html::Div>::new();
     if flash {
         // The fold animation runs once per element and keeps its folded end: when the words
@@ -136,13 +153,16 @@ fn restart_flash(element: &web_sys::HtmlElement) {
     let _ = classes.add_1("flash");
 }
 
-/// The classes of a notice's root: `notice <kind>`, and `flash` for a flash.
-fn notice_class(kind: NoticeKind, flash: bool) -> String {
-    if flash {
-        format!("notice {} flash", kind.class())
-    } else {
-        format!("notice {}", kind.class())
+/// The classes of a notice's root: `notice <kind>`, `big` for a big one and `flash` for a flash.
+fn notice_class(kind: NoticeKind, size: NoticeSize, flash: bool) -> String {
+    let mut class = format!("notice {}", kind.class());
+    if size == NoticeSize::Big {
+        class.push_str(" big");
     }
+    if flash {
+        class.push_str(" flash");
+    }
+    class
 }
 
 #[cfg(test)]
@@ -151,8 +171,13 @@ mod tests {
 
     #[test]
     fn a_flash_is_a_class_of_the_notice() {
-        assert_eq!(notice_class(NoticeKind::Ok, true), "notice ok flash");
-        assert_eq!(notice_class(NoticeKind::Warn, false), "notice warn");
+        let plain = NoticeSize::Normal;
+        assert_eq!(notice_class(NoticeKind::Ok, plain, true), "notice ok flash");
+        assert_eq!(notice_class(NoticeKind::Warn, plain, false), "notice warn");
+        assert_eq!(
+            notice_class(NoticeKind::Error, NoticeSize::Big, false),
+            "notice error big"
+        );
     }
 
     #[test]

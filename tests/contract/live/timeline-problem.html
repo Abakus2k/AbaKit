@@ -1,0 +1,8 @@
+<!-- live/timeline-problem: EventTimeline with a step that happened and is a problem, between two others: its own class, sign and word; it is never aria-current and the step after it is current. Twin (0.11.0). -->
+<div class="timeline">
+  <ol class="timeline-steps" aria-label="Test run">
+    <li class="timeline-step done"><span class="timeline-mark" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></span><span class="timeline-name">Start</span><span class="timeline-time">T+0:00</span><span class="timeline-state">Done</span></li>
+    <li class="timeline-step problem"><span class="timeline-mark" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></span><span class="timeline-name">Pump jammed</span><span class="timeline-time">T+0:04</span><span class="timeline-state">Problem</span></li>
+    <li class="timeline-step current" aria-current="step"><span class="timeline-mark" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></span><span class="timeline-name">Full power</span><span class="timeline-time">T+0:12</span><span class="timeline-state">Current</span></li>
+  </ol>
+</div>
