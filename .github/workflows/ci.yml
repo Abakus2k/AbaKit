@@ -149,7 +149,12 @@ jobs:
 
       - name: Build the gallery
         working-directory: crates/aba-gallery
-        run: trunk build --locked
+        # Optimised, with the debug assertions left in: the tests load the gallery hundreds of
+        # times and its unoptimised wasm is five times the size. This step takes longer for it,
+        # the job much shorter.
+        run: trunk build --release --locked
+        env:
+          CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
 
       - name: Browser tests
         run: |
