@@ -209,6 +209,22 @@ fn a_large_pointer_is_larger_and_its_words_fit() {
     }
 }
 
+/// A box too small for all of it: what does not fit runs out at its end, nothing past its top.
+#[test]
+fn a_filling_pointer_in_a_box_too_small_never_runs_past_its_top() {
+    let mut s = Session::new();
+    s.open("/data/pointer-sizes", View::new(320).lang("en"));
+    let over: Vec<f64> = s.eval(
+        "(() => { const p = document.querySelector(\"[data-state='pointer-fill-small'] .pointer\"); \
+         const box = p.getBoundingClientRect(); const all = [...p.querySelectorAll('.pointer-dial, .pointer-words')]; \
+         return [Math.min(...all.map(e => e.getBoundingClientRect().top)) - box.top, \
+         Math.max(...all.map(e => e.getBoundingClientRect().bottom)) - box.bottom]; })()",
+    );
+    assert!(over[1] > 1.0, "the box is meant to be too small: {over:?}");
+    assert!(over[0] >= -1.0, "past the top: {over:?}");
+    s.assert_clean();
+}
+
 /// No piece of a large pointer's words runs out of its words' column or out of its box.
 fn fits(s: &Session, width: u32) {
     let out: Vec<String> = s.eval(
@@ -216,6 +232,7 @@ fn fits(s: &Session, width: u32) {
          for (const p of document.querySelectorAll('.pointer.big, .pointer.fill')) { \
            const box = p.getBoundingClientRect(), words = p.querySelector('.pointer-words').getBoundingClientRect(); \
            const state = p.closest('[data-state]').dataset.state; \
+           /* too small on purpose: its own test */ if (state === 'pointer-fill-small') continue; \
            for (const e of p.querySelectorAll('.pointer-way, .pointer-far, .pointer-state, .pointer-dial, .pointer-label, .pointer-from, .pointer-turn')) { \
              const r = e.getBoundingClientRect(); \
              const inner = e.matches('.pointer-way, .pointer-far, .pointer-state'); \

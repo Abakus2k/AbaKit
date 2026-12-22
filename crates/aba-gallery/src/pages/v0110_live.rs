@@ -174,6 +174,21 @@ fn pointer_sizes() -> AnyView {
             },
         )}
         {state(
+            "pointer-fill-small",
+            view! {
+                <div style:height="260px" style:max-width="220px" style:margin-bottom="160px">
+                    <BearingPointer
+                        label="The landing point behind the old stone bridge"
+                        from="from the phone in the second car"
+                        bearing=318.0
+                        heading=100.0
+                        distance=2400.0
+                        size=ReadoutSize::Fill
+                    />
+                </div>
+            },
+        )}
+        {state(
             "pointer-fill-auto",
             view! {
                 <BearingPointer
