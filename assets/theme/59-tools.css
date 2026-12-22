@@ -79,6 +79,39 @@
   cursor: default;
 }
 
+/* A cursor that stays is put away at the end of the read-out (0.11.0). The button lies over the
+   row, not in it, so it moves nothing when it comes; the row keeps its room free. */
+.chart-at {
+  position: relative;
+  padding-inline-end: 48px;
+}
+
+.chart-at-close {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 50%;
+  margin-top: -22px;
+}
+
+@media (pointer: coarse) {
+  .chart-at {
+    min-height: 44px;
+  }
+}
+
+/* "Stay at the newest" while it is on: a fill and a ring, not colour alone. */
+.chart-zoom .icon-btn[aria-pressed="true"] {
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 2px var(--primary);
+  color: var(--primary-strong);
+}
+
+@media (forced-colors: active) {
+  .chart-zoom .icon-btn[aria-pressed="true"] {
+    border: 3px solid Highlight;
+  }
+}
+
 /* Scrubber: the names and ticks over a native range input. Its thumb is 16 px wide and stops with
    its edge at the end of the track, so the ticks keep half of it free on both sides. */
 

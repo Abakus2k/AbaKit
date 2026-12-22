@@ -1,4 +1,4 @@
-<!-- live/chart: LiveChart: two series (the second an estimate, dashed) in a window of 60 s that is not full yet, a hole of six seconds, three marks (the last one's name ends at its line), a limit, the last values. The Leptos one without its pause button. Twin (0.10.0). -->
+<!-- live/chart: LiveChart: two series (the second an estimate, dashed) in a window of 60 s that is not full yet, a hole of six seconds (the estimate ended more than the gap ago, so it has no last value beside the plot), three marks (the last one's name ends at its line), a limit, the last values. The Leptos one without its pause button. Twin (0.10.0). -->
 <figure aria-labelledby="{{id}}-title" class="chart chart-now" id="{{id}}">
   <figcaption class="chart-head chart-title">
     <span id="{{id}}-title">
@@ -92,9 +92,6 @@
     <svg aria-hidden="true" class="chart-ends" height="200" width="46">
       <text class="chart-end s-1" data-s="0" dy="0.32em" x="6" y="97.2">
         90.0 m
-      </text>
-      <text class="chart-end s-2" data-s="1" dy="0.32em" x="6" y="160.4">
-        30.0 m
       </text>
     </svg>
     <svg aria-hidden="true" class="chart-x" height="18" width="100%">

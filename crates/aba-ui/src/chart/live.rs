@@ -6,6 +6,8 @@
 //! series. A quarter of an hour at ten points a second costs about as much per drawing as a
 //! minute does.
 
+use std::sync::Arc;
+
 use leptos::html;
 use leptos::prelude::*;
 
@@ -13,20 +15,25 @@ use aba_core::chart::{
     Dash, LiveGeom, LiveLine, LiveSpec, Size, Slot, coord, live, live_cursor, moved_range,
 };
 pub use aba_core::chart::{LiveLimit, LiveMark};
+use wasm_bindgen::JsCast;
 
-use super::cursor::ChartCursor;
+use super::cursor::{ChartCursor, Has, range_text};
 use super::line::view_x;
 use super::{Swatch, chart_id, class_of, pct, slot_class, slot_dash_class, swatch};
 use crate::fingers::{Fingers, Went};
-use crate::icon::Icon;
+use crate::icon::{Icon, icon as draw};
 use crate::lang::{lang, texts};
 use crate::util::{on_size, throttled};
 use crate::widgets::button::IconButton;
+use crate::widgets::common::focus_soon;
 
 /// The least time between two drawings.
 const DRAW_MS: f64 = 200.0;
 /// The least time between two changes of what a screen reader finds.
 const SAY_MS: f64 = 2000.0;
+
+/// The points of each series, and the second it was, when the chart stopped.
+type Held = Arc<(Vec<Vec<(f64, f64)>>, Option<f64>)>;
 
 /// One series of a [`LiveChart`]: its name, its points, its colour and its dash.
 #[derive(Clone)]
@@ -35,6 +42,7 @@ pub struct LiveSeries {
     points: Signal<Vec<(f64, f64)>>,
     slot: Option<Slot>,
     dash: Dash,
+    end_label: bool,
 }
 
 impl LiveSeries {
@@ -49,6 +57,7 @@ impl LiveSeries {
             points: points.into(),
             slot: None,
             dash: Dash::Solid,
+            end_label: true,
         }
     }
 
@@ -61,6 +70,13 @@ impl LiveSeries {
     /// Drawn with `dash`: dashed for an estimate.
     pub fn dash(mut self, dash: Dash) -> LiveSeries {
         self.dash = dash;
+        self
+    }
+
+    /// `false`: no last value beside the plot (0.11.0). A series whose last value is older than
+    /// the chart's `gap` has none in any case.
+    pub fn end_label(mut self, on: bool) -> LiveSeries {
+        self.end_label = on;
         self
     }
 }
@@ -110,6 +126,10 @@ pub fn LiveChart(
     /// Horizontal lines to compare with, with a label.
     #[prop(optional, into)]
     limits: Signal<Vec<LiveLimit>>,
+    /// The value axis never goes below this (0.11.0): a lower value is drawn at the lower edge
+    /// and still written as it is.
+    #[prop(optional, into)]
+    floor: MaybeProp<f64>,
     /// The height of the plot in px.
     #[prop(default = 200.0)]
     height: f64,
@@ -147,46 +167,50 @@ pub fn LiveChart(
         .enumerate()
         .map(|(k, s)| (s.slot.unwrap_or_else(|| Slot::nth(k)), s.dash))
         .collect();
+    let quiet: Vec<usize> = series
+        .iter()
+        .enumerate()
+        .filter_map(|(k, s)| (!s.end_label).then_some(k))
+        .collect();
     let series = StoredValue::new(series);
     let looks = StoredValue::new(looks);
     let turn = throttled(DRAW_MS, move || {
         series.with_value(|all| all.iter().for_each(|s| s.points.track()));
         now.track();
     });
-    // Where the picture stood when it was stopped: later points wait.
+    // What was shown when it was stopped: a copy, so it stays also when the app drops old
+    // points while it stands still.
     let held = Memo::new(move |_| {
         paused.get().then(|| {
-            series.with_value(|all| {
-                let last = |s: &LiveSeries| {
-                    s.points
-                        .with_untracked(|p| p.last().map_or(f64::NEG_INFINITY, |p| p.0))
-                };
-                let end = all.iter().map(last).fold(f64::NEG_INFINITY, f64::max);
-                (end, now.get_untracked())
-            })
+            let points: Vec<Vec<(f64, f64)>> = series.with_value(|all| {
+                all.iter()
+                    .map(|s| s.points.with_untracked(Clone::clone))
+                    .collect()
+            });
+            Arc::new((points, now.get_untracked()))
         })
     });
     // The series as the geometry takes them: none of their points is copied.
-    let with_lines = move |held: Option<(f64, Option<f64>)>, f: &mut dyn FnMut(&[LiveLine<'_>])| {
+    let with_lines = move |held: Option<Held>, f: &mut dyn FnMut(&[LiveLine<'_>])| {
         series.with_value(|all| {
             let labels: Vec<String> = all.iter().map(|s| s.label.get()).collect();
-            let points: Vec<_> = all.iter().map(|s| s.points.read_untracked()).collect();
+            let points: Vec<_> = match &held {
+                Some(_) => Vec::new(),
+                None => all.iter().map(|s| s.points.read_untracked()).collect(),
+            };
             let looks = looks.get_value();
             let lines: Vec<LiveLine<'_>> = labels
                 .iter()
-                .zip(&points)
                 .zip(&looks)
-                .map(|((label, points), (slot, dash))| {
-                    let points: &[(f64, f64)] = points;
-                    let to = held.map_or(points.len(), |(end, _)| {
-                        points.partition_point(|p| p.0 <= end)
-                    });
-                    LiveLine {
-                        label,
-                        slot: *slot,
-                        dash: *dash,
-                        points: &points[..to],
-                    }
+                .enumerate()
+                .map(|(k, (label, (slot, dash)))| LiveLine {
+                    label,
+                    slot: *slot,
+                    dash: *dash,
+                    points: match &held {
+                        Some(held) => &held.0[k],
+                        None => &points[k],
+                    },
                 })
                 .collect();
             f(&lines);
@@ -203,12 +227,14 @@ pub fn LiveChart(
             unit: unit.get().unwrap_or_default(),
             digits,
             window: window.get(),
-            now: held.map_or_else(|| now.get_untracked(), |held| held.1),
+            now: (held.as_ref()).map_or_else(|| now.get_untracked(), |held| held.1),
             gap,
             marks: marks.get(),
             limits: limits.get(),
             size: Size::new(width.get(), height),
             ends_width: before.map_or(0.0, |g| g.ends_width),
+            floor: floor.get(),
+            no_end_label: quiet.clone(),
         };
         let mut drawn = None;
         with_lines(held, &mut |lines| drawn = Some(live(&spec, lines)));
@@ -219,7 +245,14 @@ pub fn LiveChart(
     if let Some(cursor) = cursor {
         let chart = cursor.join();
         Effect::new(move |_| {
-            cursor.note(chart, geom.with(|g| (!g.empty).then_some(g.whole)));
+            let window = window.get();
+            let has = |g: &LiveGeom| {
+                (!g.empty).then_some(Has {
+                    whole: g.whole,
+                    window,
+                })
+            };
+            cursor.note(chart, geom.with(has));
         });
         on_cleanup(move || cursor.note(chart, None));
     }
@@ -283,11 +316,19 @@ pub fn LiveChart(
                 cursor.zoom_from(shown, apart(to) / apart(from), before);
             }
         } else if let Some(at) = second(at.0) {
+            cursor.hovered.set(ev.pointer_type() == "mouse");
             cursor.at.set(Some(at));
         }
     };
     let lifted = move |ev: web_sys::PointerEvent| {
         fingers.update_value(|f| f.up(ev.pointer_id()));
+    };
+    // The finger scrolled the page: it did not mean to read anything.
+    let cancelled = move |ev: web_sys::PointerEvent| {
+        fingers.update_value(|f| f.up(ev.pointer_id()));
+        if let Some(cursor) = cursor.filter(|_| ev.pointer_type() != "mouse") {
+            cursor.at.set(None);
+        }
     };
     let left = move |ev: web_sys::PointerEvent| {
         fingers.update_value(|f| f.up(ev.pointer_id()));
@@ -313,26 +354,44 @@ pub fn LiveChart(
         if !on_figure || ev.ctrl_key() || ev.alt_key() || ev.meta_key() {
             return;
         }
-        let (from, to) = geom.with_untracked(|g| (g.shown.0, g.shown.1.min(g.whole.1)));
+        // The seconds the arrows walk: what is shown, as far as this chart has points. Where
+        // they all end before the part shown (another chart goes on), the arrows walk that part.
+        let (from, to) = geom.with_untracked(|g| {
+            let (from, to) = g.shown;
+            (
+                from,
+                if g.whole.1 < from {
+                    to
+                } else {
+                    to.min(g.whole.1)
+                },
+            )
+        });
         let step = (to - from) / if ev.shift_key() { 10.0 } else { 100.0 };
         let now = cursor
             .at
             .get_untracked()
             .filter(|at| (from..=to).contains(at));
         let go = |at: f64| {
-            cursor.at.set(Some(at.clamp(from, to)));
+            cursor.hovered.set(false);
+            cursor.at.set(Some(at.max(from).min(to)));
             say_values();
+        };
+        // What a zoom shows now, for a screen reader: the cursor's values are not said again.
+        let zoomed = |act: &dyn Fn()| {
+            act();
+            said.set(range_text(geom.with_untracked(|g| g.shown)));
         };
         match ev.key().as_str() {
             "ArrowLeft" => go(now.map_or(to, |at| at - step)),
             "ArrowRight" => go(now.map_or(from, |at| at + step)),
             "Home" => go(from),
             "End" => go(to),
-            "PageUp" => cursor.move_by(-0.5),
-            "PageDown" => cursor.move_by(0.5),
-            "+" | "=" => cursor.zoom(2.0),
-            "-" => cursor.zoom(0.5),
-            "0" => cursor.show_all(),
+            "PageUp" => zoomed(&|| cursor.move_by(-0.5)),
+            "PageDown" => zoomed(&|| cursor.move_by(0.5)),
+            "+" | "=" => zoomed(&|| cursor.zoom(2.0)),
+            "-" => zoomed(&|| cursor.zoom(0.5)),
+            "0" => zoomed(&|| cursor.show_all()),
             "Escape" if now.is_some() => {
                 cursor.at.set(None);
                 said.set(String::new());
@@ -369,6 +428,38 @@ pub fn LiveChart(
             })
         }
     };
+    let figure = NodeRef::<html::Figure>::new();
+    // A cursor that stays (a finger, a key, the app) can be put away where it is read.
+    let close = cursor.map(|cursor| {
+        let stays = Memo::new(move |_| cursor.at.get().is_some() && !cursor.hovered.get());
+        let put_away = move |ev: web_sys::MouseEvent| {
+            // By a key the focus is on the button that goes away: the chart takes it.
+            let keys = ev
+                .current_target()
+                .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+                .is_some_and(|button| button.matches(":focus-visible").unwrap_or(false));
+            if let Some(figure) = figure.get_untracked().filter(|_| keys) {
+                focus_soon(figure.unchecked_into());
+            }
+            cursor.at.set(None);
+            said.set(String::new());
+        };
+        move || {
+            stays.get().then(|| {
+                view! {
+                    <button
+                        class="icon-btn chart-at-close"
+                        type="button"
+                        aria-label=move || texts().tools.cursor_close
+                        title=move || texts().tools.cursor_close
+                        on:click=put_away
+                    >
+                        {draw(Icon::Close)}
+                    </button>
+                }
+            })
+        }
+    });
     let read_out = cursor.map(|_| {
         view! {
             <p class="chart-at">
@@ -395,6 +486,7 @@ pub fn LiveChart(
                             }
                         })
                 }}
+                {close}
             </p>
         }
     });
@@ -588,6 +680,7 @@ pub fn LiveChart(
 
     view! {
         <figure
+            node_ref=figure
             class=class_of("chart chart-now", class)
             id=id.clone()
             aria-labelledby=title_id.clone()
@@ -632,7 +725,7 @@ pub fn LiveChart(
                     on:pointerdown=move |ev| pointed(ev, true)
                     on:pointermove=move |ev| pointed(ev, false)
                     on:pointerup=lifted
-                    on:pointercancel=lifted
+                    on:pointercancel=cancelled
                     on:pointerleave=left
                     on:wheel=wheel
                 >

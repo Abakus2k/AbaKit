@@ -19,6 +19,10 @@ pub const BUCKETS: f64 = 500.0;
 /// The rows the labels of the marks may take over the plot, each [`END_GAP`] high.
 const MARK_ROWS: usize = 3;
 
+/// Values that reach no farther below a tick than this part of a step get no whole step for it:
+/// the axis starts at the lowest value instead.
+const SLIVER: f64 = 0.25;
+
 /// One series: `(seconds, value)`, the seconds ascending. A value that is not finite is a hole.
 #[derive(Debug, Clone, Copy)]
 pub struct LiveLine<'a> {
@@ -79,6 +83,12 @@ pub struct LiveSpec {
     /// The least room for the last values, in px: a page that redraws gives the width of the
     /// drawing before, so the plot never gets wider and narrower by turns.
     pub ends_width: f64,
+    /// The value axis never goes below this (0.11.0). A value under it is drawn at the lower
+    /// edge and still written as it is.
+    pub floor: Option<f64>,
+    /// The series (0-based) that get no last value beside the plot (0.11.0). A series whose last
+    /// value is older than `gap` gets none in any case.
+    pub no_end_label: Vec<usize>,
 }
 
 impl LiveSpec {
@@ -96,6 +106,8 @@ impl LiveSpec {
             limits: Vec::new(),
             size: Size::default(),
             ends_width: 0.0,
+            floor: None,
+            no_end_label: Vec::new(),
         }
     }
 
@@ -167,6 +179,8 @@ pub struct LiveGeom {
     pub whole: (f64, f64),
     /// The values the plot's top and bottom stand for, and where they are in px.
     y: Linear,
+    /// The spec's floor: nothing is drawn under it.
+    floor: Option<f64>,
     /// What a screen reader reads in the place of the picture.
     pub summary: String,
 }
@@ -240,7 +254,7 @@ pub fn live_cursor(
                     dash: line.dash,
                     label: line.label.to_string(),
                     text: value.map_or("\u{2013}".to_string(), |v| spec.write(v)),
-                    y: value.map(|v| geom.y.at(v)),
+                    y: value.map(|v| geom.y.at(above(geom.floor, v))),
                 }
             })
             .collect(),
@@ -393,18 +407,24 @@ fn thinned(
         }
     };
     let inside = points.get(from..to.max(from)).unwrap_or_default();
-    if let (Some(before_edge), Some(next)) = (
-        from.checked_sub(1).and_then(|i| points.get(i)),
-        inside.first(),
-    ) {
-        let part = (x0 - before_edge.0) / (next.0 - before_edge.0);
-        let y = before_edge.1 + part * (next.1 - before_edge.1);
-        if next.0 - before_edge.0 <= gap && y.is_finite() {
-            add((x0, y), &mut before, &mut open);
-        }
+    // Where the line crosses the second `x`, on its way from the point before `i` to the point
+    // `i`; none where the two are not joined. So a window starts and ends at its edges, also one
+    // that holds no point at all.
+    let crossing = |i: usize, x: f64| -> Option<(f64, f64)> {
+        let a = points.get(i.checked_sub(1)?)?;
+        let b = points.get(i)?;
+        let long = b.0 - a.0;
+        let y = a.1 + (x - a.0) / long * (b.1 - a.1);
+        (long > 0.0 && long <= gap && y.is_finite()).then_some((x, y))
+    };
+    if let Some(edge) = crossing(from, x0) {
+        add(edge, &mut before, &mut open);
     }
     for point in inside {
         add(*point, &mut before, &mut open);
+    }
+    if let Some(edge) = crossing(to, x1) {
+        add(edge, &mut before, &mut open);
     }
     if let Some(bucket) = open {
         bucket.write(&mut out);
@@ -429,6 +449,55 @@ fn spread(ends: &mut [EndLabel], top: f64, bottom: f64) {
     for end in ends {
         end.y = end.y.max(free);
         free = end.y + END_GAP;
+    }
+}
+
+/// A value as it is drawn: not under the floor.
+fn above(floor: Option<f64>, value: f64) -> f64 {
+    floor.map_or(value, |floor| value.max(floor))
+}
+
+/// The ticks of the value axis for values from `low` to `high`, and the value the lower edge of
+/// the plot stands for.
+///
+/// Round ticks reach a whole step beyond the values. A step that only a sliver of them reaches
+/// into is left out: values from -1 to 990 get the ticks 0 to 1000 and an axis that starts at
+/// -1, not at -250. With a `floor` the axis never starts below it.
+fn value_axis(low: f64, high: f64, floor: Option<f64>) -> (Vec<f64>, f64) {
+    let (low, high) = (above(floor, low), above(floor, high));
+    let mut ticks = nice_ticks(low, high, 5);
+    let mut bottom = ticks[0];
+    if ticks.len() > 2 {
+        let (step, next) = (ticks[1] - ticks[0], ticks[1]);
+        if low < next && next - low <= SLIVER * step && high > next {
+            ticks = nice_ticks(next, high, 5);
+            bottom = ticks[0].min(low);
+        }
+    }
+    if let Some(floor) = floor {
+        bottom = bottom.max(floor);
+        let slack = (ticks[1] - ticks[0]) * 1e-6;
+        ticks.retain(|tick| *tick >= floor - slack);
+        if ticks.last().is_none_or(|top| *top <= bottom) {
+            ticks = vec![bottom, bottom + bottom.abs().max(1.0)];
+        }
+    }
+    (ticks, bottom)
+}
+
+/// Keeps the labels of limits that lie close together [`END_GAP`] apart, none below `bottom`.
+fn spread_limits(limits: &mut [LimitLine], bottom: f64) {
+    let mut order: Vec<usize> = (0..limits.len()).collect();
+    order.sort_by(|a, b| limits[*a].text_y.total_cmp(&limits[*b].text_y));
+    let mut free = f64::NEG_INFINITY;
+    for i in &order {
+        limits[*i].text_y = limits[*i].text_y.max(free);
+        free = limits[*i].text_y + END_GAP;
+    }
+    let mut free = bottom;
+    for i in order.iter().rev() {
+        limits[*i].text_y = limits[*i].text_y.min(free);
+        free = limits[*i].text_y - END_GAP;
     }
 }
 
@@ -513,6 +582,7 @@ pub fn live(spec: &LiveSpec, lines: &[LiveLine<'_>]) -> LiveGeom {
             shown: (0.0, 0.0),
             whole: (0.0, 0.0),
             y: Linear::new((0.0, 1.0), (height, 0.0)),
+            floor: None,
             summary: texts(lang).charts.no_values.to_string(),
         };
     }
@@ -545,8 +615,9 @@ pub fn live(spec: &LiveSpec, lines: &[LiveLine<'_>]) -> LiveGeom {
         });
     // A zoomed part without a value still has an axis.
     let (low, high) = if low <= high { (low, high) } else { (0.0, 1.0) };
-    let ticks = nice_ticks(low, high, 5);
-    let y = Linear::new((ticks[0], ticks[ticks.len() - 1]), (height - PLOT_PAD, top));
+    let floor = spec.floor.filter(|floor| floor.is_finite());
+    let (ticks, bottom) = value_axis(low, high, floor);
+    let y = Linear::new((bottom, ticks[ticks.len() - 1]), (height - PLOT_PAD, top));
     let y_digits = tick_digits(&ticks);
     let y_ticks = ticks
         .iter()
@@ -566,7 +637,7 @@ pub fn live(spec: &LiveSpec, lines: &[LiveLine<'_>]) -> LiveGeom {
         .map(|((line, points), last)| {
             let points: Vec<_> = points
                 .iter()
-                .map(|p| p.map(|(px, py)| (x.at(px), y.at(py))))
+                .map(|p| p.map(|(px, py)| (x.at(px), y.at(above(floor, py)))))
                 .collect();
             LivePath {
                 slot: line.slot,
@@ -574,13 +645,19 @@ pub fn live(spec: &LiveSpec, lines: &[LiveLine<'_>]) -> LiveGeom {
                 d: path::line(&points, Gaps::Break),
                 last: last
                     .filter(|(lx, _)| (x0..=x1).contains(lx))
-                    .map(|(lx, ly)| (x.at(lx), y.at(ly), write(ly))),
+                    .map(|(lx, ly)| (x.at(lx), y.at(above(floor, ly)), write(ly))),
             }
         })
         .collect();
+    // The right edge reads as "now": a series that ended earlier has no value there. In a part
+    // of the time asked for, the edge is that part's end, also where this chart's points stop
+    // before it.
+    let newest = if range.is_some() { end.max(x1) } else { end };
+    let ended = |index: usize| lasts[index].is_some_and(|last| newest - last.0 > spec.gap);
     let mut ends: Vec<EndLabel> = series
         .iter()
         .enumerate()
+        .filter(|(index, _)| !ended(*index) && !spec.no_end_label.contains(index))
         .filter_map(|(index, s)| {
             s.last.as_ref().map(|(_, y, text)| EndLabel {
                 series: index,
@@ -595,9 +672,9 @@ pub fn live(spec: &LiveSpec, lines: &[LiveLine<'_>]) -> LiveGeom {
         .iter()
         .map(|end| (text_px(&end.text) * 1.1 + 8.0).ceil())
         .fold(spec.ends_width.max(0.0), f64::max);
-    let limits = limits
+    let mut limits: Vec<LimitLine> = limits
         .map(|limit| {
-            let at = y.at(limit.y);
+            let at = y.at(above(floor, limit.y));
             LimitLine {
                 y: at,
                 text_y: if at - 14.0 < top { at + 12.0 } else { at - 4.0 },
@@ -605,6 +682,7 @@ pub fn live(spec: &LiveSpec, lines: &[LiveLine<'_>]) -> LiveGeom {
             }
         })
         .collect();
+    spread_limits(&mut limits, height - 2.0);
 
     LiveGeom {
         height,
@@ -619,6 +697,7 @@ pub fn live(spec: &LiveSpec, lines: &[LiveLine<'_>]) -> LiveGeom {
         shown: (x0, x1),
         whole: (start, end.max(start)),
         y,
+        floor,
         summary: summary(spec, lines, &paths, &lasts, (x0, x1.min(end)), &write),
     }
 }
@@ -877,6 +956,158 @@ mod tests {
             "{}",
             geom.summary
         );
+    }
+
+    fn labelled(geom: &LiveGeom) -> Vec<usize> {
+        let mut series: Vec<usize> = geom.ends.iter().map(|end| end.series).collect();
+        series.sort_unstable();
+        series
+    }
+
+    #[test]
+    fn a_series_that_ended_or_asks_for_it_has_no_last_value_beside_the_plot() {
+        let live_one = feed(101, 1.0, |x| x);
+        let ended = feed(41, 1.0, |_| 79.0);
+        // Its values go on as "no value": the last one there was counts.
+        let mut silent = feed(41, 1.0, |_| 50.0);
+        silent.extend((41..101).map(|x| (f64::from(x), f64::NAN)));
+        let barely = feed(99, 1.0, |_| 30.0);
+        let line = |points| LiveLine {
+            label: "A",
+            slot: Slot(1),
+            dash: Dash::Solid,
+            points,
+        };
+        let lines = [line(&live_one), line(&ended), line(&silent), line(&barely)];
+        let geom = live(&spec(), &lines);
+        assert_eq!(labelled(&geom), [0, 3], "98 of 100 is within the gap");
+        // The dot at its end stays, and the cursor reads it.
+        assert!(geom.series[1].last.is_some());
+        let read = live_cursor(&spec(), &geom, &lines, 20.0).expect("inside");
+        assert_eq!(read.rows[1].text, "79.0");
+        let quiet = LiveSpec {
+            no_end_label: vec![0, 2],
+            ..spec()
+        };
+        assert_eq!(labelled(&live(&quiet, &lines)), [3]);
+        // A feed that stopped: the axis goes on, and nothing at its end reads as now.
+        let later = LiveSpec {
+            now: Some(130.0),
+            ..spec()
+        };
+        assert!(live(&later, &lines).ends.is_empty());
+        // In a part asked for, its end is the edge: this chart's points stop before it.
+        let part = LiveSpec {
+            range: Some((20.0, 90.0)),
+            ..spec()
+        };
+        assert!(live(&part, &[line(&ended)]).ends.is_empty());
+        let close = LiveSpec {
+            range: Some((20.0, 41.0)),
+            ..spec()
+        };
+        assert_eq!(labelled(&live(&close, &[line(&ended)])), [0]);
+    }
+
+    #[test]
+    fn a_sliver_below_zero_takes_no_whole_step() {
+        for (low, high) in [(-1.0, 990.0), (-1.0, 1001.0), (-100.0, 990.0), (-0.01, 7.0)] {
+            let geom = draw(&spec(), &[(0.0, high), (1.0, low)]);
+            assert_eq!(geom.y_ticks[0].value, 0.0, "{low} to {high}");
+            assert!(geom.y_ticks[geom.y_ticks.len() - 1].value >= high);
+            // The value under the lowest tick is still inside the plot, at its lower edge.
+            let (_, y, _) = geom.series[0].last.clone().expect("a last value");
+            assert!((y - (geom.height - PLOT_PAD)).abs() < 1e-6, "{y}");
+            assert!(geom.y_ticks[0].y <= y);
+        }
+        // More than a sliver keeps its round step.
+        let geom = draw(&spec(), &[(0.0, -200.0), (1.0, 990.0)]);
+        assert_eq!(geom.y_ticks[0].value, -500.0);
+        // A flat series keeps its room on both sides.
+        let flat = draw(&spec(), &[(0.0, 5.0), (1.0, 5.0)]);
+        assert!(flat.y_ticks[0].value < 5.0);
+    }
+
+    #[test]
+    fn a_floor_keeps_the_axis_and_clips_what_is_below_it() {
+        let floored = LiveSpec {
+            floor: Some(0.0),
+            limits: vec![LiveLimit::new(-50.0, "Under")],
+            ..spec()
+        };
+        let points = [(0.0, 100.0), (1.0, -30.0), (2.0, 40.0)];
+        let lines = [LiveLine {
+            label: "A",
+            slot: Slot(1),
+            dash: Dash::Solid,
+            points: &points,
+        }];
+        let geom = live(&floored, &lines);
+        assert_eq!(geom.y_ticks[0].value, 0.0);
+        let edge = geom.height - PLOT_PAD;
+        assert_eq!(geom.series[0].d, format!("M0 8 L500 {edge} L1000 118.4"));
+        assert_eq!(geom.limits[0].y, edge);
+        let read = live_cursor(&floored, &geom, &lines, 1.0).expect("inside");
+        assert_eq!(
+            (read.rows[0].text.as_str(), read.rows[0].y),
+            ("\u{2212}30.0", Some(edge))
+        );
+        assert!(
+            geom.summary.contains("\u{2212}30.0"),
+            "the words keep the true value: {}",
+            geom.summary
+        );
+        // All of it below, a floor between two ticks, and a floor that is no number.
+        for floor in [500.0, 3.3, f64::NAN] {
+            let geom = live(
+                &LiveSpec {
+                    floor: Some(floor),
+                    ..spec()
+                },
+                &lines,
+            );
+            assert!(geom.y_ticks.len() > 1, "{floor}");
+            let low = geom.y_ticks[0].value;
+            assert!(floor.is_nan() || low >= floor, "{low} under {floor}");
+        }
+    }
+
+    #[test]
+    fn a_window_between_two_points_is_drawn_from_edge_to_edge() {
+        let part = LiveSpec {
+            range: Some((0.5, 1.5)),
+            ..spec()
+        };
+        let geom = draw(&part, &[(0.0, 0.0), (2.0, 10.0)]);
+        let d = &geom.series[0].d;
+        assert!(d.starts_with("M0 ") && d.contains(" L1000 "), "{d}");
+        // Also the right edge of a part with points in it.
+        let more = draw(&part, &[(0.0, 0.0), (1.0, 4.0), (2.0, 10.0)]);
+        assert!(more.series[0].d.contains(" L1000 "), "{}", more.series[0].d);
+        // Not across a hole.
+        let hole = draw(&part, &[(0.0, 0.0), (9.0, 10.0)]);
+        assert!(hole.series[0].d.is_empty());
+    }
+
+    #[test]
+    fn the_names_of_close_limits_do_not_print_over_each_other() {
+        let spec = LiveSpec {
+            limits: vec![
+                LiveLimit::new(50.0, "A"),
+                LiveLimit::new(50.5, "B"),
+                LiveLimit::new(0.0, "C"),
+                LiveLimit::new(0.2, "D"),
+            ],
+            ..spec()
+        };
+        let geom = draw(&spec, &[(0.0, 0.0), (1.0, 100.0)]);
+        let mut at: Vec<f64> = geom.limits.iter().map(|l| l.text_y).collect();
+        at.sort_by(f64::total_cmp);
+        assert!(
+            at.windows(2).all(|w| w[1] - w[0] >= END_GAP - 1e-9),
+            "{at:?}"
+        );
+        assert!(at.iter().all(|y| *y <= geom.height), "{at:?}");
     }
 
     #[test]

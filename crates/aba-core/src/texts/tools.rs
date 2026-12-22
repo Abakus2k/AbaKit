@@ -64,6 +64,10 @@ crate::strings! {
         /// The high legibility mode.
         legible: "Large and strong", "Groß und kräftig";
         legible_help: "Thicker lines and larger small text, for reading in bright sun.", "Dickere Linien und größere kleine Schrift, zum Lesen in der Sonne.";
+        /// Charts with one cursor (0.11.0): the bar's button that follows the values, and the one
+        /// that puts the cursor away.
+        follow_newest: "Stay at the newest", "Beim Neuesten bleiben";
+        cursor_close: "Put the cursor away", "Zeiger wegnehmen";
     }
 }
 

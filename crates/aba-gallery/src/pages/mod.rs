@@ -39,6 +39,8 @@ pub mod live;
 pub mod live_charts;
 // Since 0.10.0 `tools.rs` shows the tools around live values.
 pub mod tools;
+// Since 0.11.0 `v0110_charts.rs` shows what the live chart got.
+pub mod v0110_charts;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,6 +120,7 @@ impl Area {
         pages.extend(live::pages(self));
         pages.extend(live_charts::pages(self));
         pages.extend(tools::pages(self));
+        pages.extend(v0110_charts::pages(self));
         pages
     }
 }

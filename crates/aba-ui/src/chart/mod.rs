@@ -25,7 +25,10 @@
 use leptos::prelude::*;
 
 use aba_core::Lang;
-use aba_core::chart::{Dash, Slot, Unit};
+use aba_core::chart::{Slot, Unit};
+
+/// How a line is drawn: solid, dashed or dotted (also `LiveSeries::dash`).
+pub use aba_core::chart::Dash;
 
 use crate::util::uid;
 use crate::widgets::disclosure::Disclosure;

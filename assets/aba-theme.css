@@ -6061,6 +6061,53 @@ label.chart-key {
   }
 }
 
+/* Windows high contrast takes the colours, which would leave series apart by nothing (0.11.0): a
+   series in slot 2 and up that the app gave no dash gets one of its slot's, in the plot and in
+   every legend and read-out. */
+@media (forced-colors: active) {
+  .chart-series.s-2:not(.dash-dashed, .dash-dotted) .chart-path,
+  .s-2 > .chart-swatch:not(.dash-dashed, .dash-dotted) line {
+    stroke-dasharray: 8 3 2 3;
+    stroke-linecap: butt;
+  }
+
+  .chart-series.s-3:not(.dash-dashed, .dash-dotted) .chart-path,
+  .s-3 > .chart-swatch:not(.dash-dashed, .dash-dotted) line {
+    stroke-dasharray: 2 2;
+    stroke-linecap: butt;
+  }
+
+  .chart-series.s-4:not(.dash-dashed, .dash-dotted) .chart-path,
+  .s-4 > .chart-swatch:not(.dash-dashed, .dash-dotted) line {
+    stroke-dasharray: 12 4;
+    stroke-linecap: butt;
+  }
+
+  .chart-series.s-5:not(.dash-dashed, .dash-dotted) .chart-path,
+  .s-5 > .chart-swatch:not(.dash-dashed, .dash-dotted) line {
+    stroke-dasharray: 6 2 2 2 2 2;
+    stroke-linecap: butt;
+  }
+
+  .chart-series.s-6:not(.dash-dashed, .dash-dotted) .chart-path,
+  .s-6 > .chart-swatch:not(.dash-dashed, .dash-dotted) line {
+    stroke-dasharray: 9 2 1 2;
+    stroke-linecap: butt;
+  }
+
+  .chart-series.s-7:not(.dash-dashed, .dash-dotted) .chart-path,
+  .s-7 > .chart-swatch:not(.dash-dashed, .dash-dotted) line {
+    stroke-dasharray: 3 6;
+    stroke-linecap: butt;
+  }
+
+  .chart-series.s-8:not(.dash-dashed, .dash-dotted) .chart-path,
+  .s-8 > .chart-swatch:not(.dash-dashed, .dash-dotted) line {
+    stroke-dasharray: 12 2 3 2;
+    stroke-linecap: butt;
+  }
+}
+
 /* Owner: live displays. Readout, Gauge, StatusLight and Annunciator, EventTimeline (0.10.0);
    tokens only. A state is a word and an icon first; the colour and the edge repeat it. Nothing
    here is animated: a value that changes ten times a second is its own movement. */
@@ -7567,6 +7614,39 @@ html:has(.strip.sticky) {
 .scrub-tools [aria-disabled="true"] {
   opacity: 0.45;
   cursor: default;
+}
+
+/* A cursor that stays is put away at the end of the read-out (0.11.0). The button lies over the
+   row, not in it, so it moves nothing when it comes; the row keeps its room free. */
+.chart-at {
+  position: relative;
+  padding-inline-end: 48px;
+}
+
+.chart-at-close {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 50%;
+  margin-top: -22px;
+}
+
+@media (pointer: coarse) {
+  .chart-at {
+    min-height: 44px;
+  }
+}
+
+/* "Stay at the newest" while it is on: a fill and a ring, not colour alone. */
+.chart-zoom .icon-btn[aria-pressed="true"] {
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 2px var(--primary);
+  color: var(--primary-strong);
+}
+
+@media (forced-colors: active) {
+  .chart-zoom .icon-btn[aria-pressed="true"] {
+    border: 3px solid Highlight;
+  }
 }
 
 /* Scrubber: the names and ticks over a native range input. Its thumb is 16 px wide and stops with
