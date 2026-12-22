@@ -139,7 +139,8 @@ jobs:
   # runner) under the production CSP. The screenshots are kept as an artifact when a test fails.
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # About 40 minutes since 0.10.0 (every page in every view).
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
 
