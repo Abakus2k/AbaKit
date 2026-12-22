@@ -241,9 +241,9 @@ pub fn Sheet(
                 opener.set_value(before);
                 let _ = d.show_modal();
                 // The content is in the document by now; the element that asks for the focus
-                // gets it (the safe button of a confirmation).
+                // gets it (the safe button of a confirmation). The sheet itself may be gone by now.
                 after(0, move || {
-                    let Some(d) = dialog.get_untracked() else {
+                    let Some(d) = dialog.try_get_untracked().flatten() else {
                         return;
                     };
                     if let Ok(Some(el)) = d.query_selector("[autofocus]")
@@ -269,13 +269,16 @@ pub fn Sheet(
                 // Back to the control that opened it, unless the focus went somewhere on
                 // purpose meanwhile (the action navigated, a field took it).
                 after(0, move || {
-                    let Some(el) = opener.get_value() else {
+                    let Some(el) = opener.try_get_value().flatten() else {
                         return;
                     };
-                    opener.set_value(None);
+                    opener.try_set_value(None);
                     let lost = active_element().is_none_or(|a| {
                         a.tag_name().eq_ignore_ascii_case("body")
-                            || dialog.get_untracked().is_some_and(|d| holds(&d, &a))
+                            || dialog
+                                .try_get_untracked()
+                                .flatten()
+                                .is_some_and(|d| holds(&d, &a))
                     });
                     if lost && el.is_connected() {
                         let _ = el.focus();
