@@ -44,7 +44,8 @@ use chromiumoxide::cdp::browser_protocol::accessibility::{
     GetFullAxTreeParams, GetPartialAxTreeParams,
 };
 use chromiumoxide::cdp::browser_protocol::emulation::{
-    MediaFeature, SetDeviceMetricsOverrideParams, SetEmulatedMediaParams,
+    MediaFeature, SetCpuThrottlingRateParams, SetDeviceMetricsOverrideParams,
+    SetEmulatedMediaParams,
 };
 use chromiumoxide::cdp::browser_protocol::input::{
     DispatchKeyEventParams, DispatchKeyEventType, DispatchMouseEventParams, DispatchMouseEventType,
@@ -811,6 +812,13 @@ impl Session {
     pub fn reduced_motion(&mut self, on: bool) {
         self.media.2 = on;
         self.set_media();
+    }
+
+    /// Slows the page's processor down by `rate` (4 to 6 is about a phone); 1 is the full speed.
+    pub fn slow_down(&self, rate: f64) {
+        self.rt
+            .block_on(self.page.execute(SetCpuThrottlingRateParams::new(rate)))
+            .unwrap_or_else(|e| panic!("slow_down({rate}): {e}"));
     }
 
     /// Reloads the page and waits for its load event.

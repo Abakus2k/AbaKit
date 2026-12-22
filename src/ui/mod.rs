@@ -34,6 +34,9 @@
 //! | [`ScrollMore`], [`Pager`] | `browse` | `ScrollMore`, the pager of `Sheet` (0.9.0; links, with `/aba/aba-more.js` and `/aba/aba-pager.js` as the progressive script) | `widgets/scroll-more*`, `maud/scroll-more*`, `maud/pager*` |
 //! | [`Readout`] ([`ReadoutSize`], [`LiveState`]), [`readouts`] | `live` | `Readout`, `Readouts` (0.10.0; the value it was rendered with) | `live/readout*` |
 //! | [`StatusStrip`] | `live` | `StatusStrip` (0.10.0; the Leptos app frame has a slot for it, a page writes it first in its content with `.sticky()`) | `live/strip` |
+//! | [`LiveChart`] | `chart` | `LiveChart` (0.10.0; as it was when it was rendered, no pause button) | `live/chart*` |
+//! | [`GroundTrack`] ([`TrackMarker`], [`MarkerKind`], [`Doubt`]) | `track` | `GroundTrack` (0.10.0; no zoom buttons) | `live/track*` |
+//! | [`BearingPointer`] ([`PointerState`]) | `pointer` | `BearingPointer` (0.10.0; where it pointed when it was rendered) | `live/pointer*` |
 //! | [`Gauge`] ([`GaugeZone`], [`GaugeShape`]) | `gauge` | `Gauge` (0.10.0) | `live/gauge*` |
 //! | [`StatusLight`] ([`LampState`]), [`Annunciator`] | `lamp` | `StatusLight`, `Annunciator` (0.10.0; the time does not count on) | `live/lamps` |
 //! | [`EventTimeline`] ([`TimelineStep`], [`StepState`]) | `timeline` | `EventTimeline` (0.10.0; at the `now` it was rendered with) | `live/timeline*` |
@@ -70,7 +73,7 @@
 //! | `tooltip` (0.8.0) | choice |
 //! | `avatar`, `cover` (0.9.0) | blocks |
 //! | `browse` (0.9.0) | choice |
-//! | `live`, `gauge`, `lamp`, `timeline`, `pictures` (0.10.0) | live displays |
+//! | `live`, `gauge`, `lamp`, `timeline`, `pictures`, `pointer`, `track` (0.10.0) | live displays |
 //! | `icon`, `theme_picker`, `util`, this file | shared |
 
 mod avatar;
@@ -93,6 +96,7 @@ mod markdown;
 mod menu;
 mod notice;
 mod pictures;
+mod pointer;
 mod progress;
 mod settings;
 mod table;
@@ -100,6 +104,7 @@ mod theme_picker;
 mod timeline;
 mod toast;
 mod tooltip;
+mod track;
 mod util;
 mod value;
 
@@ -132,6 +137,7 @@ pub use markdown::*;
 pub use menu::*;
 pub use notice::*;
 pub use pictures::*;
+pub use pointer::*;
 pub use progress::*;
 pub use settings::*;
 pub use table::*;
@@ -139,6 +145,7 @@ pub use theme_picker::{THEME_PATH, theme_picker};
 pub use timeline::*;
 pub use toast::*;
 pub use tooltip::*;
+pub use track::*;
 pub use util::uid;
 #[allow(unused_imports)]
 pub use value::*;

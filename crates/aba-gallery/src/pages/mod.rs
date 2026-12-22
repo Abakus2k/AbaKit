@@ -35,6 +35,8 @@ pub mod v090_tiles;
 pub mod v090_fields;
 // Since 0.10.0 `live.rs` shows the live displays, some of them with a feed of ten values a second.
 pub mod live;
+// Since 0.10.0 `live_charts.rs` shows the live chart, the ground track and the bearing pointer.
+pub mod live_charts;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,6 +114,7 @@ impl Area {
         pages.extend(v090_tiles::pages(self));
         pages.extend(v090_fields::pages(self));
         pages.extend(live::pages(self));
+        pages.extend(live_charts::pages(self));
         pages
     }
 }

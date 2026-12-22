@@ -1,0 +1,41 @@
+<!-- live/pointer: BearingPointer with the viewer's heading: the arrow and the mark of north are turned by it. Twin (0.10.0). -->
+<div aria-labelledby="{{id}}" class="pointer" role="group">
+  <div aria-hidden="true" class="pointer-dial">
+    <svg focusable="false" viewbox="0 0 100 100">
+      <circle class="pointer-rim" cx="50" cy="50" r="47">
+      </circle>
+      <g class="pointer-north" transform="rotate(260 50 50)">
+        <path d="M50 2 L55 9 L45 9 Z">
+        </path>
+      </g>
+      <g class="pointer-arrow" transform="rotate(302 50 50)">
+        <path d="M50 10 L74 72 L50 60 L26 72 Z">
+        </path>
+      </g>
+    </svg>
+  </div>
+  <div class="pointer-words">
+    <p class="pointer-label" id="{{id}}">
+      Landing point
+    </p>
+    <p class="pointer-from">
+      from this phone
+    </p>
+    <p class="pointer-main">
+      <span class="pointer-way">
+        <span aria-hidden="true">
+          NE 42°
+        </span>
+        <span class="sr-only">
+          northeast, 42°
+        </span>
+      </span>
+      <span class="pointer-far">
+        380 m
+      </span>
+    </p>
+    <p class="pointer-turn">
+      58° to the left
+    </p>
+  </div>
+</div>

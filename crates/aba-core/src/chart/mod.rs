@@ -10,6 +10,7 @@
 //! | [`scale`] | [`Linear`], [`nice_ticks`], the calendar [`Day`] with [`date_ticks`], label crowding ([`thin_labels`], [`text_px`]) |
 //! | [`path`] | [`coord`], the one writer of every number in a chart; [`path::line`], [`path::area`], [`path::bar`] |
 //! | [`line`](mod@line) | [`line()`](fn@line): a [`LineSpec`] in, a [`LineGeom`] out; [`moving_average`] |
+//! | [`live`](mod@live) | [`live()`](fn@live): up to a few long series over seconds that grow while they are shown (0.10.0) |
 //! | [`small`] | [`bars`], [`spark`], [`dot_pair`], [`share`], [`heat_step`], [`heat_level`] |
 //!
 //! The plot of a line or a bar chart is one SVG with the view box `0 0` [`PLOT_W`] `height`
@@ -21,6 +22,7 @@
 //! value, so it never reaches a coordinate, an axis or a read-out.
 
 pub mod line;
+pub mod live;
 pub mod path;
 pub mod scale;
 pub mod small;
@@ -31,6 +33,10 @@ use std::sync::Arc;
 pub use line::{
     EndLabel, HoverRow, HoverSlot, LineGeom, LineSpec, SeriesGeom, XTick, YTick, line,
     moving_average,
+};
+pub use live::{
+    LimitLine, LiveGeom, LiveLimit, LiveLine, LiveMark, LivePath, LiveSpec, MarkLine, TimeTick,
+    live, time_text,
 };
 pub use path::{End, Gaps, coord};
 pub use scale::{

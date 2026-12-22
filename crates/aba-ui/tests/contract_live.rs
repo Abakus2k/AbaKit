@@ -31,6 +31,15 @@ const TESTED: &[&str] = &[
     "live/readout-stale",
     "live/readouts",
     "live/strip",
+    "live/chart",
+    "live/chart-empty",
+    "live/track",
+    "live/track-origin",
+    "live/track-none",
+    "live/pointer",
+    "live/pointer-arrived",
+    "live/pointer-no-target",
+    "live/pointer-no-position",
 ];
 
 #[test]
@@ -311,4 +320,166 @@ fn a_timeline_in_german_with_its_own_zero_time_and_one_voice() {
     );
     assert_eq!(html.matches(r#"role="status""#).count(), 1);
     assert_eq!(html.matches("aria-current").count(), 1);
+}
+
+// ---- live chart -------------------------------------------------------------------------------
+
+#[test]
+fn a_live_chart_with_a_hole_marks_and_a_limit() {
+    let measured = vec![
+        (0.0, 0.0),
+        (1.0, 12.0),
+        (2.0, 31.5),
+        (8.0, 80.0),
+        (9.0, 95.25),
+        (10.0, 90.0),
+    ];
+    let estimate = vec![(0.0, 2.0), (1.0, 10.0), (2.0, 30.0)];
+    check("live/chart", || {
+        view! {
+            <LiveChart
+                id="c1"
+                title="Altitude"
+                unit="m"
+                window=60.0
+                pause_button=false
+                series=vec![
+                    LiveSeries::new("Measured", measured),
+                    LiveSeries::new("Estimate", estimate).dash(geometry::Dash::Dashed),
+                ]
+                marks=vec![
+                    LiveMark::new(10.0, "Start"),
+                    LiveMark::new(12.0, "Valve open"),
+                    LiveMark::new(58.0, "Cut-off"),
+                ]
+                limits=vec![LiveLimit::new(110.0, "Limit")]
+            />
+        }
+    });
+}
+
+#[test]
+fn a_live_chart_without_a_value() {
+    let none: Vec<(f64, f64)> = Vec::new();
+    check("live/chart-empty", || {
+        view! {
+            <LiveChart
+                id="c1"
+                title="Altitude"
+                pause_button=false
+                series=vec![LiveSeries::new("Measured", none)]
+            />
+        }
+    });
+}
+
+#[test]
+fn a_live_chart_has_a_button_that_stops_it_unless_told_not_to() {
+    let one = |paused: bool, lang: Lang| {
+        render(lang, move || {
+            view! {
+                <LiveChart
+                    title="Altitude"
+                    paused=RwSignal::new(paused)
+                    series=vec![LiveSeries::new("Measured", vec![(0.0, 1.0)])]
+                />
+            }
+        })
+    };
+    let running = one(false, Lang::English);
+    assert!(running.contains("aria-label=\"Pause\"") && !running.contains("chart-paused"));
+    let stopped = one(true, Lang::German);
+    assert!(stopped.contains("aria-label=\"Weiter\"") && stopped.contains("Angehalten"));
+}
+
+// ---- ground track -----------------------------------------------------------------------------
+
+/// The markup of a ground track without its zoom buttons, which the maud twin does not have.
+fn without_zoom(html: &str) -> String {
+    let (before, rest) = html
+        .split_once("<div class=\"track-zoom\">")
+        .expect("the zoom buttons");
+    let (buttons, after) = rest.split_once("</div>").expect("their end");
+    assert!(
+        buttons.contains("aria-label=\"Zoom in\"") && buttons.contains("aria-label=\"Zoom out\"")
+    );
+    format!("{before}{after}")
+}
+
+#[test]
+fn a_ground_track_with_everything() {
+    let html = render(Lang::English, || {
+        view! {
+            <GroundTrack
+                label="Ground track"
+                track=vec![(0.0, 0.0), (30.0, 80.0), (120.0, 90.0)]
+                markers=vec![
+                    TrackMarker::new(MarkerKind::Target, 160.0, 60.0, "Landing point"),
+                    TrackMarker::new(MarkerKind::Place, -60.0, 20.0, "Tower"),
+                ]
+                doubt=Doubt { east: 150.0, north: 60.0, radius: 30.0 }
+                rings=vec![50.0, 100.0]
+                origin="Base"
+            />
+        }
+    });
+    aba_contract::assert_fixture("live/track", &without_zoom(&html));
+}
+
+#[test]
+fn a_ground_track_with_the_origin_alone() {
+    let html = render(Lang::English, || {
+        view! { <GroundTrack label="Ground track" /> }
+    });
+    aba_contract::assert_fixture("live/track-origin", &without_zoom(&html));
+}
+
+#[test]
+fn a_ground_track_without_an_origin() {
+    check("live/track-none", || {
+        view! { <GroundTrack label="Ground track" track=vec![(1.0, 1.0)] known=false /> }
+    });
+}
+
+// ---- bearing pointer --------------------------------------------------------------------------
+
+#[test]
+fn a_pointer_with_a_heading() {
+    check("live/pointer", || {
+        view! {
+            <BearingPointer
+                label="Landing point"
+                from="from this phone"
+                bearing=42.0
+                heading=100.0
+                distance=380.0
+            />
+        }
+    });
+}
+
+#[test]
+fn a_pointer_that_arrived() {
+    check("live/pointer-arrived", || {
+        view! {
+            <BearingPointer
+                label="Landing point"
+                bearing=42.0
+                distance=3.0
+                unit="yd"
+                digits=1
+                arrive_within=5.0
+            />
+        }
+    });
+}
+
+#[test]
+fn a_pointer_without_a_target_and_without_a_position() {
+    check("live/pointer-no-target", || {
+        view! { <BearingPointer label="Landing point" distance=3.0 /> }
+    });
+    check("live/pointer-no-position", || {
+        view! { <BearingPointer label="Landing point" bearing=42.0 position_known=false /> }
+    });
 }

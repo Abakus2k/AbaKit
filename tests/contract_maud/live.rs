@@ -4,9 +4,11 @@
 
 use super::*;
 
+use aba_kit::ui::chart_spec::{Dash, LiveLimit, LiveLine, LiveMark, LiveSpec, Slot};
 use aba_kit::ui::{
-    Annunciator, Direction, EventTimeline, Gauge, GaugeShape, GaugeZone, LampState, LiveState,
-    Picture, PictureStrip, Readout, ReadoutSize, StatusLight, StatusStrip, TimelineStep, readouts,
+    Annunciator, BearingPointer, Direction, Doubt, EventTimeline, Gauge, GaugeShape, GaugeZone,
+    GroundTrack, LampState, LiveChart, LiveState, MarkerKind, Picture, PictureStrip, Readout,
+    ReadoutSize, StatusLight, StatusStrip, TimelineStep, TrackMarker, readouts,
 };
 
 /// Every fixture this file compares, as `<folder>/<name>`.
@@ -23,6 +25,15 @@ pub(super) const TESTED: &[&str] = &[
     "live/readout-stale",
     "live/readouts",
     "live/strip",
+    "live/chart",
+    "live/chart-empty",
+    "live/track",
+    "live/track-origin",
+    "live/track-none",
+    "live/pointer",
+    "live/pointer-arrived",
+    "live/pointer-no-target",
+    "live/pointer-no-position",
 ];
 
 #[test]
@@ -211,5 +222,159 @@ fn a_strip_of_pictures() {
     check(
         "maud/picture-strip",
         PictureStrip::new(EN, "Pictures of the dam", pictures).render(),
+    );
+}
+
+// ---- live chart -------------------------------------------------------------------------------
+
+/// The spec of the chart fixture.
+fn chart_spec() -> LiveSpec {
+    LiveSpec {
+        unit: "m".into(),
+        window: Some(60.0),
+        marks: vec![
+            LiveMark::new(10.0, "Start"),
+            LiveMark::new(12.0, "Valve open"),
+            LiveMark::new(58.0, "Cut-off"),
+        ],
+        limits: vec![LiveLimit::new(110.0, "Limit")],
+        ..LiveSpec::new(EN)
+    }
+}
+
+const MEASURED: &[(f64, f64)] = &[
+    (0.0, 0.0),
+    (1.0, 12.0),
+    (2.0, 31.5),
+    (8.0, 80.0),
+    (9.0, 95.25),
+    (10.0, 90.0),
+];
+const ESTIMATE: &[(f64, f64)] = &[(0.0, 2.0), (1.0, 10.0), (2.0, 30.0)];
+
+#[test]
+fn a_live_chart_with_a_hole_marks_and_a_limit() {
+    let lines = [
+        LiveLine {
+            label: "Measured",
+            slot: Slot(1),
+            dash: Dash::Solid,
+            points: MEASURED,
+        },
+        LiveLine {
+            label: "Estimate",
+            slot: Slot(2),
+            dash: Dash::Dashed,
+            points: ESTIMATE,
+        },
+    ];
+    let spec = chart_spec();
+    check(
+        "live/chart",
+        LiveChart::new("Altitude", &spec, &lines).id("c1").render(),
+    );
+}
+
+#[test]
+fn a_live_chart_without_a_value() {
+    let spec = LiveSpec::new(EN);
+    let line = LiveLine {
+        label: "Measured",
+        slot: Slot(1),
+        dash: Dash::Solid,
+        points: &[],
+    };
+    check(
+        "live/chart-empty",
+        LiveChart::new("Altitude", &spec, &[line]).id("c1").render(),
+    );
+}
+
+// ---- ground track -----------------------------------------------------------------------------
+
+#[test]
+fn a_ground_track_with_everything() {
+    check(
+        "live/track",
+        GroundTrack::new(
+            EN,
+            "Ground track",
+            &[(0.0, 0.0), (30.0, 80.0), (120.0, 90.0)],
+        )
+        .marker(TrackMarker::new(
+            MarkerKind::Target,
+            160.0,
+            60.0,
+            "Landing point",
+        ))
+        .marker(TrackMarker::new(MarkerKind::Place, -60.0, 20.0, "Tower"))
+        .doubt(Doubt {
+            east: 150.0,
+            north: 60.0,
+            radius: 30.0,
+        })
+        .rings([50.0, 100.0])
+        .origin("Base")
+        .render(),
+    );
+}
+
+#[test]
+fn a_ground_track_with_the_origin_alone() {
+    check(
+        "live/track-origin",
+        GroundTrack::new(EN, "Ground track", &[]).render(),
+    );
+}
+
+#[test]
+fn a_ground_track_without_an_origin() {
+    check(
+        "live/track-none",
+        GroundTrack::new(EN, "Ground track", &[(1.0, 1.0)])
+            .known(false)
+            .render(),
+    );
+}
+
+// ---- bearing pointer --------------------------------------------------------------------------
+
+#[test]
+fn a_pointer_with_a_heading() {
+    check(
+        "live/pointer",
+        BearingPointer::new(EN, "Landing point", Some(42.0))
+            .from("from this phone")
+            .heading(100.0)
+            .distance(380.0)
+            .render(),
+    );
+}
+
+#[test]
+fn a_pointer_that_arrived() {
+    check(
+        "live/pointer-arrived",
+        BearingPointer::new(EN, "Landing point", Some(42.0))
+            .distance(3.0)
+            .unit("yd", 1)
+            .arrive_within(5.0)
+            .render(),
+    );
+}
+
+#[test]
+fn a_pointer_without_a_target_and_without_a_position() {
+    check(
+        "live/pointer-no-target",
+        BearingPointer::new(EN, "Landing point", None)
+            .distance(3.0)
+            .render(),
+    );
+    check(
+        "live/pointer-no-position",
+        BearingPointer::new(EN, "Landing point", Some(42.0))
+            .position_known(false)
+            .render(),
     );
 }

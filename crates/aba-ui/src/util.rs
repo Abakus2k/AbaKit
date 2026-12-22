@@ -73,6 +73,36 @@ pub(crate) fn after_cancellable(ms: f64, f: impl FnOnce() + 'static) -> Option<T
     set_timeout_with_handle(f, Duration::from_millis(ms.round() as u64)).ok()
 }
 
+/// A number that moves after something `track` reads changed, but at most once in `ms`; the last
+/// change is always followed by one. What a widget redraws by when its data come faster than
+/// anyone can look. It stands still on the host.
+pub(crate) fn throttled(ms: f64, track: impl Fn() + 'static) -> Signal<u32> {
+    let turn = RwSignal::new(0_u32);
+    if in_browser() {
+        let last = StoredValue::new(f64::NEG_INFINITY);
+        let waiting = StoredValue::new(false);
+        let step = move || {
+            waiting.try_set_value(false);
+            last.try_set_value(now_ms());
+            turn.try_update(|n| *n = n.wrapping_add(1));
+        };
+        Effect::new(move |_| {
+            track();
+            if waiting.get_value() {
+                return;
+            }
+            let left = last.get_value() + ms - now_ms();
+            if left <= 0.0 {
+                step();
+            } else {
+                waiting.set_value(true);
+                after(left.ceil() as u64, step);
+            }
+        });
+    }
+    turn.into()
+}
+
 /// Offers `blob` as a file download named `file_name`: a link with `download` that is clicked
 /// (the CSP allows it). `true` once the link was clicked, `false` when the browser refused
 /// (no document, no address for the `Blob`) and on the host.

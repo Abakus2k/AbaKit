@@ -802,3 +802,95 @@ label.chart-key {
     stroke-dasharray: 6 4;
   }
 }
+
+/* LiveChart (0.10.0): the figure above without a hover. The names of its marks and limits and the
+   newest points lie in a second SVG over the plot that does not stretch. The last values stay
+   beside the plot on a phone too. */
+
+.chart-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chart-head > span:first-child {
+  min-width: 0;
+}
+
+.chart-head > .icon-btn {
+  margin-inline-start: auto;
+}
+
+.chart-paused {
+  padding: 0 8px;
+  border: 1px dashed var(--control-border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.chart-now .chart-grid {
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+}
+
+.chart-now .chart-ends {
+  display: block;
+}
+
+.chart-over {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.chart-now .chart-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  text-align: center;
+}
+
+.chart-limit,
+.chart-mark {
+  stroke: var(--text);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-limit {
+  stroke-dasharray: 10 4;
+}
+
+/* A text over lines has an edge of the ground, so it is read where they cross it. */
+.chart-note {
+  fill: var(--text);
+  font-size: 11px;
+  font-family: inherit;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.chart-newest {
+  fill: currentColor;
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+
+@media (max-width: 599px) {
+  .chart-now .chart-grid {
+    grid-template-columns: 50px minmax(0, 1fr) auto;
+  }
+}
+
+@media (forced-colors: active) {
+  .chart-newest {
+    fill: CanvasText;
+  }
+}

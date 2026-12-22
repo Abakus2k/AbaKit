@@ -1,0 +1,32 @@
+<!-- live/chart-empty: LiveChart without a value: the plot keeps its height and says so. Twin (0.10.0). -->
+<figure aria-labelledby="{{id}}-title" class="chart chart-now" id="{{id}}">
+  <figcaption class="chart-head chart-title">
+    <span id="{{id}}-title">
+      Altitude
+    </span>
+  </figcaption>
+  <p class="sr-only" id="{{id}}-sum">
+    No values yet.
+  </p>
+  <div class="chart-grid">
+    <svg aria-hidden="true" class="chart-y" height="200" width="52">
+    </svg>
+    <div class="chart-plot">
+      <svg aria-labelledby="{{id}}-title {{id}}-sum" class="chart-lines" height="200" preserveaspectratio="none" role="img" viewbox="0 0 1000 200" width="100%">
+        <g class="chart-series s-1" data-s="0">
+          <path class="chart-path" d>
+          </path>
+        </g>
+      </svg>
+      <svg aria-hidden="true" class="chart-over" height="200" width="100%">
+      </svg>
+      <p aria-hidden="true" class="chart-empty">
+        No values yet.
+      </p>
+    </div>
+    <svg aria-hidden="true" class="chart-ends" height="200" width="0">
+    </svg>
+    <svg aria-hidden="true" class="chart-x" height="18" width="100%">
+    </svg>
+  </div>
+</figure>

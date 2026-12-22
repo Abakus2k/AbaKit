@@ -35,6 +35,39 @@ crate::strings! {
         zoom_in: "Zoom in", "Vergrößern";
         zoom_out: "Zoom out", "Verkleinern";
         no_pictures: "No pictures", "Keine Bilder";
+        /// The compass, short and in full (`aba_core::bearing`).
+        n: "N", "N";
+        ne: "NE", "NO";
+        e: "E", "O";
+        se: "SE", "SO";
+        s: "S", "S";
+        sw: "SW", "SW";
+        w: "W", "W";
+        nw: "NW", "NW";
+        north: "north", "Norden";
+        northeast: "northeast", "Nordosten";
+        east: "east", "Osten";
+        southeast: "southeast", "Südosten";
+        south: "south", "Süden";
+        southwest: "southwest", "Südwesten";
+        west: "west", "Westen";
+        northwest: "northwest", "Nordwesten";
+        /// The bearing pointer: what it says in the place of a direction, and what up means.
+        no_target: "No target", "Kein Ziel";
+        no_position: "Own position unknown", "Eigene Position unbekannt";
+        arrived: "Arrived", "Angekommen";
+        north_up: "North is up", "Norden ist oben";
+        ahead: "Straight ahead", "Geradeaus";
+        to_the_right: "{angle} to the right", "{angle} nach rechts";
+        to_the_left: "{angle} to the left", "{angle} nach links";
+        /// The ground track: its origin, what it shows without one, and its summary.
+        origin: "Origin", "Ursprung";
+        no_origin: "No position yet.", "Noch keine Position.";
+        only_origin: "Only the origin is known.", "Nur der Ursprung ist bekannt.";
+        track_now: "Newest position", "Neueste Position";
+        away: "{distance} {way} of {origin}", "{distance} in Richtung {way} ab {origin}";
+        at_origin: "at {origin}", "bei {origin}";
+        doubt: "Circle of doubt: {radius} around a place {place}.", "Unsicherheitskreis: {radius} um einen Ort {place}.";
         /// The words a screen reader reads for the trend's arrow.
         rising: "rising", "steigend";
         falling: "falling", "fallend";

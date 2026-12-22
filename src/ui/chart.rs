@@ -8,6 +8,7 @@
 //! | Twin | Builds | Fixtures |
 //! |---|---|---|
 //! | [`LineChart`] | `figure.chart.chart-line`: legend toggles, plot, hover bands, read-out templates, Values table | `charts/line-*` |
+//! | [`LiveChart`] | `figure.chart.chart-now`: a few series over seconds with marks and limits (0.10.0) | `live/chart*` |
 //! | [`BarChart`] | `figure.chart.chart-bars` ranked (horizontal) or grouped (vertical) | `charts/bars-*` |
 //! | [`sparkline`], [`sparkline_sized`] | `svg.spark` (decorative: the value is text beside it) | `charts/spark-*` |
 //! | [`DotPair`] | `figure.chart.dot-pair`: two dots per row on one scale | `charts/dot-pair-*` |
@@ -55,7 +56,7 @@ fn c(v: f64) -> String {
 }
 
 /// A number as a percentage of its box.
-fn pct(v: f64) -> String {
+pub(super) fn pct(v: f64) -> String {
     format!("{}%", coord(v))
 }
 
@@ -71,20 +72,20 @@ fn anchor(pct: f64) -> &'static str {
 }
 
 /// `base`, the slot's class and the dash's class, as one `class` value.
-fn series_class(base: &str, slot: Slot, dash: Dash) -> String {
+pub(super) fn series_class(base: &str, slot: Slot, dash: Dash) -> String {
     class_list(&format!("{base} {}", slot.class()), &[dash.class()])
 }
 
 /// The shapes of a legend swatch: a short line (line charts), a box (bars, shares), a dot
 /// (dot pairs). Coloured by `currentColor` from the `s-N` class around it.
 #[derive(Clone, Copy)]
-enum Swatch {
+pub(super) enum Swatch {
     Line,
     Box,
     Dot,
 }
 
-fn swatch(kind: Swatch, dash: Dash) -> Markup {
+pub(super) fn swatch(kind: Swatch, dash: Dash) -> Markup {
     let base = match kind {
         Swatch::Line => "chart-swatch",
         Swatch::Box => "chart-swatch swatch-box",
@@ -348,6 +349,148 @@ impl Render for LineChart<'_> {
                 }
                 @if self.values_table {
                     (values_disclosure(spec.lang, &id, self.table(&geom)))
+                }
+            }
+        }
+    }
+}
+
+// ---- LiveChart ----------------------------------------------------------------------------------
+
+/// Values over seconds, as they were when the page was rendered (0.10.0): the twin of aba-ui's
+/// `LiveChart`, without its pause button (fixtures `live/chart*`). The specs are in
+/// [`super::chart_spec`].
+///
+/// ```
+/// use aba_kit::{Lang, ui::LiveChart};
+/// use aba_kit::ui::chart_spec::{Dash, LiveLine, LiveSpec, Slot};
+/// use maud::Render;
+///
+/// let points = [(0.0, 1.0), (1.0, 2.5), (2.0, 2.0)];
+/// let line = LiveLine { label: "Altitude", slot: Slot(1), dash: Dash::Solid, points: &points };
+/// let spec = LiveSpec { unit: "m".into(), ..LiveSpec::new(Lang::English) };
+/// let html = LiveChart::new("Altitude", &spec, &[line]).render().into_string();
+/// assert!(html.contains("last 2.0 m"));
+/// ```
+#[derive(Debug, Clone)]
+pub struct LiveChart<'a> {
+    title: Markup,
+    spec: &'a chart::LiveSpec,
+    lines: &'a [chart::LiveLine<'a>],
+    id: Option<String>,
+    class: Option<String>,
+}
+
+impl<'a> LiveChart<'a> {
+    /// A chart named `title` of `lines`.
+    pub fn new(
+        title: impl Render,
+        spec: &'a chart::LiveSpec,
+        lines: &'a [chart::LiveLine<'a>],
+    ) -> LiveChart<'a> {
+        LiveChart {
+            title: rendered(title),
+            spec,
+            lines,
+            id: None,
+            class: None,
+        }
+    }
+
+    /// The chart's id; else one is made.
+    pub fn id(mut self, id: impl Into<String>) -> LiveChart<'a> {
+        self.id = Some(id.into());
+        self
+    }
+
+    /// Extra classes of the app on the figure, for layout only.
+    pub fn class(mut self, class: impl Into<String>) -> LiveChart<'a> {
+        self.class = Some(class.into());
+        self
+    }
+}
+
+impl Render for LiveChart<'_> {
+    fn render(&self) -> Markup {
+        let geom = chart::live(self.spec, self.lines);
+        let id = self.id.clone().unwrap_or_else(|| uid("chart"));
+        let (title_id, sum_id) = (format!("{id}-title"), format!("{id}-sum"));
+        let h = c(geom.height);
+        html! {
+            figure class=(class_list("chart chart-now", &[self.class.as_deref()])) id=(id)
+                aria-labelledby=(title_id) {
+                figcaption class="chart-title chart-head" { span id=(title_id) { (self.title) } }
+                p class="sr-only" id=(sum_id) { (geom.summary) }
+                @if self.lines.len() >= 2 {
+                    ul class="chart-legend" {
+                        @for (index, line) in self.lines.iter().enumerate() {
+                            li class=(format!("chart-key {}", line.slot.class())) data-s=(index) {
+                                (swatch(Swatch::Line, line.dash))
+                                span class="chart-key-name" { (line.label) }
+                            }
+                        }
+                    }
+                }
+                div class="chart-grid" {
+                    svg class="chart-y" width="52" height=(h) aria-hidden="true" {
+                        @for tick in &geom.y_ticks {
+                            text x="46" y=(c(tick.y)) dy="0.32em" text-anchor="end" { (tick.text) }
+                        }
+                    }
+                    div class="chart-plot" {
+                        svg class="chart-lines" viewBox=(format!("0 0 1000 {h}")) preserveAspectRatio="none"
+                            width="100%" height=(h) role="img"
+                            aria-labelledby=(format!("{title_id} {sum_id}")) {
+                            @for tick in &geom.y_ticks {
+                                line class=(if tick.zero { "chart-gridline chart-zero" } else { "chart-gridline" })
+                                    x1="0" x2="1000" y1=(c(tick.y)) y2=(c(tick.y)) {}
+                            }
+                            @for limit in &geom.limits {
+                                line class="chart-limit" x1="0" x2="1000" y1=(c(limit.y)) y2=(c(limit.y)) {}
+                            }
+                            @for mark in &geom.marks {
+                                line class="chart-mark" x1=(c(mark.x)) x2=(c(mark.x))
+                                    y1=(c(mark.text_y.map_or(0.0, |y| y - 9.0))) y2=(h) {}
+                            }
+                            @for (index, line) in geom.series.iter().enumerate() {
+                                g class=(series_class("chart-series", line.slot, line.dash)) data-s=(index) {
+                                    path class="chart-path" d=(line.d) {}
+                                }
+                            }
+                        }
+                        svg class="chart-over" width="100%" height=(h) aria-hidden="true" {
+                            @for mark in &geom.marks {
+                                @if let Some(y) = mark.text_y {
+                                    text class="chart-note" x=(pct(mark.x / 10.0))
+                                        dx=(if mark.before { "-4" } else { "4" }) y=(c(y))
+                                        text-anchor=(if mark.before { "end" } else { "start" }) { (mark.label) }
+                                }
+                            }
+                            @for limit in &geom.limits {
+                                text class="chart-note" x="0" dx="4" y=(c(limit.text_y)) { (limit.label) }
+                            }
+                            @for line in &geom.series {
+                                @if let Some((x, y, _)) = &line.last {
+                                    circle class=(format!("chart-newest {}", line.slot.class()))
+                                        cx=(pct(x / 10.0)) cy=(c(*y)) r="4" {}
+                                }
+                            }
+                        }
+                        @if geom.empty {
+                            p class="chart-empty" aria-hidden="true" { (texts(self.spec.lang).charts.no_values) }
+                        }
+                    }
+                    svg class="chart-ends" width=(c(geom.ends_width)) height=(h) aria-hidden="true" {
+                        @for end in &geom.ends {
+                            text class=(format!("chart-end {}", end.slot.class())) data-s=(end.series)
+                                x="6" y=(c(end.y)) dy="0.32em" { (end.text) }
+                        }
+                    }
+                    svg class="chart-x" width="100%" height="18" aria-hidden="true" {
+                        @for tick in &geom.x_ticks {
+                            text x=(pct(tick.pct)) y="13" text-anchor="middle" { (tick.text) }
+                        }
+                    }
                 }
             }
         }

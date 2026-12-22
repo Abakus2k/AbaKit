@@ -1,0 +1,27 @@
+<!-- live/pointer-no-position: BearingPointer while the viewer's own position is unknown. Twin (0.10.0). -->
+<div aria-labelledby="{{id}}" class="no-position pointer" role="group">
+  <div aria-hidden="true" class="pointer-dial">
+    <svg focusable="false" viewbox="0 0 100 100">
+      <circle class="pointer-rim" cx="50" cy="50" r="47">
+      </circle>
+    </svg>
+    <svg aria-hidden="true" class="icon" focusable="false" viewbox="0 0 24 24">
+      <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z">
+      </path>
+      <path d="M12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z">
+      </path>
+    </svg>
+  </div>
+  <div class="pointer-words">
+    <p class="pointer-label" id="{{id}}">
+      Landing point
+    </p>
+    <p class="pointer-main">
+      <span class="pointer-state">
+        Own position unknown
+      </span>
+    </p>
+    <p class="pointer-turn">
+    </p>
+  </div>
+</div>

@@ -1,0 +1,35 @@
+<!-- live/track-origin: GroundTrack, only the origin: rings and scale of the least extent. Twin (0.10.0). -->
+<figure aria-labelledby="{{id}}-title" class="track">
+  <figcaption class="track-title" id="{{id}}-title">
+    Ground track
+  </figcaption>
+  <p class="sr-only" id="{{id}}-sum">
+    Only the origin is known.
+  </p>
+  <div class="track-plot">
+    <svg aria-labelledby="{{id}}-title {{id}}-sum" role="img" viewbox="0 0 320 320">
+      <circle class="track-ring" cx="160" cy="160" r="80">
+      </circle>
+      <circle class="track-ring" cx="160" cy="160" r="160">
+      </circle>
+      <path class="track-origin" d="M160 160 m-6 0 h12 m-6 -6 v12">
+      </path>
+      <text class="track-range" text-anchor="middle" x="160" y="84">
+        5 m
+      </text>
+      <text class="track-name" text-anchor="start" x="171" y="164">
+        Origin
+      </text>
+      <path class="track-north" d="M302 6 l7 18 l-7 -5 l-7 5 Z">
+      </path>
+      <text class="track-name" text-anchor="middle" x="302" y="38">
+        N
+      </text>
+      <path class="track-scale" d="M10 305 v5 h80 v-5">
+      </path>
+      <text class="track-name" text-anchor="middle" x="50" y="304">
+        5 m
+      </text>
+    </svg>
+  </div>
+</figure>

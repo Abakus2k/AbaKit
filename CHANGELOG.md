@@ -24,6 +24,20 @@ What a page that shows live values needs. Everything is additive.
   end, on two lines on a phone. `AppFrame strip=..` (and `Shell`) keeps one at the top of every
   page, full-screen views too; the focus, sticky bars and toasts stay clear of it (`--strip-h`).
   Without `strip` the frame's markup is unchanged. Fixture `live/strip`.
+- `LiveChart` (aba-ui and maud): up to three series over seconds that grow while they are shown, with
+  a window of the last seconds or everything, named vertical marks and horizontal limits, dashed
+  estimates, holes that are not bridged, the last values beside the plot and a pause button. One
+  path per series, drawn at most five times a second and thinned out without losing a peak: smooth
+  after a quarter of an hour at ten points a second (measured, docs/charts.md). The geometry is
+  `aba_core::chart::live`. Fixtures `live/chart*`.
+- `GroundTrack` (aba-ui and maud): a plan view in metres around an origin, north up, without a map:
+  a track, markers of three shapes, a circle of doubt, range rings, a scale bar, and zoom buttons
+  (aba-ui). It fits what it shows in round steps, so it stands still while the track grows. The
+  geometry is `aba_core::track`. Fixtures `live/track*`.
+- `BearingPointer` (aba-ui and maud): an arrow along a bearing with a compass word, the degrees and
+  the distance; relative to the viewer's heading where there is one. It turns the short way round,
+  at once with reduced motion, and says when it arrived, has no target or no position of its own.
+  `aba_core::bearing` holds the directions and words. Fixtures `live/pointer*`.
 - `Gauge` (aba-ui and maud): where a live value stands between `min` and `max`, with zones
   (`GaugeZone::normal`, `caution`, `warning`, told apart by their thickness as well as by colour)
   and a marker, as a horizontal bar or a half circle (`GaugeShape::Arc`); the number and the zone's

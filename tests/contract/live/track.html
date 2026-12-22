@@ -1,0 +1,54 @@
+<!-- live/track: GroundTrack: the track with its newest point, a target and a place, the circle of doubt, two rings of the page's own, a named origin. The Leptos one also has the zoom buttons. Twin (0.10.0). -->
+<figure aria-labelledby="{{id}}-title" class="track">
+  <figcaption class="track-title" id="{{id}}-title">
+    Ground track
+  </figcaption>
+  <p class="sr-only" id="{{id}}-sum">
+    Newest position: 150 m northeast of Base. Landing point: 171 m east of Base. Tower: 63 m west of Base. Circle of doubt: 30 m around a place 162 m east of Base.
+  </p>
+  <div class="track-plot">
+    <svg aria-labelledby="{{id}}-title {{id}}-sum" role="img" viewbox="0 0 320 320">
+      <circle class="track-ring" cx="120" cy="200" r="32">
+      </circle>
+      <circle class="track-ring" cx="120" cy="200" r="64">
+      </circle>
+      <circle class="track-doubt" cx="216" cy="161.6" r="19.2">
+      </circle>
+      <path class="track-path" d="M120 200 L139.2 148.8 L196.8 142.4">
+      </path>
+      <path class="track-origin" d="M120 200 m-6 0 h12 m-6 -6 v12">
+      </path>
+      <path class="target track-marker" d="M0 -8 L8 0 L0 8 L-8 0 Z" transform="translate(222.4 161.6)">
+      </path>
+      <path class="place track-marker" d="M-5 -5 H5 V5 H-5 Z" transform="translate(81.6 187.2)">
+      </path>
+      <circle class="track-head" cx="196.8" cy="142.4" r="4">
+      </circle>
+      <text class="track-range" text-anchor="middle" x="120" y="172">
+        50 m
+      </text>
+      <text class="track-range" text-anchor="middle" x="120" y="140">
+        100 m
+      </text>
+      <text class="track-name" text-anchor="start" x="233.4" y="165.6">
+        Landing point
+      </text>
+      <text class="track-name" text-anchor="end" x="70.6" y="191.2">
+        Tower
+      </text>
+      <text class="track-name" text-anchor="start" x="131" y="204">
+        Base
+      </text>
+      <path class="track-north" d="M302 6 l7 18 l-7 -5 l-7 5 Z">
+      </path>
+      <text class="track-name" text-anchor="middle" x="302" y="38">
+        N
+      </text>
+      <path class="track-scale" d="M10 305 v5 h64 v-5">
+      </path>
+      <text class="track-name" text-anchor="middle" x="42" y="304">
+        100 m
+      </text>
+    </svg>
+  </div>
+</figure>

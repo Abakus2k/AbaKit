@@ -5964,6 +5964,98 @@ label.chart-key {
   }
 }
 
+/* LiveChart (0.10.0): the figure above without a hover. The names of its marks and limits and the
+   newest points lie in a second SVG over the plot that does not stretch. The last values stay
+   beside the plot on a phone too. */
+
+.chart-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chart-head > span:first-child {
+  min-width: 0;
+}
+
+.chart-head > .icon-btn {
+  margin-inline-start: auto;
+}
+
+.chart-paused {
+  padding: 0 8px;
+  border: 1px dashed var(--control-border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.chart-now .chart-grid {
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+}
+
+.chart-now .chart-ends {
+  display: block;
+}
+
+.chart-over {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.chart-now .chart-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  text-align: center;
+}
+
+.chart-limit,
+.chart-mark {
+  stroke: var(--text);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-limit {
+  stroke-dasharray: 10 4;
+}
+
+/* A text over lines has an edge of the ground, so it is read where they cross it. */
+.chart-note {
+  fill: var(--text);
+  font-size: 11px;
+  font-family: inherit;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.chart-newest {
+  fill: currentColor;
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+
+@media (max-width: 599px) {
+  .chart-now .chart-grid {
+    grid-template-columns: 50px minmax(0, 1fr) auto;
+  }
+}
+
+@media (forced-colors: active) {
+  .chart-newest {
+    fill: CanvasText;
+  }
+}
+
 /* Owner: live displays. Readout, Gauge, StatusLight and Annunciator, EventTimeline (0.10.0);
    tokens only. A state is a word and an icon first; the colour and the edge repeat it. Nothing
    here is animated: a value that changes ten times a second is its own movement. */
@@ -7053,6 +7145,288 @@ label.chart-key {
   .gauge.stale .gauge-needle {
     fill: CanvasText;
     stroke: Canvas;
+  }
+}
+
+/* GroundTrack: a square plan view, no wider than a hand's width on a large screen, so it fits a
+   window's height. A text over lines has an edge of the ground. */
+
+.track {
+  max-width: 36rem;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.track-title {
+  margin: 0 0 8px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.track-plot {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.track-plot > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.track-none {
+  display: grid;
+  height: 100%;
+  margin: 0;
+  place-content: center;
+  color: var(--muted);
+  text-align: center;
+}
+
+.track-ring {
+  fill: none;
+  stroke: var(--control-border);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+.track-doubt {
+  fill: var(--warn-text);
+  fill-opacity: 0.12;
+  stroke: var(--warn-text);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.track-path {
+  fill: none;
+  stroke: var(--series-1);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.track-origin,
+.track-scale {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.track-north {
+  fill: var(--text);
+}
+
+.track-head {
+  fill: var(--series-1);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.track-marker {
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+
+.track-marker.place {
+  fill: var(--text);
+}
+
+.track-marker.position {
+  fill: var(--series-1);
+  fill-rule: evenodd;
+}
+
+.track-marker.target {
+  fill: var(--series-2);
+}
+
+.track-name,
+.track-range {
+  fill: var(--text);
+  font-size: 12px;
+  font-family: inherit;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.track-range {
+  fill: var(--muted);
+}
+
+.track-zoom {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  gap: 6px;
+}
+
+.track-zoom .icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.track-zoom .icon-btn[aria-disabled="true"] {
+  opacity: 0.45;
+}
+
+/* BearingPointer: the dial beside the words; the dial grows with the place. */
+
+.pointer {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.pointer-dial {
+  position: relative;
+  flex: none;
+  width: clamp(88px, 34cqi, 160px);
+  aspect-ratio: 1;
+}
+
+.pointer-dial > svg:first-child {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pointer-dial > .icon {
+  position: absolute;
+  inset: 0;
+  width: 44%;
+  height: 44%;
+  margin: auto;
+}
+
+.pointer-rim {
+  fill: none;
+  stroke: var(--control-border);
+  stroke-width: 2;
+}
+
+/* The angle comes as an attribute and moves on as a CSS transform, both around the middle of the
+   dial by their own functions: a transform-origin would count for the attribute as well. */
+.pointer-arrow.turns,
+.pointer-north.turns {
+  transition: transform 0.6s ease-out;
+}
+
+.pointer-arrow {
+  fill: var(--primary);
+}
+
+.pointer-north {
+  fill: var(--danger);
+}
+
+.pointer-words {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.pointer-words > p {
+  margin: 0;
+}
+
+.pointer-label {
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.pointer-from {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+.pointer-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  font-size: clamp(1.375rem, 8cqi, 2.25rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.pointer-way,
+.pointer-far {
+  white-space: nowrap;
+}
+
+/* As high when it is empty. */
+.pointer-turn {
+  min-height: 1.4em;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.pointer.arrived {
+  border-color: var(--ok-text);
+}
+
+.pointer.arrived .pointer-dial,
+.pointer.arrived .pointer-state {
+  color: var(--ok-text);
+}
+
+.pointer.no-target,
+.pointer.no-position {
+  border-style: dashed;
+  border-color: var(--control-border);
+}
+
+.pointer.no-target .pointer-dial,
+.pointer.no-target .pointer-state,
+.pointer.no-position .pointer-dial,
+.pointer.no-position .pointer-state {
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pointer-arrow.turns,
+  .pointer-north.turns {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .track-path,
+  .track-ring,
+  .track-doubt {
+    stroke: CanvasText;
+  }
+
+  .track-head,
+  .track-marker,
+  .pointer-arrow,
+  .pointer-north {
+    fill: CanvasText;
   }
 }
 

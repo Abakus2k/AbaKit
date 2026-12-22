@@ -4,6 +4,7 @@
 //! | File | Widgets |
 //! |---|---|
 //! | `line` | [`LineChart`](line::LineChart) |
+//! | `live` | [`LiveChart`](live::LiveChart): grows while it is shown (0.10.0) |
 //! | `bars` | [`BarChart`](bars::BarChart) |
 //! | `small` | [`Sparkline`](small::Sparkline), [`DotPair`](small::DotPair), [`ShareBar`](small::ShareBar), [`HeatTiles`](small::HeatTiles) |
 //!
@@ -30,10 +31,12 @@ use crate::widgets::disclosure::Disclosure;
 
 mod bars;
 mod line;
+mod live;
 mod small;
 
 pub use bars::BarChart;
 pub use line::LineChart;
+pub use live::{LiveChart, LiveLimit, LiveMark, LiveSeries};
 pub use small::{DotPair, DotPairRow, Heat, HeatTile, HeatTiles, Part, ShareBar, Sparkline};
 
 /// The chart geometry: specs, series, units, days (re-exported from aba-core).

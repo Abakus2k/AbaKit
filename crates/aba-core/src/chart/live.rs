@@ -1,0 +1,758 @@
+//! The geometry of a chart that grows while it is shown (0.10.0): [`live()`](fn@live) turns up to a
+//! few long series over seconds into one path each, however many points they have.
+//!
+//! What keeps it cheap: only the points inside the window are looked at (found by a binary
+//! search), and a path never holds more than four points per [`BUCKETS`]th of the plot, the first,
+//! the lowest, the highest and the last of each, so no peak is lost. The buckets lie on fixed
+//! seconds, so a line that moves to the left keeps its shape.
+
+use super::line::{END_GAP, EndLabel, YTick};
+use super::path::{self, Gaps};
+use super::scale::{Linear, nice_ticks, text_px, tick_digits};
+use super::{Dash, PLOT_PAD, PLOT_W, Size, Slot};
+use crate::format::{self, relative_time};
+use crate::{Lang, fill, texts};
+
+/// Into how many pieces of equal time a plot is cut to thin a line out.
+pub const BUCKETS: f64 = 500.0;
+
+/// The rows the labels of the marks may take over the plot, each [`END_GAP`] high.
+const MARK_ROWS: usize = 3;
+
+/// One series: `(seconds, value)`, the seconds ascending. A value that is not finite is a hole.
+#[derive(Debug, Clone, Copy)]
+pub struct LiveLine<'a> {
+    pub label: &'a str,
+    pub slot: Slot,
+    pub dash: Dash,
+    pub points: &'a [(f64, f64)],
+}
+
+/// Something that happened at a second: a vertical line with a short label over the plot.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LiveMark {
+    pub x: f64,
+    pub label: String,
+}
+
+impl LiveMark {
+    pub fn new(x: f64, label: impl Into<String>) -> LiveMark {
+        let label = label.into();
+        LiveMark { x, label }
+    }
+}
+
+/// A value to compare with: a dashed horizontal line with a label. It is always in the picture.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LiveLimit {
+    pub y: f64,
+    pub label: String,
+}
+
+impl LiveLimit {
+    pub fn new(y: f64, label: impl Into<String>) -> LiveLimit {
+        let label = label.into();
+        LiveLimit { y, label }
+    }
+}
+
+/// What a live chart shows beside its lines.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LiveSpec {
+    pub lang: Lang,
+    /// Written after the last values ("m").
+    pub unit: String,
+    /// Decimals of the last values.
+    pub digits: u8,
+    /// The last so many seconds; everything without it.
+    pub window: Option<f64>,
+    /// The end of the time axis where it is later than the last point (a feed that stopped).
+    pub now: Option<f64>,
+    /// Two points farther apart than this many seconds are not joined.
+    pub gap: f64,
+    pub marks: Vec<LiveMark>,
+    pub limits: Vec<LiveLimit>,
+    /// `width` is the plot's real width where it is known: the time labels are picked for it.
+    pub size: Size,
+    /// The least room for the last values, in px: a page that redraws gives the width of the
+    /// drawing before, so the plot never gets wider and narrower by turns.
+    pub ends_width: f64,
+}
+
+impl LiveSpec {
+    /// No unit, one decimal, everything, holes from two seconds on, a plot 300 by 200 px.
+    pub fn new(lang: Lang) -> LiveSpec {
+        LiveSpec {
+            lang,
+            unit: String::new(),
+            digits: 1,
+            window: None,
+            now: None,
+            gap: 2.0,
+            marks: Vec::new(),
+            limits: Vec::new(),
+            size: Size::default(),
+            ends_width: 0.0,
+        }
+    }
+}
+
+/// A label on the time axis: where, in percent of the plot, and the time as a clock.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TimeTick {
+    pub pct: f64,
+    pub text: String,
+}
+
+/// A series as it is drawn.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LivePath {
+    pub slot: Slot,
+    pub dash: Dash,
+    /// The path in the plot's view box; empty without a value in the window.
+    pub d: String,
+    /// The last value's place (x in view-box units, y in px) and its text with the unit.
+    pub last: Option<(f64, f64, String)>,
+}
+
+/// A mark as it is drawn.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MarkLine {
+    /// In view-box units.
+    pub x: f64,
+    /// Where its label stands: the baseline in px, and whether it ends at the line instead of
+    /// starting there. None where the labels of other marks leave no room.
+    pub text_y: Option<f64>,
+    pub before: bool,
+    pub label: String,
+}
+
+/// A limit as it is drawn.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LimitLine {
+    pub y: f64,
+    /// The baseline of its label.
+    pub text_y: f64,
+    pub label: String,
+}
+
+/// Everything a live chart draws.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LiveGeom {
+    pub height: f64,
+    /// No series has a value at all.
+    pub empty: bool,
+    pub y_ticks: Vec<YTick>,
+    pub x_ticks: Vec<TimeTick>,
+    pub series: Vec<LivePath>,
+    pub ends: Vec<EndLabel>,
+    pub ends_width: f64,
+    pub marks: Vec<MarkLine>,
+    pub limits: Vec<LimitLine>,
+    /// What a screen reader reads in the place of the picture.
+    pub summary: String,
+}
+
+/// The round steps of a time axis, in seconds.
+const TIME_STEPS: [f64; 20] = [
+    0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 900.0, 1800.0,
+    3600.0, 7200.0, 14_400.0, 43_200.0, 86_400.0,
+];
+
+/// A second as a chart writes it: `0:45`, `12:05`, `−0:10`, with `digits` decimals.
+pub fn time_text(lang: Lang, secs: f64, digits: u8) -> String {
+    let text = relative_time(lang, "", secs, digits);
+    text.strip_prefix('+').map(String::from).unwrap_or(text)
+}
+
+/// The labels of a time axis from `x0` to `x1` on `width` px: at whole steps, 64 px apart at
+/// least.
+fn time_ticks(lang: Lang, x0: f64, x1: f64, width: f64) -> Vec<TimeTick> {
+    let span = x1 - x0;
+    let fit = (width / 64.0).floor().clamp(2.0, 12.0);
+    let days = (span / fit / 86_400.0).ceil().max(1.0) * 86_400.0;
+    let step = TIME_STEPS
+        .into_iter()
+        .find(|step| span / step <= fit)
+        .unwrap_or(days);
+    let digits = u8::from(step < 1.0);
+    let first = (x0 / step - 1e-6).ceil() as i64;
+    let last = (x1 / step + 1e-6).floor() as i64;
+    (first..=last)
+        .map(|k| {
+            let at = k as f64 * step;
+            TimeTick {
+                pct: ((at - x0) / span * 100.0).clamp(0.0, 100.0),
+                text: time_text(lang, at, digits),
+            }
+        })
+        .collect()
+}
+
+/// The points of one bucket worth drawing.
+struct Bucket {
+    index: f64,
+    first: (f64, f64),
+    low: (f64, f64),
+    high: (f64, f64),
+    last: (f64, f64),
+}
+
+impl Bucket {
+    fn write(self, out: &mut Vec<Option<(f64, f64)>>) {
+        let mut inner = [self.low, self.high];
+        if inner[0].0 > inner[1].0 {
+            inner.swap(0, 1);
+        }
+        let mut before = None;
+        for point in [self.first, inner[0], inner[1], self.last] {
+            if before != Some(point) {
+                out.push(Some(point));
+            }
+            before = Some(point);
+        }
+    }
+}
+
+/// The points of a line between `x0` and `x1`, thinned out to what a bucket of `width` seconds
+/// needs, `None` at a hole. A line that comes in from the left starts at the edge.
+fn thinned(
+    points: &[(f64, f64)],
+    x0: f64,
+    x1: f64,
+    gap: f64,
+    width: f64,
+) -> Vec<Option<(f64, f64)>> {
+    let from = points.partition_point(|(x, _)| *x < x0);
+    let to = points.partition_point(|(x, _)| *x <= x1);
+    let mut out = Vec::new();
+    let mut open: Option<Bucket> = None;
+    let mut before: Option<f64> = None;
+    let mut add = |point: (f64, f64), before: &mut Option<f64>, open: &mut Option<Bucket>| {
+        let hole = before.is_some_and(|x| point.0 - x > gap);
+        if !point.0.is_finite() || !point.1.is_finite() || hole {
+            if let Some(bucket) = open.take() {
+                bucket.write(&mut out);
+            }
+            out.push(None);
+            *before = None;
+            if !point.0.is_finite() || !point.1.is_finite() {
+                return;
+            }
+        }
+        *before = Some(point.0);
+        let index = (point.0 / width).floor();
+        match open {
+            Some(bucket) if bucket.index == index => {
+                bucket.last = point;
+                if point.1 < bucket.low.1 {
+                    bucket.low = point;
+                }
+                if point.1 > bucket.high.1 {
+                    bucket.high = point;
+                }
+            }
+            _ => {
+                let new = Bucket {
+                    index,
+                    first: point,
+                    low: point,
+                    high: point,
+                    last: point,
+                };
+                if let Some(bucket) = open.replace(new) {
+                    bucket.write(&mut out);
+                }
+            }
+        }
+    };
+    let inside = points.get(from..to.max(from)).unwrap_or_default();
+    if let (Some(before_edge), Some(next)) = (
+        from.checked_sub(1).and_then(|i| points.get(i)),
+        inside.first(),
+    ) {
+        let part = (x0 - before_edge.0) / (next.0 - before_edge.0);
+        let y = before_edge.1 + part * (next.1 - before_edge.1);
+        if next.0 - before_edge.0 <= gap && y.is_finite() {
+            add((x0, y), &mut before, &mut open);
+        }
+    }
+    for point in inside {
+        add(*point, &mut before, &mut open);
+    }
+    if let Some(bucket) = open {
+        bucket.write(&mut out);
+    }
+    out
+}
+
+/// The last point with a value.
+fn last_of(points: &[(f64, f64)]) -> Option<(f64, f64)> {
+    let good = |(x, y): &&(f64, f64)| x.is_finite() && y.is_finite();
+    points.iter().rev().find(good).copied()
+}
+
+/// Pushes labels apart (their `y` ascending) and keeps them between `top` and `bottom`.
+fn spread(ends: &mut [EndLabel], top: f64, bottom: f64) {
+    ends.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.series.cmp(&b.series)));
+    let n = ends.len();
+    for (k, end) in ends.iter_mut().enumerate() {
+        end.y = end.y.min(bottom - END_GAP * (n - 1 - k) as f64);
+    }
+    let mut free = top;
+    for end in ends {
+        end.y = end.y.max(free);
+        free = end.y + END_GAP;
+    }
+}
+
+/// The marks inside the window with the rows their labels take, and how many rows that is.
+fn place_marks(marks: &[LiveMark], x: &Linear, width: f64) -> (Vec<MarkLine>, usize) {
+    let mut rows: Vec<Vec<(f64, f64)>> = vec![Vec::new(); MARK_ROWS];
+    let mut used = 0;
+    let mut out = Vec::new();
+    for mark in marks {
+        let at = x.at(mark.x);
+        if !mark.x.is_finite() || !(0.0..=PLOT_W).contains(&at) {
+            continue;
+        }
+        let px = at / PLOT_W * width;
+        let long = text_px(&mark.label) * 1.1 + 4.0;
+        let before = px + long > width && px > width / 2.0;
+        let place = if before {
+            (px - long, px)
+        } else {
+            (px, px + long)
+        };
+        let row = rows
+            .iter()
+            .position(|taken| taken.iter().all(|t| place.1 < t.0 || place.0 > t.1));
+        if let Some(row) = row {
+            rows[row].push(place);
+            used = used.max(row + 1);
+        }
+        out.push(MarkLine {
+            x: at,
+            text_y: row.map(|row| 11.0 + row as f64 * END_GAP),
+            before,
+            label: mark.label.clone(),
+        });
+    }
+    (out, used)
+}
+
+/// The geometry of a live chart. `lines` are borrowed: nothing copies the points.
+pub fn live(spec: &LiveSpec, lines: &[LiveLine<'_>]) -> LiveGeom {
+    let lang = spec.lang;
+    let height = if spec.size.height.is_finite() {
+        spec.size.height.max(80.0)
+    } else {
+        Size::default().height
+    };
+    let width = if spec.size.width.is_finite() && spec.size.width > 0.0 {
+        spec.size.width
+    } else {
+        Size::default().width
+    };
+    let lasts: Vec<Option<(f64, f64)>> = lines.iter().map(|l| last_of(l.points)).collect();
+    // The axis ends at the last second any series tells of, also one without a value.
+    let ends = lines.iter().filter_map(|l| l.points.last()).map(|p| p.0);
+    let end = ends
+        .chain(spec.now)
+        .filter(|x| x.is_finite())
+        .fold(f64::NEG_INFINITY, f64::max);
+    let start = lines
+        .iter()
+        .filter_map(|l| l.points.iter().map(|p| p.0).find(|x| x.is_finite()))
+        .fold(f64::INFINITY, f64::min);
+    if lasts.iter().all(Option::is_none) || !end.is_finite() || !start.is_finite() {
+        return LiveGeom {
+            height,
+            empty: true,
+            y_ticks: Vec::new(),
+            x_ticks: Vec::new(),
+            series: lines
+                .iter()
+                .map(|l| LivePath {
+                    slot: l.slot,
+                    dash: l.dash,
+                    d: String::new(),
+                    last: None,
+                })
+                .collect(),
+            ends: Vec::new(),
+            ends_width: spec.ends_width.max(0.0),
+            marks: Vec::new(),
+            limits: Vec::new(),
+            summary: texts(lang).charts.no_values.to_string(),
+        };
+    }
+    // A line shorter than the window grows into it from the left, then the window moves.
+    let window = spec.window.filter(|w| w.is_finite() && *w > 0.0);
+    let (x0, x1) = match window {
+        Some(window) if end - start < window => (start, start + window),
+        Some(window) => (end - window, end),
+        None => (start, end.max(start + 1.0)),
+    };
+    let bucket = window.unwrap_or(x1 - x0) / BUCKETS;
+    let x = Linear::new((x0, x1), (0.0, PLOT_W));
+
+    let (marks, rows) = place_marks(&spec.marks, &x, width);
+    let top = PLOT_PAD + rows as f64 * END_GAP;
+
+    let paths: Vec<Vec<Option<(f64, f64)>>> = lines
+        .iter()
+        .map(|l| thinned(l.points, x0, x1, spec.gap, bucket))
+        .collect();
+    let limits = spec.limits.iter().filter(|limit| limit.y.is_finite());
+    let values = paths.iter().flatten().flatten().map(|p| p.1);
+    let (low, high) = values
+        .chain(limits.clone().map(|limit| limit.y))
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), v| {
+            (low.min(v), high.max(v))
+        });
+    let ticks = nice_ticks(low, high, 5);
+    let y = Linear::new((ticks[0], ticks[ticks.len() - 1]), (height - PLOT_PAD, top));
+    let y_digits = tick_digits(&ticks);
+    let y_ticks = ticks
+        .iter()
+        .map(|&value| YTick {
+            value,
+            y: y.at(value),
+            text: format::number(lang, value, y_digits),
+            zero: value == 0.0,
+        })
+        .collect();
+
+    let write = |value: f64| {
+        let number = format::number(lang, value, spec.digits);
+        match spec.unit.as_str() {
+            "" => number,
+            unit => format!("{number} {unit}"),
+        }
+    };
+    let series: Vec<LivePath> = lines
+        .iter()
+        .zip(&paths)
+        .zip(&lasts)
+        .map(|((line, points), last)| {
+            let points: Vec<_> = points
+                .iter()
+                .map(|p| p.map(|(px, py)| (x.at(px), y.at(py))))
+                .collect();
+            LivePath {
+                slot: line.slot,
+                dash: line.dash,
+                d: path::line(&points, Gaps::Break),
+                last: last
+                    .filter(|(lx, _)| (x0..=x1).contains(lx))
+                    .map(|(lx, ly)| (x.at(lx), y.at(ly), write(ly))),
+            }
+        })
+        .collect();
+    let mut ends: Vec<EndLabel> = series
+        .iter()
+        .enumerate()
+        .filter_map(|(index, s)| {
+            s.last.as_ref().map(|(_, y, text)| EndLabel {
+                series: index,
+                slot: s.slot,
+                y: *y,
+                text: text.clone(),
+            })
+        })
+        .collect();
+    spread(&mut ends, PLOT_PAD, height - PLOT_PAD / 2.0);
+    let ends_width = ends
+        .iter()
+        .map(|end| (text_px(&end.text) * 1.1 + 8.0).ceil())
+        .fold(spec.ends_width.max(0.0), f64::max);
+    let limits = limits
+        .map(|limit| {
+            let at = y.at(limit.y);
+            LimitLine {
+                y: at,
+                text_y: if at - 14.0 < top { at + 12.0 } else { at - 4.0 },
+                label: limit.label.clone(),
+            }
+        })
+        .collect();
+
+    LiveGeom {
+        height,
+        empty: false,
+        y_ticks,
+        x_ticks: time_ticks(lang, x0, x1, width),
+        series,
+        ends,
+        ends_width,
+        marks,
+        limits,
+        summary: summary(spec, lines, &paths, &lasts, (x0, x1.min(end)), &write),
+    }
+}
+
+/// "Altitude: last 12.0 m, 0.0 m to 14.5 m in view. Time 0:00 to 1:30. Start at 0:05."
+fn summary(
+    spec: &LiveSpec,
+    lines: &[LiveLine<'_>],
+    paths: &[Vec<Option<(f64, f64)>>],
+    lasts: &[Option<(f64, f64)>],
+    (x0, x1): (f64, f64),
+    write: &dyn Fn(f64) -> String,
+) -> String {
+    let t = texts(spec.lang).charts;
+    let time = |x: f64| time_text(spec.lang, x, 0);
+    let mut parts = Vec::new();
+    for ((line, points), last) in lines.iter().zip(paths).zip(lasts) {
+        let (low, high) = points
+            .iter()
+            .flatten()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), p| {
+                (low.min(p.1), high.max(p.1))
+            });
+        parts.push(match last {
+            Some((_, value)) if low <= high => fill(
+                t.live_line,
+                &[
+                    ("name", line.label),
+                    ("value", &write(*value)),
+                    ("low", &write(low)),
+                    ("high", &write(high)),
+                ],
+            ),
+            _ => fill(t.live_line_none, &[("name", line.label)]),
+        });
+    }
+    parts.push(fill(
+        t.live_time,
+        &[("first", &time(x0)), ("last", &time(x1))],
+    ));
+    for limit in spec.limits.iter().filter(|limit| limit.y.is_finite()) {
+        parts.push(format!("{}: {}.", limit.label, write(limit.y)));
+    }
+    for mark in &spec.marks {
+        if (x0..=x1).contains(&mark.x) {
+            parts.push(fill(
+                t.live_mark,
+                &[("label", &mark.label), ("time", &time(mark.x))],
+            ));
+        }
+    }
+    parts.join(" ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn draw(spec: &LiveSpec, points: &[(f64, f64)]) -> LiveGeom {
+        live(
+            spec,
+            &[LiveLine {
+                label: "Altitude",
+                slot: Slot(1),
+                dash: Dash::Solid,
+                points,
+            }],
+        )
+    }
+
+    fn feed(n: usize, step: f64, f: impl Fn(f64) -> f64) -> Vec<(f64, f64)> {
+        (0..n).map(|i| i as f64 * step).map(|x| (x, f(x))).collect()
+    }
+
+    fn spec() -> LiveSpec {
+        LiveSpec::new(Lang::English)
+    }
+
+    #[test]
+    fn a_quarter_of_an_hour_at_ten_a_second_is_a_short_path_that_keeps_its_peaks() {
+        let mut points = feed(9000, 0.1, |x| (x * 0.7).sin() * 10.0);
+        points[4321].1 = 500.0;
+        points[6789].1 = -500.0;
+        let geom = draw(&spec(), &points);
+        let d = &geom.series[0].d;
+        let drawn = d.matches(['M', 'L']).count();
+        assert!(drawn <= 4 * BUCKETS as usize + 8, "{drawn} points");
+        let (low, high) = (
+            geom.y_ticks[0].value,
+            geom.y_ticks[geom.y_ticks.len() - 1].value,
+        );
+        assert!(low <= -500.0 && high >= 500.0, "{low} to {high}");
+        assert_eq!(d.matches('M').count(), 1, "one line without a break");
+    }
+
+    #[test]
+    fn few_points_are_drawn_as_they_are() {
+        let geom = draw(&spec(), &[(0.0, 0.0), (1.0, 10.0), (2.0, 5.0)]);
+        assert_eq!(geom.series[0].d, "M0 192 L500 8 L1000 100");
+        assert_eq!(
+            geom.series[0].last,
+            Some((1000.0, 100.0, "5.0".to_string()))
+        );
+    }
+
+    #[test]
+    fn a_hole_is_not_bridged_in_time_or_by_a_value_that_is_missing() {
+        let points = [
+            (0.0, 1.0),
+            (1.0, 2.0),
+            (6.0, 2.0),
+            (7.0, 1.0),
+            (8.0, f64::NAN),
+            (9.0, 1.0),
+            (10.0, 2.0),
+        ];
+        let geom = draw(&spec(), &points);
+        assert_eq!(geom.series[0].d.matches('M').count(), 3);
+        let joined = LiveSpec {
+            gap: f64::INFINITY,
+            ..spec()
+        };
+        assert_eq!(draw(&joined, &points).series[0].d.matches('M').count(), 2);
+    }
+
+    #[test]
+    fn a_window_fills_from_the_left_and_then_moves() {
+        let spec = LiveSpec {
+            window: Some(30.0),
+            ..spec()
+        };
+        let young = draw(&spec, &feed(11, 1.0, |x| x));
+        let (x, _, _) = young.series[0].last.clone().expect("a last value");
+        assert!((x - 1000.0 / 3.0).abs() < 1e-6, "a third of it: {x}");
+        assert_eq!(young.x_ticks[0].text, "0:00");
+        let old = draw(&spec, &feed(101, 1.0, |x| x));
+        assert_eq!(old.series[0].last.clone().map(|l| l.0), Some(1000.0));
+        assert!(old.series[0].d.starts_with("M0 "), "it starts at the edge");
+        // Only what is in the window counts for the y axis.
+        assert_eq!(old.y_ticks[0].value, 70.0);
+        // A window between two points still starts at the edge, on the line between them.
+        let half = draw(&spec, &feed(101, 1.5, |x| x));
+        assert!(half.series[0].d.starts_with("M0 "));
+    }
+
+    #[test]
+    fn a_line_that_moves_keeps_the_points_it_is_drawn_with() {
+        let points = feed(9000, 0.1, |x| (x * 13.7).sin() * 10.0);
+        let at = |n: usize| {
+            let end = points[n].0;
+            thinned(&points[..=n], end - 120.0, end, 2.0, 120.0 / BUCKETS)
+        };
+        let (a, b) = (at(5000), at(5007));
+        // All but the two ends of the shared part are the same points.
+        let shared: Vec<_> = b[12..b.len() - 24].iter().flatten().collect();
+        assert!(shared.len() > 900, "{}", shared.len());
+        assert!(shared.iter().all(|p| a.iter().flatten().any(|q| &q == p)));
+    }
+
+    #[test]
+    fn the_axis_goes_on_while_the_feed_is_silent() {
+        let spec = LiveSpec {
+            window: Some(10.0),
+            now: Some(20.0),
+            ..spec()
+        };
+        let geom = draw(&spec, &feed(16, 1.0, |x| x));
+        let (x, _, text) = geom.series[0].last.clone().expect("still in view");
+        assert!((x - 500.0).abs() < 1e-6 && text == "15.0", "{x} {text}");
+        let gone = LiveSpec {
+            now: Some(99.0),
+            ..spec
+        };
+        let geom = draw(&gone, &feed(16, 1.0, |x| x));
+        assert!(!geom.empty && geom.series[0].d.is_empty() && geom.ends.is_empty());
+        assert!(
+            geom.summary.contains("no value in view"),
+            "{}",
+            geom.summary
+        );
+    }
+
+    #[test]
+    fn nothing_yet_is_empty() {
+        for points in [vec![], vec![(0.0, f64::NAN)]] {
+            let geom = draw(&spec(), &points);
+            assert!(geom.empty);
+            assert_eq!(geom.summary, "No values yet.");
+        }
+    }
+
+    #[test]
+    fn limits_are_always_in_the_picture_and_marks_only_inside_the_window() {
+        let spec = LiveSpec {
+            window: Some(10.0),
+            unit: "m".into(),
+            limits: vec![LiveLimit::new(50.0, "Limit"), LiveLimit::new(f64::NAN, "x")],
+            marks: vec![
+                LiveMark::new(2.0, "Gone"),
+                LiveMark::new(12.0, "Start"),
+                LiveMark::new(12.5, "Valve open"),
+                LiveMark::new(19.9, "Late"),
+            ],
+            ..spec()
+        };
+        let geom = draw(&spec, &feed(21, 1.0, |x| x));
+        assert!(geom.y_ticks[geom.y_ticks.len() - 1].value >= 50.0);
+        assert_eq!(geom.limits.len(), 1);
+        let marks: Vec<_> = geom
+            .marks
+            .iter()
+            .map(|m| (m.label.as_str(), m.text_y, m.before))
+            .collect();
+        assert_eq!(
+            marks,
+            [
+                ("Start", Some(11.0), false),
+                ("Valve open", Some(24.0), false),
+                ("Late", Some(11.0), true)
+            ]
+        );
+        // The labels stand over the lines.
+        let top = geom.y_ticks[geom.y_ticks.len() - 1].y;
+        assert_eq!(top, PLOT_PAD + 2.0 * END_GAP);
+        assert_eq!(
+            geom.summary,
+            "Altitude: last 20.0 m, 10.0 m to 20.0 m in view. Time 0:10 to 0:20. Limit: 50.0 m. \
+             Start at 0:12. Valve open at 0:13. Late at 0:20."
+        );
+    }
+
+    #[test]
+    fn the_last_values_stand_apart_and_their_room_only_grows() {
+        let points = [(0.0, 5.0), (1.0, 5.0)];
+        let line = |label| LiveLine {
+            label,
+            slot: Slot(1),
+            dash: Dash::Solid,
+            points: &points,
+        };
+        let geom = live(&spec(), &[line("A"), line("B"), line("C")]);
+        let gaps: Vec<f64> = geom.ends.windows(2).map(|w| w[1].y - w[0].y).collect();
+        assert!(gaps.iter().all(|g| *g >= END_GAP - 1e-9), "{gaps:?}");
+        let wide = LiveSpec {
+            ends_width: 90.0,
+            ..spec()
+        };
+        assert_eq!(draw(&wide, &points).ends_width, 90.0);
+    }
+
+    #[test]
+    fn the_time_axis_has_round_steps_that_fit() {
+        let texts = |x0, x1, width| -> Vec<String> {
+            time_ticks(Lang::English, x0, x1, width)
+                .into_iter()
+                .map(|t| t.text)
+                .collect()
+        };
+        assert_eq!(texts(0.0, 90.0, 200.0), ["0:00", "0:30", "1:00", "1:30"]);
+        assert_eq!(texts(-10.0, 10.0, 150.0), ["\u{2212}0:10", "0:00", "0:10"]);
+        assert_eq!(texts(0.0, 0.4, 200.0), ["0:00.0", "0:00.2", "0:00.4"]);
+        assert_eq!(texts(0.0, 900.0, 260.0), ["0:00", "5:00", "10:00", "15:00"]);
+        for span in [1.0, 7.0, 61.0, 899.0, 5000.0, 90_000.0, 3e6] {
+            let n = texts(3.0, 3.0 + span, 320.0).len();
+            assert!((1..=6).contains(&n), "{span}: {n}");
+        }
+    }
+}

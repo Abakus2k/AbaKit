@@ -186,6 +186,36 @@ start, `width` its size, `y="0"`, `height="H"`, with the `<title>`, then
   `step-p3` (`heat_step`); level classes `level-0` to `level-4` (`heat_level`). A tile without a
   link is a `span` in place of the `a`. The text keeps the sign (never colour alone).
 
+### LiveChart (0.10.0)
+
+Fixtures `live/chart`, `live/chart-empty` (in `tests/contract/live/`). The geometry is
+`chart::live(&LiveSpec, &[LiveLine])`: points of `(seconds, value)`, borrowed, the seconds ascending.
+
+`figure.chart.chart-now[aria-labelledby={{id}}-title] > figcaption.chart-title.chart-head
+(span#{{id}}-title + span.chart-paused? + button.icon-btn?) + p.sr-only#{{id}}-sum +
+ul.chart-legend? (two series or more; no checkboxes) + div.chart-grid`. The grid is the line
+chart's, with the end labels (the last values) on a phone too. In `div.chart-plot` lie the stretched
+`svg.chart-lines[role=img]` (gridlines, `line.chart-limit`, `line.chart-mark`, one
+`g.chart-series > path.chart-path` per series) and over it `svg.chart-over[aria-hidden]`, which does
+not stretch: `text.chart-note` for the names of marks and limits, `circle.chart-newest` for the
+newest points; without a value `p.chart-empty[aria-hidden]`. The pause button and `.chart-paused`
+are the Leptos twin's only.
+
+- The time axis has the round steps of a clock. With a `window` it starts full length and fills
+  from the left, then moves. The y axis fits what is in view and every limit, never a mark.
+- Two points farther apart than `gap`, or a value that is not finite, leave a hole.
+- A path has at most four points (the first, the lowest, the highest, the last) for each of 500
+  pieces of the window, so no peak is lost and the cost does not grow with the points.
+- It draws at most every 200 ms, and changes its summary for a screen reader at most every 2 s; there
+  is no live region. It has no hover read-out.
+
+Measured on 2026-12-22 (`v0100_live_charts.rs`, `a_live_chart_stays_smooth_after_a_quarter_of_an_hour`,
+headless Chrome at 390 px, the processor slowed down by six, an unoptimised build): three series
+that start with 9,000 points each and grow by ten a second. Over 15 minutes (at the end 18,000 points a series):
+53,188 frames, half of them within 16.7 ms, 95 % within 32 ms, 99 % within 45 ms, the longest 70 ms;
+4.8 drawings a second; 30 tasks over 50 ms, the longest 55 ms; a path of 21 kB, 53 elements.
+`ABA_SOAK_SECS=900` runs it that long.
+
 ### Tips and lead colours (0.8.0)
 
 One tip pattern for the DotPair, the ranked BarChart and HeatTiles, the LineChart's own (above): a

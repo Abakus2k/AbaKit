@@ -73,6 +73,7 @@ web-sys = { version = "0.3.107", features = [
     "ScrollIntoViewOptions",
     "ScrollLogicalPosition",
     "Storage",
+    "SvgElement",
     "StorageEvent",
     "UiEvent",
     "Url",

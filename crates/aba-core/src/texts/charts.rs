@@ -40,6 +40,15 @@ crate::strings! {
         /// The name of a heat tile list that has tips (the focusable wrapper that takes the arrow
         /// keys); an app can give its own name instead.
         tiles_keys: "Tiles with details, arrow keys move between them", "Kacheln mit Details, Pfeiltasten wechseln zwischen ihnen";
+        /// The summary of a live chart (0.10.0): each line, the time shown, each mark.
+        live_line: "{name}: last {value}, {low} to {high} in view.", "{name}: zuletzt {value}, {low} bis {high} im Bild.";
+        live_line_none: "{name}: no value in view.", "{name}: kein Wert im Bild.";
+        live_time: "Time {first} to {last}.", "Zeit {first} bis {last}.";
+        live_mark: "{label} at {time}.", "{label} bei {time}.";
+        /// A live chart that stands still, and the button that stops it or lets it go on.
+        paused: "Paused", "Angehalten";
+        pause: "Pause", "Anhalten";
+        go_on: "Continue", "Weiter";
         /// A day on a time axis and in a summary, and with its year in a read-out.
         day_short: "{day} {month}", "{day}. {month}";
         day_long: "{day} {month} {year}", "{day}. {month} {year}";
