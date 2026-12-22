@@ -81,6 +81,9 @@ impl AccessState {
 #[derive(Clone, Copy)]
 pub struct DeviceAccess {
     pub state: Signal<AccessState>,
+    /// Whether it listens. A position that cannot be found now is `Unavailable` and still on: it
+    /// comes back by itself.
+    pub on: Signal<bool>,
     /// Asks the device. Call it in the handler of a press.
     pub ask: Callback<()>,
     /// Stops listening; the battery thanks.
@@ -156,12 +159,14 @@ fn read_fix(position: &JsValue) -> Option<DeviceFix> {
 pub fn use_device_position() -> DevicePosition {
     type Told = Closure<dyn FnMut(JsValue)>;
     let state = RwSignal::new(AccessState::NotAsked);
+    let on = RwSignal::new(false);
     let fix = RwSignal::new(None::<DeviceFix>);
     let watch: Kept<(JsValue, JsValue, Told, Told)> = kept();
     let stop = move || {
         if let Some((geolocation, id, ..)) = watch.try_update_value(Option::take).flatten() {
             js::call(&geolocation, "clearWatch", &[id]);
         }
+        on.try_set(false);
     };
     let ask = move || {
         stop();
@@ -183,6 +188,9 @@ pub fn use_device_position() -> DevicePosition {
         let failed = Told::new(move |error: JsValue| {
             // 1 is a no; 2 and 3 are a position that cannot be found now: the watch goes on.
             let refused = js::number(&error, "code") == Some(1.0);
+            if refused {
+                on.try_set(false);
+            }
             state.try_set(if refused {
                 AccessState::Refused
             } else {
@@ -195,7 +203,10 @@ pub fn use_device_position() -> DevicePosition {
         ]);
         let args = [told.as_ref().clone(), failed.as_ref().clone(), options];
         match js::call(&geolocation, "watchPosition", &args) {
-            Some(id) => watch.set_value(Some((geolocation, id, told, failed))),
+            Some(id) => {
+                watch.set_value(Some((geolocation, id, told, failed)));
+                on.set(true);
+            }
             None => state.set(AccessState::Unavailable),
         }
     };
@@ -203,6 +214,7 @@ pub fn use_device_position() -> DevicePosition {
     DevicePosition {
         access: DeviceAccess {
             state: state.into(),
+            on: on.into(),
             ask: Callback::new(move |()| ask()),
             stop: Callback::new(move |()| {
                 stop();
@@ -238,6 +250,7 @@ fn read_heading(event: &JsValue) -> Option<(f64, Option<f64>)> {
 pub fn use_device_heading() -> DeviceHeading {
     type Told = Closure<dyn FnMut(JsValue)>;
     let state = RwSignal::new(AccessState::NotAsked);
+    let on = RwSignal::new(false);
     let heading = RwSignal::new(None::<f64>);
     let accuracy = RwSignal::new(None::<f64>);
     let listener: Kept<(&'static str, Told)> = kept();
@@ -255,6 +268,7 @@ pub fn use_device_heading() -> DeviceHeading {
             let args = [JsValue::from_str(name), told.as_ref().clone()];
             js::call(&window, "removeEventListener", &args);
         }
+        on.try_set(false);
     };
     let listen = move || {
         let Some(window) = js::window() else {
@@ -302,12 +316,14 @@ pub fn use_device_heading() -> DeviceHeading {
             return;
         };
         state.set(AccessState::Asking);
+        on.set(true);
         if js::get(&event, "requestPermission").is_none() {
             listen();
             return;
         }
         let Some(answer) = js::call_promise(&event, "requestPermission", &[]) else {
             state.set(AccessState::Refused);
+            on.set(false);
             return;
         };
         let mine = turn.get_value();
@@ -320,6 +336,7 @@ pub fn use_device_heading() -> DeviceHeading {
                 listen();
             } else {
                 state.try_set(AccessState::Refused);
+                on.try_set(false);
             }
         });
     };
@@ -327,6 +344,7 @@ pub fn use_device_heading() -> DeviceHeading {
     DeviceHeading {
         access: DeviceAccess {
             state: state.into(),
+            on: on.into(),
             ask: Callback::new(move |()| ask()),
             stop: Callback::new(move |()| {
                 stop();
@@ -357,15 +375,14 @@ pub fn AccessButton(
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     let state = access.state;
-    let on = move || matches!(state.get(), AccessState::Granted | AccessState::Asking);
     let own = move || format!("access {}", state.get().class());
     view! {
         <div class=move || class_attr(own(), class)()>
             <Button
                 label=label
-                pressed=Signal::derive(move || Some(on()))
+                pressed=Signal::derive(move || Some(access.on.get()))
                 on_click=Callback::new(move |()| {
-                    if untrack(on) { access.stop.run(()) } else { access.ask.run(()) }
+                    if access.on.get_untracked() { access.stop.run(()) } else { access.ask.run(()) }
                 })
             />
             <p class="access-state" role="status">

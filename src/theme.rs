@@ -1090,7 +1090,9 @@ mod tests {
                 0,
                 "{name} without a fallback"
             );
-            assert!(!CSS.contains(&format!("  {name}:")), "{name} is declared");
+            // The one place without a strip above it: `main` of a full-screen frame scrolls below it.
+            let css = CSS.replace("  --strip-h: 0px;", "");
+            assert!(!css.contains(&format!("  {name}:")), "{name} is declared");
         }
         let local = set_in_rules();
         assert!(local.contains("--dock-bottom"), "{local:?}");

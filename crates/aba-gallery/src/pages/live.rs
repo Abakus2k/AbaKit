@@ -578,6 +578,18 @@ fn press() -> AnyView {
                     on_click=more(played)
                     on_long_press=move |()| sheet.set(true)
                 />
+                <Button
+                    id="long-off"
+                    label="Off"
+                    disabled=true
+                    on_long_press=move |()| sheet.set(true)
+                />
+                <Button
+                    id="long-busy"
+                    label="Saving"
+                    busy=true
+                    on_long_press=move |()| sheet.set(true)
+                />
                 <Sheet open=sheet title="More about favourites">
                     <p>"Opened by a long press."</p>
                 </Sheet>

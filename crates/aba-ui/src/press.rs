@@ -9,10 +9,13 @@
 //!   press are swallowed: the focus stays in what the long press opened.
 //! - The browser's own menu of a long press or a right click never opens; a right click, the menu
 //!   key and Shift+F10 run the callback instead, so a mouse and a keyboard reach the same thing.
+//! - A button that is off (`disabled`, `busy`, or in a disabled `fieldset`) runs nothing: pointers and
+//!   right clicks reach it all the same, so each way asks first, and the timer again when it ends.
 //! - The class `long-press` (assets/theme/59-live.css) stops the text selection.
 
 use leptos::leptos_dom::helpers::TimeoutHandle;
 use leptos::prelude::*;
+use wasm_bindgen::JsCast;
 
 use crate::util::{after, after_cancellable, now_ms};
 
@@ -43,6 +46,16 @@ pub(crate) struct LongPress(Option<Parts>);
 /// Whether a finger that went down at `from` and is at `to` still rests.
 fn rests(from: (f64, f64), to: (f64, f64)) -> bool {
     (from.0 - to.0).hypot(from.1 - to.1) <= SLOP_PX
+}
+
+/// The button an event is handled on.
+fn button_of(ev: &web_sys::Event) -> Option<web_sys::Element> {
+    ev.current_target()?.dyn_into().ok()
+}
+
+/// Whether the button takes no press now.
+fn is_off(button: Option<&web_sys::Element>) -> bool {
+    button.is_some_and(|b| b.matches(":disabled").unwrap_or(false))
 }
 
 /// Whether a key press asks for the context menu.
@@ -105,10 +118,17 @@ impl LongPress {
         if !ev.is_primary() || ev.button() != 0 || ev.pointer_type() == "mouse" {
             return;
         }
+        let button = button_of(ev);
+        if is_off(button.as_ref()) {
+            return;
+        }
         p.down
             .set_value(Some((f64::from(ev.client_x()), f64::from(ev.client_y()))));
         p.timer.set_value(after_cancellable(LONG_PRESS_MS, move || {
-            if p.down.try_get_value().flatten().is_some() {
+            // It may have become busy meanwhile.
+            if is_off(button.as_ref()) {
+                self.end();
+            } else if p.down.try_get_value().flatten().is_some() {
                 p.swallow.set_value(true);
                 self.act();
             }
@@ -147,7 +167,7 @@ impl LongPress {
         p.swallow.set_value(false);
         if asks_for_menu(&ev.key(), ev.shift_key()) {
             ev.prevent_default();
-            if !ev.repeat() {
+            if !ev.repeat() && !is_off(button_of(ev).as_ref()) {
                 self.act();
             }
         }
@@ -156,7 +176,7 @@ impl LongPress {
     pub(crate) fn context_menu(self, ev: &web_sys::MouseEvent) {
         let Some(p) = self.0 else { return };
         ev.prevent_default();
-        if now_ms() - p.ran_at.get_value() < SAME_PRESS_MS {
+        if is_off(button_of(ev).as_ref()) || now_ms() - p.ran_at.get_value() < SAME_PRESS_MS {
             return;
         }
         if p.down.get_value().is_some() {

@@ -182,6 +182,31 @@ fn a_log_pauses_counts_and_filters() {
     s.assert_clean();
 }
 
+#[test]
+fn a_log_that_is_gone_before_its_frame_breaks_nothing() {
+    let mut s = Session::new();
+    // A hidden page draws no frames: they are held back here.
+    s.add_init_script(
+        "{ window.__frames = []; const raf = window.requestAnimationFrame; \
+         window.requestAnimationFrame = f => window.__hold ? (__frames.push(f), 0) : raf.call(window, f); }",
+    );
+    s.open("/data/log-tail", EN);
+    let _: bool = s.eval("window.__hold = true");
+    s.wait_until("__frames.length > 0", 5000);
+    let _: bool = s.eval("(document.querySelector('a.gallery-home').click(), true)");
+    s.wait_until("!document.querySelector('.log')", 5000);
+    let _: bool = s.eval(
+        "(() => { window.__hold = false; const all = __frames; window.__frames = []; \
+         for (const f of all) f(performance.now()); return true; })()",
+    );
+    s.sleep_ms(300);
+    s.assert_clean();
+    // The app still runs.
+    let _: bool = s.eval("(history.back(), true)");
+    s.wait_for(".log .log-line", 5000);
+    s.assert_clean();
+}
+
 // ---- check list -------------------------------------------------------------------------------
 
 #[test]
@@ -364,11 +389,21 @@ fn a_position_is_asked_for_by_a_press_and_every_answer_is_a_state() {
     s.wait_until(&state_is("position", "not-asked"), 3000);
     assert_eq!(s.text("#fix"), "");
     assert_eq!(s.eval::<Vec<u32>>("__geo.cleared"), [41]);
-    // A no.
+    // Off while the device cannot find it: the watch still runs, so the button is pressed.
     s.click(&button);
     s.wait_until("__geo.asked === 2", 3000);
+    let _: bool = s.eval("(__geo.no({ code: 3 }), true)");
+    s.wait_until(&state_is("position", "unavailable"), 3000);
+    assert_eq!(s.attr(&button, "aria-pressed").as_deref(), Some("true"));
+    s.click(&button);
+    s.wait_until(&state_is("position", "not-asked"), 3000);
+    assert_eq!(s.eval::<Vec<u32>>("__geo.cleared"), [41, 42]);
+    // A no.
+    s.click(&button);
+    s.wait_until("__geo.asked === 3", 3000);
     let _: bool = s.eval("(__geo.no({ code: 1 }), true)");
     s.wait_until(&state_is("position", "refused"), 3000);
+    assert_eq!(s.attr(&button, "aria-pressed").as_deref(), Some("false"));
     assert!(s.text(&at("position", ".access-state")).contains("Refused"));
     assert_target(&s, &button);
     s.assert_clean();
@@ -492,6 +527,37 @@ fn a_phrase_needs_a_voice_of_the_device_and_is_two_tones_without_one() {
     s.click("#say");
     s.wait_until("__s.tones.length === 2", 3000);
     assert_eq!(s.eval::<usize>("__s.said.length"), 0);
+}
+
+#[test]
+fn a_phrase_that_is_stopped_tells_its_end_to_nobody() {
+    let mut s = Session::new();
+    s.add_init_script(SOUNDS);
+    // A voice of the device, and phrases that take it.
+    s.add_init_script(
+        "window.__voices = [Object.create(SpeechSynthesisVoice.prototype, \
+         { lang: { value: 'en-GB' }, localService: { value: true } })]; \
+         window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };",
+    );
+    s.open("/data/sound", EN);
+    s.click("#say");
+    s.wait_until("__s.said.length === 1", 3000);
+    assert_eq!(s.eval::<String>("typeof __utterance.onend"), "function");
+    s.click("#hush");
+    s.wait_until("__s.cancelled === 1", 3000);
+    // What the browser does a moment later.
+    let _: bool = s.eval("(__utterance.onend?.(), __utterance.onerror?.(), true)");
+    s.sleep_ms(300);
+    s.assert_clean();
+    // The next one is heard, and its end is.
+    s.click("#say");
+    s.wait_until("__s.said.length === 2", 3000);
+    let _: bool = s.eval("(__utterance.onend(), true)");
+    s.wait_until(
+        "document.querySelector('[data-playing]').dataset.playing === 'false'",
+        2000,
+    );
+    s.assert_clean();
 }
 
 #[test]
@@ -625,6 +691,14 @@ fn the_full_screen_is_a_switch_and_a_refusal_is_said() {
     s.wait_until("document.fullscreenElement === null", 5000);
     s.click("#part .btn");
     s.wait_until("document.fullscreenElement?.id === 'part'", 5000);
+    // It stands on the page's ground, not on the browser's black, and scrolls.
+    let look: Vec<String> = s.eval(
+        "(() => { const p = getComputedStyle(document.querySelector('#part')), b = getComputedStyle(document.body); \
+         return [p.backgroundColor, b.backgroundColor, p.color, b.color, p.overflowY]; })()",
+    );
+    assert_eq!((&look[0], &look[2]), (&look[1], &look[3]));
+    assert_eq!(look[4], "auto");
+    s.screenshot("full-screen-part");
     let _: bool = s.eval("(document.exitFullscreen(), true)");
     s.wait_until("document.fullscreenElement === null", 5000);
     let _: bool = s.eval(

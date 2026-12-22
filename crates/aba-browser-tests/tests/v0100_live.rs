@@ -647,6 +647,42 @@ fn a_long_press_on_an_icon_button_opens_a_sheet() {
     s.assert_clean();
 }
 
+#[test]
+fn a_button_that_is_off_has_no_long_press() {
+    let mut s = Session::new();
+    s.open("/data/press", EN);
+    let sheet = at("long-press-sheet", "dialog");
+    let try_all = |selector: &str| {
+        let point = s.middle(selector);
+        s.touch(0, &[point]);
+        s.sleep_ms(800);
+        s.touch(1, &[]);
+        s.mouse_button("right", point, true);
+        s.mouse_button("right", point, false);
+        s.sleep_ms(300);
+        assert!(!is_open(&s, &sheet), "{selector}");
+    };
+    try_all("#long-off");
+    try_all("#long-busy");
+    // On when the finger comes, off before the time is over.
+    let point = s.middle("#with-sheet");
+    s.touch(0, &[point]);
+    s.sleep_ms(100);
+    let _: bool = s.eval("document.querySelector('#with-sheet').disabled = true");
+    s.sleep_ms(800);
+    s.touch(1, &[]);
+    assert!(!is_open(&s, &sheet), "it became busy meanwhile");
+    // On again: the same finger opens it.
+    let _: bool = s.eval("(document.querySelector('#with-sheet').disabled = false, true)");
+    s.touch(0, &[point]);
+    s.wait_until(
+        &format!("document.querySelector({}).open", js_string(&sheet)),
+        2000,
+    );
+    s.touch(1, &[]);
+    s.assert_clean();
+}
+
 // ---- pictures ---------------------------------------------------------------------------------
 
 /// The counter's visible words.

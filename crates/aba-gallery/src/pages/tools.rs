@@ -491,8 +491,8 @@ fn screen() -> AnyView {
             "full-screen",
             view! {
                 <FullScreenButton />
-                <div id="part" class="card">
-                    <p>"This part alone can fill the screen."</p>
+                <div id="part">
+                    <p>"This part alone can fill the screen. It has no ground of its own."</p>
                     <FullScreenButton target="part" label="Only this part" />
                 </div>
             },

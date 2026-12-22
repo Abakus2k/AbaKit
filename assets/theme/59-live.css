@@ -299,6 +299,19 @@
   background: var(--bg);
 }
 
+/* A server's page cannot write the strip's height, so a focused control and an anchor's target keep
+   the room of the highest one (eight values on a narrow phone, two lines from 340 px, one from
+   700 px), or what the page sets as --strip-h, which its sticky bars need too. */
+html:has(.strip.sticky) {
+  scroll-padding-top: calc(var(--strip-h, 11rem) + 8px);
+}
+
+@media (min-width: 400px) {
+  html:has(.strip.sticky) {
+    scroll-padding-top: calc(var(--strip-h, 8rem) + 8px);
+  }
+}
+
 .strip-values {
   display: grid;
   flex: 1 1 0;

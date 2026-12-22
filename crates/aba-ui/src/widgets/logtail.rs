@@ -148,7 +148,8 @@ pub fn LogTail(
     };
 
     let to_end = move || {
-        if let Some(frame) = frame.get_untracked() {
+        // The log may be gone before its frame comes: a hidden page draws none.
+        if let Some(frame) = frame.try_get_untracked().flatten() {
             frame.set_scroll_top(frame.scroll_height());
         }
     };

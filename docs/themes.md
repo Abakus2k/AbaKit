@@ -127,7 +127,9 @@ set on `:root`: `--toasts-top`, the height of the app's own sticky header (`--to
 The toasts at the top read it as `var(--toasts-top, 0px)`, so without it the offset is 0.
 aba-kit's token test lists it in `SET_BY_THE_APP`; a later token of this kind goes there too.
 `--strip-h` (0.10.0) is of that kind but the frame's: `AppFrame` sets it to the height of its status
-strip, so an app's own sticky element stands under the strip with `top: var(--strip-h, 0px)`.
+strip, so an app's own sticky element stands under the strip with `top: var(--strip-h, 0px)`; inside
+a full-screen frame it is 0, because `main` scrolls below the strip there. A server-rendered page with
+`StatusStrip::sticky` sets it on `:root` itself when it has a sticky bar too.
 `--toasts-left` and `--toasts-right` (0.9.0) keep the toast stack inside the content column of an
 app with a side rail: the stack's offsets are `12px + var(--toasts-left, 0px)` on the left and
 `12px + var(--toasts-right, 0px)` on the right (24 px from 900 px, and its width gives way when the

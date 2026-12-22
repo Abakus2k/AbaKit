@@ -217,11 +217,11 @@ pub fn LiveChart(
 
     // ---- the shared cursor ----
     if let Some(cursor) = cursor {
+        let chart = cursor.join();
         Effect::new(move |_| {
-            if let Some(whole) = geom.with(|g| (!g.empty).then_some(g.whole)) {
-                cursor.note(whole);
-            }
+            cursor.note(chart, geom.with(|g| (!g.empty).then_some(g.whole)));
         });
+        on_cleanup(move || cursor.note(chart, None));
     }
     // The values at the cursor; at the newest second shown while nobody points at one.
     let values = Memo::new(move |_| {

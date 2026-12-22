@@ -25,8 +25,12 @@ pub struct ChartCursor {
     pub at: RwSignal<Option<f64>>,
     /// The seconds the charts show; each chart's own window while it is none.
     pub range: RwSignal<Option<(f64, f64)>>,
-    /// From the first to the last second any of the charts has.
+    /// From the first to the last second any of the charts has now.
     whole: RwSignal<Option<(f64, f64)>>,
+    /// The seconds of each chart that has some, by its number.
+    charts: StoredValue<Vec<(u32, (f64, f64))>>,
+    /// The number of the next chart.
+    next: StoredValue<u32>,
 }
 
 impl Default for ChartCursor {
@@ -41,15 +45,42 @@ impl ChartCursor {
             at: RwSignal::new(None),
             range: RwSignal::new(None),
             whole: RwSignal::new(None),
+            charts: StoredValue::new(Vec::new()),
+            next: StoredValue::new(0),
         }
     }
 
-    /// A chart tells the seconds it has.
-    pub(crate) fn note(self, (from, to): (f64, f64)) {
-        let before = self.whole.get_untracked();
-        let now = before.map_or((from, to), |b| (b.0.min(from), b.1.max(to)));
-        if before != Some(now) {
-            self.whole.set(Some(now));
+    /// A number for a chart that takes part.
+    pub(crate) fn join(self) -> u32 {
+        self.next
+            .try_update_value(|n| {
+                *n += 1;
+                *n
+            })
+            .unwrap_or_default()
+    }
+
+    /// The chart `chart` tells the seconds it has now; none when it has no point or is gone. A zoom
+    /// into seconds that no chart has any more (a new run began at 0) ends.
+    pub(crate) fn note(self, chart: u32, has: Option<(f64, f64)>) {
+        let now = self.charts.try_update_value(|all| {
+            all.retain(|(other, _)| *other != chart);
+            all.extend(has.map(|has| (chart, has)));
+            all.iter()
+                .map(|(_, has)| *has)
+                .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
+        });
+        let (Some(now), Some(before)) = (now, self.whole.try_get_untracked()) else {
+            return;
+        };
+        if before == now {
+            return;
+        }
+        self.whole.set(now);
+        if let (Some(whole), Some(Some(range))) = (now, self.range.try_get_untracked())
+            && (range.1 <= whole.0 || range.0 >= whole.1)
+        {
+            self.range.set(None);
         }
     }
 
@@ -158,8 +189,9 @@ mod tests {
             let cursor = ChartCursor::new();
             cursor.zoom(2.0);
             assert_eq!(cursor.range.get_untracked(), None, "no chart yet");
-            cursor.note((0.0, 100.0));
-            cursor.note((10.0, 200.0));
+            let (one, two) = (cursor.join(), cursor.join());
+            cursor.note(one, Some((0.0, 100.0)));
+            cursor.note(two, Some((10.0, 200.0)));
             cursor.zoom(2.0);
             assert_eq!(cursor.range.get_untracked(), Some((50.0, 150.0)));
             cursor.at.set(Some(50.0));
@@ -171,6 +203,30 @@ mod tests {
             assert_eq!(cursor.range.get_untracked(), Some((150.0, 200.0)));
             cursor.zoom(0.001);
             assert_eq!(cursor.range.get_untracked(), None);
+        });
+    }
+
+    #[test]
+    fn what_no_chart_has_any_more_is_not_shown() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let cursor = ChartCursor::new();
+            let (one, two) = (cursor.join(), cursor.join());
+            cursor.note(one, Some((0.0, 100.0)));
+            cursor.note(two, Some((0.0, 300.0)));
+            // Old points go in front, and a chart leaves the page.
+            cursor.note(one, Some((50.0, 150.0)));
+            assert_eq!(cursor.whole.get_untracked(), Some((0.0, 300.0)));
+            cursor.note(two, None);
+            assert_eq!(cursor.whole.get_untracked(), Some((50.0, 150.0)));
+            // A zoom that still shows something stays; a new run ends the one that does not.
+            cursor.range.set(Some((100.0, 140.0)));
+            cursor.note(one, Some((60.0, 160.0)));
+            assert_eq!(cursor.range.get_untracked(), Some((100.0, 140.0)));
+            cursor.note(one, Some((0.0, 2.0)));
+            assert_eq!(cursor.range.get_untracked(), None);
+            cursor.note(one, None);
+            assert_eq!(cursor.whole.get_untracked(), None);
         });
     }
 }

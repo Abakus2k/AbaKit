@@ -1328,6 +1328,11 @@ html:has(.shell-strip) {
   min-height: 0;
 }
 
+/* main scrolls below the strip here, so what sticks to its top keeps no room for it. */
+.shell.full-screen > .shell-body > .main {
+  --strip-h: 0px;
+}
+
 .shell.full-screen > .main,
 .shell.full-screen > .shell-body > .main {
   height: 100%;
@@ -6357,6 +6362,19 @@ label.chart-key {
   background: var(--bg);
 }
 
+/* A server's page cannot write the strip's height, so a focused control and an anchor's target keep
+   the room of the highest one (eight values on a narrow phone, two lines from 340 px, one from
+   700 px), or what the page sets as --strip-h, which its sticky bars need too. */
+html:has(.strip.sticky) {
+  scroll-padding-top: calc(var(--strip-h, 11rem) + 8px);
+}
+
+@media (min-width: 400px) {
+  html:has(.strip.sticky) {
+    scroll-padding-top: calc(var(--strip-h, 8rem) + 8px);
+  }
+}
+
 .strip-values {
   display: grid;
   flex: 1 1 0;
@@ -7644,6 +7662,18 @@ label.chart-key {
 .full-screen .access-state,
 .sound .access-state {
   color: var(--warn-text);
+}
+
+/* A part of the page that fills the screen (FullScreenButton's target): the browser puts it on
+   black, so one without a ground of its own takes the page's, and scrolls when it is longer than
+   the screen. In :where(), so that anything the part or the app says itself wins. A picture, a
+   video or a drawing keeps the black around it. */
+:where(:not(:root, img, video, canvas, iframe):fullscreen) {
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
+    max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  overflow: auto;
+  background: var(--bg);
+  color: var(--text);
 }
 
 .sound {

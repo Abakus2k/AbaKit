@@ -390,6 +390,11 @@ html:has(.shell-strip) {
   min-height: 0;
 }
 
+/* main scrolls below the strip here, so what sticks to its top keeps no room for it. */
+.shell.full-screen > .shell-body > .main {
+  --strip-h: 0px;
+}
+
 .shell.full-screen > .main,
 .shell.full-screen > .shell-body > .main {
   height: 100%;

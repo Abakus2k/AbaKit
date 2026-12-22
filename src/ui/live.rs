@@ -303,7 +303,10 @@ impl StatusStrip {
         self
     }
 
-    /// Stays at the top of the window while the page scrolls.
+    /// Stays at the top of the window while the page scrolls. A control that gets the focus and the
+    /// target of a link into the page stay clear of it. A sticky [`FilterBar`](super::FilterBar),
+    /// sticky day headings and toasts at the top stand under it only where the page sets the
+    /// strip's height as `--strip-h` on `:root` (a server does not know it).
     pub fn sticky(mut self) -> StatusStrip {
         self.sticky = true;
         self

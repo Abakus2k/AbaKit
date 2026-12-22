@@ -150,9 +150,15 @@ fn every_state_of_a_sensor_has_its_own_word_and_class() {
     for lang in [Lang::English, Lang::German] {
         let mut seen = std::collections::BTreeSet::new();
         for state in states {
+            // A device that has lost its position still listens for it.
+            let on = !matches!(
+                state,
+                AccessState::NotAsked | AccessState::Refused | AccessState::NotSecure
+            );
             let html = render(lang, move || {
                 let access = DeviceAccess {
                     state: Signal::stored(state),
+                    on: Signal::stored(on),
                     ask: Callback::new(|()| {}),
                     stop: Callback::new(|()| {}),
                 };
@@ -160,7 +166,6 @@ fn every_state_of_a_sensor_has_its_own_word_and_class() {
             });
             assert!(html.contains(&format!("access {}", state.class())));
             assert_eq!(html.contains("To 5 m."), state == AccessState::Granted);
-            let on = matches!(state, AccessState::Asking | AccessState::Granted);
             assert!(html.contains(&format!("aria-pressed=\"{on}\"")), "{html}");
             assert!(seen.insert(state.sentence(aba_core::texts::texts(lang))));
         }

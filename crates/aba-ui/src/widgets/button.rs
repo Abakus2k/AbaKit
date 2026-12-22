@@ -27,8 +27,8 @@
 //! writes what it is told.
 //!
 //! 0.10.0: both take `on_long_press`, which opens more than the click does (a menu, a sheet): a
-//! finger held for half a second, a right click, the menu key or Shift+F10 runs it. The rules are
-//! in `press.rs`; without the prop nothing changes.
+//! finger held for half a second, a right click, the menu key or Shift+F10 runs it, unless the
+//! button is disabled or busy. The rules are in `press.rs`; without the prop nothing changes.
 
 use leptos::prelude::*;
 

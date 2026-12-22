@@ -283,14 +283,13 @@ impl SoundCues {
             let _ = wave.stop();
             let _ = wave.disconnect();
         }
-        if self
-            .phrase
-            .try_update_value(Option::take)
-            .flatten()
-            .is_some()
-            && let Some(speech) = speech()
-        {
-            speech.cancel();
+        if let Some((phrase, _over)) = self.phrase.try_update_value(Option::take).flatten() {
+            // The browser tells the end of a cancelled phrase later, when `_over` is gone.
+            phrase.set_onend(None);
+            phrase.set_onerror(None);
+            if let Some(speech) = speech() {
+                speech.cancel();
+            }
         }
         self.playing.try_set(false);
     }

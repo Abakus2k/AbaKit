@@ -160,6 +160,15 @@ fn a_full_screen_view_scrolls_under_the_strip() {
              document.querySelector('main').getBoundingClientRect().top + 0.5",
         );
         assert!(above);
+        // main scrolls below the strip, so a sticky bar in it keeps main's own padding and no more.
+        let gap: f64 = s.eval(
+            "(() => { const m = document.querySelector('main'), b = document.createElement('div'); \
+             b.className = 'filter-bar sticky'; b.textContent = 'Bar'; \
+             m.querySelector('h1').before(b); m.scrollTop = 500; \
+             return b.getBoundingClientRect().top - m.getBoundingClientRect().top \
+             - parseFloat(getComputedStyle(m).paddingTop); })()",
+        );
+        assert!(gap.abs() < 1.0, "{gap} px at {}", view.width);
         s.assert_clean();
     }
 }
@@ -190,4 +199,26 @@ fn a_maud_page_keeps_its_strip_at_the_top() {
     assert_eq!(classes, "strip sticky");
     let inside = sticks_out(&s, ".strip .live-digits", ".readout");
     assert!(inside.iter().all(|px| *px < 0.5), "{inside:?}");
+    // What gets the focus stays clear of it, with four values as with eight.
+    for view in [
+        View::small_phone(),
+        View::phone(),
+        View::new(699),
+        View::desktop(),
+    ] {
+        s.open_page("/maud/live", view.lang("en"));
+        for values in [4, 8] {
+            let (strip, room): (f64, f64) = s.eval(&format!(
+                "(() => {{ const v = document.querySelector('.strip-values'); \
+                 while (v.children.length < {values}) v.append(v.children[0].cloneNode(true)); \
+                 return [document.querySelector('.strip').getBoundingClientRect().height, \
+                 parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)]; }})()"
+            ));
+            assert!(
+                strip <= room && room < strip + 110.0,
+                "{values} values at {}: {strip} px in {room} px",
+                view.width
+            );
+        }
+    }
 }
