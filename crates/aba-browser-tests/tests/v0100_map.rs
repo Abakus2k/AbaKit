@@ -123,7 +123,8 @@ fn a_finger_and_the_mouse_move_the_map_and_a_button_puts_it_back() {
     assert_ne!(near, scale, "two fingers apart zoom in");
     s.screenshot("track-map-moved");
     s.click(&at("track-map", ".icon-btn[aria-label='Show everything']"));
-    s.wait_until(&changed("track-map", &moved), 3000);
+    // The fingers left it somewhere else already, so wait for where it started, not for a change.
+    s.wait_until(&format!("!({})", changed("track-map", &first)), 3000);
     assert_eq!(drawn(&s, "track-map"), (first, scale));
     s.assert_clean();
 }
