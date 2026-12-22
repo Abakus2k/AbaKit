@@ -149,7 +149,17 @@ fn strip() -> AnyView {
         {state(
             "strip-many",
             view! {
-                <PictureViewer label="Seven pictures" pictures=many strip=true save=true />
+                <PictureViewer
+                    label="Seven pictures"
+                    pictures=many
+                    strip=true
+                    save=true
+                    max_zoom=3.0
+                    footer=Callback::new(move |at: usize| {
+                        view! { <p class="hint" id="many-about">{format!("Place {}", at + 1)}</p> }
+                            .into_any()
+                    })
+                />
             },
         )}
     }

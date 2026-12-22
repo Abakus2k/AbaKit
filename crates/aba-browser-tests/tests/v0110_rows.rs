@@ -492,3 +492,28 @@ fn two_fields_stack_on_a_phone_and_stand_side_by_side_when_wide() {
         assert!(l2 >= l1 + w1 + 8.0, "{page}");
     }
 }
+
+#[test]
+fn solid_series_swatches_differ_in_forced_colours() {
+    let mut s = Session::new();
+    for page in [PAGE, MAUD] {
+        show(&mut s, page, SMALL);
+        s.forced_colors(true);
+        let mark = at("color-key", "li:nth-child(1) .key-mark");
+        let images: Vec<String> = s.eval(&format!(
+            "(() => {{ const m = document.querySelector({}); \
+             return [1, 2, 3, 4, 5, 6, 7, 8].map(n => {{ \
+               m.className = 'key-mark s-' + n + ' solid'; \
+               const c = getComputedStyle(m); \
+               return c.backgroundImage + ' ' + c.borderTopWidth; }}); }})()",
+            js_string(&mark)
+        ));
+        for (i, one) in images.iter().enumerate() {
+            assert!(
+                !images[i + 1..].contains(one),
+                "{page}: two series look alike: {images:?}"
+            );
+        }
+        s.forced_colors(false);
+    }
+}

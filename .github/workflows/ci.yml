@@ -149,12 +149,14 @@ jobs:
 
       - name: Build the gallery
         working-directory: crates/aba-gallery
-        # Optimised, with the debug assertions left in: the tests load the gallery hundreds of
-        # times and its unoptimised wasm is five times the size. This step takes longer for it,
-        # the job much shorter.
+        # Optimised, with the debug assertions and overflow checks left in: the tests load the
+        # gallery hundreds of times and its unoptimised wasm is five times the size. This step
+        # takes longer for it, the job much shorter.
         run: trunk build --release --locked
         env:
           CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
+          # Cargo turns them off in a release build, also with debug assertions on.
+          CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: "true"
 
       - name: Browser tests
         run: |

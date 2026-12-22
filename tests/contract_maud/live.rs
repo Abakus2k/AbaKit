@@ -233,6 +233,17 @@ fn a_timeline_with_a_problem_step() {
 // ---- pictures ---------------------------------------------------------------------------------
 
 #[test]
+fn a_strip_without_pictures_says_so() {
+    let html = PictureStrip::new(EN, "Pictures of the dam", [])
+        .render()
+        .into_string();
+    assert!(
+        html.contains(r#"<p class="photos-none">No pictures</p>"#),
+        "{html}"
+    );
+}
+
+#[test]
 fn a_strip_of_pictures() {
     let pictures = [
         Picture::new("/img/a.jpg", "The dam from the south").caption("Before the rain"),

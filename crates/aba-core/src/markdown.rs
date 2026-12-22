@@ -591,16 +591,15 @@ fn with_row_headers(html: &str) -> String {
     out.replace(&format!("{ROW_HEAD_END}</td>"), "</th>")
 }
 
-/// The part of an id an app's prefix adds: its letters, digits, `-` and `_` (a space is `-`) and
-/// a `-` after them; nothing for an empty prefix.
+/// The part of an id an app's prefix adds: its letters, digits, `-` and `_`, every other character
+/// as `-` (so `1.11` and `11.1` stay apart), and a `-` after them; nothing for an empty prefix.
 fn id_part(prefix: &str) -> String {
     let mut part: String = prefix
         .trim()
         .chars()
-        .filter_map(|c| match c {
-            ' ' => Some('-'),
-            c if c.is_alphanumeric() || c == '-' || c == '_' => Some(c),
-            _ => None,
+        .map(|c| match c {
+            c if c.is_alphanumeric() || c == '-' || c == '_' => c,
+            _ => '-',
         })
         .collect();
     if !part.is_empty() {
@@ -886,6 +885,15 @@ mod tests {
         // A picture inside a link: both rules apply, the nesting holds.
         let nested = to_html("[![x](https://elsewhere.example/x.png)](/to)");
         assert!(nested.contains("<a href=\"/to\">x</a>"), "{nested}");
+    }
+
+    #[test]
+    fn prefixes_that_differ_give_ids_that_differ() {
+        assert_eq!(id_part("1.11"), "1-11-");
+        assert_eq!(id_part("11.1"), "11-1-");
+        assert_eq!(id_part(" my note "), "my-note-");
+        assert_eq!(id_part("a:b"), "a-b-");
+        assert_eq!(id_part(""), "");
     }
 
     #[test]

@@ -206,7 +206,7 @@ The chart tips and lead colours are in [charts.md](charts.md) (fixtures `charts/
 | Sheet pager | `flows/sheet-pager` | `dialog.sheet.sheet-paged`, in the header `div.sheet-pager` with two `button.icon-btn` (`aria-disabled` at an end) around `span.sheet-position`; a `role=status` live region for the title and the position (Leptos only) |
 
 Not a fixture of the 0.8.0 widget (no state-independent markup): `ScrollMore` is `div.scroll-more >
-button.btn.ghost.scroll-more-btn` (`aria-busy` and `aria-disabled` while a load runs; nothing when
+button.btn.ghost.scroll-more-btn + span.sr-only[role=status]` (empty unless a load failed) (`aria-busy` and `aria-disabled` while a load runs; nothing when
 done), asserted by the browser tests in `v080_browse.rs`; from 0.9.0 its idle and busy states are
 the fixtures `widgets/scroll-more` and `widgets/scroll-more-busy` (Leptos host test
 `contract_widgets/v090_maud.rs`), and the maud twin is section 5f. Behaviour the fixtures do not
@@ -242,7 +242,7 @@ The fixtures are in `tests/contract/widgets/` (and `maud/action-menu`); aba-ui's
 | Piece | Fixtures | Notes |
 |---|---|---|
 | Chips with an icon, icon-only chips | `widgets/chips-icons`, `widgets/chips-icons-only` | the Leptos fixtures of 0.8.0, now compared by the maud `ChoiceChips` too: `label.chip[.icon-only] > input.chip-input + svg.icon + span` (icon-only: `span.sr-only`, and the input's `title` is the chip's own title or its text); a form posts them, no script |
-| ScrollMore after a failed load (0.11.0) | `widgets/scroll-more-failed` | the button's text is "Try again" / "Erneut versuchen"; nothing is asked for by itself. Leptos only: the maud script follows the link when a fetch fails, it has no retry |
+| ScrollMore after a failed load (0.11.0) | `widgets/scroll-more-failed` | the button's text is "Try again" / "Erneut versuchen"; nothing is asked for by itself, and the `span[role=status]` after the button says that loading more did not work. Leptos only: the maud script follows the link when a fetch fails, it has no retry |
 | ScrollMore (maud) | `maud/scroll-more`, `maud/scroll-more-busy` | `div.scroll-more[data-list][data-loading][data-margin] > a.btn.ghost.scroll-more-btn[href]`: an `a` to the next page where the Leptos widget (`widgets/scroll-more`, `scroll-more-busy`) has a `button`, the rest the same (the classes, the texts, `aria-busy` and `aria-disabled` and the small spinner while busy). `data-list` is the id of the list's container, `data-loading` the text while a page loads, `data-margin` only when set. `/aba/aba-more.js` fetches the next page; without it the link is a plain link |
 | Pager (maud) | `maud/pager`, `maud/pager-first` | `div.sheet-pager` (`role=group` and `aria-label` only with a name) around `a.icon-btn[rel=prev]`, `span.sheet-position` and `a.icon-btn[rel=next]`, each arrow named and titled; at an end `a.icon-btn[role=link][aria-disabled=true]` with no `href` and no `rel`; no live region (the page loads in full) and no dialog: the Sheet's pager is `flows/sheet-pager`. `/aba/aba-pager.js` adds the arrow keys and the swipe |
 

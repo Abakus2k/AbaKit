@@ -169,8 +169,9 @@ impl Render for Stat {
 
 /// What the swatches beside some texts stand for, outside a chart (0.11.0): a list that wraps,
 /// each entry a swatch (a chart series slot or a tone; solid, dashed or outline) and its text.
-/// The swatch is for the eye (`aria-hidden`), the shapes tell entries apart without colour. Twin
-/// of aba-ui's `ColorKey`.
+/// The swatch is for the eye (`aria-hidden`), the shapes tell entries apart without colour (in
+/// Windows high contrast a solid swatch of series slot 2 and up has its chart series' dash; two
+/// entries of one tone need marks of their own). Twin of aba-ui's `ColorKey`.
 ///
 /// ```
 /// use aba_kit::ui::{ColorKey, KeyColor, KeyEntry};

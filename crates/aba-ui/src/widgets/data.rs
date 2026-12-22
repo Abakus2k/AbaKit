@@ -165,7 +165,9 @@ pub fn Stats(
 /// What the swatches beside some texts stand for, outside a chart (0.11.0): a list that wraps,
 /// each entry a swatch ([`KeyColor`]: a chart series slot or a tone; [`KeyMark`]: solid, dashed
 /// or outline) and its text. The swatch is for the eye (`aria-hidden`): the text says what the
-/// entry is, and the shapes tell entries apart without colour.
+/// entry is, and the shapes tell entries apart without colour. In Windows high contrast a solid
+/// swatch of series slot 2 and up is a bar with the dash its chart series has; entries of one tone,
+/// or of a series and a tone, need marks of their own.
 ///
 /// ```ignore
 /// use aba_ui::geometry::Slot;

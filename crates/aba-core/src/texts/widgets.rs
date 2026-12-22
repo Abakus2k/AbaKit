@@ -18,6 +18,7 @@
 //! | `no_rows` | `DataTable`: the line of a table without rows |
 //! | `dock_label` | `Dock` (0.7.0): the panel's name when the app gives none |
 //! | `load_more`, `loading_more` | `ScrollMore` (0.8.0): the quiet button's text, and its text while a load runs |
+//! | `load_more_failed` | `ScrollMore` with `failed` (0.11.0): what a screen reader hears when a load did not work |
 //! | `previous`, `next`, `position` | `Sheet` with a pager (0.8.0): the arrows' names, and the "{i} of {n}" between them |
 //! | `more_actions` | `ActionMenu` (0.9.0): the trigger's name and tooltip when the app names none |
 //! | `avatar_more` | `AvatarStack` (0.9.0): the name of the `+n` counter, "{n} more" |
@@ -43,6 +44,7 @@ crate::strings! {
         dock_label: "Pinned panel", "Angeheftetes Panel";
         load_more: "Load more", "Mehr laden";
         loading_more: "Loading \u{2026}", "L\u{e4}dt \u{2026}";
+        load_more_failed: "Loading more did not work.", "Mehr laden hat nicht geklappt.";
         previous: "Previous", "Vorheriger";
         next: "Next", "N\u{e4}chster";
         position: "{i} of {n}", "{i} von {n}";

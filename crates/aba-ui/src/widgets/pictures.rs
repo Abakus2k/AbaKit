@@ -22,6 +22,7 @@ use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
 use aba_core::fill;
+use aba_core::markdown::safe_url;
 pub use aba_core::picture::Picture;
 
 use super::avatar::ImageWithFallback;
@@ -35,6 +36,8 @@ use crate::toast::{ToastArea, Toasts};
 use crate::util::{active_element, after, in_browser, now_ms, on_size};
 use crate::zoom::{Frame, MAX_SCALE, Point, Zoom};
 
+/// A finger that goes this far down over the picture at rest closes the full screen.
+const SWIPE_DOWN_PX: f64 = 100.0;
 /// A press that moved further than this is no tap.
 const TAP_PX: f64 = 10.0;
 /// A tap is shorter than this, and the second one of a double tap comes within it.
@@ -155,6 +158,19 @@ pub fn PictureViewer(
     let current = Memo::new(move |_| index.value.get().min(count.get().saturating_sub(1)));
     let shown = Memo::new(move |_| pictures.with(|p| p.get(current.get()).cloned()));
     let open = RwSignal::new(false);
+    // The last picture was shown and is removed: the index goes to the one before it, or a picture
+    // added later would pull the row along. An open full screen follows the shown picture itself.
+    Effect::new(move |had: Option<usize>| {
+        let n = count.get();
+        if n > 0
+            && had.is_some_and(|had| n < had)
+            && !open.get_untracked()
+            && index.value.get_untracked() >= n
+        {
+            index.set.run(n - 1);
+        }
+        n
+    });
     let group = NodeRef::<html::Div>::new();
     let row = NodeRef::<html::Div>::new();
     // Where a scroll of the strip that the widget started goes, the number of that scroll, and the
@@ -231,7 +247,11 @@ pub fn PictureViewer(
             let Some(el) = row.try_get_untracked().flatten() else {
                 return;
             };
-            if wide.get_value() != f64::from(el.client_width()) {
+            let width = f64::from(el.client_width());
+            if width <= 0.0 {
+                // Hidden: whatever the index does meanwhile, it is put right when it shows again.
+                wide.set_value(0.0);
+            } else if wide.get_value() != width {
                 aim.set_value(None);
                 scroll_to(current.get_untracked(), false);
             }
@@ -743,6 +763,8 @@ struct Shown {
     at: usize,
     count: usize,
     src: Option<String>,
+    /// The place asked for has not arrived yet (a list that is still loading): it is kept.
+    waiting: bool,
 }
 
 /// How far a picture has come.
@@ -784,15 +806,16 @@ fn FullScreen(
         let is_open = open.get();
         let asked = index.value.get();
         pictures.with(|list| {
-            let at = match was {
+            let (at, waiting) = match was {
                 // While it is open the shown picture is followed, unless the app (or a step)
-                // asks for another place.
-                Some(was) if is_open && was.open && was.asked == asked => {
-                    follow(was.src.as_deref(), was.at, list)
+                // asks for another place, or the place asked for is still to come.
+                Some(was) if is_open && was.open && was.asked == asked && !was.waiting => {
+                    (follow(was.src.as_deref(), was.at, list), false)
                 }
-                _ => asked.min(list.len().saturating_sub(1)),
+                _ => (asked.min(list.len().saturating_sub(1)), asked >= list.len()),
             };
             Shown {
+                waiting,
                 open: is_open,
                 asked,
                 at,
@@ -811,7 +834,7 @@ fn FullScreen(
     // The followed place is the index.
     Effect::new(move |_| {
         let p = place.get();
-        if p.open && p.count > 0 && p.at != p.asked {
+        if p.open && p.count > 0 && p.at != p.asked && !p.waiting {
             index.set.run(p.at);
         }
     });
@@ -834,6 +857,28 @@ fn FullScreen(
         sources.track();
         open.track();
         at_rest();
+    });
+    // No picture, nothing to save.
+    Effect::new(move |_| {
+        if sources.with(Option::is_none) {
+            saved.set(None);
+        }
+    });
+    // The neighbours of the shown picture are asked for, so a step shows them at once.
+    Effect::new(move |_| {
+        if !open.get() || !in_browser() {
+            return;
+        }
+        let at = current.get();
+        pictures.with(|list| {
+            for near in [at.checked_sub(1), Some(at + 1)].into_iter().flatten() {
+                if let Some(picture) = list.get(near)
+                    && let Ok(image) = web_sys::HtmlImageElement::new()
+                {
+                    image.set_src(picture.large());
+                }
+            }
+        });
     });
     Effect::new(move |_| {
         let (zoom, drag) = (zoom.get(), drag.get());
@@ -999,14 +1044,26 @@ fn FullScreen(
             } else {
                 last_tap.set_value(Some((now, at)));
             }
-        } else if zoom.get_untracked().is_rest()
-            && let Some(which) = picture_swipe(dx, dy, ms)
-        {
-            step(which);
+        } else if zoom.get_untracked().is_rest() {
+            if let Some(which) = picture_swipe(dx, dy, ms) {
+                step(which);
+            } else if ev.pointer_type() == "touch" && dy >= SWIPE_DOWN_PX && dy > 2.0 * dx.abs() {
+                open.set(false);
+            }
         }
     };
     let key = move |ev: web_sys::KeyboardEvent| {
         if with_modifier(&ev) {
+            return;
+        }
+        // A question the app opened over its content under the picture keeps its keys.
+        let inner = ev
+            .target()
+            .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+            .and_then(|el| el.closest("dialog").ok().flatten())
+            .zip(dialog.get_untracked())
+            .is_some_and(|(theirs, own)| !own.is_same_node(Some(&theirs)));
+        if inner {
             return;
         }
         let zoomed = !zoom.get_untracked().is_rest();
@@ -1236,10 +1293,16 @@ fn FullScreen(
                     .map(|footer| {
                         view! {
                             <div class="photos-extra">
-                                {move || {
-                                    let (at, any, _) = under.get();
-                                    any.then(|| untrack(|| footer.run(at)))
-                                }}
+                                // Keyed: a view of the same kind would else be patched in
+                                // place, and a typed note would stand under the next picture.
+                                <For
+                                    each=move || {
+                                        let (at, any, sources) = under.get();
+                                        any.then_some((at, sources))
+                                    }
+                                    key=Clone::clone
+                                    children=move |(at, _)| untrack(|| footer.run(at))
+                                />
                             </div>
                         }
                     })}
@@ -1261,6 +1324,17 @@ fn FullScreen(
             {move || open.get().then(inside)}
         </dialog>
     }
+}
+
+/// Whether an address may stand behind the save link: a picture of this page, of the web or one
+/// the app made (`data:image/`, `blob:`), never a script.
+fn may_save(url: &str) -> bool {
+    safe_url(url, true)
+        || safe_url(url, false)
+        || url
+            .trim()
+            .get(..5)
+            .is_some_and(|scheme| scheme.eq_ignore_ascii_case("blob:"))
 }
 
 /// The picture of the full screen: the small version at once, the larger one over it when it has
@@ -1293,13 +1367,13 @@ fn Large(
     let (address, larger) = (src.clone(), large.clone());
     Effect::new(move |_| {
         broken.set(gone.get());
-        saved.set((!gone.get()).then(|| {
-            if full.get() == Loading::Failed {
-                address.clone()
-            } else {
-                larger.clone()
-            }
-        }));
+        // The large one when it is here; the small one once nothing is on its way.
+        let there = match (small.get(), full.get()) {
+            (_, Loading::Here) => Some(&larger),
+            (Loading::Here, Loading::Failed) => Some(&address),
+            _ => None,
+        };
+        saved.set(there.filter(|url| may_save(url)).cloned());
     });
     let arrived = move |which: RwSignal<Loading>, how: Loading| {
         which.set(how);
@@ -1378,6 +1452,25 @@ mod tests {
         assert_eq!(picture_swipe(-90.0, 60.0, 100.0), None, "diagonal");
         assert_eq!(picture_swipe(5.0, 200.0, 100.0), None);
         assert_eq!(picture_swipe(-40.0, 0.0, -1.0), None, "a clock gone back");
+    }
+
+    #[test]
+    fn only_a_picture_address_is_offered_for_saving() {
+        for url in [
+            "/img/a.jpg",
+            "https://example.org/a.jpg",
+            "data:image/png;base64,AAAA",
+            "blob:https://example.org/1",
+        ] {
+            assert!(may_save(url), "{url}");
+        }
+        for url in [
+            "javascript:alert(1)",
+            " JavaScript:alert(1)",
+            "data:text/html,x",
+        ] {
+            assert!(!may_save(url), "{url}");
+        }
     }
 
     #[test]

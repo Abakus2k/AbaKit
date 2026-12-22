@@ -165,6 +165,8 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   on the full screen), `max_zoom` and `footer`. Fixture `pictures/picture-strip`.
 - `FullScreenPictures` (aba-ui): the full screen on its own, opened by the app (`open`, `label`,
   `pictures`, `index`, `save`, `max_zoom`, `footer`: the app's own content under the shown picture).
+  A finger that goes down over the picture at rest closes it, and the neighbours of the shown
+  picture are loaded ahead.
   A removed picture gives way to its neighbour, added ones do not move the reader, an emptied list
   closes it and the focus goes back to what opened it. Toasts of the app show on it.
 - **Breaking** (only code that builds a `Picture` field by field): two new fields, `size` and
@@ -192,32 +194,41 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   99) whose words are part of the accessible name ("Make a picture, 3 waiting"; `badge_label` with
   `{n}` for your own words) and a `description`, a second sentence that is its accessible
   description and tooltip. The maud one also takes `pressed` and `class`.
-- **Breaking:** `texts::Widgets` has a new field, `badge_waiting`.
+- **Breaking:** `texts::Widgets` has two new fields, `badge_waiting` and `load_more_failed`.
 - `LinkButton` takes its face as children (markup such as an index); `label` is then the accessible
-  name. A link with a face of its own (also maud `Button::href(..).label_markup(..)`) is running
-  text that wraps.
+  name.
+- **Breaking** (look): a link button with a face of its own (also an existing maud
+  `Button::href(..).label_markup(..)`) is running text that wraps: its `span` is a block, no longer
+  a centred row with a gap. A face of a picture and a text gives itself that layout.
+- **Breaking** (markup): an `external` `LinkButton` says "(opens in a new tab)" in its accessible
+  name.
 - **Breaking** (markup and behaviour): a `Button` that is only `busy` is no longer `disabled`: it
   says `aria-disabled` and `aria-busy`, takes no press, sends no form and keeps the keyboard focus.
   The same for `FileButton` and `FileDrop` (their input). A test that asks `.disabled` of a busy
   button must ask `aria-busy`. `IconButton` and `FilePicker` take `busy`.
 - Fixed: a `FileDrop` or `FileButton` whose view closed while a file was read stopped the app.
 - `ScrollMore`: `failed`; while it is true nothing is asked for by itself and the button offers
-  "Try again". Fixed with it, for a list that passes it: a failed load was asked for again at once,
+  "Try again", and a screen reader hears that it did not work. Fixed with it, for a list that passes it: a failed load was asked for again at once,
   without end.
-- Fixed: a maud `Button::href(..).disabled()` was a live link; it is a `span` that says it is a
-  link and `aria-disabled` now.
+- **Breaking** (markup), a fix: a maud `Button::href(..).disabled()` was a live link; it is a
+  `span` that says it is a link and `aria-disabled` now.
 - `ActionMenu`: the phone's back closes it and stays on the page, and the focus leaving it closes
   it (a menu whose items are all disabled stayed open). `MenuItem::link`, `MenuItem::checked`
   (`menuitemradio`; maud `aria-current`) and `MenuItem::at_once`.
 - **Breaking** (behaviour): a `MenuItem`'s callback runs after the menu's history step is taken
   back, a moment after the click, so it may navigate or open a sheet. An item that needs the click
   itself (clipboard, share, a file chooser, a new window) says `.at_once()`.
+- **Breaking** (behaviour): a click outside an open `ActionMenu` is given again, to the same
+  element, once the menu's history step is taken, so a link or a button that opens a sheet lands
+  where it should.
 - `DataTable` has a `key` (`Callback<R, String>`): each row stays in the document under it through
   a sort, an insert and a live update, and its cells are changed in place, so a focused button, a
   typed text or an open fold stays with its record; and an `id` for its caption. Without a `key`
-  nothing changes.
+  nothing changes. `version` (`Callback<R, String>`) draws a row's cells again only when that
+  text changes, so an open menu or an armed confirm in another row stays. A removed row passes
+  its focus to the same control of the row that takes its place (`DayGroupList` too).
 - `DayGroupList` keeps a day's group under its date, and has a `key` for its rows (keyed by day
-  and row).
+  and row), and takes a `version` as `DataTable` does.
 - Markdown tables: the table is the containing block of what is positioned in its cells, so a
   screen reader hint in a far cell no longer makes a phone's page wider. `row_headers` (aba-ui and
   maud, `MarkdownOptions::row_headers`) makes the first cell of each body row a `th[scope=row]`
@@ -228,12 +239,15 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 - `ProgressBar` and `Meter`: `label_view` (maud `label_markup`) for a label with markup; the plain
   label stays the name. Both twins' `hide_value` and value texts agree.
 - **Breaking** (markup): a maud `ProgressBar` with a value and no `text` shows its percentage, and a
-  maud `Meter` without one its number, as aba-ui's do (`.hide_value()` shows none). A `Meter`
+  maud `Meter` without one its number, as aba-ui's do (`.hide_value()` shows none), in German
+  unless `.lang(..)` is set. A `Meter`
   without a value text (both twins) writes its number as the language does with at most two
   decimals (`0,3`, not `0.30000000000000004`) and says it as `aria-valuetext`. A value or range
   that is no number does no harm any more. New: `aba_core::meter`.
 - **Breaking** (markup): a maud `Table` without rows has the row the Leptos one has ("Nothing to
-  show", `.lang(..)`, `.empty(..)`) instead of an empty body.
+  show", `.lang(..)`, `.empty(..)`) instead of an empty body, in German unless `.lang(..)` is set.
+- **Breaking** (markup): an empty maud `PictureStrip` says "No pictures".
+- Fixed: the icon of an info `Notice` took the accent colour, not the info colour.
 - The chart's Values table (aba-ui) is a `DataTable`.
 
 ## 0.10.0 (2026-12-22)

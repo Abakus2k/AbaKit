@@ -841,3 +841,159 @@ fn the_maud_strip_snaps_scrolls_by_keyboard_and_opens_its_pictures() {
         5000,
     );
 }
+
+// ---- what the review of 0.11.0 found ----------------------------------------------------------
+
+#[test]
+fn the_footer_of_one_picture_does_not_stand_under_the_next() {
+    let mut s = Session::new();
+    open_full(&mut s, EN);
+    s.focus("#full-note");
+    s.type_text("about the first");
+    page_click(&s, "full-add");
+    s.sleep_ms(200);
+    let note = "document.getElementById('full-note').value";
+    assert_eq!(
+        s.eval::<String>(note),
+        "about the first",
+        "the same picture"
+    );
+    s.click(".photos-full[open] [aria-label='Next picture']");
+    s.wait_until(
+        "document.getElementById('full-at').textContent === '1'",
+        2000,
+    );
+    assert_eq!(s.eval::<String>(note), "", "typed for the picture before");
+    s.assert_clean();
+}
+
+#[test]
+fn a_removed_last_picture_does_not_pull_the_strip_along_later() {
+    let mut s = Session::new();
+    s.open(STRIP, EN);
+    s.click("#strip-third");
+    stands_on(&s, "strip", 2);
+    s.click("#strip-drop");
+    stands_on(&s, "strip", 1);
+    s.click("#strip-add");
+    count_of(&s, "strip", ".photos-place", 3);
+    s.sleep_ms(500);
+    stands_on(&s, "strip", 1);
+    s.assert_clean();
+}
+
+#[test]
+fn a_strip_that_was_hidden_shows_the_place_of_the_index_again() {
+    let mut s = Session::new();
+    s.open(STRIP, EN);
+    stands_on(&s, "strip", 0);
+    s.sleep_ms(300);
+    let hide = |s: &Session, how: &str| {
+        let _: bool = s.eval(&format!(
+            "({}.closest('.photos').style.display = {}, true)",
+            strip("strip"),
+            js_string(how)
+        ));
+        s.sleep_ms(300);
+    };
+    hide(&s, "none");
+    page_click(&s, "strip-third");
+    s.sleep_ms(300);
+    hide(&s, "");
+    stands_on(&s, "strip", 2);
+    s.assert_clean();
+}
+
+#[test]
+fn an_index_set_before_the_pictures_arrive_is_kept() {
+    let mut s = Session::new();
+    open_full(&mut s, EN);
+    s.press("ArrowRight");
+    s.press("ArrowRight");
+    assert_eq!(s.text("#full-at"), "2");
+    s.press("Escape");
+    s.wait_until(SHUT, 3000);
+    page_click(&s, "full-empty");
+    s.sleep_ms(300);
+    s.click("#full-open");
+    s.wait_until(OPEN, 2000);
+    s.sleep_ms(200);
+    // Nothing to save yet, not what was shown before the list was emptied.
+    let save = ".photos-full[open] a.photos-save";
+    assert_eq!(s.attr(save, "href"), None);
+    assert_eq!(s.attr(save, "aria-disabled").as_deref(), Some("true"));
+    for _ in 0..3 {
+        page_click(&s, "full-add");
+        s.sleep_ms(200);
+    }
+    assert_eq!(s.text("#full-at"), "2");
+    assert_eq!(s.text("#full-about"), "Place 3: Picture 13");
+    s.assert_clean();
+}
+
+#[test]
+fn a_dialog_over_the_content_under_the_picture_keeps_its_keys() {
+    let mut s = Session::new();
+    open_full(&mut s, EN);
+    let _: bool = s.eval(
+        "(() => { const d = document.createElement('dialog'); d.id = 'asked'; \
+         d.append(document.createElement('button')); \
+         document.querySelector('.photos-full[open] .photos-extra').append(d); d.showModal(); \
+         return true; })()",
+    );
+    s.press("ArrowRight");
+    s.press("End");
+    s.sleep_ms(200);
+    assert_eq!(s.text("#full-at"), "0");
+    s.assert_clean();
+}
+
+#[test]
+fn a_viewer_hands_its_full_screen_the_app_parts_and_keeps_the_focus_when_emptied() {
+    let mut s = Session::new();
+    s.open(STRIP, EN);
+    s.click(&at("strip-many", ".photos-place"));
+    s.wait_until(OPEN, 2000);
+    s.wait_for(".photos-full[open] a.photos-save[href]", 3000);
+    assert_eq!(s.text("#many-about"), "Place 1");
+    for _ in 0..8 {
+        s.press("+");
+    }
+    assert_eq!(zoomed(&s)[0], 3.0);
+    s.press("Escape");
+    s.press("Escape");
+    s.wait_until(SHUT, 3000);
+    s.sleep_ms(300);
+    // The list of an open viewer is emptied: it closes and the focus stays with the viewer.
+    s.click(&at("strip", ".photos-place"));
+    s.wait_until(OPEN, 2000);
+    s.sleep_ms(200);
+    page_click(&s, "strip-empty");
+    s.wait_until(SHUT, 3000);
+    s.wait_until("document.activeElement?.classList.contains('photos')", 2000);
+    s.assert_clean();
+}
+
+#[test]
+fn the_neighbours_are_loaded_ahead_and_a_swipe_down_closes() {
+    let mut s = Session::new();
+    s.open(FULL, EN);
+    // Every address a script gives an image of its own.
+    let _: bool = s.eval(
+        "(() => { const own = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'); \
+         window.__ahead = []; \
+         Object.defineProperty(HTMLImageElement.prototype, 'src', { configurable: true, get: own.get, \
+           set(v) { if (!this.isConnected) window.__ahead.push(v); own.set.call(this, v); } }); \
+         return true; })()",
+    );
+    s.click("#full-open");
+    s.wait_until(OPEN, 2000);
+    s.wait_until("window.__ahead.some(v => v.includes('%3E2%3C'))", 2000);
+    s.sleep_ms(300);
+    let (x, y) = s.middle(".photos-full[open] .photos-stage");
+    stroke_at(&s, (x, y + 80.0), (x, y - 80.0), 6, 16);
+    assert!(truth(&s, OPEN), "upwards closes nothing");
+    stroke_at(&s, (x, y - 80.0), (x + 20.0, y + 90.0), 6, 16);
+    s.wait_until(SHUT, 3000);
+    s.assert_clean();
+}

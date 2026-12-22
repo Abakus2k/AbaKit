@@ -671,3 +671,88 @@ fn the_maud_twins_say_the_same() {
     s.screenshot("maud-menu-choices");
     s.assert_clean();
 }
+
+// ---- what the review of 0.11.0 found ----------------------------------------------------------
+
+#[test]
+fn a_press_outside_an_open_menu_lands_where_it_leads() {
+    let mut s = Session::new();
+    // Tall enough that the list opens below its trigger, clear of what is above.
+    s.open(MENU, EN.height(1400));
+    let here = address(&s);
+    // A button that opens a sheet, which is a layer of the history of its own.
+    open_menu(&s, ALL);
+    s.click("#outside-sheet");
+    wait_closed(&s, ALL);
+    s.sleep_ms(700);
+    assert!(s.exists("dialog[open]"), "the sheet stays open");
+    back(&s);
+    s.wait_until("!document.querySelector('dialog[open]')", 3000);
+    s.sleep_ms(300);
+    assert_eq!(address(&s), here);
+    // A link of the router.
+    open_menu(&s, ALL);
+    s.click("#outside-link");
+    s.sleep_ms(700);
+    let there = address(&s);
+    assert!(there.starts_with("/widgets/buttons-v0110"), "{there}");
+    s.assert_clean();
+}
+
+#[test]
+fn a_choice_is_not_lost_when_the_items_are_made_again_on_its_way() {
+    let mut s = Session::new();
+    s.open(MENU, EN);
+    let choose_and_rebuild = |s: &Session, label: &str| {
+        let _: bool = s.eval(&format!(
+            "([...document.querySelectorAll(\"[data-state='menu-all'] .menu-item\")]\
+             .find(i => i.textContent.trim() === {}).click(), \
+             document.getElementById('rebuild').click(), true)",
+            js_string(label)
+        ));
+    };
+    open_menu(&s, ALL);
+    choose_and_rebuild(&s, "Edit");
+    s.wait_until(
+        "document.querySelector('[data-chosen]').getAttribute('data-chosen') === 'edit'",
+        3000,
+    );
+    // A link whose element was replaced meanwhile is followed all the same.
+    s.sleep_ms(300);
+    open_menu(&s, ALL);
+    choose_and_rebuild(&s, "All buttons");
+    s.wait_until("location.pathname === '/widgets/buttons-v0110'", 3000);
+    s.assert_clean();
+}
+
+#[test]
+fn a_busy_trigger_opens_nothing_from_the_keyboard() {
+    let mut s = Session::new();
+    s.open(MENU, EN);
+    let _: bool = s.eval(&format!(
+        "(document.querySelector({}).setAttribute('aria-disabled', 'true'), true)",
+        js_string(ALL)
+    ));
+    s.focus(ALL);
+    s.press("ArrowDown");
+    s.press("ArrowUp");
+    s.sleep_ms(300);
+    assert_eq!(s.attr(ALL, "aria-expanded").as_deref(), Some("false"));
+    s.assert_clean();
+}
+
+#[test]
+fn a_failed_load_and_a_new_tab_are_said() {
+    let mut s = Session::new();
+    s.open(LOAD, EN);
+    let said = ".scroll-more [role=status]";
+    s.wait_until(
+        "document.querySelector('.scroll-more [role=status]')?.textContent === 'Loading more did not work.'",
+        3000,
+    );
+    assert_eq!(s.count(said), 1);
+    s.open("/widgets/buttons", EN);
+    let ax = s.ax_of("a[target='_blank']");
+    assert_eq!(ax.name, "Docs (opens in a new tab)");
+    s.assert_clean();
+}

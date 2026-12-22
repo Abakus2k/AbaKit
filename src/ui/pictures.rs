@@ -62,6 +62,9 @@ impl Render for PictureStrip {
         html! {
             div class=(class_list("photo-strip", &[self.class.as_deref()]))
                 role="group" aria-label=(self.label) {
+                @if self.pictures.is_empty() {
+                    p class="photos-none" { (texts(self.lang).live.no_pictures) }
+                }
                 @for (i, picture) in self.pictures.iter().enumerate() {
                     figure class="photo-strip-item" {
                         a href=(picture.large()) {

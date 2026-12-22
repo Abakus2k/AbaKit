@@ -52,6 +52,10 @@ pub fn DayGroupList<T>(
     /// it when the list changes. Without it, rows are matched by their place in the day.
     #[prop(optional)]
     key: Option<Callback<T, String>>,
+    /// What a row shows, as one text (0.11.0, with `key`): a row is drawn again only when it
+    /// changes, so the components in the other rows keep their state.
+    #[prop(optional)]
+    version: Option<Callback<T, String>>,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView
 where
@@ -67,7 +71,13 @@ where
         join_class(own, class.get())
     };
     let root = NodeRef::<leptos::html::Div>::new();
-    let held = move || hold_focus(root.get_untracked().map(Into::into));
+    let held = move || {
+        hold_focus(
+            root.get_untracked().map(Into::into),
+            ".day-rows > li",
+            ".day-groups",
+        )
+    };
     // The days that have rows, under their date.
     let days = Memo::new_owning(move |_: Option<Days<T>>| {
         held();
@@ -90,11 +100,21 @@ where
         });
         let item_order = Memo::new(move |_| items.with(|i| i.keys.clone()));
         let draw = move |own: String| {
-            view! {
-                <li>
-                    {move || items.with(|i| i.rows.get(&own).cloned()).map(|item| row.run(item))}
-                </li>
-            }
+            let own = StoredValue::new(own);
+            let item = move || items.with(|i| own.with_value(|k| i.rows.get(k).cloned()));
+            let shown =
+                version.map(|version| Memo::new(move |_| item().map(|item| version.run(item))));
+            let drawn = move || {
+                let now = match shown {
+                    Some(shown) => {
+                        shown.with(|_| ());
+                        untrack(item)
+                    }
+                    None => item(),
+                };
+                now.map(|item| row.run(item))
+            };
+            view! { <li>{drawn}</li> }
         };
         day.map(|day| {
             view! {

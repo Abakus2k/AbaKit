@@ -250,26 +250,85 @@ pub(crate) fn keyed<R>(list: Vec<R>, mut key: impl FnMut(usize, &R) -> String) -
     Keyed { keys, rows }
 }
 
+/// What can have the focus inside a row.
+const CONTROLS: &str = "a[href], button, input, select, textarea, summary, [tabindex]";
+
+/// The elements of `selector` under `within`, in order.
+fn all(within: &web_sys::Element, selector: &str) -> Vec<web_sys::Element> {
+    let Ok(found) = within.query_selector_all(selector) else {
+        return Vec::new();
+    };
+    (0..found.length())
+        .filter_map(|i| found.get(i))
+        .filter_map(|node| node.dyn_into::<web_sys::Element>().ok())
+        .collect()
+}
+
+/// Gives `el` the focus without scrolling to it.
+fn focus_still(el: web_sys::Element) {
+    if let Ok(el) = el.dyn_into::<web_sys::HtmlElement>() {
+        let options = web_sys::FocusOptions::new();
+        options.set_prevent_scroll(true);
+        let _ = el.focus_with_options(&options);
+    }
+}
+
 /// Rows that move in the document (a sort, another order from the app) take the focus out of the
-/// element that had it. Called before the list is changed: when the focus is in `within` and the
-/// change drops it, it goes back to the same element.
-pub(crate) fn hold_focus(within: Option<web_sys::Element>) {
+/// element that had it, and a removed row takes its controls along. Called before the list is
+/// changed: when the focus is in `within` and the change drops it, it goes back to the same
+/// element; when that is gone, to the control at its place in its row, else in the row that now
+/// stands there, else to the `frame` around the list. `rows` selects the rows under `within`.
+pub(crate) fn hold_focus(
+    within: Option<web_sys::Element>,
+    rows: &'static str,
+    frame: &'static str,
+) {
     let Some(within) = within else {
         return;
     };
     let Some(active) = active_element().filter(|active| within.contains(Some(active))) else {
         return;
     };
-    let Ok(active) = active.dyn_into::<web_sys::HtmlElement>() else {
-        return;
-    };
+    let place = all(&within, rows)
+        .into_iter()
+        .enumerate()
+        .find(|(_, row)| row.contains(Some(&active)))
+        .map(|(at, row)| {
+            let control = all(&row, CONTROLS)
+                .iter()
+                .position(|own| *own == active)
+                .unwrap_or(0);
+            (row, at, control)
+        });
     // After the effects that change the list, which are done before a timer runs.
     after(0, move || {
         let lost = active_element().is_none_or(|now| now.tag_name() == "BODY");
-        if lost && active.is_connected() {
-            let options = web_sys::FocusOptions::new();
-            options.set_prevent_scroll(true);
-            let _ = active.focus_with_options(&options);
+        if !lost {
+            return;
+        }
+        if active.is_connected() {
+            focus_still(active);
+            return;
+        }
+        let next = place.and_then(|(row, at, control)| {
+            let row = if row.is_connected() {
+                Some(row)
+            } else {
+                let mut now = all(&within, rows);
+                let last = now.len().checked_sub(1)?;
+                Some(now.swap_remove(at.min(last)))
+            }?;
+            let mut own = all(&row, CONTROLS);
+            let last = own.len().checked_sub(1)?;
+            Some(own.swap_remove(control.min(last)))
+        });
+        if let Some(next) = next {
+            focus_still(next);
+        } else if let Some(frame) = within.closest(frame).ok().flatten() {
+            if !frame.has_attribute("tabindex") {
+                let _ = frame.set_attribute("tabindex", "-1");
+            }
+            focus_still(frame);
         }
     });
 }
@@ -298,8 +357,16 @@ pub(crate) fn hold_focus(within: Option<web_sys::Element>) {
 /// ```
 ///
 /// With a `key`, a change of `rows` draws each row's cells again in place (a text that stayed the
-/// same is left alone). What a cell must remember past a new value belongs to the app (a signal
-/// outside the cell), not to a component made inside it.
+/// same is left alone, but a component made inside a cell is a new one: an open menu closes, an
+/// armed confirm disarms). A table whose rows change while they are used gets a `version` too:
+///
+/// ```ignore
+/// <DataTable caption="Rigs" columns=columns rows=rigs key=Callback::new(|r: Rig| r.id.to_string())
+///     version=Callback::new(|r: Rig| format!("{} {}", r.state, r.load)) />
+/// ```
+///
+/// Without one, what a cell must remember past a new value belongs to the app (a signal outside
+/// the cell). A removed row passes its focus to the same control of the row that takes its place.
 #[component]
 pub fn DataTable<R>(
     /// Names the table: its caption, and the scrolling frame's accessible name.
@@ -333,6 +400,10 @@ pub fn DataTable<R>(
     /// through a sort, an insert and a live update. Keys are unique within the table.
     #[prop(optional)]
     key: Option<Callback<R, String>>,
+    /// What a row's cells show, as one text (0.11.0, with `key`): a row's cells are drawn again
+    /// only when it changes, so the components in the other rows keep their state.
+    #[prop(optional)]
+    version: Option<Callback<R, String>>,
     /// The id of the caption, when the app needs it (0.11.0; otherwise one is made).
     #[prop(optional, into)]
     id: Option<String>,
@@ -442,7 +513,13 @@ where
         }
         // By key: a row stays in the document; its cells and its place follow the rows.
         Some(key) => {
-            let held = move || hold_focus(body_ref.get_untracked().map(Into::into));
+            let held = move || {
+                hold_focus(
+                    body_ref.get_untracked().map(Into::into),
+                    ":scope > tr",
+                    ".table-wrap",
+                )
+            };
             let data = Memo::new_owning(move |_: Option<Arc<Keyed<R>>>| {
                 held();
                 let list = keyed(rows.get(), |_, row| key.run(row.clone()));
@@ -473,9 +550,21 @@ where
                 let key = StoredValue::new(key);
                 let row = move || data.with(|d| key.with_value(|k| d.rows.get(k).cloned()));
                 let columns = columns.clone();
+                let own =
+                    version.map(|version| Memo::new(move |_| row().map(|row| version.run(row))));
+                let cells = move || {
+                    let now = match own {
+                        Some(own) => {
+                            own.with(|_| ());
+                            untrack(row)
+                        }
+                        None => row(),
+                    };
+                    now.map(|row| row_cells(&columns, &row, stacked))
+                };
                 view! {
                     <tr class=move || row().and_then(|row| class_of(&row)) role=role("row")>
-                        {move || row().map(|row| row_cells(&columns, &row, stacked))}
+                        {cells}
                     </tr>
                 }
             };

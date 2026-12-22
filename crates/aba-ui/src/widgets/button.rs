@@ -41,7 +41,7 @@ use leptos::prelude::*;
 use super::common::class_attr;
 use crate::form::focus_when_mounted;
 use crate::icon::{Icon, icon as draw};
-use crate::lang::use_lang;
+use crate::lang::{text_or, use_lang};
 use crate::press::{LongPress, busy_disabled, refuses_press};
 
 /// How a button looks.
@@ -420,7 +420,8 @@ pub fn LinkButton(
     #[prop(optional)] kind: ButtonKind,
     #[prop(optional)] size: ButtonSize,
     #[prop(optional, into)] icon: MaybeProp<Icon>,
-    /// Opens in a new tab (`target="_blank"`, `rel="noopener noreferrer"`).
+    /// Opens in a new tab (`target="_blank"`, `rel="noopener noreferrer"`); its accessible name
+    /// ends with the built-in "(opens in a new tab)" (0.11.0).
     #[prop(optional)]
     external: bool,
     /// Runs on a click (a tap, Enter), before the browser or the router follows the link; it
@@ -449,6 +450,7 @@ pub fn LinkButton(
 ) -> impl IntoView {
     let face = children.map(|children| children());
     let has_face = face.is_some();
+    let new_tab = text_or(MaybeProp::<String>::default(), |t| t.flows.opens_in_new_tab);
     let classes = if has_face {
         format!("{} face", btn_classes(kind, size))
     } else {
@@ -466,7 +468,12 @@ pub fn LinkButton(
             download=move || download.get()
             target=external.then_some("_blank")
             rel=external.then_some("noopener noreferrer")
-            aria-label=move || button_name(has_face, aria_label.get(), &label.get())
+            aria-label=move || {
+                let name = button_name(has_face, aria_label.get(), &label.get());
+                name.map(|name| {
+                    if external { format!("{name} {}", new_tab.get()) } else { name }
+                })
+            }
             title=move || title.get()
             on:click=move |_| {
                 if let Some(callback) = on_click {
@@ -476,6 +483,11 @@ pub fn LinkButton(
         >
             {move || icon.get().map(|which| draw(which).into_any())}
             {inside}
+            // With a name of its own (`aria-label`) that name carries the hint.
+            {move || {
+                (external && button_name(has_face, aria_label.get(), &label.get()).is_none())
+                    .then(|| view! { <span class="sr-only">{format!(" {}", new_tab.get())}</span> })
+            }}
         </a>
     }
 }

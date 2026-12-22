@@ -182,6 +182,33 @@ fn kept_rows() -> AnyView {
             },
         )}
         {state(
+            "kept-versioned",
+            view! {
+                <Button
+                    label="Count the first up"
+                    class="tick-first"
+                    on_click=Callback::new(move |_| {
+                        rows.update(|rows| {
+                            if let Some(first) = rows.first_mut() {
+                                first.count += 1;
+                            }
+                        })
+                    })
+                />
+                <DataTable
+                    caption="Stock, by version"
+                    columns=vec![
+                        Column::text("Item", |item: &Item| item.name.to_string()).row_header(),
+                        Column::text("Count", |item: &Item| item.count.to_string()).numeric(),
+                        Column::new("Mine", |item: &Item| mine(item.name)),
+                    ]
+                    rows=rows
+                    key=key
+                    version=Callback::new(|item: Item| item.count.to_string())
+                />
+            },
+        )}
+        {state(
             "kept-table",
             view! {
                 <DataTable
@@ -196,6 +223,22 @@ fn kept_rows() -> AnyView {
                 />
             },
         )}
+    }
+    .into_any()
+}
+
+/// A button that counts its own presses: state that lives in the cell that made it.
+fn mine(name: &'static str) -> AnyView {
+    let presses = RwSignal::new(0_u32);
+    view! {
+        <button
+            type="button"
+            class="btn mine"
+            aria-label=format!("Mine for {name}")
+            on:click=move |_| presses.update(|n| *n += 1)
+        >
+            {move || presses.get()}
+        </button>
     }
     .into_any()
 }
@@ -244,12 +287,47 @@ fn kept_days() -> AnyView {
                         class="turn"
                         on_click=Callback::new(move |_| groups.update(|g| g.reverse()))
                     />
+                    <Button
+                        label="Remove the first row"
+                        class="drop-row"
+                        on_click=Callback::new(move |_| {
+                            groups.update(|g| {
+                                if let Some((_, rows)) = g.first_mut()
+                                    && !rows.is_empty()
+                                {
+                                    rows.remove(0);
+                                }
+                            })
+                        })
+                    />
+                    <Button
+                        label="Remove the first day"
+                        class="drop-day"
+                        on_click=Callback::new(move |_| {
+                            groups.update(|g| {
+                                if !g.is_empty() {
+                                    g.remove(0);
+                                }
+                            })
+                        })
+                    />
                 </div>
             },
         )}
         {state(
             "days-list",
             view! { <DayGroupList groups row key=Callback::new(|(id, _): (u32, &str)| id.to_string()) /> },
+        )}
+        {state(
+            "days-versioned",
+            view! {
+                <DayGroupList
+                    groups
+                    row=Callback::new(|(_, text): (u32, &'static str)| mine(text))
+                    key=Callback::new(|(id, _): (u32, &str)| id.to_string())
+                    version=Callback::new(|(_, text): (u32, &str)| text.to_string())
+                />
+            },
         )}
     }
     .into_any()

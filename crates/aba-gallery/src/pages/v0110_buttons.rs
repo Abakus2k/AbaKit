@@ -206,9 +206,12 @@ fn menus() -> AnyView {
     let chosen = RwSignal::new(String::new());
     let by_name = RwSignal::new(true);
     let sheet = RwSignal::new(false);
+    // Something the items read, so that the page can have them made again.
+    let version = RwSignal::new(0_u32);
     let second = RwSignal::new(false);
     let pick = move |what: &'static str| Callback::new(move |()| chosen.set(what.to_string()));
     let items = Signal::derive(move || {
+        version.track();
         vec![
             MenuItem::new("Edit", pick("edit")).icon(Icon::Edit),
             MenuItem::new("Copy", pick("copy")).at_once(),
@@ -244,6 +247,27 @@ fn menus() -> AnyView {
         {state(
             "chosen",
             view! { <p data-chosen=move || chosen.get()>{move || format!("Chosen: {}", chosen.get())}</p> },
+        )}
+        // What stands outside the menus: a link the router follows, a button that opens a sheet.
+        {state(
+            "outside",
+            view! {
+                <p>
+                    <a id="outside-link" href="/widgets/buttons-v0110">"To the buttons"</a>
+                </p>
+                <div class="btn-row">
+                    <Button
+                        id="outside-sheet"
+                        label="Open a sheet from here"
+                        on_click=Callback::new(move |()| sheet.set(true))
+                    />
+                    <Button
+                        id="rebuild"
+                        label="Make the items again"
+                        on_click=Callback::new(move |()| version.update(|n| *n += 1))
+                    />
+                </div>
+            },
         )}
         {state(
             "menu-all",

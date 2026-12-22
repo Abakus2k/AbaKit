@@ -67,7 +67,8 @@ use crate::icon::{Icon, icon as draw};
 use crate::lang::text_or;
 use crate::layer::{back_closes, close_then};
 use crate::util::{
-    active_element, after, element_by_id, focus_id, in_browser, root_element, roving_target, uid,
+    active_element, after, capture, document_of_page, element_by_id, focus_id, in_browser, is_off,
+    root_element, roving_target, uid,
 };
 
 /// Sets `history.scrollRestoration` to `to` when it is `from`; whether it was.
@@ -199,6 +200,10 @@ pub struct MenuControl {
     placing: RwSignal<bool>,
     /// The menu as a layer of the history: it follows `open`, and back sets it to false.
     layer: RwSignal<bool>,
+    /// A press outside is under way (its number; 0: none): the history step waits for it.
+    held: StoredValue<u32>,
+    /// A choice waits for the step: the items it came from are kept.
+    pending: StoredValue<bool>,
     root: NodeRef<html::Div>,
 }
 
@@ -224,6 +229,8 @@ impl MenuControl {
             flipped: RwSignal::new(false),
             placing: RwSignal::new(false),
             layer: RwSignal::new(false),
+            held: StoredValue::new(0),
+            pending: StoredValue::new(false),
             root: NodeRef::new(),
         }
     }
@@ -345,6 +352,81 @@ fn target_in(ev: &web_sys::Event, id: &str) -> bool {
         .is_some()
 }
 
+/// How long after its pointer is up the click of a press may still come.
+const CLICK_MS: u64 = 250;
+/// A press that is still down after this long no longer holds the step back.
+const PRESS_MS: u64 = 1500;
+
+/// A press outside an open menu began.
+fn hold_press(menu: MenuControl, presses: &StoredValue<u32>) {
+    let press = presses.get_value().wrapping_add(1).max(1);
+    presses.set_value(press);
+    menu.held.set_value(press);
+    after(PRESS_MS, move || release_press(menu, press));
+}
+
+/// The press `press` led to no click: the menu's history step is taken now.
+fn release_press(menu: MenuControl, press: u32) {
+    if menu.held.try_get_value() == Some(press) {
+        menu.held.set_value(0);
+        if menu.open.try_get_untracked() == Some(false) {
+            menu.layer.try_set(false);
+        }
+    }
+}
+
+/// The click of a press outside: stopped here and given again, to the same element, once the
+/// menu's history step is taken, so that a link or a button that opens a sheet lands where it
+/// should.
+fn after_the_step(menu: MenuControl, ev: web_sys::Event) {
+    let Ok(click) = ev.dyn_into::<web_sys::MouseEvent>() else {
+        return;
+    };
+    // A new tab or window does not move this page: nothing to hold.
+    let plain = click.button() == 0
+        && !(click.ctrl_key() || click.meta_key() || click.shift_key() || click.alt_key());
+    let target = click.target();
+    let again = web_sys::MouseEventInit::new();
+    again.set_bubbles(true);
+    again.set_cancelable(true);
+    again.set_composed(true);
+    again.set_client_x(click.client_x());
+    again.set_client_y(click.client_y());
+    again.set_detail(click.detail());
+    let again = web_sys::MouseEvent::new_with_mouse_event_init_dict("click", &again);
+    let (true, Some(target), Ok(again)) = (plain, target, again) else {
+        menu.layer.set(false);
+        return;
+    };
+    click.prevent_default();
+    click.stop_immediate_propagation();
+    close_then(menu.layer, move || {
+        let _ = target.dispatch_event(&again);
+    });
+}
+
+/// Follows a menu's link after the step, by a link to the same address that stands in the menu
+/// for the click: the router hears it as any other.
+fn follow(menu: MenuControl, to: &str) {
+    let (Some(root), Some(document)) =
+        (menu.root.try_get_untracked().flatten(), document_of_page())
+    else {
+        return;
+    };
+    let Some(link) = document
+        .create_element("a")
+        .ok()
+        .and_then(|a| a.dyn_into::<web_sys::HtmlElement>().ok())
+    else {
+        return;
+    };
+    let _ = link.set_attribute("href", to);
+    if root.append_child(&link).is_ok() {
+        link.click();
+        link.remove();
+    }
+}
+
 /// The frame of a menu: `div.menu` that holds the trigger and the [`MenuList`], takes the arrow
 /// keys of the trigger, closes the menu on Escape and on a press outside, and puts the list where
 /// it fits. Needed only with [`use_menu`]; [`ActionMenu`] has one inside.
@@ -417,11 +499,32 @@ pub fn MenuAnchor(
         menu.placing.try_set(false);
     };
 
+    // The presses outside, counted: a late timer must not let a newer one go.
+    let presses = StoredValue::new(0_u32);
+    // The click of such a press, held back until the menu's history step is taken.
+    capture("click", move |ev| {
+        if menu.held.try_get_value().is_none_or(|held| held == 0) {
+            return;
+        }
+        menu.held.set_value(0);
+        after_the_step(menu, ev);
+    });
+    // A press that ends without a click (a scroll, a drag away): the step is taken.
+    for end in ["pointerup", "pointercancel"] {
+        capture(end, move |_| {
+            if let Some(press) = menu.held.try_get_value().filter(|held| *held != 0) {
+                // The click of a tap comes a moment after its pointer is up.
+                after(CLICK_MS, move || release_press(menu, press));
+            }
+        });
+    }
+
     Effect::new(move |previous: Option<bool>| {
         let now = menu.open.get();
         if previous != Some(now) {
             remove_listeners();
             if now {
+                menu.held.set_value(0);
                 menu.flipped.set(false);
                 menu.placing.set(true);
                 after(0, move || {
@@ -447,6 +550,9 @@ pub fn MenuAnchor(
                         .zip(menu.root.get_untracked())
                         .is_some_and(|(target, root)| root.contains(Some(&target)));
                     if !inside {
+                        // What was pressed may navigate or open a sheet: a step back at the
+                        // same moment would undo that, so the step waits for the press.
+                        hold_press(menu, &presses);
                         // The press itself moves the focus to what was pressed.
                         menu.close();
                     }
@@ -470,6 +576,9 @@ pub fn MenuAnchor(
     Effect::new(move |_| {
         let open = menu.open.get();
         if menu.layer.get_untracked() != open {
+            if !open && menu.held.get_value() != 0 {
+                return;
+            }
             if open && swap_restoration("auto", "manual") {
                 kept.set_value(true);
             }
@@ -532,6 +641,9 @@ pub fn MenuAnchor(
                 _ => return,
             };
             ev.prevent_default();
+            if element_by_id(&menu.trigger_id()).is_some_and(|trigger| is_off(&trigger)) {
+                return;
+            }
             if menu.open.get_untracked() {
                 focus_start(&menu.list_id(), start);
             } else {
@@ -593,6 +705,9 @@ pub fn MenuList(menu: MenuControl, #[prop(into)] items: Signal<Vec<MenuItem>>) -
         }
         own
     };
+    // What the items make (a callback above all) lives here, not in the render run: a list that
+    // is drawn again while a choice waits for the history step must not take its callback away.
+    let made = Owner::new();
     view! {
         <div
             class=class
@@ -602,8 +717,10 @@ pub fn MenuList(menu: MenuControl, #[prop(into)] items: Signal<Vec<MenuItem>>) -
             hidden=move || !menu.open.get()
         >
             {move || {
-                items
-                    .get()
+                if !menu.pending.get_value() {
+                    made.cleanup();
+                }
+                made.with(|| items.get())
                     .into_iter()
                     .map(|item| item_view(menu, item))
                     .collect_view()
@@ -660,10 +777,12 @@ fn item_view(menu: MenuControl, item: MenuItem) -> AnyView {
                     if at_once {
                         on_select.run(());
                     } else {
+                        menu.pending.set_value(true);
                         close_then(
                             menu.layer,
                             move || {
                                 on_select.try_run(());
+                                menu.pending.try_set_value(false);
                             },
                         );
                     }
@@ -679,51 +798,44 @@ fn item_view(menu: MenuControl, item: MenuItem) -> AnyView {
             </span>
         }
         .into_any(),
-        Act::Go(href) => {
-            // The second click of one choice is the one that follows the link.
-            let passing = StoredValue::new(false);
-            view! {
-                <a
-                    class=class
-                    role=role
-                    aria-checked=checked_value
-                    tabindex="-1"
-                    href=href
-                    // On the element itself: a router listens on the window and would follow
-                    // the link before the menu has stepped back.
-                    on:click:capture=move |ev: ev::MouseEvent| {
-                        if passing.try_get_value() == Some(true) {
-                            passing.set_value(false);
-                            return;
-                        }
-                        // A new tab or window: the browser's own business.
-                        if ev.button() != 0 || ev.ctrl_key() || ev.meta_key() || ev.shift_key()
-                            || ev.alt_key()
-                        {
-                            menu.close();
-                            return;
-                        }
-                        ev.prevent_default();
-                        let link = ev
-                            .current_target()
-                            .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok());
-                        menu.close_to_trigger();
-                        close_then(
-                            menu.layer,
-                            move || {
-                                if let Some(link) = link {
-                                    passing.try_set_value(true);
-                                    link.click();
-                                }
-                            },
-                        );
+        Act::Go(href) => view! {
+            <a
+                class=class
+                role=role
+                aria-checked=checked_value
+                tabindex="-1"
+                href=href
+                // On the element itself: a router listens on the window and would follow
+                // the link before the menu has stepped back.
+                on:click:capture=move |ev: ev::MouseEvent| {
+                    // A new tab or window: the browser's own business.
+                    if ev.button() != 0 || ev.ctrl_key() || ev.meta_key() || ev.shift_key()
+                        || ev.alt_key()
+                    {
+                        menu.close();
+                        return;
                     }
-                >
-                    {inside}
-                </a>
-            }
-            .into_any()
+                    ev.prevent_default();
+                    // The address as it was chosen.
+                    let to = ev
+                        .current_target()
+                        .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+                        .and_then(|link| link.get_attribute("href"));
+                    menu.close_to_trigger();
+                    close_then(
+                        menu.layer,
+                        move || {
+                            if let Some(to) = to {
+                                follow(menu, &to);
+                            }
+                        },
+                    );
+                }
+            >
+                {inside}
+            </a>
         }
+        .into_any(),
     }
 }
 

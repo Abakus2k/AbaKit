@@ -90,6 +90,8 @@
 .md table:has(th[scope="row"]) {
   border-collapse: separate;
   border-spacing: 0;
+  /* A link under the sticky column counts as out of view, so the focus scrolls it out. */
+  scroll-padding-inline-start: calc(8em + 1.5rem);
 }
 
 .md table:has(th[scope="row"]) :is(th, td) {

@@ -403,3 +403,102 @@ fn the_maud_table_without_rows_says_so() {
         );
     }
 }
+
+// ---- what the review of 0.11.0 found ----------------------------------------------------------
+
+#[test]
+fn a_cell_keeps_its_state_while_another_row_changes() {
+    let mut s = Session::new();
+    s.open(ROWS, EN);
+    let mine = |name: &str| format!("[data-state=kept-versioned] [aria-label='Mine for {name}']");
+    for name in ["Rope", "Buoy"] {
+        script_click(&s, &mine(name));
+    }
+    assert_eq!(s.text(&mine("Buoy")), "1");
+    // The first row's record changes: its cells are drawn again, the others stay as they are.
+    script_click(&s, ".tick-first");
+    s.wait_until(
+        "document.querySelector('[data-state=kept-versioned] tbody tr td').textContent === '21'",
+        2000,
+    );
+    assert_eq!(
+        s.text(&mine("Buoy")),
+        "1",
+        "an unchanged row was drawn again"
+    );
+    assert_eq!(s.text(&mine("Rope")), "0");
+    s.assert_clean();
+}
+
+#[test]
+fn a_removed_row_passes_its_focus_on() {
+    let mut s = Session::new();
+    s.open(ROWS, EN);
+    let rows = "document.querySelectorAll('[data-state=kept-table] tbody tr').length";
+    focus_button(&s, "Use Rope");
+    script_click(&s, ".drop");
+    s.wait_until(&format!("{rows} === 2"), 2000);
+    s.wait_until(
+        "document.activeElement.textContent.trim() === 'Use Buoy'",
+        2000,
+    );
+    script_click(&s, ".drop");
+    s.wait_until(&format!("{rows} === 1"), 2000);
+    s.wait_until(
+        "document.activeElement.textContent.trim() === 'Use Shackle'",
+        2000,
+    );
+    // The last one: the table's frame takes it.
+    script_click(&s, ".drop");
+    s.wait_until(
+        "document.activeElement.classList.contains('table-wrap') \
+         && !!document.activeElement.closest('[data-state=kept-table]')",
+        2000,
+    );
+    s.assert_clean();
+}
+
+#[test]
+fn a_day_list_passes_the_focus_on_when_rows_and_days_go() {
+    let mut s = Session::new();
+    s.open(DAYS, EN);
+    let count = "document.querySelectorAll('[data-state=days-list] li').length";
+    let focused = "document.activeElement.textContent.trim()";
+    focus_button(&s, "Checked the lines");
+    script_click(&s, ".drop-row");
+    s.wait_until(&format!("{count} === 2"), 2000);
+    s.wait_until(&format!("{focused} === 'Filled the tank'"), 2000);
+    script_click(&s, ".drop-day");
+    s.wait_until(&format!("{count} === 1"), 2000);
+    s.wait_until(&format!("{focused} === 'Washed the deck'"), 2000);
+    script_click(&s, ".drop-day");
+    s.wait_until(
+        "document.activeElement.classList.contains('day-groups')",
+        2000,
+    );
+    s.assert_clean();
+}
+
+#[test]
+fn a_focused_link_is_not_left_under_the_row_header_column() {
+    let mut s = Session::new();
+    s.open(MARKDOWN, View::small_phone().lang("en"));
+    // A link in the first of the columns that scroll, then the table scrolled to its end.
+    let under: bool = s.eval(
+        "(() => { const t = document.querySelector('[data-state=md-rules] table'); \
+         const a = document.createElement('a'); a.href = '#x'; a.id = 'far'; a.textContent = 'x'; \
+         t.querySelector('tbody td').replaceChildren(a); t.scrollLeft = t.scrollWidth; \
+         const head = t.querySelector('tbody th').getBoundingClientRect(); \
+         return a.getBoundingClientRect().left < head.right; })()",
+    );
+    assert!(under, "the link starts under the sticky column");
+    s.focus("#far");
+    s.sleep_ms(300);
+    let seen: bool = s.eval(
+        "(() => { const a = document.getElementById('far').getBoundingClientRect(); \
+         const head = document.querySelector('[data-state=md-rules] tbody th').getBoundingClientRect(); \
+         return a.left >= head.right - 1; })()",
+    );
+    assert!(seen, "the focused link is under the sticky column");
+    s.assert_clean();
+}

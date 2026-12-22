@@ -100,6 +100,7 @@ pub fn ScrollMore(
     let label = text_or(label, |t| t.widgets.load_more);
     let loading = text_or(MaybeProp::default(), |t| t.widgets.loading_more);
     let again = text_or(MaybeProp::default(), |t| t.existing.retry);
+    let did_not = text_or(MaybeProp::default(), |t| t.widgets.load_more_failed);
     let margin = margin_px.unwrap_or(DEFAULT_MARGIN_PX);
     let place = NodeRef::<leptos::html::Div>::new();
     // The ask for this approach has not been made yet.
@@ -229,6 +230,10 @@ pub fn ScrollMore(
                         }}
                     </span>
                 </button>
+                // In the page before anything fails, so that the change is announced.
+                <span class="sr-only" role="status">
+                    {move || (failed.get() && !busy.get()).then(|| did_not.get())}
+                </span>
             </div>
         </Show>
     }

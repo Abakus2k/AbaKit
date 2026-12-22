@@ -76,7 +76,9 @@ with aba-kit's `/aba/` routes, and starts a headless Chrome with a scratch profi
 `/manifest.webmanifest` and `/aba/pwa.js` are the ones it built; a path without a dot that is no
 file answers `index.html` (the client's routes), and only what the build does not have comes from
 the harness. `Session::new()` with `ABA_GALLERY_DIST` still works as before 0.11.0, with the
-harness's own demo of an installable app winning over those three paths. A test that runs a
+harness's own demo of an installable app winning over those three paths. Screenshots (`check_page`,
+`screenshot`) go to `$CARGO_TARGET_DIR/aba-screens/`; set it, or they land in the `target` folder of
+cargo's checkout of the kit. A test that runs a
 server of its own opens any address with `open_url`. The helpers are listed in
 [conventions.md](conventions.md), "Browser tests"; `ABA_CHROME` names the browser when it is not
 in Chrome's usual place.
