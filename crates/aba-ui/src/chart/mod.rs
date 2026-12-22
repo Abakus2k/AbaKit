@@ -32,6 +32,7 @@ pub use aba_core::chart::Dash;
 
 use crate::util::uid;
 use crate::widgets::disclosure::Disclosure;
+use crate::widgets::table::{Column, DataTable};
 
 mod bars;
 mod cursor;
@@ -171,11 +172,7 @@ pub(crate) fn cell_text(unit: &Unit, value: Option<f64>, digits: u8) -> String {
 
 /// The disclosure with every value as a table: the kit's `Disclosure` around a data table whose
 /// caption (the chart's title) is for screen readers only. The first column names the row, every
-/// other column is numeric.
-///
-/// The table is written here and not with `DataTable`, because the maud twin names its caption
-/// `<chart id>-values` and `DataTable` makes its own id; a `DataTable` that takes an id would
-/// replace this.
+/// other column is numeric. The maud twin names its caption `<chart id>-values` too.
 pub(crate) fn values_disclosure(
     lang: Lang,
     id: &str,
@@ -184,38 +181,28 @@ pub(crate) fn values_disclosure(
     rows: Vec<Vec<String>>,
 ) -> impl IntoView {
     let title = aba_core::texts(lang).charts.values.to_string();
-    let caption_id = format!("{id}-values");
-    let head = head
+    let columns = head
         .into_iter()
         .enumerate()
         .map(|(k, text)| {
-            view! { <th scope="col" class=(k > 0).then_some("num")>{text}</th> }
+            let column = Column::text(text, move |row: &Vec<String>| {
+                row.get(k).cloned().unwrap_or_default()
+            });
+            if k > 0 { column.numeric() } else { column }
         })
-        .collect_view();
-    let body = rows
-        .into_iter()
-        .map(|row| {
-            let cells = row
-                .into_iter()
-                .enumerate()
-                .map(|(k, text)| view! { <td class=(k > 0).then_some("num")>{text}</td> })
-                .collect_view();
-            view! { <tr>{cells}</tr> }
-        })
-        .collect_view();
+        .collect::<Vec<_>>();
+    let id = format!("{id}-values");
+    let empty = aba_core::texts(lang).widgets.no_rows;
     view! {
         <Disclosure title=title class="chart-values">
-            <div class="table-wrap" role="region" aria-labelledby=caption_id.clone() tabindex="0">
-                <table class="table">
-                    <caption id=caption_id.clone() class="sr-only">
-                        {move || caption.get()}
-                    </caption>
-                    <thead>
-                        <tr>{head}</tr>
-                    </thead>
-                    <tbody>{body}</tbody>
-                </table>
-            </div>
+            <DataTable
+                caption=caption
+                columns=columns
+                rows=Signal::stored(rows.clone())
+                id=id.clone()
+                empty=empty
+                hide_caption=true
+            />
         </Disclosure>
     }
 }

@@ -61,6 +61,8 @@ pub mod v0110_pictures;
 // Since 0.11.0 `v0110_buttons.rs` shows the count badge, link faces, busy buttons, the menu and a
 // failing load.
 pub mod v0110_buttons;
+// Since 0.11.0 `v0110_data.rs` shows rows that keep their record, Markdown tables and meter texts.
+pub mod v0110_data;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -149,6 +151,7 @@ impl Area {
         pages.extend(v0110_frame::pages(self));
         pages.extend(v0110_pictures::pages(self));
         pages.extend(v0110_buttons::pages(self));
+        pages.extend(v0110_data::pages(self));
         pages
     }
 }

@@ -5,7 +5,7 @@
 //! it: raw HTML in the source is shown as text, a link keeps only safe addresses, a table
 //! column's alignment is a class (`md-left`, `md-center`, `md-right`), never a style attribute.
 
-use aba_core::markdown::{AddressHook, MarkdownOptions, TextHook, to_html_with_address};
+use aba_core::markdown::{AddressHook, MarkdownOptions, TextHook, to_html_with_ids};
 use maud::{Markup, PreEscaped, Render, html};
 
 use super::util::class_list;
@@ -60,6 +60,7 @@ pub struct Markdown<'a> {
     address_hook: Option<AddressHook<'a>>,
     content_lang: Option<String>,
     class: Option<String>,
+    id_prefix: String,
 }
 
 impl<'a> Markdown<'a> {
@@ -72,6 +73,7 @@ impl<'a> Markdown<'a> {
             address_hook: None,
             content_lang: None,
             class: None,
+            id_prefix: String::new(),
         }
     }
 
@@ -126,6 +128,33 @@ impl<'a> Markdown<'a> {
         self
     }
 
+    /// The first cell of each body row of a table names its row (0.11.0): `th[scope=row]`, and
+    /// the first column keeps a readable width and its place while the others scroll.
+    ///
+    /// ```
+    /// use aba_kit::Lang;
+    /// use aba_kit::ui::Markdown;
+    /// use maud::Render;
+    ///
+    /// let rules = Markdown::new(Lang::English, "| Case | A |\n|---|---|\n| Rain | yes |")
+    ///     .row_headers()
+    ///     .render()
+    ///     .into_string();
+    /// assert!(rules.contains("<th scope=\"row\">Rain</th><td>yes</td>"));
+    /// ```
+    pub fn row_headers(mut self) -> Markdown<'a> {
+        self.options = self.options.row_headers(true);
+        self
+    }
+
+    /// A prefix of the block's own for the ids of its headings and footnotes (0.11.0):
+    /// `md-<prefix>-...`. Ids are unique within one block only, so a page with more than one
+    /// footnoted block gives each its own.
+    pub fn id_prefix(mut self, prefix: impl Into<String>) -> Markdown<'a> {
+        self.id_prefix = prefix.into();
+        self
+    }
+
     /// The content's language (`de`, `en`) when it differs from the page's: the block's `lang`.
     pub fn content_lang(mut self, lang: impl Into<String>) -> Markdown<'a> {
         self.content_lang = Some(lang.into());
@@ -148,15 +177,17 @@ impl std::fmt::Debug for Markdown<'_> {
             .field("address_hook", &self.address_hook.is_some())
             .field("content_lang", &self.content_lang)
             .field("class", &self.class)
+            .field("id_prefix", &self.id_prefix)
             .finish()
     }
 }
 
 impl Render for Markdown<'_> {
     fn render(&self) -> Markup {
-        let inner = to_html_with_address(
+        let inner = to_html_with_ids(
             &self.source,
             self.options,
+            &self.id_prefix,
             self.text_hook,
             self.address_hook,
         );

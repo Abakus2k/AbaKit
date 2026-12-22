@@ -22,15 +22,21 @@
 //! fixture `widgets/table-signed`). The maud `Table` writes the same markup (and a column sorted
 //! by the server, which this table does itself with its header buttons); the caption stays within
 //! the frame's visible width in the stylesheet.
+//!
+//! 0.11.0: rows that keep their identity (`key`): a row's cells stay in the document through a
+//! sort, an insert and a live update and are changed in place, so the focus, a typed text or an
+//! open fold stays with its record; and an `id` for the caption.
 
 use std::cmp::Ordering;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use leptos::prelude::*;
+use wasm_bindgen::JsCast;
 
 use crate::icon::{Icon, icon};
 use crate::lang::text_or;
-use crate::util::uid;
+use crate::util::{active_element, after, uid};
 
 use super::common::class_attr;
 
@@ -218,6 +224,56 @@ impl<R: 'static> Column<R> {
     }
 }
 
+/// The rows of a keyed list: the keys in the order the rows came, and each key's row.
+pub(crate) struct Keyed<R> {
+    pub(crate) keys: Vec<String>,
+    pub(crate) rows: HashMap<String, R>,
+}
+
+/// `list` under the keys `key` gives (it gets a row's place too). A key that is there already gets
+/// a number of its own, so no row is lost.
+pub(crate) fn keyed<R>(list: Vec<R>, mut key: impl FnMut(usize, &R) -> String) -> Keyed<R> {
+    let mut keys = Vec::with_capacity(list.len());
+    let mut rows = HashMap::with_capacity(list.len());
+    for (at, row) in list.into_iter().enumerate() {
+        let mut own = key(at, &row);
+        if rows.contains_key(&own) {
+            // One of the numbers up to the rows there are (and two more) is free.
+            own = (2..=rows.len() + 2)
+                .map(|n| format!("{own}\u{1}{n}"))
+                .find(|other| !rows.contains_key(other))
+                .unwrap_or(own);
+        }
+        keys.push(own.clone());
+        rows.insert(own, row);
+    }
+    Keyed { keys, rows }
+}
+
+/// Rows that move in the document (a sort, another order from the app) take the focus out of the
+/// element that had it. Called before the list is changed: when the focus is in `within` and the
+/// change drops it, it goes back to the same element.
+pub(crate) fn hold_focus(within: Option<web_sys::Element>) {
+    let Some(within) = within else {
+        return;
+    };
+    let Some(active) = active_element().filter(|active| within.contains(Some(active))) else {
+        return;
+    };
+    let Ok(active) = active.dyn_into::<web_sys::HtmlElement>() else {
+        return;
+    };
+    // After the effects that change the list, which are done before a timer runs.
+    after(0, move || {
+        let lost = active_element().is_none_or(|now| now.tag_name() == "BODY");
+        if lost && active.is_connected() {
+            let options = web_sys::FocusOptions::new();
+            options.set_prevent_scroll(true);
+            let _ = active.focus_with_options(&options);
+        }
+    });
+}
+
 /// A table of rows. The caption names it; the columns say how each row is shown.
 ///
 /// ```ignore
@@ -233,6 +289,17 @@ impl<R: 'static> Column<R> {
 ///     stacked=true
 /// />
 /// ```
+///
+/// Rows that can move (a sort, a list that grows at its start, a live table) need a `key`, or a
+/// focused button, an open fold or a typed text stays at its place while another record moves in:
+///
+/// ```ignore
+/// <DataTable caption="Tasks" columns=columns rows=tasks key=Callback::new(|t: Task| t.id.to_string()) />
+/// ```
+///
+/// With a `key`, a change of `rows` draws each row's cells again in place (a text that stayed the
+/// same is left alone). What a cell must remember past a new value belongs to the app (a signal
+/// outside the cell), not to a component made inside it.
 #[component]
 pub fn DataTable<R>(
     /// Names the table: its caption, and the scrolling frame's accessible name.
@@ -262,12 +329,19 @@ pub fn DataTable<R>(
     /// its roles (`role` on every part) for a screen reader in either layout.
     #[prop(optional)]
     stacked: bool,
+    /// What names a row's record (0.11.0): a row keeps its place in the document under its key,
+    /// through a sort, an insert and a live update. Keys are unique within the table.
+    #[prop(optional)]
+    key: Option<Callback<R, String>>,
+    /// The id of the caption, when the app needs it (0.11.0; otherwise one is made).
+    #[prop(optional, into)]
+    id: Option<String>,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView
 where
     R: Clone + Send + Sync + 'static,
 {
-    let caption_id = uid("t");
+    let caption_id = id.unwrap_or_else(|| uid("t"));
     let caption_for = caption_id.clone();
     let sort_state = RwSignal::new(sort);
     let empty_text = text_or(empty, |t| t.widgets.no_rows);
@@ -321,43 +395,96 @@ where
         })
         .collect_view();
 
-    let body = {
-        let columns = columns.clone();
-        move || {
-            let mut list = rows.get();
-            if let Some((index, dir)) = sort_state.get()
-                && let Some(compare) = columns.get(index).and_then(|c| c.compare.clone())
-            {
-                list = sorted_rows(&list, &*compare, dir);
-            }
-            if list.is_empty() {
-                return view! {
-                    <tr role=role("row")>
-                        <td
-                            class="table-empty"
-                            colspan=column_count.to_string()
-                            role=role("cell")
-                        >
-                            {move || empty_text.get()}
-                        </td>
+    let body_ref = NodeRef::<leptos::html::Tbody>::new();
+    let empty_row = move || {
+        view! {
+            <tr role=role("row")>
+                <td class="table-empty" colspan=column_count.to_string() role=role("cell")>
+                    {move || empty_text.get()}
+                </td>
+            </tr>
+        }
+    };
+    let class_of = move |row: &R| {
+        row_class
+            .map(|class_of| class_of.run(row.clone()))
+            .filter(|class| !class.trim().is_empty())
+    };
+
+    let body = match key {
+        // By place: the whole body follows the rows.
+        None => {
+            let columns = columns.clone();
+            (move || {
+                let mut list = rows.get();
+                if let Some((index, dir)) = sort_state.get()
+                    && let Some(compare) = columns.get(index).and_then(|c| c.compare.clone())
+                {
+                    list = sorted_rows(&list, &*compare, dir);
+                }
+                if list.is_empty() {
+                    return empty_row().into_any();
+                }
+                list.into_iter()
+                    .map(|row| {
+                        let class = class_of(&row);
+                        let cells = row_cells(&columns, &row, stacked);
+                        view! {
+                            <tr class=class role=role("row")>
+                                {cells}
+                            </tr>
+                        }
+                    })
+                    .collect_view()
+                    .into_any()
+            })
+            .into_any()
+        }
+        // By key: a row stays in the document; its cells and its place follow the rows.
+        Some(key) => {
+            let held = move || hold_focus(body_ref.get_untracked().map(Into::into));
+            let data = Memo::new_owning(move |_: Option<Arc<Keyed<R>>>| {
+                held();
+                let list = keyed(rows.get(), |_, row| key.run(row.clone()));
+                (Arc::new(list), true)
+            });
+            let order = {
+                let columns = columns.clone();
+                Memo::new(move |_| {
+                    held();
+                    let data = data.get();
+                    let mut keys = data.keys.clone();
+                    if let Some((index, dir)) = sort_state.get()
+                        && let Some(compare) = columns.get(index).and_then(|c| c.compare.clone())
+                    {
+                        keys.sort_by(|a, b| {
+                            let (a, b) = (&data.rows[a], &data.rows[b]);
+                            match dir {
+                                SortDir::Ascending => compare(a, b),
+                                SortDir::Descending => compare(b, a),
+                            }
+                        });
+                    }
+                    keys
+                })
+            };
+            let columns = columns.clone();
+            let draw = move |key: String| {
+                let key = StoredValue::new(key);
+                let row = move || data.with(|d| key.with_value(|k| d.rows.get(k).cloned()));
+                let columns = columns.clone();
+                view! {
+                    <tr class=move || row().and_then(|row| class_of(&row)) role=role("row")>
+                        {move || row().map(|row| row_cells(&columns, &row, stacked))}
                     </tr>
                 }
-                .into_any();
+            };
+            let none = Memo::new(move |_| order.with(Vec::is_empty));
+            view! {
+                {move || none.get().then(empty_row)}
+                <For each=move || order.get() key=|key| key.clone() children=draw />
             }
-            list.into_iter()
-                .map(|row| {
-                    let class = row_class
-                        .map(|class_of| class_of.run(row.clone()))
-                        .filter(|class| !class.trim().is_empty());
-                    let cells = row_cells(&columns, &row, stacked);
-                    view! {
-                        <tr class=class role=role("row")>
-                            {cells}
-                        </tr>
-                    }
-                })
-                .collect_view()
-                .into_any()
+            .into_any()
         }
     };
 
@@ -393,7 +520,7 @@ where
                 <thead role=role("rowgroup")>
                     <tr role=role("row")>{head}</tr>
                 </thead>
-                <tbody role=role("rowgroup")>{body}</tbody>
+                <tbody node_ref=body_ref role=role("rowgroup")>{body}</tbody>
                 {foot}
             </table>
         </div>
@@ -499,6 +626,16 @@ mod tests {
             vec![(2, "b"), (2, "a"), (1, "x"), (1, "y")]
         );
         assert_eq!(rows[0], (2, "b"), "the input is not changed");
+    }
+
+    #[test]
+    fn a_doubled_key_loses_no_row() {
+        let list = keyed(vec!["a", "b", "a", "a"], |_, row| row.to_string());
+        assert_eq!(list.keys, ["a", "b", "a\u{1}2", "a\u{1}3"]);
+        assert_eq!(list.rows.len(), 4);
+        assert_eq!(list.rows["a\u{1}2"], "a");
+        let by_place = keyed(vec!["x", "x"], |at, _| at.to_string());
+        assert_eq!(by_place.keys, ["0", "1"]);
     }
 
     #[test]

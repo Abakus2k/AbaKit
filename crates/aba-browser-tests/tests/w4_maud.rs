@@ -503,8 +503,11 @@ fn the_table_is_a_named_focusable_region() {
     );
     assert_eq!(s.count("[data-state='table'] th[scope='col']"), 2);
     assert_eq!(s.count("[data-state='table'] td.num"), 2);
-    // An empty table is still a table.
-    assert_eq!(s.count("[data-state='table-empty'] tbody tr"), 0);
+    // An empty table says so across its columns (0.11.0).
+    assert_eq!(
+        s.text("[data-state='table-empty'] td.table-empty[colspan='2']"),
+        "Nothing to show"
+    );
 }
 
 // ---- blocks ---------------------------------------------------------------------------------

@@ -1,0 +1,6 @@
+<!-- widgets/meter-label-view: a label with markup: the markup is for the eye (aria-hidden), the plain label for a screen reader, so it stays the name of the meter; a progress bar does the same. Both twins (0.11.0). -->
+<div class="progress-row">
+  <span id="{{m}}" class="progress-label"><span aria-hidden="true">m<sub>m</sub></span><span class="sr-only">m m</span></span>
+  <meter class="meter" min="0" max="5" value="2" aria-labelledby="{{m}}" aria-valuetext="2"></meter>
+  <span class="progress-value" aria-hidden="true">2</span>
+</div>

@@ -212,6 +212,29 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 - **Breaking** (behaviour): a `MenuItem`'s callback runs after the menu's history step is taken
   back, a moment after the click, so it may navigate or open a sheet. An item that needs the click
   itself (clipboard, share, a file chooser, a new window) says `.at_once()`.
+- `DataTable` has a `key` (`Callback<R, String>`): each row stays in the document under it through
+  a sort, an insert and a live update, and its cells are changed in place, so a focused button, a
+  typed text or an open fold stays with its record; and an `id` for its caption. Without a `key`
+  nothing changes.
+- `DayGroupList` keeps a day's group under its date, and has a `key` for its rows (keyed by day
+  and row).
+- Markdown tables: the table is the containing block of what is positioned in its cells, so a
+  screen reader hint in a far cell no longer makes a phone's page wider. `row_headers` (aba-ui and
+  maud, `MarkdownOptions::row_headers`) makes the first cell of each body row a `th[scope=row]`
+  and gives that column, its head included, a readable width; it stays in view while the other
+  columns scroll.
+- Markdown: `id_prefix` (aba-ui and maud; `aba_core::markdown::to_html_with_ids`) keeps one
+  block's heading and footnote ids apart from another's (`md-<prefix>-fn-1`).
+- `ProgressBar` and `Meter`: `label_view` (maud `label_markup`) for a label with markup; the plain
+  label stays the name. Both twins' `hide_value` and value texts agree.
+- **Breaking** (markup): a maud `ProgressBar` with a value and no `text` shows its percentage, and a
+  maud `Meter` without one its number, as aba-ui's do (`.hide_value()` shows none). A `Meter`
+  without a value text (both twins) writes its number as the language does with at most two
+  decimals (`0,3`, not `0.30000000000000004`) and says it as `aria-valuetext`. A value or range
+  that is no number does no harm any more. New: `aba_core::meter`.
+- **Breaking** (markup): a maud `Table` without rows has the row the Leptos one has ("Nothing to
+  show", `.lang(..)`, `.empty(..)`) instead of an empty body.
+- The chart's Values table (aba-ui) is a `DataTable`.
 
 ## 0.10.0 (2026-12-22)
 

@@ -78,6 +78,9 @@ mod v090_maud;
 // 0.11.0: rows, disclosures, tiles, the Stat that is a target, the colour key, two fields.
 #[path = "contract_widgets/v0110_rows.rs"]
 mod v0110_rows;
+// 0.11.0: meters without a value text, keyed rows, a table without rows.
+#[path = "contract_widgets/v0110_data.rs"]
+mod v0110_data;
 
 #[test]
 fn every_data_fixture_is_compared() {
@@ -1052,6 +1055,7 @@ fn every_fixture_is_compared() {
         .chain(v090_tiles::TESTED)
         .chain(v090_maud::TESTED)
         .chain(v0110_rows::TESTED)
+        .chain(v0110_data::TESTED)
         .chain(TESTED_FILES)
         .chain(buttons::TESTED)
         .copied()

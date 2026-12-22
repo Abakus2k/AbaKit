@@ -19,16 +19,22 @@
 //! label into the link's name) and `announce` (`aria-live="polite"` on the label: a label that
 //! changes, "3 of 11 done", is read out).
 //!
+//! 0.11.0: a `label_view` for a label with markup (the plain `label` stays the name); a bar and a
+//! meter without a `value_text` say the same as their maud twins (the percentage, the number in
+//! the language), and a value or a range that is no number does no harm ([`aba_core::meter`]).
+//!
 //! 0.7.0: `max` is a signal (`max=500.0` still works): a bar whose range changes, the points to
 //! the next level, follows it and is not drawn again. The maud twins take their numbers once, as
 //! a server-rendered page has no change to follow.
 
-use aba_core::fill;
+use aba_core::meter::{held, meter_range, meter_text, progress_range, progress_text};
 use leptos::prelude::*;
 
 use super::common::class_attr;
-use crate::lang::text;
+use crate::lang::use_lang;
 use crate::util::uid;
+
+pub use aba_core::meter::percent_of;
 
 /// The colour of a progress bar's fill (0.5.0): a second class of `progress.progress`. The word
 /// beside the bar says what the colour shows; the colour never says it alone.
@@ -72,12 +78,17 @@ fn label_class(hide_label: bool) -> &'static str {
     }
 }
 
-/// `value` as a whole percent of `max`, kept between 0 and 100; 0 when `max` is not positive.
-pub fn percent_of(value: f64, max: f64) -> u32 {
-    if max.is_nan() || max <= 0.0 || value.is_nan() {
-        return 0;
+/// What stands in the label: the text, or the app's markup for the eye with the text for a
+/// screen reader, so the plain label stays the name of the bar.
+fn label_content(label: Signal<String>, view: Option<ViewFn>) -> AnyView {
+    match view {
+        Some(view) => view! {
+            <span aria-hidden="true">{view.run()}</span>
+            <span class="sr-only">{move || label.get()}</span>
+        }
+        .into_any(),
+        None => view! { {move || label.get()} }.into_any(),
     }
-    (value / max * 100.0).round().clamp(0.0, 100.0) as u32
 }
 
 /// A progress bar with a label and its value as text.
@@ -87,12 +98,17 @@ pub fn percent_of(value: f64, max: f64) -> u32 {
 /// <ProgressBar label="Words" value=done max=500.0 value_text="120 of 500" />
 /// <ProgressBar label="Upload" />                           // indeterminate
 /// <ProgressBar label="Time" value=elapsed tone=ProgressTone::Warn thin=true />
+/// <ProgressBar label="m m" label_view=move || view! { "m" <sub>"m"</sub> } value=done />
 /// ```
 #[component]
 pub fn ProgressBar(
     /// What is in progress; names the bar.
     #[prop(into)]
     label: Signal<String>,
+    /// The label as it is shown, when it needs markup (an index, a unit, 0.11.0); `label` stays
+    /// the bar's name, and a screen reader reads it in place of the markup.
+    #[prop(optional, into)]
+    label_view: Option<ViewFn>,
     /// How far it is, between 0 and `max`; without a value the bar is indeterminate.
     #[prop(optional, into)]
     value: MaybeProp<f64>,
@@ -125,15 +141,15 @@ pub fn ProgressBar(
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     let id = uid("p");
-    let percent = text(|t| t.widgets.percent);
+    let lang = use_lang();
+    let range = move || value.get().map(|v| progress_range(v, max.get()));
     let shown = move || {
-        let value = value.get()?;
-        Some(value_text.get().unwrap_or_else(|| {
-            fill(
-                &percent.get(),
-                &[("n", &percent_of(value, max.get()).to_string())],
-            )
-        }))
+        let (value, max) = range()?;
+        Some(
+            value_text
+                .get()
+                .unwrap_or_else(|| progress_text(lang.get(), value, max)),
+        )
     };
     view! {
         <div class=class_attr("progress-row", class) aria-hidden=decorative.then_some("true")>
@@ -142,14 +158,14 @@ pub fn ProgressBar(
                 class=label_class(hide_label)
                 aria-live=announce.then_some("polite")
             >
-                {move || label.get()}
+                {label_content(label, label_view)}
             </span>
             <progress
                 class=progress_classes(tone, thin)
                 aria-labelledby=(!decorative).then_some(id)
                 aria-valuetext=shown
-                max=move || value.get().map(|_| max.get().to_string())
-                value=move || value.get().map(|v| v.to_string())
+                max=move || range().map(|(_, max)| max.to_string())
+                value=move || range().map(|(value, _)| value.to_string())
             ></progress>
             {move || {
                 shown()
@@ -169,6 +185,9 @@ pub fn ProgressBar(
 #[component]
 pub fn Meter(
     #[prop(into)] label: Signal<String>,
+    /// The label as it is shown, when it needs markup (0.11.0), as on [`ProgressBar`].
+    #[prop(optional, into)]
+    label_view: Option<ViewFn>,
     #[prop(into)] value: Signal<f64>,
     #[prop(optional)] min: f64,
     /// The top of the range (default 100); a signal since 0.7.0, as on [`ProgressBar`].
@@ -177,7 +196,8 @@ pub fn Meter(
     #[prop(optional)] low: Option<f64>,
     #[prop(optional)] high: Option<f64>,
     #[prop(optional)] optimum: Option<f64>,
-    /// The value as text ("62 g"); the number itself without it.
+    /// The value as text ("62 g"); without it the number as the language writes it, with at
+    /// most two decimals.
     #[prop(optional, into)]
     value_text: MaybeProp<String>,
     #[prop(optional)] hide_value: bool,
@@ -194,6 +214,21 @@ pub fn Meter(
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     let id = uid("p");
+    let lang = use_lang();
+    let range = move || meter_range(min, max.get());
+    // A threshold that is no number is left out, the others are held in the range.
+    let limit = move |x: Option<f64>| {
+        move || {
+            x.filter(|v| v.is_finite())
+                .map(|v| held(v, range()).to_string())
+        }
+    };
+    let now = move || held(value.get(), range());
+    let shown = move || {
+        value_text
+            .get()
+            .unwrap_or_else(|| meter_text(lang.get(), now()))
+    };
     view! {
         <div class=class_attr("progress-row", class) aria-hidden=decorative.then_some("true")>
             <span
@@ -201,24 +236,24 @@ pub fn Meter(
                 class=label_class(hide_label)
                 aria-live=announce.then_some("polite")
             >
-                {move || label.get()}
+                {label_content(label, label_view)}
             </span>
             <meter
                 class="meter"
                 aria-labelledby=(!decorative).then_some(id)
-                min=min.to_string()
-                max=move || max.get().to_string()
-                low=low.map(|v| v.to_string())
-                high=high.map(|v| v.to_string())
-                optimum=optimum.map(|v| v.to_string())
-                value=move || value.get().to_string()
-                aria-valuetext=move || value_text.get()
+                min=move || range().0.to_string()
+                max=move || range().1.to_string()
+                low=limit(low)
+                high=limit(high)
+                optimum=limit(optimum)
+                value=move || now().to_string()
+                aria-valuetext=shown
             ></meter>
             {(!hide_value)
                 .then(|| {
                     view! {
                         <span class="progress-value" aria-hidden="true">
-                            {move || value_text.get().unwrap_or_else(|| value.get().to_string())}
+                            {shown}
                         </span>
                     }
                 })}
@@ -229,17 +264,6 @@ pub fn Meter(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_percentage_is_rounded_and_kept_in_range() {
-        assert_eq!(percent_of(30.0, 100.0), 30);
-        assert_eq!(percent_of(1.0, 3.0), 33);
-        assert_eq!(percent_of(2.0, 3.0), 67);
-        assert_eq!(percent_of(150.0, 100.0), 100);
-        assert_eq!(percent_of(-5.0, 100.0), 0);
-        assert_eq!(percent_of(5.0, 0.0), 0);
-        assert_eq!(percent_of(f64::NAN, 100.0), 0);
-    }
 
     #[test]
     fn a_tone_and_thin_are_second_classes_of_the_bar() {

@@ -16,6 +16,7 @@
 //! |---|---|
 //! | `/maud/toast` | the CSS-only flash toast |
 //! | `/maud/side-view` | the 0.11.0 side view |
+//! | `/maud/data-texts` | 0.11.0 meter texts, the empty table, Markdown table options |
 //! | `/maud/feedback` | spinner, error box, notice, empty state |
 //! | `/maud/messages` | the message pages |
 //! | `/maud/progress` | progress bar, meter |
@@ -275,6 +276,8 @@ mod v0110_rows;
 mod v0110_pictures;
 // The 0.11.0 count badge, link face, disabled link and menu choices.
 mod v0110_buttons;
+// The 0.11.0 data twins: meter texts, the empty table, Markdown table options.
+mod v0110_data;
 
 /// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
@@ -303,6 +306,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(v0110_rows::PAGES)
         .chain(v0110_pictures::PAGES)
         .chain(v0110_buttons::PAGES)
+        .chain(v0110_data::PAGES)
 }
 
 /// The routes of the maud gallery (absolute paths, merged into the test server).
@@ -682,7 +686,7 @@ fn choices_page(ctx: &Ctx) -> Markup {
     }
 }
 
-fn table_page(_: &Ctx) -> Markup {
+fn table_page(ctx: &Ctx) -> Markup {
     html! {
         (state("table", Table::new("Nutrition")
             .column("Name")
@@ -702,7 +706,7 @@ fn table_page(_: &Ctx) -> Markup {
             .row(["Bread", "180 kcal", "2 g", "35 g", "6 g", "3 g", "0,9 g"])
             .row(["Supercalifragilisticexpialidocious_Supercalifragilisticexpialidocious", "1", "2", "3", "4", "5", "6"])
             .render()))
-        (state("table-empty", Table::new("No rows").column("Name").numeric_column("Count").render()))
+        (state("table-empty", Table::new("No rows").lang(ctx.lang).column("Name").numeric_column("Count").render()))
     }
 }
 

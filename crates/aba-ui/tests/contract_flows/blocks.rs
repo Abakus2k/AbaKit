@@ -17,6 +17,8 @@ pub(super) const TESTED: &[&str] = &[
     "flows/markdown-heading-ids",
     "flows/markdown-heading-links",
     "flows/markdown-html-comments",
+    "flows/markdown-id-prefix",
+    "flows/markdown-row-headers",
     "flows/markdown-task-lists",
     "flows/markdown-text-hook",
 ];
@@ -150,4 +152,20 @@ fn markdown_runs_the_apps_text_hook_outside_code() {
         view! { <Markdown text="Set m_m, not `m_m`." text_hook=symbols /> }.to_html()
     });
     check("flows/markdown-text-hook", &html);
+}
+
+#[test]
+fn markdown_names_a_tables_rows_when_asked() {
+    let src = "| Case | Open | Shut |\n|---|:-:|--:|\n| Rain | yes | no |\n| Sun | no | yes |";
+    let html = en(|| view! { <Markdown text=src row_headers=true /> }.to_html());
+    check("flows/markdown-row-headers", &html);
+}
+
+#[test]
+fn markdown_gives_a_blocks_ids_its_prefix() {
+    let src = "## Mix\n\nSee [above](#mix).[^a]\n\n[^a]: Stir.";
+    let html = en(|| {
+        view! { <Markdown text=src heading_ids=true footnotes=true id_prefix="n7" /> }.to_html()
+    });
+    check("flows/markdown-id-prefix", &html);
 }

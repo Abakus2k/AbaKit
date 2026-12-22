@@ -19,12 +19,17 @@
 //! ([`Cell::tone`], the tones of a Delta: `up`, `down`, `flat`). The caption stays within the
 //! frame's visible width (it is as wide as the frame and sticks to its start while the table is
 //! scrolled) and a hidden caption leaves no band.
+//!
+//! 0.11.0: a table without rows says so, as aba-ui's does: one `td.table-empty` across the
+//! columns, "Nothing to show" in the page's language ([`Table::lang`]) or the app's own words
+//! ([`Table::empty`]).
 
-use aba_core::Icon;
+use aba_core::{Icon, texts};
 use maud::{Markup, PreEscaped, Render, html};
 
 use super::icon::icon;
 use super::util::{class_list, rendered, uid};
+use crate::Lang;
 
 /// The direction a server-sorted column ([`Table::sort_column`]) is sorted in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -162,6 +167,8 @@ pub struct Table {
     id: Option<String>,
     class: Option<String>,
     hidden_caption: bool,
+    lang: Lang,
+    empty: Option<Markup>,
 }
 
 impl Table {
@@ -176,6 +183,8 @@ impl Table {
             id: None,
             class: None,
             hidden_caption: false,
+            lang: Lang::default(),
+            empty: None,
         }
     }
 
@@ -297,6 +306,26 @@ impl Table {
         self
     }
 
+    /// The page's language, for what a table without rows says (German by default).
+    pub fn lang(mut self, lang: Lang) -> Table {
+        self.lang = lang;
+        self
+    }
+
+    /// What a table without rows says, instead of "Nothing to show" (aba-ui's `empty`).
+    ///
+    /// ```
+    /// use aba_kit::ui::Table;
+    /// use maud::Render;
+    ///
+    /// let none = Table::new("T").column("A").empty("No bots yet.").render().into_string();
+    /// assert!(none.contains(r#"<td class="table-empty" colspan="1">No bots yet.</td>"#));
+    /// ```
+    pub fn empty(mut self, text: impl Render) -> Table {
+        self.empty = Some(rendered(text));
+        self
+    }
+
     /// Extra classes of the app on the frame, for layout only.
     pub fn class(mut self, class: impl Into<String>) -> Table {
         self.class = Some(class.into());
@@ -414,6 +443,17 @@ impl Render for Table {
                         }
                     }
                     tbody role=[role("rowgroup")] {
+                        @if self.rows.is_empty() {
+                            tr role=[role("row")] {
+                                td class="table-empty" colspan=(self.columns.len().max(1))
+                                    role=[role("cell")] {
+                                    @match &self.empty {
+                                        Some(own) => (own),
+                                        None => (texts(self.lang).widgets.no_rows),
+                                    }
+                                }
+                            }
+                        }
                         @for (row_class, row) in &self.rows {
                             tr class=[row_class.as_deref()] role=[role("row")] {
                                 (self.cells(row, &labels))
@@ -436,6 +476,28 @@ impl Render for Table {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_table_without_rows_says_so_across_its_columns() {
+        let table = || Table::new("T").column("A").numeric_column("B");
+        let german = table().render().into_string();
+        assert!(
+            german
+                .contains(r#"<tr><td class="table-empty" colspan="2">Nichts zu zeigen</td></tr>"#),
+            "{german}"
+        );
+        let english = table().lang(Lang::English).stacked().render().into_string();
+        assert!(
+            english.contains(
+                r#"<tr role="row"><td class="table-empty" colspan="2" role="cell">Nothing to show</td></tr>"#
+            ),
+            "{english}"
+        );
+        let own = table().empty("No values yet.").render().into_string();
+        assert!(own.contains(">No values yet.</td>"), "{own}");
+        let full = table().row(["a", "1"]).render().into_string();
+        assert!(!full.contains("table-empty"), "{full}");
+    }
 
     #[test]
     fn a_short_row_is_filled_and_a_long_one_cut() {

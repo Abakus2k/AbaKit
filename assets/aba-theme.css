@@ -9787,7 +9787,11 @@ html:has(.fab) {
   color: var(--muted);
 }
 
+/* The table is its own scrolling frame and the containing block of what is positioned inside it
+   (0.11.0): a screen reader text in a cell past the frame's edge (the hint after a link to
+   another site) stays in the frame and does not make the page wider than the phone. */
 .md table {
+  position: relative;
   display: block;
   max-width: 100%;
   margin: 0 0 0.75rem;
@@ -9804,6 +9808,32 @@ html:has(.fab) {
   border: 1px solid var(--border);
   overflow-wrap: break-word;
   text-align: start;
+}
+
+/* Row headers (0.11.0, `row_headers`): the column that names the rows, its head included, keeps
+   a readable width and stays at the frame's start while the other columns scroll. In a scrolling
+   table it is 8em wide, so there is always room beside it; a word longer than that breaks. The
+   cells draw their own borders, as a collapsed border does not stay with a sticky cell. */
+.md table:has(th[scope="row"]) {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.md table:has(th[scope="row"]) :is(th, td) {
+  border-width: 0 1px 1px 0;
+}
+
+.md table:has(th[scope="row"]) thead tr > * {
+  border-top-width: 1px;
+}
+
+.md table:has(th[scope="row"]) tr > :first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  min-width: 8em;
+  border-inline-start-width: 1px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
 }
 
 /* A column's alignment from the Markdown (a class: the CSP refuses a style attribute). */

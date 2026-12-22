@@ -11,7 +11,7 @@ use leptos::prelude::*;
 
 pub use aba_core::markdown::{
     AddressHook, MarkdownOptions, TextHook, heading_id, safe_url, to_html, to_html_with,
-    to_html_with_address,
+    to_html_with_address, to_html_with_ids,
 };
 
 use crate::lang::use_lang;
@@ -24,6 +24,8 @@ use crate::lang::use_lang;
 /// <Markdown text=notes />
 /// <Markdown text=log heading_ids=true external_links=true task_lists=true />
 /// <Markdown text=page text_hook=Callback::new(|text: String| symbols_html(&text)) />
+/// <Markdown text=rules row_headers=true />
+/// <Markdown text=note footnotes=true id_prefix=format!("note-{id}") />
 /// <Markdown text=file footnotes=true drop_html_comments=true
 ///     address_hook=Callback::new(|(url, image): (String, bool)| route(&url, image)) />
 /// ```
@@ -66,6 +68,15 @@ pub fn Markdown(
     /// the hook returns.
     #[prop(optional)]
     address_hook: Option<Callback<(String, bool), Option<String>>>,
+    /// The first cell of each body row of a table names its row (0.11.0): `th[scope=row]`, and
+    /// the first column keeps a readable width and its place while the others scroll.
+    #[prop(optional)]
+    row_headers: bool,
+    /// A prefix of the block's own for the ids of its headings and footnotes (0.11.0):
+    /// `md-<prefix>-...`. Ids are unique within one block only, so a page with more than one
+    /// footnoted block gives each its own.
+    #[prop(optional, into)]
+    id_prefix: MaybeProp<String>,
     /// More classes on the block, for layout only.
     #[prop(optional, into)]
     class: MaybeProp<String>,
@@ -78,14 +89,17 @@ pub fn Markdown(
             .task_lists(task_lists)
             .footnotes(footnotes)
             .drop_html_comments(drop_html_comments)
+            .row_headers(row_headers)
             .lang(page_lang.get());
+        let prefix = id_prefix.get().unwrap_or_default();
         text.with(|source| {
             let pass = text_hook.map(|hook| move |words: &str| hook.run(words.to_string()));
             let route = address_hook
                 .map(|hook| move |url: &str, image: bool| hook.run((url.to_string(), image)));
-            to_html_with_address(
+            to_html_with_ids(
                 source,
                 options,
+                &prefix,
                 pass.as_ref().map(|hook| hook as TextHook<'_>),
                 route.as_ref().map(|hook| hook as AddressHook<'_>),
             )

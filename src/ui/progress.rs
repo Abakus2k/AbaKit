@@ -12,10 +12,16 @@
 //! says the numbers itself), `announce`
 //! (`aria-live="polite"` on the label), and on the progress bar a [`ProgressTone`] (`neutral`,
 //! `warn`) and `thin`, second classes of `progress.progress`.
+//!
+//! From 0.11.0: a label with markup ([`ProgressBar::label_markup`], the plain label stays the
+//! name), and a bar or meter without a `text` shows and says what aba-ui's does (the percentage,
+//! the number in the language; `aba_core::meter`), unless `hide_value` is set.
 
+use aba_core::meter::{held, meter_range, meter_text, progress_range, progress_text};
 use maud::{Markup, Render, html};
 
 use super::util::{class_list, number, rendered, uid};
+use crate::Lang;
 
 /// The colour of a progress bar's fill (0.5.0), as aba-ui's `ProgressTone`. The text beside the
 /// bar says what the colour shows; the colour never says it alone.
@@ -74,6 +80,20 @@ impl Reading {
     }
 }
 
+/// What stands in the label: the label itself, or the app's markup for the eye with the label
+/// for a screen reader, so the plain label stays the name of the bar.
+fn label_content(label: &Markup, shown: Option<&Markup>) -> Markup {
+    html! {
+        @match shown {
+            Some(shown) => {
+                span aria-hidden="true" { (shown) }
+                span class="sr-only" { (label) }
+            }
+            None => (label),
+        }
+    }
+}
+
 /// A progress bar: `value` of `max`, or running without an end ([`ProgressBar::indeterminate`])
 /// while it is not known.
 ///
@@ -88,6 +108,9 @@ impl Reading {
 #[derive(Debug, Clone)]
 pub struct ProgressBar {
     label: Markup,
+    label_markup: Option<Markup>,
+    hide_value: bool,
+    lang: Lang,
     value: Option<(f64, f64)>,
     text: Option<String>,
     id: Option<String>,
@@ -102,6 +125,9 @@ impl ProgressBar {
     pub fn new(label: impl Render) -> ProgressBar {
         ProgressBar {
             label: rendered(label),
+            label_markup: None,
+            hide_value: false,
+            lang: Lang::default(),
             value: None,
             text: None,
             id: None,
@@ -110,6 +136,27 @@ impl ProgressBar {
             tone: ProgressTone::Primary,
             thin: false,
         }
+    }
+
+    /// The label as it is shown, when it needs markup (an index, a unit, 0.11.0). The label of
+    /// [`ProgressBar::new`] stays the bar's name, and a screen reader reads it in place of the
+    /// markup.
+    pub fn label_markup(mut self, markup: Markup) -> ProgressBar {
+        self.label_markup = Some(markup);
+        self
+    }
+
+    /// No value text beside the bar; the bar still says it (`aria-valuetext`).
+    pub fn hide_value(mut self) -> ProgressBar {
+        self.hide_value = true;
+        self
+    }
+
+    /// The page's language, for the value text the bar writes without [`ProgressBar::text`]
+    /// (German by default).
+    pub fn lang(mut self, lang: Lang) -> ProgressBar {
+        self.lang = lang;
+        self
     }
 
     /// The label is for a screen reader only (0.5.0): a bar in a table cell whose column header
@@ -165,17 +212,7 @@ impl ProgressBar {
 
     /// `value` of `max` (`max` above zero; `value` is held between 0 and `max`).
     pub fn value(mut self, value: f64, max: f64) -> ProgressBar {
-        let max = if max.is_finite() && max > 0.0 {
-            max
-        } else {
-            1.0
-        };
-        let value = if value.is_finite() {
-            value.clamp(0.0, max)
-        } else {
-            0.0
-        };
-        self.value = Some((value, max));
+        self.value = Some(progress_range(value, max));
         self
     }
 
@@ -185,7 +222,8 @@ impl ProgressBar {
         self
     }
 
-    /// The value as text beside the bar (`30 %`), and the bar's `aria-valuetext`.
+    /// The value as text beside the bar ("2 of 5"), and the bar's `aria-valuetext`; without it
+    /// the percentage (`30 %`).
     pub fn text(mut self, text: impl Into<String>) -> ProgressBar {
         self.text = Some(text.into());
         self
@@ -216,13 +254,20 @@ impl Render for ProgressBar {
             "progress",
             &[self.tone.class(), self.thin.then_some("thin")],
         );
+        let text = self.value.map(|(value, max)| {
+            self.text
+                .clone()
+                .unwrap_or_else(|| progress_text(self.lang, value, max))
+        });
         html! {
             div class=(class_list("progress-row", &[self.class.as_deref()]))
                 aria-hidden=[reading.row_hidden()] {
-                span id=(id) class=(reading.label_class()) aria-live=[reading.live()] { (self.label) }
+                span id=(id) class=(reading.label_class()) aria-live=[reading.live()] {
+                    (label_content(&self.label, self.label_markup.as_ref()))
+                }
                 progress class=(bar) max=[max] value=[value] aria-labelledby=[reading.labelled_by(&id)]
-                    aria-valuetext=[self.value.and(self.text.as_deref())] {}
-                @if let (Some(text), Some(_)) = (&self.text, self.value) {
+                    aria-valuetext=[text.as_deref()] {}
+                @if let Some(text) = text.as_deref().filter(|_| !self.hide_value) {
                     span class="progress-value" aria-hidden="true" { (text) }
                 }
             }
@@ -244,6 +289,9 @@ impl Render for ProgressBar {
 #[derive(Debug, Clone)]
 pub struct Meter {
     label: Markup,
+    label_markup: Option<Markup>,
+    hide_value: bool,
+    lang: Lang,
     value: f64,
     min: f64,
     max: f64,
@@ -261,6 +309,9 @@ impl Meter {
     pub fn new(label: impl Render, value: f64, min: f64, max: f64) -> Meter {
         Meter {
             label: rendered(label),
+            label_markup: None,
+            hide_value: false,
+            lang: Lang::default(),
             value,
             min,
             max,
@@ -272,6 +323,38 @@ impl Meter {
             class: None,
             reading: Reading::default(),
         }
+    }
+
+    /// The label as it is shown, when it needs markup (0.11.0), as
+    /// [`ProgressBar::label_markup`].
+    ///
+    /// ```
+    /// use aba_kit::ui::Meter;
+    /// use maud::{Render, html};
+    ///
+    /// let mass = Meter::new("m m", 2.0, 0.0, 5.0)
+    ///     .label_markup(html! { "m" sub { "m" } })
+    ///     .render()
+    ///     .into_string();
+    /// assert!(mass.contains(r#"<span aria-hidden="true">m<sub>m</sub></span>"#));
+    /// assert!(mass.contains(r#"<span class="sr-only">m m</span>"#));
+    /// ```
+    pub fn label_markup(mut self, markup: Markup) -> Meter {
+        self.label_markup = Some(markup);
+        self
+    }
+
+    /// No value text beside the meter; the meter still says it (`aria-valuetext`).
+    pub fn hide_value(mut self) -> Meter {
+        self.hide_value = true;
+        self
+    }
+
+    /// The page's language: how the meter writes its number without [`Meter::text`] (German by
+    /// default).
+    pub fn lang(mut self, lang: Lang) -> Meter {
+        self.lang = lang;
+        self
     }
 
     /// The label is for a screen reader only (0.5.0): a meter in a table cell whose column
@@ -319,7 +402,8 @@ impl Meter {
         self
     }
 
-    /// The value as text beside the meter (`62 g`), and the meter's `aria-valuetext`.
+    /// The value as text beside the meter (`62 g`), and the meter's `aria-valuetext`; without
+    /// it the number as the language writes it, with at most two decimals.
     pub fn text(mut self, text: impl Into<String>) -> Meter {
         self.text = Some(text.into());
         self
@@ -340,23 +424,26 @@ impl Meter {
 impl Render for Meter {
     fn render(&self) -> Markup {
         let id = self.id.clone().unwrap_or_else(|| uid("m"));
-        let min = if self.min.is_finite() { self.min } else { 0.0 };
-        let max = if self.max.is_finite() && self.max > min {
-            self.max
-        } else {
-            min + 1.0
-        };
-        let held = |x: f64| number(x.clamp(min, max));
+        let range = meter_range(self.min, self.max);
+        let (min, max) = range;
+        let limit = |x: Option<f64>| x.filter(|x| x.is_finite()).map(|x| number(held(x, range)));
+        let value = held(self.value, range);
+        let text = self
+            .text
+            .clone()
+            .unwrap_or_else(|| meter_text(self.lang, value));
         let reading = self.reading;
         html! {
             div class=(class_list("progress-row", &[self.class.as_deref()]))
                 aria-hidden=[reading.row_hidden()] {
-                span id=(id) class=(reading.label_class()) aria-live=[reading.live()] { (self.label) }
+                span id=(id) class=(reading.label_class()) aria-live=[reading.live()] {
+                    (label_content(&self.label, self.label_markup.as_ref()))
+                }
                 meter class="meter" min=(number(min)) max=(number(max))
-                    low=[self.low.map(held)] high=[self.high.map(held)]
-                    optimum=[self.optimum.map(held)] value=(held(self.value))
-                    aria-labelledby=[reading.labelled_by(&id)] aria-valuetext=[self.text.as_deref()] {}
-                @if let Some(text) = &self.text {
+                    low=[limit(self.low)] high=[limit(self.high)]
+                    optimum=[limit(self.optimum)] value=(number(value))
+                    aria-labelledby=[reading.labelled_by(&id)] aria-valuetext=(text) {}
+                @if !self.hide_value {
                     span class="progress-value" aria-hidden="true" { (text) }
                 }
             }
@@ -469,7 +556,7 @@ mod tests {
         let plain = Meter::new("x", 1.0, 0.0, 2.0).render().into_string();
         assert!(
             !plain.contains("aria-live")
-                && !plain.contains("aria-hidden=\"true\">")
+                && plain.starts_with(r#"<div class="progress-row">"#)
                 && !plain.contains("sr-only"),
             "{plain}"
         );

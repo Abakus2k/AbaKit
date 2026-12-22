@@ -76,6 +76,9 @@ mod v0110_rows;
 // 0.7.0 and 0.9.0: the buttons with a face of their own, what opens something, the file picker.
 #[path = "contract_maud/buttons.rs"]
 mod buttons;
+// 0.11.0: meters and bars without a value text, a table without rows, Markdown's row headers.
+#[path = "contract_maud/v0110_data.rs"]
+mod v0110_data;
 // 0.7.0: values that show (highlighted chips, a count's words).
 #[path = "contract_maud/shown.rs"]
 mod shown;
@@ -108,6 +111,7 @@ fn all_tested() -> Vec<&'static str> {
         .chain(sideview::TESTED)
         .chain(v0110_rows::TESTED)
         .chain(buttons::TESTED)
+        .chain(v0110_data::TESTED)
         .copied()
         .collect()
 }

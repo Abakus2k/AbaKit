@@ -37,6 +37,14 @@
 //!   writes them, with the ids in the `md-fn-` namespace and no inline style;
 //! - HTML comments dropped ([`MarkdownOptions::drop_html_comments`]) instead of shown as text.
 //!
+//! What 0.11.0 adds:
+//!
+//! - row headers ([`MarkdownOptions::row_headers`]): the first cell of each body row of a table is
+//!   a `th[scope=row]`, so a screen reader names the row while it moves along it, and the whole
+//!   first column keeps a readable width;
+//! - an id prefix ([`to_html_with_ids`]): the ids of one block's headings and footnotes are kept
+//!   apart from those of another block on the same page (`md-<prefix>-...`).
+//!
 //! Markup: docs/markup-contract.md, section 3 (Markdown; fixtures `flows/markdown*`).
 
 use std::collections::HashSet;
@@ -90,6 +98,7 @@ pub struct MarkdownOptions {
     task_lists: bool,
     footnotes: bool,
     drop_html_comments: bool,
+    row_headers: bool,
     lang: Lang,
 }
 
@@ -102,12 +111,14 @@ impl MarkdownOptions {
             task_lists: false,
             footnotes: false,
             drop_html_comments: false,
+            row_headers: false,
             lang: Lang::German,
         }
     }
 
     /// Everything on: heading ids, links to another site in a new tab, task lists, footnotes,
-    /// HTML comments dropped. (The address hook is a function, not an option.)
+    /// HTML comments dropped. (The address hook is a function, not an option. Row headers are not
+    /// part of it: whether a table's first column names its rows depends on the content.)
     pub const fn all() -> Self {
         MarkdownOptions::new()
             .heading_ids(true)
@@ -166,6 +177,16 @@ impl MarkdownOptions {
         self
     }
 
+    /// The first cell of each body row of a table names its row: it is a `th[scope=row]`
+    /// instead of a `td` (0.11.0), and the theme gives the whole first column, its head
+    /// included, a readable width; it stays in view while the other columns scroll inside the
+    /// table's frame.
+    /// For tables whose first column says what a row is (a condition, a state, a name).
+    pub const fn row_headers(mut self, on: bool) -> Self {
+        self.row_headers = on;
+        self
+    }
+
     /// The page's language, for the words a screen reader hears after a link that opens a new
     /// tab and before a task item (German by default, as every built-in text).
     pub const fn lang(mut self, lang: Lang) -> Self {
@@ -204,9 +225,6 @@ pub const RESERVED_IDS: &[&str] = &["main"];
 
 /// The namespace of the heading ids (0.7.0): `md-` and the heading's GitHub id.
 const ID_PREFIX: &str = "md-";
-
-/// The namespace of the footnote ids (0.7.0): `md-fn-` and the label's number.
-const FOOTNOTE_PREFIX: &str = "md-fn-";
 
 /// What an open link or picture became.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -269,6 +287,38 @@ pub fn to_html_with_address(
     text: Option<TextHook<'_>>,
     address: Option<AddressHook<'_>>,
 ) -> String {
+    to_html_with_ids(src, options, "", text, address)
+}
+
+/// [`to_html_with_address`] for a block that shares its page with other Markdown (0.11.0): the
+/// ids of its headings are `md-<id_prefix>-next-time`, those of its footnotes
+/// `md-<id_prefix>-fn-1`, and its own links to them follow. Ids are unique within one block only,
+/// so give each block of a list or a chat a prefix of its own (a message's number). Letters,
+/// digits, `-` and `_` of the prefix are kept, a space becomes `-`; an empty prefix is none. It
+/// matters only with [`MarkdownOptions::heading_ids`] or [`MarkdownOptions::footnotes`].
+///
+/// ```
+/// use aba_core::markdown::{MarkdownOptions, to_html_with_ids};
+///
+/// let options = MarkdownOptions::new().heading_ids(true);
+/// assert_eq!(
+///     to_html_with_ids("## Steps", options, "note-7", None, None),
+///     "<h2 id=\"md-note-7-steps\">Steps</h2>\n"
+/// );
+/// ```
+pub fn to_html_with_ids(
+    src: &str,
+    options: MarkdownOptions,
+    id_prefix: &str,
+    text: Option<TextHook<'_>>,
+    address: Option<AddressHook<'_>>,
+) -> String {
+    let own = id_part(id_prefix);
+    let headings = format!("{ID_PREFIX}{own}");
+    let footnotes = format!("{ID_PREFIX}{own}fn-");
+    // In a table body: whether the next cell is its row's first, and whether that one is open.
+    let mut first_cell = false;
+    let mut row_head = false;
     let mut parse = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH;
     if options.task_lists {
         parse |= Options::ENABLE_TASKLISTS;
@@ -326,11 +376,11 @@ pub fn to_html_with_address(
                 }
             }
             Event::Start(Tag::FootnoteDefinition(label)) => {
-                let id = footnote_id(&label, &mut notes);
+                let id = footnote_id(&footnotes, &label, &mut notes);
                 events.push(Event::Start(Tag::FootnoteDefinition(CowStr::from(id))));
             }
             Event::FootnoteReference(label) => {
-                let id = footnote_id(&label, &mut notes);
+                let id = footnote_id(&footnotes, &label, &mut notes);
                 events.push(Event::FootnoteReference(CowStr::from(id)));
             }
             Event::Start(Tag::Link {
@@ -418,7 +468,7 @@ pub fn to_html_with_address(
                     if let (Some(id), Event::Start(Tag::Heading { id: slot, .. })) =
                         (id, &mut events[at])
                     {
-                        *slot = Some(CowStr::from(format!("{ID_PREFIX}{id}")));
+                        *slot = Some(CowStr::from(format!("{headings}{id}")));
                     }
                 }
                 events.push(event);
@@ -441,6 +491,27 @@ pub fn to_html_with_address(
                     Some(own) => events.push(Event::InlineHtml(CowStr::from(own))),
                     None => events.push(Event::Text(words)),
                 }
+            }
+            Event::Start(Tag::TableRow) => {
+                first_cell = options.row_headers;
+                events.push(event);
+            }
+            // The writer knows a `td` only, so the row's first cell is marked inside and turned
+            // into a `th` once it is written; a text cannot hold the mark (its `<` is escaped).
+            Event::Start(Tag::TableCell) => {
+                events.push(event);
+                if first_cell {
+                    first_cell = false;
+                    row_head = true;
+                    events.push(Event::InlineHtml(CowStr::from(ROW_HEAD)));
+                }
+            }
+            Event::End(TagEnd::TableCell) => {
+                if row_head {
+                    row_head = false;
+                    events.push(Event::InlineHtml(CowStr::from(ROW_HEAD_END)));
+                }
+                events.push(event);
             }
             Event::TaskListMarker(done) => {
                 // The checkbox is drawn only: a screen reader hears the state as a word.
@@ -468,7 +539,7 @@ pub fn to_html_with_address(
                 let target = dest_url
                     .strip_prefix('#')
                     .filter(|fragment| ids.contains(&percent_decoded(fragment)))
-                    .map(|fragment| format!("#{ID_PREFIX}{fragment}"));
+                    .map(|fragment| format!("#{headings}{fragment}"));
                 if let Some(target) = target {
                     *dest_url = CowStr::from(target);
                 }
@@ -490,7 +561,52 @@ pub fn to_html_with_address(
             &format!(" class=\"{class}\">"),
         );
     }
+    if options.row_headers {
+        out = with_row_headers(&out);
+    }
     out
+}
+
+/// The marks around the content of a body row's first cell while it is written.
+const ROW_HEAD: &str = "<md-row-head>";
+const ROW_HEAD_END: &str = "</md-row-head>";
+
+/// `html` with every marked `td` as a `th[scope=row]`, and the marks gone.
+fn with_row_headers(html: &str) -> String {
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+    while let Some(at) = rest.find(ROW_HEAD) {
+        let before = &rest[..at];
+        match before.rfind("<td") {
+            Some(cell) => {
+                out.push_str(&before[..cell]);
+                out.push_str("<th scope=\"row\"");
+                out.push_str(&before[cell + 3..]);
+            }
+            None => out.push_str(before),
+        }
+        rest = &rest[at + ROW_HEAD.len()..];
+    }
+    out.push_str(rest);
+    out.replace(&format!("{ROW_HEAD_END}</td>"), "</th>")
+}
+
+/// The part of an id an app's prefix adds: its letters, digits, `-` and `_` (a space is `-`) and
+/// a `-` after them; nothing for an empty prefix.
+fn id_part(prefix: &str) -> String {
+    let mut part: String = prefix
+        .trim()
+        .chars()
+        .filter_map(|c| match c {
+            ' ' => Some('-'),
+            c if c.is_alphanumeric() || c == '-' || c == '_' => Some(c),
+            _ => None,
+        })
+        .collect();
+    if !part.is_empty() {
+        part.push('-');
+    }
+    part
 }
 
 /// The address of a link or picture after the rules: `None` when the kit refuses it or the app's
@@ -511,9 +627,10 @@ fn routed<'a>(
         .map(CowStr::from)
 }
 
-/// The id of footnote `label`: `md-fn-` and its place among the labels so far (a label's number
-/// is the order it first appears, as pulldown-cmark counts), so it holds only safe characters.
-fn footnote_id(label: &str, notes: &mut Vec<String>) -> String {
+/// The id of footnote `label`: `namespace` (`md-fn-`, with a block's own prefix) and its place
+/// among the labels so far (a label's number is the order it first appears, as pulldown-cmark
+/// counts), so it holds only safe characters.
+fn footnote_id(namespace: &str, label: &str, notes: &mut Vec<String>) -> String {
     let place = match notes.iter().position(|known| known == label) {
         Some(at) => at,
         None => {
@@ -521,7 +638,7 @@ fn footnote_id(label: &str, notes: &mut Vec<String>) -> String {
             notes.len() - 1
         }
     };
-    format!("{FOOTNOTE_PREFIX}{}", place + 1)
+    format!("{namespace}{}", place + 1)
 }
 
 /// `raw` HTML without its comments (`<!-- .. -->`); `in_comment` carries a comment that is still
@@ -1160,5 +1277,68 @@ mod tests {
             None,
         );
         assert!(all.contains("md-fn-1") && !all.contains("&lt;!--"), "{all}");
+    }
+
+    #[test]
+    fn row_headers_are_the_first_cell_of_each_body_row() {
+        let src = "| Case | T | F |\n|:--:|---|--:|\n| A *one* | x | y |\n| | z |";
+        let on = to_html_with(src, MarkdownOptions::new().row_headers(true), None);
+        assert!(
+            on.contains("<thead><tr><th class=\"md-center\">Case</th>"),
+            "{on}"
+        );
+        assert!(
+            on.contains(
+                "<tr><th scope=\"row\" class=\"md-center\">A <em>one</em></th><td>x</td><td class=\"md-right\">y</td></tr>"
+            ),
+            "{on}"
+        );
+        // An empty first cell is still its row's header, so the column keeps its width.
+        assert!(
+            on.contains("<th scope=\"row\" class=\"md-center\"></th><td>z</td>"),
+            "{on}"
+        );
+        assert!(!on.contains("md-row-head"), "{on}");
+        assert_eq!(on.matches("scope=\"row\"").count(), 2, "{on}");
+        // Off, and with `all()`, the cells are as they were.
+        assert_eq!(
+            to_html_with(src, MarkdownOptions::new(), None),
+            to_html(src)
+        );
+        assert!(!to_html_with(src, MarkdownOptions::all(), None).contains("scope="));
+    }
+
+    #[test]
+    fn a_text_cannot_forge_a_row_header() {
+        let src = "<md-row-head> `</md-row-head>`\n\n| a |\n|---|\n| <md-row-head> |";
+        let html = to_html_with(src, MarkdownOptions::new().row_headers(true), None);
+        assert!(html.contains("&lt;md-row-head&gt;"), "{html}");
+        assert_eq!(html.matches("<th scope=\"row\">").count(), 1, "{html}");
+        assert!(html.contains("<p>&lt;md-row-head&gt;"), "{html}");
+    }
+
+    #[test]
+    fn two_blocks_with_prefixes_have_ids_of_their_own() {
+        let src = "## Mix\n\nText[^a], see [above](#mix).\n\n[^a]: Note.";
+        let options = MarkdownOptions::new().heading_ids(true).footnotes(true);
+        let one = to_html_with_ids(src, options, "7", None, None);
+        let two = to_html_with_ids(src, options, "a \"b\"<", None, None);
+        for part in [
+            "<h2 id=\"md-7-mix\">",
+            "<a href=\"#md-7-mix\">above</a>",
+            "<a href=\"#md-7-fn-1\">1</a>",
+            "id=\"md-7-fn-1\"",
+        ] {
+            assert!(one.contains(part), "{part} in {one}");
+        }
+        assert!(
+            two.contains("id=\"md-a-b-mix\"") && two.contains("href=\"#md-a-b-fn-1\""),
+            "{two}"
+        );
+        // No prefix, or one with nothing to keep: the ids of 0.7.0.
+        let plain = to_html_with(src, options, None);
+        assert_eq!(to_html_with_ids(src, options, "", None, None), plain);
+        assert_eq!(to_html_with_ids(src, options, " \"< ", None, None), plain);
+        assert!(plain.contains("id=\"md-fn-1\""), "{plain}");
     }
 }

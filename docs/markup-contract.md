@@ -356,6 +356,15 @@ maud one needs no script. The CSS is `assets/theme/59-sideview.css`.
 | ColorKey | `widgets/color-key` | `ul.color-key[aria-label?] > li > span.key-mark.<s-N\|key-ok\|key-warn\|key-danger\|key-info>.<solid\|dashed\|outline>[aria-hidden=true] + span.key-text` |
 | FieldPair, field_pair | `widgets/field-pair` | `div.field-pair` around the two fields |
 
+## 5l. 0.11.0: rows that keep their record, meter texts, Markdown tables
+
+| Piece | Fixtures | Notes |
+|---|---|---|
+| DataTable, DayGroupList with `key` | `widgets/table`, `table-sorted`, `maud/day-groups` | the same markup; the key decides which element a record keeps, nothing shows it |
+| DataTable, Table without rows | `widgets/table-empty` | `tbody > tr > td.table-empty[colspan=<columns>]` ("Nothing to show" or the app's words); stacked: the row and cell with their roles |
+| ProgressBar, Meter | `widgets/meter-plain`, `meter-label-view` | without a value text the bar says the percentage and the meter the number (the language's decimal separator, at most two decimals) as `.progress-value` and `aria-valuetext`; a label with markup is `span.progress-label > span[aria-hidden=true]` (the markup) `+ span.sr-only` (the plain label, so it names the bar) |
+| Markdown | `flows/markdown-row-headers`, `markdown-id-prefix` | `row_headers`: the first cell of each body row is `th[scope=row]` (an alignment class stays); `id_prefix`: every heading and footnote id, and the block's links to them, carry it after `md-` |
+
 ## 6. Which fixture each maud twin matches
 
 | Twin | Fixtures |
@@ -363,7 +372,7 @@ maud one needs no script. The CSS is `assets/theme/59-sideview.css`.
 | toast (CSS-only) | `maud/toast-flash`, `maud/toast-flash-error`, `maud/toast-flash-top` |
 | error box | `existing/error-box`, `maud/error-box-link` |
 | spinner | `existing/spinner` |
-| progress, meter | `widgets/progress`, `widgets/progress-indeterminate`, `widgets/meter`, `widgets/progress-warn`, `widgets/progress-thin`, `widgets/progress-decorative`, `widgets/progress-announced`, `widgets/meter-hidden-label` |
+| progress, meter | `widgets/progress`, `widgets/progress-indeterminate`, `widgets/meter`, `widgets/progress-warn`, `widgets/progress-thin`, `widgets/progress-decorative`, `widgets/progress-announced`, `widgets/meter-hidden-label`, `widgets/meter-plain`, `widgets/meter-label-view` |
 | card head, row list, tiles | `widgets/card-head`, `widgets/row-list`, `widgets/row-list-actions`, `widgets/row-list-current`, `widgets/row-list-quiet`, `widgets/tiles`, `widgets/row-end-icon` |
 | avatar, avatar stack (0.9.0) | `widgets/avatar-initials`, `widgets/avatar-image`, `widgets/avatar-fill`, `widgets/avatar-whole`, `widgets/avatar-lazy`, `widgets/avatar-small-sizes`, `widgets/avatar-stack` |
 | cards with a cover, key and value list (0.9.0) | `widgets/cover-tile`, `widgets/key-value`, `widgets/key-value-columns` |
@@ -378,9 +387,9 @@ maud one needs no script. The CSS is `assets/theme/59-sideview.css`.
 | button form | `maud/button-form`, `maud/button-form-icon` |
 | field rows | `existing/field-text`, `existing/field-number-unit`, `existing/field-number-maxlength`, `existing/field-number-width`, `existing/field-select`, `existing/field-textarea`, `existing/field-switch`, `existing/field-date-range`, `existing/field-text-keyboard`, `existing/field-textarea-keyboard`, `existing/field-text-native-required`, `existing/field-select-groups`, `existing/field-select-hidden-label`, `existing/field-checkbox-label-view`, `existing/field-label-aside`, `maud/field-file` |
 | message page | `flows/message-not-found`, `flows/message-fault`, `flows/message-no-access`, `flows/message-secondary`, `flows/message-no-home-extra` |
-| table | `widgets/table`, `widgets/table-footer`, `widgets/table-row-class`, `widgets/table-stacked` |
+| table | `widgets/table`, `widgets/table-footer`, `widgets/table-row-class`, `widgets/table-stacked`, `widgets/table-empty` |
 | rating (shown) | `widgets/star-rating-readonly` |
-| Markdown | `flows/markdown`, `flows/markdown-heading-ids`, `flows/markdown-heading-links`, `flows/markdown-external-links`, `flows/markdown-task-lists`, `flows/markdown-text-hook`, `flows/markdown-footnotes`, `flows/markdown-html-comments`, `flows/markdown-address-hook` |
+| Markdown | `flows/markdown`, `flows/markdown-heading-ids`, `flows/markdown-heading-links`, `flows/markdown-external-links`, `flows/markdown-task-lists`, `flows/markdown-text-hook`, `flows/markdown-footnotes`, `flows/markdown-html-comments`, `flows/markdown-address-hook`, `flows/markdown-row-headers`, `flows/markdown-id-prefix` |
 | settings section, theme section | `flows/settings-section`, `flows/settings-theme`, `maud/settings-theme-german` |
 | action menu | `maud/action-menu` |
 | end-of-list link, pager (0.9.0) | `maud/scroll-more`, `maud/scroll-more-busy`, `maud/pager`, `maud/pager-first` (and the Leptos `widgets/scroll-more`, `widgets/scroll-more-busy`) |

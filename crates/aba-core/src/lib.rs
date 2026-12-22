@@ -20,6 +20,7 @@
 //! | [`scrub`] | the marks and the selected part along a slider over a time (0.10.0) |
 //! | [`timeline`] | the steps of an expected sequence and where it stands (0.10.0) |
 //! | [`live`] | the states of a live value, their words and icons (0.10.0) |
+//! | [`meter`] | what a progress bar and a meter of both twins share: harmless numbers and the value text (0.11.0) |
 //! | [`tiles`] | places on the earth, and which map tiles lie under a plan view (0.10.0) |
 //! | [`track`] | the geometry of a plan view in metres around an origin (0.10.0) |
 //! | [`format`] | numbers, money, percent and durations as a page writes them, in both languages (0.6.0) |
@@ -47,6 +48,7 @@ pub mod lang;
 pub mod live;
 #[cfg(feature = "markdown")]
 pub mod markdown;
+pub mod meter;
 pub mod picture;
 #[cfg(feature = "qr")]
 pub mod qr;
