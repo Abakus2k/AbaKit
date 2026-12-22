@@ -557,6 +557,70 @@
   }
 }
 
+/* A button that is held (HoldButton, and a Button or IconButton with on_long_press): a resting
+   finger selects no text and opens no callout, and two quick taps do not zoom. */
+
+.long-press {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+/* HoldButton: a bar in the text's colour runs along the button's lower edge while it is held;
+   --hold-time is the button's own (set by the widget). The hint stands under it. */
+
+.hold {
+  display: inline-grid;
+  justify-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin: 0 0 12px;
+}
+
+.hold:has(> .big) {
+  display: grid;
+}
+
+.hold-btn {
+  position: relative;
+  overflow: hidden;
+  min-height: 56px;
+  padding: 6px 24px;
+}
+
+.hold-bar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-bottom: 8px solid currentColor;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+.hold-btn.holding .hold-bar {
+  transform: scaleX(1);
+  transition: transform var(--hold-time, 1s) linear;
+}
+
+.hold-hint {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.hold-hint.again {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* The bar tells how long is left, so it stays; it moves in four steps instead of gliding. */
+@media (prefers-reduced-motion: reduce) {
+  .hold-btn.holding .hold-bar {
+    transition-timing-function: steps(4, end);
+  }
+}
+
 /* Forced colours: the fills go, so the edge says how strong the state is. */
 @media (forced-colors: active) {
   .readout,

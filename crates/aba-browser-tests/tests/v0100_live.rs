@@ -7,11 +7,12 @@ const EN: View = View::phone().lang("en");
 const PALETTES: [&str; 5] = ["aba", "ember", "ocean", "plum", "contrast"];
 
 /// The Leptos pages of this file.
-const PAGES: [&str; 4] = [
+const PAGES: [&str; 5] = [
     "/data/readout",
     "/data/gauge",
     "/data/status-lights",
     "/data/timeline",
+    "/data/press",
 ];
 
 fn at(name: &str, rest: &str) -> String {
@@ -399,5 +400,240 @@ fn a_running_timeline_changes_only_with_a_step_and_says_it_once() {
         4000,
     );
     assert!(s.text(&step).contains("Cut-off"));
+    s.assert_clean();
+}
+
+// ---- held buttons -----------------------------------------------------------------------------
+
+/// The number the page counts at `id`.
+fn counted(s: &Session, id: &str) -> u32 {
+    s.text(&format!("#{id}")).trim().parse().expect("a count")
+}
+
+fn is_open(s: &Session, selector: &str) -> bool {
+    s.eval(&format!(
+        "document.querySelector({})?.open === true",
+        js_string(selector)
+    ))
+}
+
+#[test]
+fn a_hold_button_acts_after_the_time_and_not_before() {
+    let mut s = Session::new();
+    s.open("/data/press", EN);
+    let at_button = s.middle("#hold");
+    let hint = at("hold", ".hold-hint");
+    // Too short: nothing, and the hint stands out.
+    s.mouse_button("left", at_button, true);
+    s.sleep_ms(400);
+    assert!(
+        s.attr("#hold", "class")
+            .unwrap_or_default()
+            .contains("holding")
+    );
+    s.mouse_button("left", at_button, false);
+    s.sleep_ms(900);
+    assert_eq!(counted(&s, "held"), 0, "let go early");
+    assert!(s.attr(&hint, "class").unwrap_or_default().contains("again"));
+    // Leaving the button ends it.
+    s.mouse_button("left", at_button, true);
+    s.sleep_ms(200);
+    s.eval_json(
+        "document.querySelector('#hold').dispatchEvent(new PointerEvent('pointermove', \
+         { bubbles: true, isPrimary: true, clientX: 1, clientY: 1 }))",
+    );
+    s.sleep_ms(1100);
+    s.mouse_button("left", at_button, false);
+    assert_eq!(counted(&s, "held"), 0, "left the button");
+    // Long enough: once, however long it is held.
+    s.mouse_button("left", at_button, true);
+    s.wait_until("document.querySelector('#held').textContent === '1'", 3000);
+    s.sleep_ms(1200);
+    s.mouse_button("left", at_button, false);
+    s.sleep_ms(200);
+    assert_eq!(counted(&s, "held"), 1);
+    // The keyboard: Space and Enter, held and let go early.
+    s.focus("#hold");
+    s.hold_key(" ", 300);
+    assert_eq!(counted(&s, "held"), 1, "Space let go early");
+    s.hold_key(" ", 1400);
+    assert_eq!(counted(&s, "held"), 2, "Space");
+    s.hold_key("Enter", 1400);
+    assert_eq!(counted(&s, "held"), 3, "Enter");
+    let ax = s.ax_of("#hold");
+    assert_eq!(
+        (ax.role.as_str(), ax.name.as_str()),
+        ("button", "Open the valve")
+    );
+    s.assert_clean();
+}
+
+#[test]
+fn a_finger_holds_the_button_and_a_scroll_lets_go() {
+    let mut s = Session::new();
+    s.open("/data/press", EN);
+    let (x, y) = s.middle("#hold");
+    s.touch(0, &[(x, y)]);
+    s.wait_until("document.querySelector('#held').textContent === '1'", 3000);
+    s.touch(1, &[]);
+    s.sleep_ms(300);
+    assert_eq!(counted(&s, "held"), 1, "no click after it");
+    assert!(!is_open(&s, &at("hold", "dialog")));
+    assert_eq!(
+        s.eval::<String>("String(getSelection())"),
+        "",
+        "no selection"
+    );
+    // A finger that scrolls the page away from under itself does not hold.
+    s.touch(0, &[(x, y)]);
+    for step in 1..=8 {
+        s.touch(1, &[(x, y - 15.0 * f64::from(step))]);
+    }
+    s.sleep_ms(1200);
+    s.touch(1, &[]);
+    assert_eq!(counted(&s, "held"), 1, "scrolled");
+    s.assert_clean();
+}
+
+#[test]
+fn the_second_step_names_the_effect_and_a_held_key_does_not_answer_it() {
+    let mut s = Session::new();
+    s.open("/data/press", EN);
+    let sheet = at("hold-confirm", "dialog");
+    s.focus("#hold-confirm");
+    // Held far beyond the time: the repeats go to the sheet and must not press its button.
+    s.hold_key("Enter", 2600);
+    assert!(is_open(&s, &sheet), "the sheet stays open");
+    assert_eq!(counted(&s, "confirmed"), 0);
+    assert!(s.text(&sheet).contains("The pump starts at once"));
+    assert_eq!(s.focused().text, "Cancel");
+    s.press("Escape");
+    s.wait_until(
+        &format!("!document.querySelector({}).open", js_string(&sheet)),
+        2000,
+    );
+    assert_eq!(counted(&s, "confirmed"), 0, "Escape answers no");
+    // A click without a press (a screen reader's) goes to the same question.
+    let _: bool = s.eval("(document.querySelector('#hold-confirm').click(), true)");
+    s.wait_until(
+        &format!("document.querySelector({}).open", js_string(&sheet)),
+        2000,
+    );
+    s.click(&at("hold-confirm", "dialog .btn.danger"));
+    s.wait_until(
+        "document.querySelector('#confirmed').textContent === '1'",
+        2000,
+    );
+    assert!(!is_open(&s, &sheet));
+    // Also where the hold has no second step.
+    let _: bool = s.eval("(document.querySelector('#hold').click(), true)");
+    s.wait_until(
+        &format!(
+            "document.querySelector({}).open",
+            js_string(&at("hold", "dialog"))
+        ),
+        2000,
+    );
+    assert_eq!(counted(&s, "held"), 0);
+    s.assert_clean();
+}
+
+#[test]
+fn the_bar_goes_in_steps_with_reduced_motion() {
+    let mut s = Session::new();
+    s.reduced_motion(true);
+    s.open("/data/press", EN);
+    let point = s.middle("#hold");
+    s.mouse_button("left", point, true);
+    s.sleep_ms(100);
+    let how: Vec<String> = s.eval(
+        "(() => { const c = getComputedStyle(document.querySelector('#hold .hold-bar')); \
+         return [c.transitionTimingFunction, c.transitionDuration]; })()",
+    );
+    s.mouse_button("left", point, false);
+    assert!(how[0].starts_with("steps(4"), "{how:?}");
+    assert_eq!(how[1], "1s");
+}
+
+#[test]
+fn a_long_press_opens_the_menu_and_a_short_one_acts() {
+    let mut s = Session::new();
+    s.open("/data/press", EN);
+    let button = at("long-press", ".btn");
+    let open = format!(
+        "document.querySelector({}).getAttribute('aria-expanded') === 'true'",
+        js_string(&button)
+    );
+    let shut = format!("!({open})");
+    let _: bool = s.eval(
+        "(window.__menus = 0, addEventListener('contextmenu', \
+         e => { if (!e.defaultPrevented) window.__menus += 1; }), true)",
+    );
+    // Short: the click.
+    s.click(&button);
+    assert_eq!(counted(&s, "played"), 1);
+    assert!(s.eval::<bool>(&shut));
+    // Long: the menu, no click, no selection.
+    let (x, y) = s.middle(&button);
+    s.touch(0, &[(x, y)]);
+    s.wait_until(&open, 2000);
+    s.sleep_ms(400);
+    s.touch(1, &[]);
+    s.sleep_ms(300);
+    assert!(
+        s.eval::<bool>(&open),
+        "it stays open when the finger goes up"
+    );
+    assert_eq!(counted(&s, "played"), 1, "no click after a long press");
+    assert_eq!(s.eval::<String>("String(getSelection())"), "");
+    assert_eq!(s.focused().text, "Play from the start");
+    s.press("Escape");
+    s.wait_until(&shut, 2000);
+    // The next short press acts again.
+    s.click(&button);
+    assert_eq!(counted(&s, "played"), 2);
+    // A finger that moves on opens nothing.
+    s.touch(0, &[(x, y)]);
+    s.touch(1, &[(x + 25.0, y)]);
+    s.sleep_ms(800);
+    s.touch(1, &[]);
+    assert!(s.eval::<bool>(&shut), "moved");
+    // The mouse: its right button.
+    s.mouse_button("right", (x, y), true);
+    s.mouse_button("right", (x, y), false);
+    s.wait_until(&open, 2000);
+    s.press("Escape");
+    s.wait_until(&shut, 2000);
+    // The keyboard.
+    s.focus(&button);
+    s.press("Shift+F10");
+    s.wait_until(
+        "document.activeElement.textContent.trim() === 'Play from the start'",
+        2000,
+    );
+    s.press("Enter");
+    s.wait_until(
+        "document.querySelector('#chosen').textContent === '1'",
+        2000,
+    );
+    assert_eq!(s.eval::<u32>("window.__menus"), 0, "the browser's own menu");
+    s.assert_clean();
+}
+
+#[test]
+fn a_long_press_on_an_icon_button_opens_a_sheet() {
+    let mut s = Session::new();
+    s.open("/data/press", EN);
+    let sheet = at("long-press-sheet", "dialog");
+    let (x, y) = s.middle("#with-sheet");
+    s.touch(0, &[(x, y)]);
+    s.wait_until(
+        &format!("document.querySelector({}).open", js_string(&sheet)),
+        2000,
+    );
+    s.touch(1, &[]);
+    s.sleep_ms(400);
+    assert!(is_open(&s, &sheet), "letting go does not close it");
+    assert_eq!(counted(&s, "played"), 0);
     s.assert_clean();
 }

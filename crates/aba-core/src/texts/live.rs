@@ -24,6 +24,10 @@ crate::strings! {
         skipped: "Skipped", "Übersprungen";
         /// Beside a step that happened at another time than planned.
         planned: "planned {time}", "geplant {time}";
+        /// Under a button that acts after it was held ("1.5 s").
+        hold_for: "Hold for {time}", "{time} gedrückt halten";
+        /// The question when such a button was clicked without a press (a screen reader's click).
+        hold_question: "Do you want to do this now?", "Jetzt ausführen?";
         /// The words a screen reader reads for the trend's arrow.
         rising: "rising", "steigend";
         falling: "falling", "fallend";

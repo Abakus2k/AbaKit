@@ -23,6 +23,7 @@
 //! | `daygroup` | DayGroupList (0.6.0) |
 //! | `dock` | FloatingButton, Dock (0.7.0) |
 //! | `gauge` | [`Gauge`](gauge::Gauge) (0.10.0) |
+//! | `hold` | [`HoldButton`](hold::HoldButton) (0.10.0) |
 //! | `lamp` | [`StatusLight`](lamp::StatusLight), [`Annunciator`](lamp::Annunciator) (0.10.0) |
 //! | `timeline` | [`EventTimeline`](timeline::EventTimeline) (0.10.0) |
 //! | `live` | [`Readout`](live::Readout), [`Readouts`](live::Readouts) (0.10.0) |
@@ -48,6 +49,7 @@ pub mod dock;
 pub mod empty;
 pub mod filedrop;
 pub mod gauge;
+pub mod hold;
 pub mod lamp;
 pub mod live;
 pub mod menu;

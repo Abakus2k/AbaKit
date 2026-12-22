@@ -25,12 +25,17 @@
 //! ([`Haspopup`], `aria-haspopup`), written only when set: the trigger of a menu, a picker or a
 //! panel says that it opens something and whether it is open. Both belong to the page: the widget
 //! writes what it is told.
+//!
+//! 0.10.0: both take `on_long_press`, which opens more than the click does (a menu, a sheet): a
+//! finger held for half a second, a right click, the menu key or Shift+F10 runs it. The rules are
+//! in `press.rs`; without the prop nothing changes.
 
 use leptos::prelude::*;
 
 use super::common::class_attr;
 use crate::form::focus_when_mounted;
 use crate::icon::{Icon, icon as draw};
+use crate::press::LongPress;
 
 /// How a button looks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -178,6 +183,11 @@ pub fn Button(
     #[prop(optional)]
     haspopup: Option<Haspopup>,
     #[prop(optional)] on_click: Option<Callback<()>>,
+    /// Opens more than the click does (0.10.0), as a menu or a sheet: runs when a finger rests on
+    /// the button for half a second, on a right click, the menu key and Shift+F10. The click stays
+    /// what a short press does. Say what opens with `haspopup`.
+    #[prop(optional, into)]
+    on_long_press: Option<Callback<()>>,
     /// The accessible name when the text alone does not say enough (0.5.0): a row's "Replace"
     /// that names its item, "Replace Tomato soup". It should start with the visible text (what a
     /// person says to a speech input). Written as `aria-label` only when it differs from `label`.
@@ -201,6 +211,7 @@ pub fn Button(
     children: Option<Children>,
 ) -> impl IntoView {
     let node = NodeRef::<leptos::html::Button>::new();
+    let long = LongPress::new(on_long_press);
     focus_when_mounted!(autofocus, node);
     let lead = move || {
         if busy.get() {
@@ -216,6 +227,7 @@ pub fn Button(
     } else {
         btn_classes(kind, size)
     };
+    let classes = long.class(&classes);
     let inside = match face {
         Some(face) => view! { <span>{face}</span> }.into_any(),
         None => view! { <span>{move || label.get()}</span> }.into_any(),
@@ -234,7 +246,19 @@ pub fn Button(
             aria-pressed=move || pressed.get().map(|on| on.to_string())
             aria-haspopup=haspopup.map(Haspopup::as_str)
             aria-expanded=move || expanded.get().map(|on| on.to_string())
-            on:click=move |_| {
+            aria-keyshortcuts=long.shortcut()
+            on:pointerdown=move |ev| long.pointer_down(&ev)
+            on:mousedown=move |ev| long.mouse_down(&ev)
+            on:pointermove=move |ev| long.pointer_move(&ev)
+            on:pointerup=move |_| long.pointer_gone()
+            on:pointercancel=move |_| long.pointer_gone()
+            on:pointerleave=move |_| long.pointer_gone()
+            on:keydown=move |ev| long.key_down(&ev)
+            on:contextmenu=move |ev| long.context_menu(&ev)
+            on:click=move |ev| {
+                if long.swallows(&ev) {
+                    return;
+                }
                 if let Some(callback) = on_click {
                     callback.run(());
                 }
@@ -273,13 +297,17 @@ pub fn IconButton(
     #[prop(optional)]
     haspopup: Option<Haspopup>,
     #[prop(optional)] on_click: Option<Callback<()>>,
+    /// Opens more than the click does (0.10.0), as on [`Button`].
+    #[prop(optional, into)]
+    on_long_press: Option<Callback<()>>,
     #[prop(optional, into)] id: MaybeProp<String>,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
+    let long = LongPress::new(on_long_press);
     view! {
         <button
             id=move || id.get()
-            class=class_attr("icon-btn", class)
+            class=class_attr(long.class("icon-btn"), class)
             type=if submit { "submit" } else { "button" }
             aria-label=move || label.get()
             title=move || label.get()
@@ -287,7 +315,19 @@ pub fn IconButton(
             aria-pressed=move || pressed.get().map(|on| on.to_string())
             aria-haspopup=haspopup.map(Haspopup::as_str)
             aria-expanded=move || expanded.get().map(|on| on.to_string())
-            on:click=move |_| {
+            aria-keyshortcuts=long.shortcut()
+            on:pointerdown=move |ev| long.pointer_down(&ev)
+            on:mousedown=move |ev| long.mouse_down(&ev)
+            on:pointermove=move |ev| long.pointer_move(&ev)
+            on:pointerup=move |_| long.pointer_gone()
+            on:pointercancel=move |_| long.pointer_gone()
+            on:pointerleave=move |_| long.pointer_gone()
+            on:keydown=move |ev| long.key_down(&ev)
+            on:contextmenu=move |ev| long.context_menu(&ev)
+            on:click=move |ev| {
+                if long.swallows(&ev) {
+                    return;
+                }
                 if let Some(callback) = on_click {
                     callback.run(());
                 }

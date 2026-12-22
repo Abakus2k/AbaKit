@@ -29,6 +29,13 @@ What a page that shows live values needs. Everything is additive.
   current, overdue, skipped or waiting, with the time it happened or is planned for around a zero
   time (`T−0:10`, `T+1:05`; `aba_core::format::relative_time`). Upright in a narrow place, along
   the line in a wide one. The rules are `aba_core::timeline`. Fixture `live/timeline`.
+- `HoldButton` (aba-ui): acts only after it was held for a set time, by finger, mouse, Space or
+  Enter; a bar shows the progress, letting go or leaving ends it. With `confirm` a sheet then names
+  the effect and asks. A click without a press (a screen reader's) goes to that sheet. Fixture
+  `press/hold-button`.
+- `on_long_press` on `Button` and `IconButton` (aba-ui): a resting finger, a right click, the menu
+  key or Shift+F10 opens more than the click does; no text selection, no browser menu, no stray
+  click. Fixtures `press/*-long-press`. Without the prop their markup is unchanged.
 - `aba_core::live` (the states, their words and icons), `aba_core::gauge` (the geometry) and the icon `Icon::WarningOctagon`.
 
 ## 0.9.0 (2026-12-20)

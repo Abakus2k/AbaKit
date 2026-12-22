@@ -1244,6 +1244,69 @@ impl Session {
         self.sleep_ms(60);
     }
 
+    /// Sends one command of the DevTools protocol as it is, for what the typed ones cannot say.
+    fn send_raw(&self, method: &'static str, params: serde_json::Value) {
+        let command = RawCommand { method, params };
+        self.rt
+            .block_on(self.page.execute(command))
+            .unwrap_or_else(|e| panic!("{method}: {e}"));
+    }
+
+    /// The fingers on the screen now: real touch input, which the browser turns into pointer
+    /// events, scrolling, `contextmenu` and clicks as on a phone. More points than before put
+    /// fingers down, the same number moves them, none lifts them all.
+    pub fn touch(&self, before: usize, points: &[(f64, f64)]) {
+        let kind = match points.len() {
+            0 => "touchEnd",
+            n if n > before => "touchStart",
+            _ => "touchMove",
+        };
+        let points: Vec<_> = points
+            .iter()
+            .enumerate()
+            .map(|(id, (x, y))| serde_json::json!({ "x": x, "y": y, "id": id }))
+            .collect();
+        self.send_raw(
+            "Input.dispatchTouchEvent",
+            serde_json::json!({ "type": kind, "touchPoints": points }),
+        );
+    }
+
+    /// Holds `key` down (`Enter` or ` `), with the repeats a real keyboard sends, for `ms`
+    /// milliseconds and lets it go.
+    pub fn hold_key(&self, key: &str, ms: u64) {
+        let definition = chromiumoxide::keys::get_key_definition(key)
+            .unwrap_or_else(|| panic!("unknown key {key}"));
+        let event = |kind: &str, repeat: bool| {
+            let mut params = serde_json::json!({
+                "type": kind, "key": definition.key, "code": definition.code,
+                "windowsVirtualKeyCode": definition.key_code, "autoRepeat": repeat,
+            });
+            if kind == "keyDown" {
+                params["text"] = definition.text.unwrap_or(definition.key).into();
+            }
+            self.send_raw("Input.dispatchKeyEvent", params);
+        };
+        let start = std::time::Instant::now();
+        event("keyDown", false);
+        while start.elapsed() < Duration::from_millis(ms) {
+            self.sleep_ms(50);
+            event("keyDown", true);
+        }
+        event("keyUp", false);
+    }
+
+    /// Presses a mouse button (`left` or `right`) at a point, or lets it go.
+    pub fn mouse_button(&self, button: &str, (x, y): (f64, f64), down: bool) {
+        self.send_raw(
+            "Input.dispatchMouseEvent",
+            serde_json::json!({
+                "type": if down { "mousePressed" } else { "mouseReleased" },
+                "x": x, "y": y, "button": button, "clickCount": 1,
+            }),
+        );
+    }
+
     /// Adds a script that runs in every page of this session before the page's own code (a stub, a
     /// probe of the first frame). It stays for the pages opened after it.
     pub fn add_init_script(&self, script: &str) {
@@ -1588,4 +1651,24 @@ mod tests {
             assert!(!is_failed_load_of(other, &["/api/savefile"]), "{other}");
         }
     }
+}
+
+/// A command of the DevTools protocol written by hand ([`Session::touch`]): chromiumoxide 0.9.1
+/// cannot send a touch event without a point, which is what lifts the fingers.
+#[derive(Debug, Clone, serde::Serialize)]
+struct RawCommand {
+    #[serde(skip)]
+    method: &'static str,
+    #[serde(flatten)]
+    params: serde_json::Value,
+}
+
+impl chromiumoxide::types::Method for RawCommand {
+    fn identifier(&self) -> chromiumoxide::types::MethodId {
+        self.method.into()
+    }
+}
+
+impl chromiumoxide::types::Command for RawCommand {
+    type Response = serde_json::Value;
 }

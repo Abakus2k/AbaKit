@@ -1,0 +1,6 @@
+<!-- press/hold-button: HoldButton at rest (0.10.0): the button with its bar, the hint that describes it, and the closed sheet of the second step. While it is held the button has the class `holding`; after a press that was too short the hint has the class `again`. Leptos only. -->
+<div class="hold">
+  <button class="btn danger hold-btn long-press" type="button" aria-describedby="{{hint}}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span>Start the pump</span><span class="hold-bar" aria-hidden="true"></span></button>
+  <span id="{{hint}}" class="hold-hint">Hold for 1.5 s</span>
+  <dialog class="sheet" aria-labelledby="{{title}}" aria-describedby="{{text}}">{{*}}</div></dialog>
+</div>

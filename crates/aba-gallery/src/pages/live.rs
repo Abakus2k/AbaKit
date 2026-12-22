@@ -41,6 +41,13 @@ pub fn pages(area: Area) -> Vec<PageDef> {
                 frame: Frame::Gallery,
                 view: timeline,
             },
+            PageDef {
+                slug: "press",
+                title: "Held buttons",
+                about: "0.10.0: a button that acts only after it was held, with and without a second step, and a long press that opens a menu or a sheet.",
+                frame: Frame::Gallery,
+                view: press,
+            },
         ],
         _ => Vec::new(),
     }
@@ -318,6 +325,101 @@ fn timeline() -> AnyView {
                         on_click=Callback::new(move |()| full.set(Some(now.get_untracked())))
                     />
                 </div>
+            },
+        )}
+    }
+    .into_any()
+}
+
+// ---- held buttons -----------------------------------------------------------------------------
+
+/// A count the tests read: how often something ran.
+fn count(id: &'static str, label: &'static str, n: RwSignal<u32>) -> impl IntoView {
+    view! { <p class="hint">{label} ": " <span id=id>{move || n.get()}</span></p> }
+}
+
+fn press() -> AnyView {
+    let held = RwSignal::new(0_u32);
+    let confirmed = RwSignal::new(0_u32);
+    let played = RwSignal::new(0_u32);
+    let chosen = RwSignal::new(0_u32);
+    let sheet = RwSignal::new(false);
+    let menu = use_menu();
+    let more = move |n: RwSignal<u32>| Callback::new(move |()| n.update(|n| *n += 1));
+    view! {
+        {state(
+            "hold",
+            view! {
+                <HoldButton id="hold" label="Open the valve" on_hold=more(held) />
+                {count("held", "Opened", held)}
+            },
+        )}
+        {state(
+            "hold-confirm",
+            view! {
+                <HoldButton
+                    id="hold-confirm"
+                    label="Start the pump"
+                    kind=ButtonKind::Danger
+                    icon=Icon::Play
+                    hold_ms=1500
+                    confirm="The pump starts at once and fills the tank."
+                    on_hold=more(confirmed)
+                />
+                {count("confirmed", "Started", confirmed)}
+            },
+        )}
+        {state(
+            "hold-kinds",
+            view! {
+                <div class="btn-row">
+                    <HoldButton label="Primary" kind=ButtonKind::Primary on_hold=|()| {} />
+                    <HoldButton label="Quiet" kind=ButtonKind::Ghost on_hold=|()| {} />
+                    <HoldButton label="Off" disabled=true on_hold=|()| {} />
+                    <HoldButton label="Running" busy=true on_hold=|()| {} />
+                </div>
+                <HoldButton label="As wide as its place" size=ButtonSize::Big on_hold=|()| {} />
+            },
+        )}
+        {state(
+            "long-press",
+            view! {
+                <MenuAnchor menu>
+                    <Button
+                        id=menu.trigger_id()
+                        label="Play"
+                        icon=Icon::Play
+                        haspopup=Haspopup::Menu
+                        expanded=menu.is_open()
+                        on_click=more(played)
+                        on_long_press=move |()| menu.open()
+                    />
+                    <MenuList
+                        menu
+                        items=vec![
+                            MenuItem::new("Play from the start", more(chosen)),
+                            MenuItem::new("Add to the queue", more(chosen)),
+                        ]
+                    />
+                </MenuAnchor>
+                {count("played", "Played", played)}
+                {count("chosen", "Chosen", chosen)}
+            },
+        )}
+        {state(
+            "long-press-sheet",
+            view! {
+                <IconButton
+                    id="with-sheet"
+                    icon=Icon::Star
+                    label="Favourite"
+                    haspopup=Haspopup::Dialog
+                    on_click=more(played)
+                    on_long_press=move |()| sheet.set(true)
+                />
+                <Sheet open=sheet title="More about favourites">
+                    <p>"Opened by a long press."</p>
+                </Sheet>
             },
         )}
     }
