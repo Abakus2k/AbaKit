@@ -55,6 +55,9 @@ pub mod v0110_live;
 pub mod v0110_rows;
 // Since 0.11.0 `v0110_frame.rs` shows the app frame whose title comes from its navigation.
 pub mod v0110_frame;
+// Since 0.11.0 `v0110_pictures.rs` shows the picture strip, the full screen on its own, the
+// picker's preview shapes and the upright covers.
+pub mod v0110_pictures;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -141,6 +144,7 @@ impl Area {
         pages.extend(v0110_live::pages(self));
         pages.extend(v0110_rows::pages(self));
         pages.extend(v0110_frame::pages(self));
+        pages.extend(v0110_pictures::pages(self));
         pages
     }
 }

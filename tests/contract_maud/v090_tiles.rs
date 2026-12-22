@@ -4,7 +4,10 @@
 
 use super::*;
 
-use aba_kit::ui::{Avatar, AvatarSize, AvatarStack, CoverTile, cover_tiles, key_value_list};
+use aba_kit::ui::{
+    Avatar, AvatarSize, AvatarStack, CoverShape, CoverTile, cover_tiles, cover_tiles_shaped,
+    key_value_list,
+};
 
 /// Every fixture this file compares, as `<folder>/<name>`.
 pub(super) const TESTED: &[&str] = &[
@@ -16,6 +19,7 @@ pub(super) const TESTED: &[&str] = &[
     "widgets/avatar-small-sizes",
     "widgets/avatar-stack",
     "widgets/cover-tile",
+    "widgets/cover-tile-portrait",
     "widgets/key-value",
     "widgets/key-value-columns",
     "widgets/row-end-icon",
@@ -106,6 +110,22 @@ fn an_avatar_stack_matches_its_fixture_and_speaks_german() {
         .render()
         .into_string();
     assert!(!none.contains("avatar-more"), "{none}");
+}
+
+#[test]
+fn upright_covers_match_their_fixture() {
+    check(
+        "widgets/cover-tile-portrait",
+        cover_tiles_shaped(
+            CoverShape::Portrait,
+            Some("People"),
+            [CoverTile::new(
+                "Mira",
+                "/cards/7",
+                Avatar::new("Mira").size(AvatarSize::Fill).decorative(),
+            )],
+        ),
+    );
 }
 
 #[test]

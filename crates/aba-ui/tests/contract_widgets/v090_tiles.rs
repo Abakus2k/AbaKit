@@ -12,6 +12,7 @@ pub(super) const TESTED: &[&str] = &[
     "widgets/avatar-small-sizes",
     "widgets/avatar-stack",
     "widgets/cover-tile",
+    "widgets/cover-tile-portrait",
     "widgets/key-value",
     "widgets/key-value-columns",
     "widgets/row-end-icon",
@@ -88,6 +89,21 @@ fn an_avatar_stack_overlaps_its_faces_and_counts_the_rest_in_both_languages() {
 }
 
 // ---- cards with a cover -----------------------------------------------------------------------
+
+#[test]
+fn upright_covers_match_their_fixture() {
+    check("widgets/cover-tile-portrait", || {
+        view! {
+            <CoverTiles label="People" shape=CoverShape::Portrait>
+                <CoverTile
+                    href="/cards/7"
+                    title="Mira"
+                    cover=|| view! { <Avatar name="Mira" size=AvatarSize::Fill decorative=true /> }
+                />
+            </CoverTiles>
+        }
+    });
+}
 
 #[test]
 fn a_card_with_a_cover_is_one_link_with_a_body() {

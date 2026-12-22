@@ -11,10 +11,13 @@
 
 use leptos::prelude::*;
 
+pub use aba_core::picture::CoverShape;
+
 use super::common::{class_attr, join_class};
 use crate::util::in_browser;
 
-/// A grid of [`CoverTile`]s: two cards across a phone, more on a wider window.
+/// A grid of [`CoverTile`]s: two cards across a phone, more on a wider window. With
+/// `shape=CoverShape::Portrait` the covers are upright (2:3) and show the whole picture.
 ///
 /// ```ignore
 /// <CoverTiles label="Library">
@@ -29,11 +32,14 @@ pub fn CoverTiles(
     /// Names the list for a screen reader.
     #[prop(optional, into)]
     label: MaybeProp<String>,
+    /// The shape of the covers (0.11.0): square (the default) or upright, for portraits.
+    #[prop(optional)]
+    shape: CoverShape,
     children: Children,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     view! {
-        <ul class=class_attr("tiles covers", class) aria-label=move || label.get()>
+        <ul class=class_attr(shape.class(), class) aria-label=move || label.get()>
             {children()}
         </ul>
     }

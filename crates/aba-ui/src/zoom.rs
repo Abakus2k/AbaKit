@@ -14,6 +14,8 @@ pub(crate) type Point = (f64, f64);
 pub(crate) struct Frame {
     pub view: Point,
     pub picture: Point,
+    /// The largest zoom here ([`MAX_SCALE`] unless an app says less or more).
+    pub max: f64,
 }
 
 impl Frame {
@@ -26,7 +28,19 @@ impl Frame {
                 let fit = (view.0 / w).min(view.1 / h);
                 (w * fit, h * fit)
             });
-        Frame { view, picture }
+        Frame {
+            view,
+            picture,
+            max: MAX_SCALE,
+        }
+    }
+
+    /// With `max` as the largest zoom; one that is no number or below 1 counts as 1.
+    pub(crate) fn most(self, max: f64) -> Frame {
+        Frame {
+            max: if max.is_finite() { max.max(1.0) } else { 1.0 },
+            ..self
+        }
     }
 }
 
@@ -49,11 +63,12 @@ impl Zoom {
         self.scale <= 1.001
     }
 
-    /// Within the bounds: the scale from 1 to [`MAX_SCALE`], and no edge of the picture inside the
-    /// frame where the picture is larger than it (a side that fits stays in the middle).
-    fn kept(self, frame: Frame) -> Zoom {
+    /// Within the bounds: the scale from 1 to the frame's largest, and no edge of the picture
+    /// inside the frame where the picture is larger than it (a side that fits stays in the
+    /// middle). Also what a frame that changed its size asks for (a turned phone).
+    pub(crate) fn kept(self, frame: Frame) -> Zoom {
         let scale = if self.scale.is_finite() {
-            self.scale.clamp(1.0, MAX_SCALE)
+            self.scale.clamp(1.0, frame.max)
         } else {
             1.0
         };
@@ -83,7 +98,7 @@ impl Zoom {
 
     /// Zoomed to `scale` so that what stands at `from` comes to stand at `to`.
     fn anchored(self, scale: f64, from: Point, to: Point, frame: Frame) -> Zoom {
-        let scale = scale.clamp(1.0, MAX_SCALE);
+        let scale = scale.clamp(1.0, frame.max);
         let ratio = scale / self.scale;
         Zoom {
             scale,
@@ -133,6 +148,7 @@ mod tests {
     const FRAME: Frame = Frame {
         view: (400.0, 800.0),
         picture: (400.0, 300.0),
+        max: MAX_SCALE,
     };
 
     fn at(scale: f64, x: f64, y: f64) -> Zoom {
@@ -198,8 +214,31 @@ mod tests {
         let empty = Frame {
             view: (0.0, 0.0),
             picture: (f64::NAN, 0.0),
+            max: MAX_SCALE,
         };
         assert_eq!(Zoom::REST.moved(1.0, 1.0, empty), Zoom::REST);
+    }
+
+    #[test]
+    fn an_app_can_say_how_far_it_zooms() {
+        let four = FRAME.most(4.0);
+        assert_eq!(Zoom::REST.by(100.0, (0.0, 0.0), four).scale, 4.0);
+        assert_eq!(Zoom::REST.tapped((0.0, 0.0), FRAME.most(2.0)).scale, 2.0);
+        for odd in [0.0, -3.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(Zoom::REST.by(3.0, (0.0, 0.0), FRAME.most(odd)), Zoom::REST);
+        }
+    }
+
+    #[test]
+    fn a_frame_that_turned_keeps_the_picture_in_it() {
+        let zoomed = at(3.0, 400.0, 0.0);
+        assert_eq!(zoomed.kept(FRAME), zoomed);
+        let turned = Frame::fitting((800.0, 400.0), Some((400.0, 300.0)));
+        let kept = zoomed.kept(turned);
+        assert_eq!(kept.scale, 3.0);
+        assert!((kept.x - 400.0).abs() < 1.0 && kept.y == 0.0, "{kept:?}");
+        let narrow = Frame::fitting((400.0, 400.0), Some((400.0, 300.0)));
+        assert_eq!(zoomed.kept(narrow.most(2.0)), at(2.0, 200.0, 0.0));
     }
 
     #[test]

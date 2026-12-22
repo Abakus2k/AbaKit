@@ -39,6 +39,8 @@ crate::strings! {
         zoom_in: "Zoom in", "Vergrößern";
         zoom_out: "Zoom out", "Verkleinern";
         no_pictures: "No pictures", "Keine Bilder";
+        /// The full screen's link that keeps the shown picture (0.11.0).
+        save_picture: "Save picture", "Bild speichern";
         /// The compass, short and in full (`aba_core::bearing`).
         n: "N", "N";
         ne: "NE", "NO";

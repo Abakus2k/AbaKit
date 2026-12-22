@@ -157,6 +157,37 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 - `Notice` `size=NoticeSize::Big` (maud `.size(..)`): one urgent prompt read at arm's length, larger
   text and icon and a thicker edge, larger still in the legible look. The same kinds and roles.
   Fixture `widgets/notice-big`.
+- `PictureViewer strip=true` (aba-ui): a row the browser itself scrolls and snaps, so a swipe moves
+  with the finger. One element per place, so the row keeps its place while pictures are added at its
+  end and when one picture's source changes; `index` is two-way; each picture in its own shape up to
+  a largest height; dots up to five pictures, a counter above that; arrows over the edges for a
+  mouse; the arrow keys step and each picture opens the full screen. New props `save` (a save link
+  on the full screen), `max_zoom` and `footer`. Fixture `pictures/picture-strip`.
+- `FullScreenPictures` (aba-ui): the full screen on its own, opened by the app (`open`, `label`,
+  `pictures`, `index`, `save`, `max_zoom`, `footer`: the app's own content under the shown picture).
+  A removed picture gives way to its neighbour, added ones do not move the reader, an emptied list
+  closes it and the focus goes back to what opened it. Toasts of the app show on it.
+- **Breaking** (only code that builds a `Picture` field by field): two new fields, `size` and
+  `file_name`, with the builders `.size(width, height)` and `.file_name(name)`.
+- **Breaking** (only for code that builds `aba_core::texts::live::Live` by hand): a new key,
+  `save_picture`.
+- **Breaking** (behaviour): a `PictureViewer` steps at a swipe of 70 px at any speed or a flick of
+  35 px within a quarter second (before: 60 px within 600 ms). The open full screen stays on the
+  picture it shows when the list changes (it was the place), and the first Escape on a zoomed
+  picture only undoes the zoom.
+- **Breaking** (markup): inside the open full screen the zoom buttons at their limit are
+  `aria-disabled`, and a picture with a larger version has the small one and a spinner under it
+  while the large one loads.
+- Fixed: the finger left over from a pinch dragged or swiped the picture; a zoomed picture could
+  lie outside its frame after the window turned or was resized; after a touch swipe the next Enter
+  or screen-reader activation did nothing; a picture that did not load left an empty screen; the
+  focus landed on "Zoom out" when the full screen opened.
+- `ImagePicker`: `fit` (`PreviewFit::Cover` as before, `Contain` shows the whole picture) and
+  `aspect` (the preview's shape, `"2 / 3"`). Fixture `flows/image-picker-contain`.
+- Fixed: a slow earlier read of an `ImagePicker` could overwrite a later pick or bring back a removed
+  picture, and a read that ended after the view was closed panicked.
+- `CoverTiles shape=CoverShape::Portrait` (maud `cover_tiles_shaped`): covers of 2:3 that show the
+  whole picture. Fixture `widgets/cover-tile-portrait`.
 
 ## 0.10.0 (2026-12-22)
 

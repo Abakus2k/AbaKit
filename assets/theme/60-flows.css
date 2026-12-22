@@ -331,6 +331,16 @@ html:has(.discard-bar) {
   object-fit: cover;
 }
 
+/* 0.11.0: the whole picture in the preview, and a preview of the picture's own shape (the
+   widget sets the ratio; the width stays). */
+.image-picker-preview.contain {
+  object-fit: contain;
+}
+
+.image-picker-preview.shaped {
+  height: auto;
+}
+
 .image-picker-preview.empty {
   display: grid;
   place-items: center;

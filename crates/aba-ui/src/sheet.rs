@@ -49,7 +49,7 @@ pub(crate) fn swipe_step(dx: f64, dy: f64, ms: f64) -> Option<Step> {
 
 /// Controls that use the arrow keys or the pointer's sideways moves themselves: a swipe or an
 /// ArrowLeft/Right that starts in one of them is theirs.
-const OWN_ARROWS: &str = "input:not([type=checkbox]):not([type=button]):not([type=submit]):not([type=reset]), \
+pub(crate) const OWN_ARROWS: &str = "input:not([type=checkbox]):not([type=button]):not([type=submit]):not([type=reset]), \
     textarea, select, [contenteditable]:not([contenteditable=false]), [role=radiogroup], [role=slider], \
     [role=textbox], [role=tablist], [role=listbox], [role=menu], [role=tree], [role=grid], [role=spinbutton]";
 

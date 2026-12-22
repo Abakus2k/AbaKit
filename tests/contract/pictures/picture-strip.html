@@ -1,0 +1,18 @@
+<!-- pictures/picture-strip: PictureViewer with strip (0.11.0): a button per place in a row that the browser scrolls and snaps (the shown one is the Tab stop), arrows over the edges for a mouse, a dot per picture up to five with the place in words for a screen reader, the caption and the closed dialog. A picture with a known size writes it. Leptos only. -->
+<div class="photos" role="group" aria-label="Pictures of the dam">
+  <div class="photos-frame">
+    <div class="photos-strip">
+      <button class="photos-place" type="button" aria-haspopup="dialog" tabindex="0"><img class="img" src="/img/a.jpg" alt="The dam from the south" width="1200" height="800" loading="lazy"><span class="sr-only">Full screen</span></button>
+      <button class="photos-place" type="button" aria-haspopup="dialog" tabindex="-1"><img class="img" src="/img/b.jpg" alt="The spillway" loading="lazy"><span class="sr-only">Full screen</span></button>
+    </div>
+    <span class="photos-side"><button class="icon-btn" type="button" aria-label="Previous picture" title="Previous picture" aria-disabled="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></button></span>
+    <span class="photos-side next"><button class="icon-btn" type="button" aria-label="Next picture" title="Next picture"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></button></span>
+  </div>
+  <div class="photos-dots">
+    <span class="photos-dot now" aria-hidden="true"></span>
+    <span class="photos-dot" aria-hidden="true"></span>
+    <span class="sr-only" role="status">1 of 2: The dam from the south</span>
+  </div>
+  <p class="photos-caption">Before the rain</p>
+  <dialog class="photos-full" aria-label="Pictures of the dam"></dialog>
+</div>

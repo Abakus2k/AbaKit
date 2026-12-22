@@ -249,6 +249,11 @@ fn the_image_picker_empty_and_with_a_picture() {
         view! { <ImagePicker bind=picture /> }.to_html()
     });
     check("flows/image-picker-chosen", &html);
+    let html = en(|| {
+        let picture = RwSignal::new(Some(DOT.to_string()));
+        view! { <ImagePicker bind=picture fit=PreviewFit::Contain /> }.to_html()
+    });
+    check("flows/image-picker-contain", &html);
 }
 
 #[test]
@@ -737,6 +742,7 @@ const TESTED: &[&str] = &[
     "flows/editor-dirty",
     "flows/image-picker",
     "flows/image-picker-chosen",
+    "flows/image-picker-contain",
     "flows/key-hint",
     "flows/load-not-found",
     "flows/markdown",

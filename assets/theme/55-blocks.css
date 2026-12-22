@@ -752,6 +752,18 @@ a.tile:hover {
   border-radius: 0;
 }
 
+/* 0.11.0, upright covers: 2:3 and the whole picture, so a portrait keeps its head; the frame's
+   colour shows beside a picture of another shape. */
+.tiles.covers.portrait-covers .tile-cover {
+  aspect-ratio: 2 / 3;
+}
+
+.portrait-covers .tile-cover > .img.fill,
+.portrait-covers .tile-cover > img.avatar,
+.portrait-covers .tile-cover .avatar-picture {
+  object-fit: contain;
+}
+
 .tile-body {
   display: flex;
   flex-direction: column;

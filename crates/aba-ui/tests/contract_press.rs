@@ -7,6 +7,7 @@ use leptos::prelude::*;
 
 /// Every fixture this file compares.
 const TESTED: &[&str] = &[
+    "pictures/picture-strip",
     "pictures/picture-viewer",
     "pictures/picture-viewer-one",
     "press/button-long-press",
@@ -99,6 +100,45 @@ fn a_single_picture_has_no_arrows_and_none_says_so() {
     assert!(
         none.contains("No pictures") && !none.contains("<button"),
         "{none}"
+    );
+}
+
+#[test]
+fn a_strip_has_a_button_per_place_and_dots_or_a_counter() {
+    check("pictures/picture-strip", || {
+        let mut pictures = dam();
+        pictures[0] = pictures[0].clone().size(1200, 800);
+        view! { <PictureViewer label="Pictures of the dam" pictures=pictures strip=true /> }
+    });
+    let many = check("", || {
+        let pictures: Vec<Picture> = (1..=6)
+            .map(|i| Picture::new(format!("/img/{i}.jpg"), format!("Picture {i}")))
+            .collect();
+        view! { <PictureViewer label="Six" pictures=pictures strip=true /> }
+    });
+    assert!(
+        many.contains("photos-tag") && many.contains("1 of 6") && !many.contains("photos-dot"),
+        "{many}"
+    );
+    let one = check("", || {
+        let pictures = vec![Picture::new("/img/a.jpg", "The dam")];
+        view! { <PictureViewer label="One" pictures=pictures strip=true /> }
+    });
+    assert!(
+        !one.contains("photos-dot") && !one.contains("photos-tag") && !one.contains("icon-btn"),
+        "{one}"
+    );
+}
+
+#[test]
+fn the_full_screen_alone_is_an_empty_dialog_until_it_is_opened() {
+    let html = check("", || {
+        let open = RwSignal::new(false);
+        view! { <FullScreenPictures open label="Pictures of the dam" pictures=dam() save=true /> }
+    });
+    assert_eq!(
+        aba_contract::norm(&html),
+        "<dialog aria-label=\"Pictures of the dam\" class=\"photos-full\"></dialog>"
     );
 }
 

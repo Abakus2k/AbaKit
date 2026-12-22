@@ -1,0 +1,8 @@
+<!-- flows/image-picker-contain: ImagePicker with fit Contain and a picture: the preview shows the whole picture (.contain). A preview aspect adds .shaped and is set through the CSSOM. Leptos only (0.11.0). -->
+<div class="image-picker">
+  <img class="image-picker-preview contain" src="data:image/png;base64,{{*}}" alt="Preview">
+  <div class="btn-row">
+    <label class="btn file-btn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span>Choose another</span><input class="sr-only" type="file" accept="image/*"></label>
+    <button class="btn ghost" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span>Remove</span></button>
+  </div>
+</div>

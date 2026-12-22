@@ -4,7 +4,7 @@ pub use crate::widgets::gauge::{Gauge, GaugeShape, GaugeZone, ZoneLevel};
 pub use crate::widgets::hold::HoldButton;
 pub use crate::widgets::lamp::{Annunciator, LampState, StatusLight};
 pub use crate::widgets::live::{LiveState, Readout, ReadoutSize, Readouts};
-pub use crate::widgets::pictures::{Picture, PictureViewer};
+pub use crate::widgets::pictures::{FullScreenPictures, Picture, PictureViewer};
 pub use crate::widgets::pointer::{BearingPointer, PointerState};
 pub use crate::widgets::sideview::{AxisMark, AxisMarkKind, Outline, OutlineKind, SideView};
 pub use crate::widgets::strip::StatusStrip;

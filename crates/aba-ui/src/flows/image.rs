@@ -12,6 +12,8 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
@@ -20,7 +22,7 @@ use wasm_bindgen::prelude::Closure;
 use crate::form::Bind;
 use crate::icon::{Icon, icon};
 use crate::lang::{text_or, use_lang};
-use crate::util::uid;
+use crate::util::{in_browser, uid};
 
 /// How a picked file is read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -125,6 +127,30 @@ impl CameraSide {
     }
 }
 
+/// How the preview shows a picture whose shape is not the preview's (0.11.0).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PreviewFit {
+    /// Fills the preview and is cut at its edges: a square face.
+    #[default]
+    Cover,
+    /// Shows the whole picture: an upright portrait keeps its head.
+    Contain,
+}
+
+/// The classes of the preview, or of the frame that stands in for it.
+fn preview_class(empty: bool, fit: PreviewFit, shaped: bool) -> String {
+    let mut class = String::from("image-picker-preview");
+    if empty {
+        class.push_str(" empty");
+    } else if fit == PreviewFit::Contain {
+        class.push_str(" contain");
+    }
+    if shaped {
+        class.push_str(" shaped");
+    }
+    class
+}
+
 /// What a picked file that passed the checks goes to: the `FileReader` for the preview, or
 /// straight to the app (no preview of the picker's own).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -145,13 +171,16 @@ fn picked(preview: bool) -> Picked {
 /// button) and, with `capture`, "Take a photo" (the same with the camera); once there is one,
 /// its preview, "Choose another" and "Remove". The value is the picture as a `data:` URL (or the
 /// same-origin address of a stored one); `on_file` gets the file itself for an app that uploads
-/// it. A file over `max_bytes` or one that is not a picture is refused with an error line.
+/// it. A file over `max_bytes` or one that is not a picture is refused with an error line. A
+/// later pick and "Remove" win over an earlier read that is not done yet (0.11.0).
 ///
 /// ```ignore
 /// // An avatar that the app uploads: no preview of the picker's own, busy while it uploads,
 /// // the server's copy as the value afterwards.
 /// <ImagePicker bind=avatar_url on_file=upload preview=false busy=uploading
 ///     capture=CameraSide::User />
+/// // An upright portrait, shown whole in a preview of its shape.
+/// <ImagePicker bind=portrait fit=PreviewFit::Contain aspect="2 / 3" />
 /// ```
 #[component]
 pub fn ImagePicker(
@@ -188,6 +217,13 @@ pub fn ImagePicker(
     /// uploads it and shows the server's copy, without reading a large photo twice).
     #[prop(default = true)]
     preview: bool,
+    /// How the preview shows the picture: cut to fill it (the default) or whole.
+    #[prop(optional)]
+    fit: PreviewFit,
+    /// The preview's shape as CSS writes a ratio (`"2 / 3"`); a square without one. Its width
+    /// stays.
+    #[prop(optional, into)]
+    aspect: MaybeProp<String>,
 ) -> impl IntoView {
     let alt = text_or(alt, |t| t.flows.preview);
     let choose = text_or(choose_label, |t| t.flows.choose_picture);
@@ -199,6 +235,12 @@ pub fn ImagePicker(
     let error_id = uid("img-error");
     let input = NodeRef::<leptos::html::Input>::new();
     let has = move || bind.value.with(Option::is_some);
+    // Counts the picks and removals: a read that was overtaken is dropped. Shared with the
+    // reader's callback, which can run after the picker is gone.
+    let latest = StoredValue::new(Arc::new(AtomicU64::new(0)));
+    let overtake = move || latest.with_value(|n| n.fetch_add(1, Ordering::Relaxed) + 1);
+    let shaped = move || aspect.with(Option::is_some);
+    let shape = move || aspect.get().filter(|_| in_browser());
     let off = move || disabled.get() || busy.get();
     let busy_attr = move || busy.get().then_some("true");
     let pick = move |ev: leptos::ev::Event| {
@@ -207,6 +249,7 @@ pub fn ImagePicker(
         // Picking the same file again must fire `change` again.
         el.set_value("");
         let Some(file) = file else { return };
+        let mine = overtake();
         if let Some(refusal) = check_picture(file.size(), &file.type_(), max_bytes) {
             error.set(Some(refusal));
             return;
@@ -219,19 +262,28 @@ pub fn ImagePicker(
             return;
         }
         let keep = file.clone();
-        read_file(&file, ReadAs::DataUrl, move |result| match result {
-            Ok(url) => {
-                bind.set.run(Some(url));
-                if let Some(f) = on_file {
-                    f.run(keep);
-                }
+        let count = latest.with_value(Arc::clone);
+        read_file(&file, ReadAs::DataUrl, move |result| {
+            if count.load(Ordering::Relaxed) != mine {
+                return;
             }
-            Err(()) => {
-                error.try_set(Some(Refusal::NotAPicture));
+            // The view may be closed by now: `try_run`, which a callback that went with it
+            // answers with nothing.
+            match result {
+                Ok(url) => {
+                    bind.set.try_run(Some(url));
+                    if let Some(f) = on_file {
+                        f.try_run(keep);
+                    }
+                }
+                Err(()) => {
+                    error.try_set(Some(Refusal::NotAPicture));
+                }
             }
         });
     };
     let remove_now = move |_| {
+        overtake();
         bind.set.run(None);
         error.set(None);
         // The button goes away with the picture: the focus moves to the file input.
@@ -288,10 +340,24 @@ pub fn ImagePicker(
         <div class="image-picker">
             {move || match bind.value.get() {
                 Some(src) => {
-                    view! { <img class="image-picker-preview" src=src alt=move || alt.get() /> }
+                    view! {
+                        <img
+                            class=move || preview_class(false, fit, shaped())
+                            style:aspect-ratio=shape
+                            src=src
+                            alt=move || alt.get()
+                        />
+                    }
                         .into_any()
                 }
-                None => view! { <div class="image-picker-preview empty">{icon(Icon::Image)}</div> }.into_any(),
+                None => {
+                    view! {
+                        <div class=move || preview_class(true, fit, shaped()) style:aspect-ratio=shape>
+                            {icon(Icon::Image)}
+                        </div>
+                    }
+                        .into_any()
+                }
             }}
             <div class="btn-row">
                 <label class="btn file-btn">
@@ -362,6 +428,16 @@ mod tests {
     fn without_a_preview_the_file_goes_straight_to_the_app() {
         assert_eq!(picked(true), Picked::ReadPreview);
         assert_eq!(picked(false), Picked::HandOver);
+    }
+
+    #[test]
+    fn the_preview_says_its_fit_and_shape_in_classes() {
+        let plain = preview_class(false, PreviewFit::Cover, false);
+        assert_eq!(plain, "image-picker-preview");
+        let whole = preview_class(false, PreviewFit::Contain, true);
+        assert_eq!(whole, "image-picker-preview contain shaped");
+        let empty = preview_class(true, PreviewFit::Contain, false);
+        assert_eq!(empty, "image-picker-preview empty");
     }
 
     #[test]

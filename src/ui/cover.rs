@@ -6,6 +6,7 @@
 //! `style` attribute): a page that wants a colour behind the cover styles it in its own
 //! stylesheet.
 
+pub use aba_core::picture::CoverShape;
 use maud::{Markup, Render, html};
 
 use super::util::{class_list, rendered};
@@ -60,7 +61,30 @@ impl CoverTile {
 /// A grid of cards with a cover (`ul.tiles.covers > li > a.tile.with-cover`): a library of
 /// portraits or photos, two across a phone.
 pub fn cover_tiles(items: impl IntoIterator<Item = CoverTile>) -> Markup {
-    tiles_list(None, items)
+    tiles_list(CoverShape::Square, None, items)
+}
+
+/// [`cover_tiles`] with the covers' shape and, when there is one, a name for the list (0.11.0):
+/// `CoverShape::Portrait` for upright covers that show the whole picture. Twin of aba-ui's
+/// `CoverTiles` with `shape`.
+///
+/// ```
+/// use aba_kit::ui::{CoverShape, CoverTile, cover_tiles_shaped};
+/// use maud::html;
+///
+/// let grid = cover_tiles_shaped(
+///     CoverShape::Portrait,
+///     None,
+///     [CoverTile::new("Mira", "/cards/7", html! { "cover" })],
+/// );
+/// assert!(grid.into_string().starts_with(r#"<ul class="tiles covers portrait-covers">"#));
+/// ```
+pub fn cover_tiles_shaped(
+    shape: CoverShape,
+    label: Option<&str>,
+    items: impl IntoIterator<Item = CoverTile>,
+) -> Markup {
+    tiles_list(shape, label.map(str::to_string), items)
 }
 
 /// [`cover_tiles`] with a name for the list (`aria-label`, 0.9.0): what a screen reader says when
@@ -77,12 +101,16 @@ pub fn cover_tiles_labelled(
     label: impl Into<String>,
     items: impl IntoIterator<Item = CoverTile>,
 ) -> Markup {
-    tiles_list(Some(label.into()), items)
+    tiles_list(CoverShape::Square, Some(label.into()), items)
 }
 
-fn tiles_list(label: Option<String>, items: impl IntoIterator<Item = CoverTile>) -> Markup {
+fn tiles_list(
+    shape: CoverShape,
+    label: Option<String>,
+    items: impl IntoIterator<Item = CoverTile>,
+) -> Markup {
     html! {
-        ul class="tiles covers" aria-label=[label] {
+        ul class=(shape.class()) aria-label=[label] {
             @for tile in items {
                 li {
                     a class="tile with-cover" href=(tile.href) {

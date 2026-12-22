@@ -7,7 +7,7 @@ pub use crate::widgets::button::{
 };
 pub use crate::widgets::card::{CardHead, Row, RowList, Tile, Tiles};
 pub use crate::widgets::chips::{CheckChips, Chips, LinkChips, RadioChips, RemovableChips};
-pub use crate::widgets::cover::{CoverTile, CoverTiles, KeyValueList};
+pub use crate::widgets::cover::{CoverShape, CoverTile, CoverTiles, KeyValueList};
 pub use crate::widgets::daygroup::DayGroupList;
 pub use crate::widgets::disclosure::Disclosure;
 pub use crate::widgets::dock::{Dock, DockSide, FloatingButton};
