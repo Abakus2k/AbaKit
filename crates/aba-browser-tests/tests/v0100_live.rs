@@ -514,6 +514,8 @@ fn the_second_step_names_the_effect_and_a_held_key_does_not_answer_it() {
         2000,
     );
     assert_eq!(counted(&s, "confirmed"), 0, "Escape answers no");
+    // The dialog sends its close event a moment later; it must not meet the next opening.
+    s.sleep_ms(300);
     // A click without a press (a screen reader's) goes to the same question.
     let _: bool = s.eval("(document.querySelector('#hold-confirm').click(), true)");
     s.wait_until(
@@ -743,6 +745,8 @@ fn a_picture_opens_full_screen_and_every_way_out_closes_it() {
         s.wait_until("!document.querySelector('.photos-full[open]')", 2000);
         assert_eq!(position(&s, ".photos-bar"), "2 of 3");
         assert_eq!(s.focused().class, "photos-open", "the focus goes back");
+        // The step back in the history is over, so it cannot cancel the next page load.
+        s.sleep_ms(300);
     }
     // Closed, and the history's step back (which closing takes) and its popstate are over: a
     // press within those milliseconds would open a layer that the late event closes.

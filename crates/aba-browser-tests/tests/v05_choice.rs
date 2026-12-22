@@ -648,7 +648,7 @@ fn maud_progress_tones_thin_hidden_decorative_and_announced() {
 fn the_icon_page_draws_the_new_icons() {
     let mut s = Session::new();
     s.open("/existing/icons", EN);
-    assert_eq!(s.count("[data-state='all'] dl.kv > div"), 93);
+    assert_eq!(s.count("[data-state='all'] dl.kv > div"), 94);
     for name in [
         "Camera",
         "Spark",
@@ -663,6 +663,7 @@ fn the_icon_page_draws_the_new_icons() {
         "DotsVertical",
         "Bulb",
         "ArrowDownToLines",
+        "WarningOctagon",
         "Broom",
         "RefreshCheck",
     ] {

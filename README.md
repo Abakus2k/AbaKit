@@ -573,10 +573,10 @@ Also there: `icon(Icon)`, `Icon`, `Palette`, `Scheme`, `texts(lang)` and `Texts`
 words, for a button of the page's own), `uid(prefix)` and `describedby`.
 
 What needs a script has no twin: sheets, tabs, the stepper, sortable table headers, removable
-chips, the slider's live value, the heart, the clearable rating, the image fallback, the avatar's
-colour and crop, confirm in place and the settings flows other than the plain section and the theme
-section (data, delete everything, language, about). A server page does the same with a page of its
-own, a native `<details>` or a form.
+chips, the slider's live value, held buttons, the picture viewer, the heart, the clearable
+rating, the image fallback, the avatar's colour and crop, confirm in place and the settings
+flows other than the plain section and the theme section (data, delete everything, language,
+about). A server page does the same with a page of its own, a native `<details>` or a form.
 
 ## telemetry: logs
 
@@ -874,6 +874,26 @@ a plain text field.
   trigger of your own, `open` lets the app hold the state. In `aba_kit::ui` the twin is a native
   `details` with links (`MenuItem::link`) and one-button forms (`MenuItem::post`) and no script,
   without a `role=menu` it could not keep.
+
+## Live values, lamps, timelines, held buttons and pictures (0.10.0)
+
+| Widget | Props | maud twin |
+|---|---|---|
+| `Readout`, `Readouts` | `label`, `value` (none: no data) or `text`, (`unit`, `digits` 1, `widest`, `trend: Direction`, `lowest`, `highest`, `state: LiveState`, `state_text`, `size: ReadoutSize`, `announce`) | `Readout::new(lang, label, value)`, `readouts` |
+| `Gauge` | `label`, `value`, `min`, `max`, (`zones: Vec<GaugeZone>`, `unit`, `digits`, `shape: GaugeShape` Bar or Arc, `state`, `state_text`, `announce`) | `Gauge::new(lang, label, value, min, max)` |
+| `StatusLight`, `Annunciator` | `label`, `state: LampState`, (`state_text`, `changed_at` in ms since 1970); the panel: `label`, children, (`announce` true) | `StatusLight::new(lang, label, state)` (`.age(seconds)`), `Annunciator::new(label, lamps)` |
+| `EventTimeline` | `label`, `steps: Vec<TimelineStep>`, (`now` in seconds from the zero time, `grace`, `digits`, `zero` "T", `announce`) | `EventTimeline::new(lang, label, steps)` |
+| `HoldButton` | `label`, `on_hold`, (`hold_ms` 1000, `confirm`: the effect a second step names, `kind`, `size`, `icon`, `disabled`, `busy`, `back_closes`) | none (a script) |
+| `Button`, `IconButton` with `on_long_press` | a resting finger, a right click, the menu key and Shift+F10; with `use_menu` its `menu.open()`, or a sheet's `open.set(true)` | none (a script) |
+| `PictureViewer` | `label`, `pictures: Vec<Picture>` (`Picture::new(src, alt)`, `.caption(..)`, `.full(src)`), (`index: Bind<usize>`) | `PictureStrip::new(lang, label, pictures)`: a row to scroll |
+
+- A value may change ten times a second: nothing beside it moves, and a screen reader hears only a
+  change of the state that lasted a second, and only with `announce` (a panel of lamps announces
+  unless told not to).
+- Every state is a word and an icon beside its colour. The app decides what is stale: it gives
+  `LiveState::Stale` when its last message is too old.
+- `HoldButton` is protection against a stray touch, not a safety device: what must not happen
+  twice or at the wrong time is checked where the command arrives.
 
 ## The maud twins of the browse widgets (0.9.0)
 
