@@ -3,6 +3,7 @@
 //! what was known when the page was rendered.
 
 use aba_core::chart::{coord, text_px};
+pub use aba_core::tiles::{GeoPoint, TileLayer};
 pub use aba_core::track::{Doubt, MarkerKind, TrackMarker};
 use aba_core::track::{PlotLabel, TRACK_SIZE, TrackSpec, track};
 use aba_core::{Lang, texts};
@@ -32,6 +33,7 @@ pub struct GroundTrack<'a> {
     rings: Option<Vec<f64>>,
     origin: Option<String>,
     known: bool,
+    map: Option<TileLayer>,
     class: Option<String>,
 }
 
@@ -47,6 +49,7 @@ impl<'a> GroundTrack<'a> {
             rings: None,
             origin: None,
             known: true,
+            map: None,
             class: None,
         }
     }
@@ -82,6 +85,13 @@ impl<'a> GroundTrack<'a> {
         self
     }
 
+    /// Map tiles of the app's own server under the plot, with their credit. A tile that is missing
+    /// leaves the plain ground.
+    pub fn map(mut self, map: TileLayer) -> GroundTrack<'a> {
+        self.map = Some(map);
+        self
+    }
+
     /// Extra classes of the app, for layout only.
     pub fn class(mut self, class: impl Into<String>) -> GroundTrack<'a> {
         self.class = Some(class.into());
@@ -101,6 +111,8 @@ impl Render for GroundTrack<'_> {
             origin: self.origin.as_deref(),
             known: self.known,
             zoom: 0,
+            view: None,
+            map: self.map.as_ref(),
             size: TRACK_SIZE,
         });
         let id = uid("track");
@@ -117,11 +129,20 @@ impl Render for GroundTrack<'_> {
             figure class=(class_list("track", &[self.class.as_deref()])) aria-labelledby=(title_id) {
                 figcaption class="track-title" id=(title_id) { (self.label) }
                 p class="sr-only" id=(sum_id) { (g.summary) }
-                div class="track-plot" {
+                div class=(if self.map.is_some() { "track-plot map" } else { "track-plot" }) {
                     @if g.empty {
                         p class="track-none" aria-hidden="true" { (t.no_origin) }
                     } @else {
                         svg viewBox=(g.view_box()) role="img" aria-labelledby=(format!("{title_id} {sum_id}")) {
+                            @if self.map.is_some() {
+                                g class="track-map" {
+                                    @for tile in &g.tiles {
+                                        image class="track-tile" href=(tile.url) x=(coord(tile.left)) y=(coord(tile.top))
+                                            width=(coord(tile.width)) height=(coord(tile.height))
+                                            preserveAspectRatio="none" {}
+                                    }
+                                }
+                            }
                             @for r in &g.rings {
                                 circle class="track-ring" cx=(ox) cy=(oy) r=(coord(*r)) {}
                             }
@@ -156,6 +177,15 @@ impl Render for GroundTrack<'_> {
                             text class="track-name" x=(coord(over)) y=(coord(size - 16.0)) text-anchor="middle" {
                                 (g.scale.1)
                             }
+                        }
+                    }
+                }
+                @if let Some(map) = &self.map {
+                    p class="track-credit" {
+                        @if let Some(href) = &map.credit_href {
+                            a href=(href) { (map.credit) }
+                        } @else {
+                            (map.credit)
                         }
                     }
                 }

@@ -1,0 +1,65 @@
+<!-- tools/scrubber: Scrubber with two events and a selected part. Leptos only (0.10.0). -->
+<div class="field-group scrub">
+  <div class="scrub-head">
+    <label class="field" for="{{scrub}}">
+      Position
+    </label>
+    <output class="slider-value" for="{{scrub}}">
+      0:45
+    </output>
+  </div>
+  <div class="scrub-track">
+    <svg aria-hidden="true" class="scrub-marks" height="24" width="100%">
+      <rect class="scrub-band" height="10" width="56.7%" x="10%" y="14">
+      </rect>
+      <line class="chart-mark" x1="4%" x2="4%" y1="2" y2="24">
+      </line>
+      <line class="chart-mark" x1="73.3%" x2="73.3%" y1="2" y2="24">
+      </line>
+      <text class="chart-note" dx="4" text-anchor="start" x="4%" y="11">
+        Start
+      </text>
+      <text class="chart-note" dx="4" text-anchor="start" x="73.3%" y="11">
+        Valve open
+      </text>
+    </svg>
+  </div>
+  <input aria-valuetext="0:45" class="slider" id="{{scrub}}" max="300" min="0" step="1" type="range" value="45">
+  <div class="scrub-tools">
+    <button aria-label="Previous event" class="icon-btn" title="Previous event" type="button">
+      <svg aria-hidden="true" class="icon" focusable="false" viewbox="0 0 24 24">
+        <path d="M19 20L9 12l10-8z">
+        </path>
+        <path d="M5 19V5">
+        </path>
+      </svg>
+    </button>
+    <button aria-label="Next event" class="icon-btn" title="Next event" type="button">
+      <svg aria-hidden="true" class="icon" focusable="false" viewbox="0 0 24 24">
+        <path d="M5 4l10 8-10 8z">
+        </path>
+        <path d="M19 5v14">
+        </path>
+      </svg>
+    </button>
+    <button class="btn" type="button">
+      <span>
+        Start here
+      </span>
+    </button>
+    <button class="btn" type="button">
+      <span>
+        End here
+      </span>
+    </button>
+    <button aria-label="Clear the selection" class="icon-btn" title="Clear the selection" type="button">
+      <svg aria-hidden="true" class="icon" focusable="false" viewbox="0 0 24 24">
+        <path d="M18 6L6 18M6 6l12 12">
+        </path>
+      </svg>
+    </button>
+    <span class="scrub-range" role="status">
+      Selected: 0:30 to 3:20
+    </span>
+  </div>
+</div>

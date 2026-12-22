@@ -37,6 +37,8 @@ pub mod v090_fields;
 pub mod live;
 // Since 0.10.0 `live_charts.rs` shows the live chart, the ground track and the bearing pointer.
 pub mod live_charts;
+// Since 0.10.0 `tools.rs` shows the tools around live values.
+pub mod tools;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -115,6 +117,7 @@ impl Area {
         pages.extend(v090_fields::pages(self));
         pages.extend(live::pages(self));
         pages.extend(live_charts::pages(self));
+        pages.extend(tools::pages(self));
         pages
     }
 }

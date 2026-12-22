@@ -1124,6 +1124,42 @@
   height: 100%;
 }
 
+/* A map under the plot: a finger moves it, so it does not scroll the page there. The tiles are
+   toned towards the ground, which keeps what is drawn over them readable in both schemes. */
+.track-plot.map > svg {
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+
+.track-plot.map.held > svg {
+  cursor: grabbing;
+}
+
+.track-map {
+  opacity: 0.7;
+}
+
+.track-tile {
+  image-rendering: auto;
+}
+
+.track-plot.map .track-range {
+  fill: var(--text);
+}
+
+.track-plot.map .track-ring {
+  stroke: var(--text);
+}
+
+.track-credit {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
 .track-none {
   display: grid;
   height: 100%;

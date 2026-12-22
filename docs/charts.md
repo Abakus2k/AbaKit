@@ -207,7 +207,7 @@ are the Leptos twin's only.
 - A path has at most four points (the first, the lowest, the highest, the last) for each of 500
   pieces of the window, so no peak is lost and the cost does not grow with the points.
 - It draws at most every 200 ms, and changes its summary for a screen reader at most every 2 s; there
-  is no live region. It has no hover read-out.
+  is no live region. It has a read-out only with a cursor (below).
 
 Measured on 2026-12-22 (`v0100_live_charts.rs`, `a_live_chart_stays_smooth_after_a_quarter_of_an_hour`,
 headless Chrome at 390 px, the processor slowed down by six, an unoptimised build): three series
@@ -215,6 +215,33 @@ that start with 9,000 points each and grow by ten a second. Over 15 minutes (at 
 53,188 frames, half of them within 16.7 ms, 95 % within 32 ms, 99 % within 45 ms, the longest 70 ms;
 4.8 drawings a second; 30 tasks over 50 ms, the longest 55 ms; a path of 21 kB, 53 elements.
 `ABA_SOAK_SECS=900` runs it that long.
+
+**With a cursor** (Leptos only, fixture `tools/chart-cursor`). `ChartCursor::new()` is what the charts
+of a page share: `at`, the second somebody points at, and `range`, the seconds shown while they are
+zoomed. A LiveChart with `cursor=..` has more markup, one without it is unchanged:
+
+- The figure is `tabindex="0"` and `aria-describedby` `p.sr-only#{{id}}-keys`; beside it a
+  `div.sr-only[role=status]`, which only the keys write.
+- `p.chart-at` over the plot: `span.chart-at-time`, then per series
+  `span.chart-at-row.s-N (svg.chart-swatch + span.chart-at-name + span.chart-at-value)`. It is there
+  all the time, with the newest values while nobody points, so a cursor moves nothing. A series has
+  the value of its nearest point; in a hole, and beyond its ends, it is a dash.
+- `div.chart-plot.points` takes the pointer; while a second is pointed at, `svg.chart-over` holds a
+  `line.chart-cursor` and a dot per value, in every chart of the cursor.
+- A mouse reads while it is over the plot. A finger reads by a touch or sideways, and what it read
+  stays; up and down scroll the page. Two fingers and the wheel with Control zoom, around the point
+  they are at. Keys on the figure: left and right (with Shift ten times as far), Home, End, Page
+  Up and Page Down for an earlier and a later part, plus, minus, 0 for everything, Escape for no
+  cursor. `ChartZoomBar` has buttons for the zoom.
+- A zoomed chart keeps its seconds while points come; its y axis fits what is in view.
+
+Measured on 2026-12-22 (`v0100_map.rs`, `a_chart_that_grows_stays_smooth_with_a_cursor_on_it`, the page and
+the slowdown as above): two charts with three series of 9,000 points that grow by ten a second, and
+a pointer that moves over one of them in every frame. Over 15 minutes: 45,017 frames, half of them
+within 16.6 ms, 95 % within 46 ms, 99 % within 62 ms, the longest 130 ms; 24 tasks over 50 ms, the
+longest 99 ms. The chart without a cursor, measured again in the same hour on a busier computer:
+50,250 frames, half within 16.7 ms, 95 % within 47 ms, 99 % within 60 ms, the longest 139 ms, but
+1,694 tasks over 50 ms where the first run had 30.
 
 ### Tips and lead colours (0.8.0)
 

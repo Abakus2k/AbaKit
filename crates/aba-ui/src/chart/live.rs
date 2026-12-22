@@ -9,10 +9,15 @@
 use leptos::html;
 use leptos::prelude::*;
 
-use aba_core::chart::{Dash, LiveGeom, LiveLine, LiveSpec, Size, Slot, coord, live};
+use aba_core::chart::{
+    Dash, LiveGeom, LiveLine, LiveSpec, Size, Slot, coord, live, live_cursor, moved_range,
+};
 pub use aba_core::chart::{LiveLimit, LiveMark};
 
+use super::cursor::ChartCursor;
+use super::line::view_x;
 use super::{Swatch, chart_id, class_of, pct, slot_class, slot_dash_class, swatch};
+use crate::fingers::{Fingers, Went};
 use crate::icon::Icon;
 use crate::lang::{lang, texts};
 use crate::util::{on_size, throttled};
@@ -115,6 +120,10 @@ pub fn LiveChart(
     /// way to stop what moves.
     #[prop(default = true)]
     pause_button: bool,
+    /// The cursor and the zoom it shares with other charts of the page: pointing at a second
+    /// reads every chart's values there.
+    #[prop(optional)]
+    cursor: Option<ChartCursor>,
     #[prop(optional, into)] id: MaybeProp<String>,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
@@ -123,9 +132,13 @@ pub fn LiveChart(
     let paused = paused.unwrap_or_else(|| RwSignal::new(false));
     let width = RwSignal::new(Size::default().width);
     let plot = NodeRef::<html::Div>::new();
-    on_size(plot, move |w, _| {
+    on_size(plot, move |_, _| {
+        // The plot's own px, which a page that is shown larger (CSS `zoom`) does not change.
+        let w = plot
+            .get_untracked()
+            .map_or(0.0, |el| f64::from(el.client_width()));
         if w > 0.0 && (w - width.get_untracked()).abs() >= 1.0 {
-            width.set(w.round());
+            width.set(w);
         }
     });
 
@@ -153,23 +166,8 @@ pub fn LiveChart(
             })
         })
     });
-    let geom = Memo::new(move |before: Option<&LiveGeom>| {
-        let held = held.get();
-        if held.is_none() {
-            turn.track();
-        }
-        let spec = LiveSpec {
-            lang: lang(),
-            unit: unit.get().unwrap_or_default(),
-            digits,
-            window: window.get(),
-            now: held.map_or_else(|| now.get_untracked(), |held| held.1),
-            gap,
-            marks: marks.get(),
-            limits: limits.get(),
-            size: Size::new(width.get(), height),
-            ends_width: before.map_or(0.0, |g| g.ends_width),
-        };
+    // The series as the geometry takes them: none of their points is copied.
+    let with_lines = move |held: Option<(f64, Option<f64>)>, f: &mut dyn FnMut(&[LiveLine<'_>])| {
         series.with_value(|all| {
             let labels: Vec<String> = all.iter().map(|s| s.label.get()).collect();
             let points: Vec<_> = all.iter().map(|s| s.points.read_untracked()).collect();
@@ -191,8 +189,225 @@ pub fn LiveChart(
                     }
                 })
                 .collect();
-            live(&spec, &lines)
+            f(&lines);
+        });
+    };
+    let geom = Memo::new(move |before: Option<&LiveGeom>| {
+        let held = held.get();
+        if held.is_none() {
+            turn.track();
+        }
+        let spec = LiveSpec {
+            range: cursor.and_then(|c| c.range.get()),
+            lang: lang(),
+            unit: unit.get().unwrap_or_default(),
+            digits,
+            window: window.get(),
+            now: held.map_or_else(|| now.get_untracked(), |held| held.1),
+            gap,
+            marks: marks.get(),
+            limits: limits.get(),
+            size: Size::new(width.get(), height),
+            ends_width: before.map_or(0.0, |g| g.ends_width),
+        };
+        let mut drawn = None;
+        with_lines(held, &mut |lines| drawn = Some(live(&spec, lines)));
+        drawn.unwrap_or_else(|| live(&spec, &[]))
+    });
+
+    // ---- the shared cursor ----
+    if let Some(cursor) = cursor {
+        Effect::new(move |_| {
+            if let Some(whole) = geom.with(|g| (!g.empty).then_some(g.whole)) {
+                cursor.note(whole);
+            }
+        });
+    }
+    // The values at the cursor; at the newest second shown while nobody points at one.
+    let values = Memo::new(move |_| {
+        let cursor = cursor?;
+        let at = cursor.at.get();
+        let spec = LiveSpec {
+            unit: unit.get().unwrap_or_default(),
+            digits,
+            gap,
+            ..LiveSpec::new(lang())
+        };
+        geom.with(|g| {
+            let read = |at: f64| {
+                let mut read = None;
+                with_lines(held.get(), &mut |lines| {
+                    read = live_cursor(&spec, g, lines, at);
+                });
+                read
+            };
+            match at.and_then(read) {
+                Some(read) => Some((true, read)),
+                None => read(g.shown.1.min(g.whole.1).max(g.shown.0)).map(|read| (false, read)),
+            }
         })
+    });
+    let said = RwSignal::new(String::new());
+    let say_values = move || {
+        said.set(values.with_untracked(|v| {
+            v.as_ref()
+                .filter(|(on, _)| *on)
+                .map(|(_, read)| read.text())
+                .unwrap_or_default()
+        }));
+    };
+    let fingers = StoredValue::new(Fingers::default());
+    // The second under a point of the window.
+    let second = move |x: f64| {
+        let area = plot.get_untracked()?.get_bounding_client_rect();
+        let part = view_x(x, area.left(), area.width()) / 1000.0;
+        geom.with_untracked(|g| (!g.empty).then_some(g.shown.0 + part * (g.shown.1 - g.shown.0)))
+    };
+    let place = |ev: &web_sys::PointerEvent| (f64::from(ev.client_x()), f64::from(ev.client_y()));
+    let pointed = move |ev: web_sys::PointerEvent, down: bool| {
+        let Some(cursor) = cursor else {
+            return;
+        };
+        let at = place(&ev);
+        if down {
+            fingers.update_value(|f| f.down(ev.pointer_id(), at));
+        }
+        let went = fingers.try_update_value(|f| f.moved(ev.pointer_id(), at));
+        if let Some(Went::Two(from, to)) = went.flatten() {
+            let apart = |[a, b]: [(f64, f64); 2]| (a.0 - b.0).abs().max(10.0);
+            let (was, is) = ((from[0].0 + from[1].0) / 2.0, (to[0].0 + to[1].0) / 2.0);
+            let shown = geom.with_untracked(|g| g.shown);
+            if let (Some(before), Some(now)) = (second(was), second(is)) {
+                let whole = geom.with_untracked(|g| g.whole);
+                let shown = moved_range(shown, whole, before - now);
+                cursor.zoom_from(shown, apart(to) / apart(from), before);
+            }
+        } else if let Some(at) = second(at.0) {
+            cursor.at.set(Some(at));
+        }
+    };
+    let lifted = move |ev: web_sys::PointerEvent| {
+        fingers.update_value(|f| f.up(ev.pointer_id()));
+    };
+    let left = move |ev: web_sys::PointerEvent| {
+        fingers.update_value(|f| f.up(ev.pointer_id()));
+        // A finger that lifts leaves the values it read.
+        if let Some(cursor) = cursor.filter(|_| ev.pointer_type() == "mouse") {
+            cursor.at.set(None);
+        }
+    };
+    let wheel = move |ev: web_sys::WheelEvent| {
+        if let Some(cursor) = cursor.filter(|_| ev.ctrl_key())
+            && let Some(at) = second(f64::from(ev.client_x()))
+        {
+            ev.prevent_default();
+            let factor = (-ev.delta_y() * 0.004).clamp(-0.7, 0.7).exp();
+            cursor.zoom_from(geom.with_untracked(|g| g.shown), factor, at);
+        }
+    };
+    let key = move |ev: web_sys::KeyboardEvent| {
+        let Some(cursor) = cursor else {
+            return;
+        };
+        let on_figure = ev.target() == ev.current_target();
+        if !on_figure || ev.ctrl_key() || ev.alt_key() || ev.meta_key() {
+            return;
+        }
+        let (from, to) = geom.with_untracked(|g| (g.shown.0, g.shown.1.min(g.whole.1)));
+        let step = (to - from) / if ev.shift_key() { 10.0 } else { 100.0 };
+        let now = cursor
+            .at
+            .get_untracked()
+            .filter(|at| (from..=to).contains(at));
+        let go = |at: f64| {
+            cursor.at.set(Some(at.clamp(from, to)));
+            say_values();
+        };
+        match ev.key().as_str() {
+            "ArrowLeft" => go(now.map_or(to, |at| at - step)),
+            "ArrowRight" => go(now.map_or(from, |at| at + step)),
+            "Home" => go(from),
+            "End" => go(to),
+            "PageUp" => cursor.move_by(-0.5),
+            "PageDown" => cursor.move_by(0.5),
+            "+" | "=" => cursor.zoom(2.0),
+            "-" => cursor.zoom(0.5),
+            "0" => cursor.show_all(),
+            "Escape" if now.is_some() => {
+                cursor.at.set(None);
+                said.set(String::new());
+            }
+            _ => return,
+        }
+        ev.prevent_default();
+    };
+    let crosshair = {
+        let h = coord(geom.with_untracked(|g| g.height));
+        move || {
+            values.with(|v| {
+                let (_, read) = v.as_ref().filter(|(on, _)| *on)?;
+                let x = pct(read.x / 10.0);
+                let dots = read
+                    .rows
+                    .iter()
+                    .filter_map(|row| {
+                        let y = coord(row.y?);
+                        Some(view! {
+                            <circle
+                                class=slot_class("chart-newest", row.slot)
+                                cx=x.clone()
+                                cy=y
+                                r="4"
+                            ></circle>
+                        })
+                    })
+                    .collect_view();
+                Some(view! {
+                    <line class="chart-cursor" x1=x.clone() x2=x.clone() y1="0" y2=h.clone()></line>
+                    {dots}
+                })
+            })
+        }
+    };
+    let read_out = cursor.map(|_| {
+        view! {
+            <p class="chart-at">
+                {move || {
+                    values
+                        .get()
+                        .map(|(_, read)| {
+                            let rows = read
+                                .rows
+                                .into_iter()
+                                .map(|row| {
+                                    view! {
+                                        <span class=slot_class("chart-at-row", row.slot)>
+                                            {swatch(Swatch::Line, row.dash)}
+                                            <span class="chart-at-name">{row.label}</span>
+                                            <span class="chart-at-value">{row.text}</span>
+                                        </span>
+                                    }
+                                })
+                                .collect_view();
+                            view! {
+                                <span class="chart-at-time">{read.time}</span>
+                                {rows}
+                            }
+                        })
+                }}
+            </p>
+        }
+    });
+    let keys_id = format!("{id}-keys");
+    let help = cursor.map(|_| {
+        view! {
+            <p class="sr-only" id=keys_id.clone()>
+                {move || texts().tools.cursor_keys}
+            </p>
+            <div class="sr-only" role="status">
+                {move || said.get()}
+            </div>
+        }
     });
 
     let say = throttled(SAY_MS, move || geom.track());
@@ -376,6 +591,9 @@ pub fn LiveChart(
             class=class_of("chart chart-now", class)
             id=id.clone()
             aria-labelledby=title_id.clone()
+            tabindex=cursor.map(|_| "0")
+            aria-describedby=cursor.map(|_| keys_id)
+            on:keydown=key
         >
             <figcaption class="chart-title chart-head">
                 <span id=title_id.clone()>{move || title.get()}</span>
@@ -389,7 +607,9 @@ pub fn LiveChart(
             <p class="sr-only" id=sum_id.clone()>
                 {move || summary.get()}
             </p>
+            {help}
             {legend}
+            {read_out}
             <div class="chart-grid">
                 <svg class="chart-y" width="52" height=h.clone() aria-hidden="true">
                     {move || {
@@ -406,7 +626,16 @@ pub fn LiveChart(
                             .collect_view()
                     }}
                 </svg>
-                <div class="chart-plot" node_ref=plot>
+                <div
+                    class=if cursor.is_some() { "chart-plot points" } else { "chart-plot" }
+                    node_ref=plot
+                    on:pointerdown=move |ev| pointed(ev, true)
+                    on:pointermove=move |ev| pointed(ev, false)
+                    on:pointerup=lifted
+                    on:pointercancel=lifted
+                    on:pointerleave=left
+                    on:wheel=wheel
+                >
                     <svg
                         class="chart-lines"
                         viewBox=format!("0 0 1000 {h}")
@@ -424,6 +653,7 @@ pub fn LiveChart(
                     <svg class="chart-over" width="100%" height=h.clone() aria-hidden="true">
                         {names}
                         {dots}
+                        {crosshair}
                     </svg>
                     {move || {
                         empty

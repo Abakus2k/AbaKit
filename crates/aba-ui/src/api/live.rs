@@ -8,6 +8,6 @@ pub use crate::widgets::pictures::{Picture, PictureViewer};
 pub use crate::widgets::pointer::{BearingPointer, PointerState};
 pub use crate::widgets::strip::StatusStrip;
 pub use crate::widgets::timeline::{EventTimeline, StepState, TimelineStep, relative_time};
-pub use crate::widgets::track::{Doubt, GroundTrack, MarkerKind, TrackMarker};
+pub use crate::widgets::track::{Doubt, GeoPoint, GroundTrack, MarkerKind, TileLayer, TrackMarker};
 // The way a `Readout`'s trend goes.
 pub use aba_core::format::Direction;

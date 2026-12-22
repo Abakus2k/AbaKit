@@ -1,0 +1,39 @@
+<!-- tools/sound: SoundControls before anything was played. Leptos only (0.10.0). -->
+<div aria-label="Sound" class="sound" role="group">
+  <div class="field-group">
+    <label class="check-line toggle">
+      <input checked id="{{sound}}" role="switch" type="checkbox">
+      <span aria-hidden="true" class="toggle-track">
+      </span>
+      <span>
+        Sound
+      </span>
+    </label>
+  </div>
+  <div class="field-group">
+    <label class="field" for="{{f}}">
+      Volume
+    </label>
+    <div class="slider-row">
+      <input aria-valuetext="70 %" class="slider" id="{{f}}" max="100" min="0" step="5" type="range" value="70">
+      <output class="slider-value" for="{{f}}">
+        70 %
+      </output>
+    </div>
+  </div>
+  <button class="btn" type="button">
+    <svg aria-hidden="true" class="icon" focusable="false" viewbox="0 0 24 24">
+      <path d="M11 5L6 9H2v6h4l5 4V5z">
+      </path>
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07">
+      </path>
+    </svg>
+    <span>
+      Test the sound
+    </span>
+  </button>
+  <p class="access-state" role="status">
+    <span>
+    </span>
+  </p>
+</div>

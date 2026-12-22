@@ -3,6 +3,7 @@
 
 use leptos::prelude::*;
 
+use crate::icon::{Icon, icon as draw};
 use crate::util::after;
 
 /// The class attribute of a widget's root: the widget's own classes, then the app's `class`
@@ -21,6 +22,32 @@ pub(crate) fn class_attr(
 ) -> impl Fn() -> String + Send + Sync + 'static {
     let own = own.into();
     move || join_class(&own, extra.get())
+}
+
+/// An icon button of a widget's own bar. While `off` it is `aria-disabled` and does nothing, but
+/// keeps the focus, where `disabled` would drop it at the end of a row.
+pub(crate) fn tool_button(
+    icon: Icon,
+    name: impl Fn() -> &'static str + Copy + Send + Sync + 'static,
+    off: impl Fn() -> bool + Copy + Send + Sync + 'static,
+    act: impl Fn() + 'static,
+) -> impl IntoView {
+    view! {
+        <button
+            class="icon-btn"
+            type="button"
+            aria-label=name
+            title=name
+            aria-disabled=move || off().then_some("true")
+            on:click=move |_| {
+                if !untrack(off) {
+                    act();
+                }
+            }
+        >
+            {draw(icon)}
+        </button>
+    }
 }
 
 /// Moves the focus to `element` once the current event has finished (the DOM has settled after

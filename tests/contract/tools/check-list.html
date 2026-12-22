@@ -1,0 +1,53 @@
+<!-- tools/check-list: CheckList in its order: one item ticked with its time, the next one open, the last one not yet. Leptos; the maud twin is a form, maud/check-list (0.10.0). -->
+<div aria-label="Before the start" class="checks" role="group">
+  <p class="checks-left" role="status">
+    2 of 3 left
+  </p>
+  <ol class="checks-list">
+    <li>
+      <button aria-checked="true" class="check-item" role="checkbox" type="button">
+        <span aria-hidden="true" class="check-box">
+          <svg aria-hidden="true" class="icon" focusable="false" viewbox="0 0 24 24">
+            <path d="M20 6L9 17l-5-5">
+            </path>
+          </svg>
+        </span>
+        <span class="check-name">
+          Valve closed
+        </span>
+        <span class="check-time">
+          14:05:12
+        </span>
+      </button>
+    </li>
+    <li>
+      <button aria-checked="false" class="check-item" role="checkbox" type="button">
+        <span aria-hidden="true" class="check-box">
+        </span>
+        <span class="check-name">
+          Area clear
+        </span>
+        <span class="check-time">
+        </span>
+      </button>
+    </li>
+    <li>
+      <button aria-checked="false" aria-disabled="true" class="check-item" role="checkbox" type="button">
+        <span aria-hidden="true" class="check-box">
+        </span>
+        <span class="check-name">
+          Countdown
+        </span>
+        <span class="check-time">
+        </span>
+      </button>
+    </li>
+  </ol>
+  <span class="confirm-inline">
+    <button class="btn danger-text" type="button">
+      <span>
+        Start over
+      </span>
+    </button>
+  </span>
+</div>

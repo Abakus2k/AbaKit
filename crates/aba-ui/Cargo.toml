@@ -18,13 +18,20 @@ publish = false
 # The language, the built-in texts, the icon drawings and the palettes, shared with aba-kit;
 # `markdown`: the Markdown renderer the `Markdown` flow and aba-kit's maud twin share
 # (pulldown-cmark, which aba-ui depended on directly until 0.4.1).
-aba-core = { path = "../aba-core", version = "0.9.0", features = ["markdown"] }
+aba-core = { path = "../aba-core", version = "0.9.0", features = ["markdown", "qr"] }
 js-sys = "0.3.107"
 leptos = "0.8.23"
 wasm-bindgen = "0.2.130"
 wasm-bindgen-futures = "0.4.80"
 web-sys = { version = "0.3.107", features = [
     "AddEventListenerOptions",
+    "AudioContext",
+    "AudioContextState",
+    "AudioDestinationNode",
+    "AudioNode",
+    "AudioParam",
+    "AudioScheduledSourceNode",
+    "BaseAudioContext",
     "Blob",
     "BlobPropertyBag",
     "CssStyleDeclaration",
@@ -41,6 +48,7 @@ web-sys = { version = "0.3.107", features = [
     "FileList",
     "FileReader",
     "FocusEvent",
+    "GainNode",
     "History",
     "HtmlAnchorElement",
     "HtmlButtonElement",
@@ -65,6 +73,7 @@ web-sys = { version = "0.3.107", features = [
     "Navigator",
     "Node",
     "NodeList",
+    "OscillatorNode",
     "PointerEvent",
     "PopStateEvent",
     "ProgressEvent",
@@ -72,6 +81,9 @@ web-sys = { version = "0.3.107", features = [
     "ScrollBehavior",
     "ScrollIntoViewOptions",
     "ScrollLogicalPosition",
+    "SpeechSynthesis",
+    "SpeechSynthesisUtterance",
+    "SpeechSynthesisVoice",
     "Storage",
     "SvgElement",
     "StorageEvent",

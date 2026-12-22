@@ -10,6 +10,7 @@
 //! | `/__harness/csp-violation` | a page that breaks the CSP on purpose: the harness's own check |
 //! | `/__harness/covered` | the click check's page: a free link, a covered one, one in a frame scrolled away from it, one under a fixed bar (0.5.1) |
 //! | `/__harness/sw`, `/__harness/sw.js` | a page that registers a service worker, which answers `/__harness/sw-page` itself (0.5.1) |
+//! | `/tiles/{z}/{x}/{y}`, `/tiles/holes/{z}/{x}/{y}` | drawn map tiles that name themselves; every second one of the latter is missing (0.10.0) |
 //! | `/pwa-demo`, `/sw.js`, `/manifest.webmanifest`, `/aba/pwa.js`, `/aba/offline.html` | an app on `aba_kit::pwa` (src/pwa_demo.rs, tests/pwa_worker.rs) |
 //! | `/__harness/slow` | a page sent in two parts 800 ms apart (0.5.1) |
 //! | `/__harness/hyphens` | prose whose hyphenated words break after their hyphens (0.5.1) |
@@ -29,7 +30,7 @@ use aba_kit::theme::{Look, NavLink, Shell};
 use aba_kit::ui::{MessageKind, MessagePage};
 use axum::{
     Router,
-    extract::{Request, State},
+    extract::{Path, Request, State},
     http::{StatusCode, header},
     middleware,
     response::{Html, IntoResponse, Response},
@@ -187,6 +188,22 @@ fn harness_file(content_type: &'static str, body: &'static str) -> Response {
         .into_response()
 }
 
+/// A map tile that says which one it is, on two tones like a chess board.
+fn tile(z: u8, x: u32, y: u32) -> Response {
+    let ground = if (x + y).is_multiple_of(2) {
+        "#cfe3c8"
+    } else {
+        "#e9e4d0"
+    };
+    let body = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"256\" height=\"256\" viewBox=\"0 0 256 256\">\
+         <rect width=\"256\" height=\"256\" fill=\"{ground}\"/>\
+         <path d=\"M0 90 C80 40 170 150 256 90 M120 0 V256\" fill=\"none\" stroke=\"#fff\" stroke-width=\"9\"/>\
+         <text x=\"14\" y=\"236\" font-size=\"20\" fill=\"#556\">{z}/{x}/{y}</text></svg>"
+    );
+    ([(header::CONTENT_TYPE, "image/svg+xml")], body).into_response()
+}
+
 /// The router of the test server for the gallery built into `dist`.
 pub fn router(dist: PathBuf) -> Router {
     Router::new()
@@ -211,6 +228,20 @@ pub fn router(dist: PathBuf) -> Router {
         .route(
             "/__harness/sw.js",
             get(|| async { harness_file("text/javascript; charset=utf-8", SW_JS) }),
+        )
+        .route(
+            "/tiles/{z}/{x}/{y}",
+            get(|Path((z, x, y)): Path<(u8, u32, u32)>| async move { tile(z, x, y) }),
+        )
+        .route(
+            "/tiles/holes/{z}/{x}/{y}",
+            get(|Path((z, x, y)): Path<(u8, u32, u32)>| async move {
+                if (x + y).is_multiple_of(2) {
+                    tile(z, x, y)
+                } else {
+                    StatusCode::NO_CONTENT.into_response()
+                }
+            }),
         )
         .route("/__harness/slow", get(slow_page))
         .route("/__harness/hyphens", get(|| async { Html(HYPHENS_PAGE) }))

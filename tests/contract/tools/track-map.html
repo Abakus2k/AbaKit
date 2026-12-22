@@ -1,0 +1,90 @@
+<!-- tools/track-map: GroundTrack on map tiles: it can be moved, by the keys too, and names the data's source. Leptos; the maud twin does not move, maud/track-map (0.10.0). -->
+<figure aria-labelledby="{{track}}-title" class="track">
+  <figcaption class="track-title" id="{{track}}-title">
+    Ground track
+  </figcaption>
+  <p class="sr-only" id="{{track}}-sum">
+    Newest position: 150 m northeast of Origin.
+  </p>
+  <div aria-describedby="{{track}}-keys" aria-labelledby="{{track}}-title" class="map track-plot" role="group" tabindex="0">
+    <svg aria-labelledby="{{track}}-title {{track}}-sum" role="img" viewbox="0 0 320 320">
+      <g class="track-map">
+        <image class="track-tile" height="327" href="/tiles/17/69540/45561.png" preserveaspectratio="none" width="328" x="-241" y="-256">
+        </image>
+        <image class="track-tile" height="327" href="/tiles/17/69541/45561.png" preserveaspectratio="none" width="328" x="87" y="-256">
+        </image>
+        <image class="track-tile" height="327" href="/tiles/17/69540/45562.png" preserveaspectratio="none" width="328" x="-241" y="71">
+        </image>
+        <image class="track-tile" height="327" href="/tiles/17/69541/45562.png" preserveaspectratio="none" width="328" x="87" y="71">
+        </image>
+      </g>
+      <circle class="track-ring" cx="80" cy="240" r="80">
+      </circle>
+      <circle class="track-ring" cx="80" cy="240" r="160">
+      </circle>
+      <circle class="track-ring" cx="80" cy="240" r="240">
+      </circle>
+      <circle class="track-ring" cx="80" cy="240" r="320">
+      </circle>
+      <path class="track-path" d="M80 240 L272 96">
+      </path>
+      <path class="track-origin" d="M80 240 m-6 0 h12 m-6 -6 v12">
+      </path>
+      <circle class="track-head" cx="272" cy="96" r="4">
+      </circle>
+      <text class="track-range" text-anchor="middle" x="80" y="164">
+        50 m
+      </text>
+      <text class="track-range" text-anchor="middle" x="80" y="84">
+        100 m
+      </text>
+      <text class="track-name" text-anchor="start" x="91" y="244">
+        Origin
+      </text>
+      <path class="track-north" d="M302 6 l7 18 l-7 -5 l-7 5 Z">
+      </path>
+      <text class="track-name" text-anchor="middle" x="302" y="38">
+        N
+      </text>
+      <path class="track-scale" d="M10 305 v5 h80 v-5">
+      </path>
+      <text class="track-name" text-anchor="middle" x="50" y="304">
+        50 m
+      </text>
+    </svg>
+    <div class="track-zoom">
+      <button aria-disabled="true" aria-label="Show everything" class="icon-btn" title="Show everything" type="button">
+        <svg aria-hidden="true" class="icon" focusable="false" viewbox="0 0 24 24">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3">
+          </path>
+          <path d="M21 8V5a2 2 0 0 0-2-2h-3">
+          </path>
+          <path d="M16 21h3a2 2 0 0 0 2-2v-3">
+          </path>
+          <path d="M3 16v3a2 2 0 0 0 2 2h3">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="Zoom in" class="icon-btn" title="Zoom in" type="button">
+        <svg aria-hidden="true" class="icon" focusable="false" viewbox="0 0 24 24">
+          <path d="M12 5v14M5 12h14">
+          </path>
+        </svg>
+      </button>
+      <button aria-label="Zoom out" class="icon-btn" title="Zoom out" type="button">
+        <svg aria-hidden="true" class="icon" focusable="false" viewbox="0 0 24 24">
+          <path d="M5 12h14">
+          </path>
+        </svg>
+      </button>
+    </div>
+  </div>
+  <p class="track-credit">
+    <a href="/about/map">
+      Map: the survey office
+    </a>
+  </p>
+  <p class="sr-only" id="{{track}}-keys">
+    Arrow keys move the map, plus and minus zoom, 0 shows everything.
+  </p>
+</figure>

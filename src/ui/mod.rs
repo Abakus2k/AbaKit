@@ -35,7 +35,10 @@
 //! | [`Readout`] ([`ReadoutSize`], [`LiveState`]), [`readouts`] | `live` | `Readout`, `Readouts` (0.10.0; the value it was rendered with) | `live/readout*` |
 //! | [`StatusStrip`] | `live` | `StatusStrip` (0.10.0; the Leptos app frame has a slot for it, a page writes it first in its content with `.sticky()`) | `live/strip` |
 //! | [`LiveChart`] | `chart` | `LiveChart` (0.10.0; as it was when it was rendered, no pause button) | `live/chart*` |
-//! | [`GroundTrack`] ([`TrackMarker`], [`MarkerKind`], [`Doubt`]) | `track` | `GroundTrack` (0.10.0; no zoom buttons) | `live/track*` |
+//! | [`GroundTrack`] ([`TrackMarker`], [`MarkerKind`], [`Doubt`], [`TileLayer`]) | `track` | `GroundTrack` (0.10.0; no zoom buttons, a map stands still) | `live/track*` |
+//! | [`QrCode`] | `tools` | `QrCode` (0.10.0; no copy button) | `tools/qr-code*` |
+//! | [`LogTail`] | `tools` | `LogTail` (0.10.0; the lines alone, no filter and no pause) | `maud/log` |
+//! | [`CheckList`] ([`CheckItem`]) | `tools` | `CheckList` (0.10.0; a form, each row posts its number) | `maud/check-list*` |
 //! | [`BearingPointer`] ([`PointerState`]) | `pointer` | `BearingPointer` (0.10.0; where it pointed when it was rendered) | `live/pointer*` |
 //! | [`Gauge`] ([`GaugeZone`], [`GaugeShape`]) | `gauge` | `Gauge` (0.10.0) | `live/gauge*` |
 //! | [`StatusLight`] ([`LampState`]), [`Annunciator`] | `lamp` | `StatusLight`, `Annunciator` (0.10.0; the time does not count on) | `live/lamps` |
@@ -45,7 +48,8 @@
 //! What a maud page cannot have (it needs a script): sheets (a maud `Sheet` is not built; a page that
 //! steps through items uses [`Pager`]) and confirm sheets, tabs, the stepper,
 //! sortable table headers, removable chips, the slider's live value, the heart toggle, the image
-//! fallback, the confirm-in-place and the settings flows other than the plain section and the
+//! fallback, the scrubber, the shared chart cursor, the device's position and heading, sounds, the
+//! screen that stays on, the full screen, the confirm-in-place and the settings flows other than the plain section and the
 //! theme section (the data, delete-everything, language and about sections). A page does the same
 //! with a link to a page of its own, a native `details` ([`disclosure`]) or a form
 //! ([`button_form`]).
@@ -73,7 +77,7 @@
 //! | `tooltip` (0.8.0) | choice |
 //! | `avatar`, `cover` (0.9.0) | blocks |
 //! | `browse` (0.9.0) | choice |
-//! | `live`, `gauge`, `lamp`, `timeline`, `pictures`, `pointer`, `track` (0.10.0) | live displays |
+//! | `live`, `gauge`, `lamp`, `timeline`, `pictures`, `pointer`, `track`, `tools` (0.10.0) | live displays |
 //! | `icon`, `theme_picker`, `util`, this file | shared |
 
 mod avatar;
@@ -103,6 +107,7 @@ mod table;
 mod theme_picker;
 mod timeline;
 mod toast;
+mod tools;
 mod tooltip;
 mod track;
 mod util;
@@ -144,6 +149,7 @@ pub use table::*;
 pub use theme_picker::{THEME_PATH, theme_picker};
 pub use timeline::*;
 pub use toast::*;
+pub use tools::*;
 pub use tooltip::*;
 pub use track::*;
 pub use util::uid;

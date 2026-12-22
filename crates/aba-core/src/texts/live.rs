@@ -68,6 +68,10 @@ crate::strings! {
         away: "{distance} {way} of {origin}", "{distance} in Richtung {way} ab {origin}";
         at_origin: "at {origin}", "bei {origin}";
         doubt: "Circle of doubt: {radius} around a place {place}.", "Unsicherheitskreis: {radius} um einen Ort {place}.";
+        /// A plot that is moved (a map, a chart's zoom): the button that shows everything again,
+        /// and what the keys do.
+        show_all: "Show everything", "Alles zeigen";
+        map_keys: "Arrow keys move the map, plus and minus zoom, 0 shows everything.", "Pfeiltasten verschieben die Karte, Plus und Minus zoomen, 0 zeigt alles.";
         /// The words a screen reader reads for the trend's arrow.
         rising: "rising", "steigend";
         falling: "falling", "fallend";

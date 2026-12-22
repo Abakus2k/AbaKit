@@ -1,0 +1,18 @@
+<!-- tools/scrubber-plain: Scrubber alone. Leptos only (0.10.0). -->
+<div class="field-group scrub">
+  <div class="scrub-head">
+    <label class="field" for="{{scrub}}">
+      Position
+    </label>
+    <output class="slider-value" for="{{scrub}}">
+      0:20
+    </output>
+  </div>
+  <div class="scrub-track">
+    <svg aria-hidden="true" class="scrub-marks" height="10" width="100%">
+    </svg>
+  </div>
+  <input aria-valuetext="0:20" class="slider" id="{{scrub}}" max="60" min="0" step="1" type="range" value="20">
+  <div class="scrub-tools">
+  </div>
+</div>

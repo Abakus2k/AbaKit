@@ -297,6 +297,32 @@ said, one that lasts is said once. The
 changes of a panel's lamps within a second are one sentence, a lamp that is back where it was says
 nothing.
 
+## 5i. Added in 0.10.0: tools around live values
+
+The fixtures are in `tests/contract/tools/` (aba-ui's `tests/contract_tools.rs`); the maud twins that
+differ have theirs in `tests/contract/maud/` (aba-kit's `tests/contract_maud/tools.rs`). The CSS is
+`assets/theme/59-tools.css`. What needs a script (a cursor, a slider's marks, a sensor, a sound, the
+screen) has no maud twin.
+
+| Piece | Fixtures | Notes |
+|---|---|---|
+| GroundTrack with `map` | `tools/track-map`, `maud/track-map` | `div.track-plot.map` holds `g.track-map > image.track-tile[href]` first, and `p.track-credit` (a link with an address) stands under the plot. The Leptos plot is also `role=group`, `tabindex=0` and `aria-describedby` a `p.sr-only` that names the keys, has a third button ("Show everything", `aria-disabled` while nothing was moved) and the class `held` while a finger is on it. Without `map` the markup is that of section 5h. A missing tile draws nothing: the plot's ground shows |
+| LiveChart with `cursor` | `tools/chart-cursor` | docs/charts.md, section 2 |
+| ChartZoomBar | `tools/chart-cursor` | `div.chart-zoom[role=group][aria-label]` with five `.icon-btn` (earlier, zoom out, zoom in, later, everything; `aria-disabled` at their ends) and `span.chart-zoom-range` |
+| Scrubber | `tools/scrubber`, `scrubber-plain` | `div.field-group.scrub > div.scrub-head (label.field + output.slider-value) + div.scrub-track > svg.scrub-marks[aria-hidden] (rect.scrub-band?, line.chart-mark and text.chart-note per mark) + input.slider[type=range][aria-valuetext] + div.scrub-tools`: two `.icon-btn` when there are marks; with `range` two `.btn`, a third `.icon-btn` and `span.scrub-range[role=status]`. The marks keep half a thumb (8 px) free on both sides, so a mark stands over the thumb that is at it |
+| AccessButton | `tools/access` | `div.access.STATE > button.btn[aria-pressed] + p.access-state[role=status] (icon? + span)`; STATE is `not-asked`, `asking`, `granted`, `refused`, `unavailable` or `not-secure` |
+| KeepAwake | `tools/keep-awake` | `div.awake.STATE > the switch? + p.access-state[role=status]`; STATE is `off`, `held`, `refused` or `unavailable` |
+| FullScreenButton | `tools/full-screen` | `div.access.full-screen > button.btn[aria-pressed] + p.access-state[role=status]`, empty and as high until the browser refuses |
+| SoundControls | `tools/sound` | `div.sound[role=group][aria-label] > the switch + the slider + button.btn + p.access-state[role=status]` |
+| LogTail | `tools/log`, `log-empty`, `maud/log` | `div.log[role=group][aria-label] > div.log-tools (the search field? + .icon-btn) + div.log-lines[role=log][aria-live=off][aria-label][tabindex=0] > div.log-line* or p.log-none`, then `div.log-foot (span.log-state + button.btn?)`. The maud one is `div.log > div.log-lines.from-end > div`, which starts at its end without a script |
+| CheckList | `tools/check-list`, `maud/check-list`, `maud/check-list-shown` | `div.checks[role=group][aria-label] > p.checks-left[role=status] + ol.checks-list > li > button.check-item[role=checkbox][aria-checked] (span.check-box[aria-hidden] + span.check-name + span.check-time)`, then the reset as a confirm-in-place. An item whose turn it is not is `aria-disabled` (maud: `disabled`). The maud one is a form with `method=post`: an item posts `item=NUMBER` (from 0), the reset button `reset=1`; without an address every item is `disabled` |
+| QrCode | `tools/qr-code`, `qr-code-too-long` (twins), `tools/qr-code-copy`, `maud/qr-code` | `figure.qr > svg.qr-code[role=img][aria-label] (rect + path, `fill` attributes black on white in every theme) + figcaption.qr-caption? + div.qr-text? (code, and in Leptos button.btn + p.qr-said[role=status])`, or `p.qr-none` in the picture's place. The quiet zone of four modules is in the picture; a module is at least 3 px where there is room |
+| LegibilitySwitch | `tools/legibility-switch` | a switch; it puts the class `legible` on `<html>` (docs/themes.md, section 7) |
+
+Behaviour (browser tests, `v0100_map.rs` and `v0100_tools.rs`): a sensor is asked by a press only;
+two sound cues never overlap; a log that somebody scrolled up stays where it is; a pointer on one
+chart reads all that share its cursor and nothing moves.
+
 ## 6. Which fixture each maud twin matches
 
 | Twin | Fixtures |
@@ -327,6 +353,7 @@ nothing.
 | end-of-list link, pager (0.9.0) | `maud/scroll-more`, `maud/scroll-more-busy`, `maud/pager`, `maud/pager-first` (and the Leptos `widgets/scroll-more`, `widgets/scroll-more-busy`) |
 | colour field, hidden text label, radio option with a control | `fields/field-color`, `fields/field-color-automatic`, `fields/field-color-plain`, `fields/field-text-hidden-label`, `fields/radio-group-trailing` |
 | ThemePicker form | `themes/theme-picker` |
+| ground track on a map, QR code, log, check list (0.10.0) | `maud/track-map`; `tools/qr-code`, `tools/qr-code-too-long`, `maud/qr-code`; `maud/log`; `maud/check-list`, `maud/check-list-shown` |
 | picture strip (0.10.0, maud only) | `maud/picture-strip` |
 | event timeline (0.10.0) | `live/timeline` |
 | status light, annunciator (0.10.0) | `live/lamps` |

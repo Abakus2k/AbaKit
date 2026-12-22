@@ -32,6 +32,9 @@
 
 pub mod lang;
 
+mod fingers;
+mod js;
+
 // The widgets of 0.3.
 pub mod choice;
 pub mod feedback;
@@ -72,6 +75,7 @@ pub use api::existing::*;
 pub use api::flows::*;
 pub use api::live::*;
 pub use api::themes::*;
+pub use api::tools::*;
 #[allow(unused_imports)]
 pub use api::value::*;
 pub use api::widgets::*;

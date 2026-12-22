@@ -5,6 +5,7 @@
 //! |---|---|
 //! | `line` | [`LineChart`](line::LineChart) |
 //! | `live` | [`LiveChart`](live::LiveChart): grows while it is shown (0.10.0) |
+//! | `cursor` | [`ChartCursor`](cursor::ChartCursor), [`ChartZoomBar`](cursor::ChartZoomBar): one cursor and one zoom for several live charts (0.10.0) |
 //! | `bars` | [`BarChart`](bars::BarChart) |
 //! | `small` | [`Sparkline`](small::Sparkline), [`DotPair`](small::DotPair), [`ShareBar`](small::ShareBar), [`HeatTiles`](small::HeatTiles) |
 //!
@@ -30,11 +31,13 @@ use crate::util::uid;
 use crate::widgets::disclosure::Disclosure;
 
 mod bars;
+mod cursor;
 mod line;
 mod live;
 mod small;
 
 pub use bars::BarChart;
+pub use cursor::{ChartCursor, ChartZoomBar};
 pub use line::LineChart;
 pub use live::{LiveChart, LiveLimit, LiveMark, LiveSeries};
 pub use small::{DotPair, DotPairRow, Heat, HeatTile, HeatTiles, Part, ShareBar, Sparkline};

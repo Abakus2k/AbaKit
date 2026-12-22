@@ -62,6 +62,44 @@ What a page that shows live values needs. Everything is additive.
   buttons, closed by Escape, its button and the back gesture. For a page without a script
   `PictureStrip` (maud), a row that snaps to one picture at a time. Fixtures
   `pictures/picture-viewer*`, `maud/picture-strip`.
+- Map tiles under `GroundTrack` (aba-ui and maud): `map=TileLayer::new("/tiles/{z}/{x}/{y}.png", origin,
+  credit)` draws raster tiles of the app's own server under the plot, placed by latitude and
+  longitude, with the credit always shown. In aba-ui the map moves by a drag, a pinch, the wheel
+  with Control, buttons and keys, and a button shows everything again; a missing tile is plain
+  ground. No map library. `GeoPoint` turns positions into metres. Fixtures `tools/track-map`,
+  `maud/track-map`. Without `map` the markup is unchanged.
+- `ChartCursor` and `ChartZoomBar` (aba-ui): `LiveChart`s with the same `cursor` share one cursor and one
+  zoom, and each writes its values at that second over its plot; by pointer, finger, pinch and
+  keys. A quarter of an hour of points stays smooth with it (measured, docs/charts.md). Fixture
+  `tools/chart-cursor`.
+- `Scrubber` (aba-ui): a slider over a stretch of time with named marks, its time as text, buttons from
+  mark to mark and, with `range`, a selected part. The geometry is `aba_core::scrub`. Fixtures
+  `tools/scrubber*`.
+- `use_device_position` and `use_device_heading` (aba-ui): the device's own position and compass
+  heading with their accuracy, as signals with a state each (`AccessState`: not asked, asking,
+  granted, refused, unavailable, not secure), and `AccessButton`, the press that asks and what
+  became of it. Fixture `tools/access`.
+- `QrCode` (aba-ui and maud): a text as a QR code in SVG with its quiet zone, dark on light in every
+  theme and large enough to scan, a caption, and the text beside it with a button that copies it
+  (`copy_text`). `aba_core::qr` (feature `qr`) uses the crate `qrcode`. Fixtures `tools/qr-code*`,
+  `maud/qr-code`.
+- `SoundCues` and `SoundControls` (aba-ui): tones (`Tone`) and spoken phrases that never overlap, a
+  switch, a volume and a test button, which is also the press a browser asks for; without a
+  network. Fixture `tools/sound`.
+- `KeepAwake`, `use_keep_awake` and `FullScreenButton` (aba-ui): the screen stays on while a view is open,
+  and the page or a part of it fills the screen; each says when the browser refuses. Fixtures
+  `tools/keep-awake`, `tools/full-screen`.
+- `LogTail` with `LogBuffer` (aba-ui; maud: the lines): the last lines of a log in type of one width, the
+  newest at the bottom, following until somebody scrolls up, with a pause that counts, a filter
+  and a highest number of lines. Fixtures `tools/log*`, `maud/log`.
+- `CheckList` (aba-ui; maud: a form): items ticked by hand in their order, each with the time it was
+  ticked, how many are left, and a reset that asks once more. Fixtures `tools/check-list`,
+  `maud/check-list*`.
+- The high legibility mode: the class `legible` (docs/themes.md, section 7) makes the live widgets'
+  lines thicker, their small type 1rem and their states' edges differ without a colour;
+  `LegibilitySwitch` and `provide_legibility` (aba-ui) keep a person's choice. Fixture
+  `tools/legibility-switch`.
+- The icons `Copy`, `Maximize`, `Minimize` and `SkipBack`.
 - `aba_core::live` (the states, their words and icons), `aba_core::gauge` (the geometry) and the icon `Icon::WarningOctagon`.
 
 ## 0.9.0 (2026-12-20)

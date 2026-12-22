@@ -54,6 +54,9 @@ mod v090_tiles;
 // 0.9.0: chips with icons, the end-of-list link and the pager of a detail page.
 #[path = "contract_maud/v090_maud.rs"]
 mod v090_maud;
+// 0.10.0: the tools around live values.
+#[path = "contract_maud/tools.rs"]
+mod tools;
 // 0.10.0: the live displays.
 #[path = "contract_maud/live.rs"]
 mod live;
@@ -85,6 +88,7 @@ fn all_tested() -> Vec<&'static str> {
         .chain(menu::TESTED)
         .chain(fields_v090::TESTED)
         .chain(live::TESTED)
+        .chain(tools::TESTED)
         .copied()
         .collect()
 }

@@ -287,6 +287,16 @@ app's key is not read once a cookie exists.
   buttons, segmented options and swatches, the selected tab and its dot, the current navigation
   link, checked chips, the progress and meter fill, the spinner's moving part.
 
+**The high legibility mode (0.10.0)** is for reading live values in bright sun: the class `legible`
+on `<html>`, or on any element around the widgets. It is not a palette and goes with each of them;
+with `contrast` it is the strongest. The drawings (charts, ground track, the scrubber's marks) are
+drawn 1.3 times larger, so their texts and lines grow together; the small type of the live displays
+and tools is 1rem (0.875rem in the compact strip); lines and edges are thicker, and a caution has a
+thick edge, a warning a double one, so no state is told by a tint alone. In aba-ui
+`provide_legibility()` where the app starts keeps a person's choice in this browser
+(`localStorage`, `aba_legible`) and `LegibilitySwitch` changes it; a maud page writes the class
+itself. The rules are at the end of `assets/theme/59-tools.css`.
+
 ## 8. Tests
 
 | Where | What |

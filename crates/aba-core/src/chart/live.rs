@@ -66,6 +66,8 @@ pub struct LiveSpec {
     pub digits: u8,
     /// The last so many seconds; everything without it.
     pub window: Option<f64>,
+    /// Exactly these seconds (a zoomed chart), instead of the window.
+    pub range: Option<(f64, f64)>,
     /// The end of the time axis where it is later than the last point (a feed that stopped).
     pub now: Option<f64>,
     /// Two points farther apart than this many seconds are not joined.
@@ -87,12 +89,22 @@ impl LiveSpec {
             unit: String::new(),
             digits: 1,
             window: None,
+            range: None,
             now: None,
             gap: 2.0,
             marks: Vec::new(),
             limits: Vec::new(),
             size: Size::default(),
             ends_width: 0.0,
+        }
+    }
+
+    /// A value with the spec's decimals and its unit.
+    fn write(&self, value: f64) -> String {
+        let number = format::number(self.lang, value, self.digits);
+        match self.unit.as_str() {
+            "" => number,
+            unit => format!("{number} {unit}"),
         }
     }
 }
@@ -149,8 +161,122 @@ pub struct LiveGeom {
     pub ends_width: f64,
     pub marks: Vec<MarkLine>,
     pub limits: Vec<LimitLine>,
+    /// The seconds the time axis shows; both 0 in an empty chart.
+    pub shown: (f64, f64),
+    /// The first and the last second any series has.
+    pub whole: (f64, f64),
+    /// The values the plot's top and bottom stand for, and where they are in px.
+    y: Linear,
     /// What a screen reader reads in the place of the picture.
     pub summary: String,
+}
+
+/// A series at the cursor.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CursorRow {
+    pub slot: Slot,
+    pub dash: Dash,
+    pub label: String,
+    /// The value with its unit; a dash where the series has none there.
+    pub text: String,
+    /// The value's place in px; none without a value.
+    pub y: Option<f64>,
+}
+
+/// A chart's values at one second.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LiveCursor {
+    /// In view-box units.
+    pub x: f64,
+    pub time: String,
+    pub rows: Vec<CursorRow>,
+}
+
+impl LiveCursor {
+    /// "0:45: Measured 12.3 m, Estimate 12.1 m": what a screen reader is told.
+    pub fn text(&self) -> String {
+        let rows: Vec<String> = self
+            .rows
+            .iter()
+            .map(|row| format!("{} {}", row.label, row.text))
+            .collect();
+        format!("{}: {}", self.time, rows.join(", "))
+    }
+}
+
+/// The point nearest to the second `at`, no farther from it than `gap`.
+fn nearest(points: &[(f64, f64)], at: f64, gap: f64) -> Option<(f64, f64)> {
+    let next = points.partition_point(|p| p.0 < at);
+    let around = points.get(next.saturating_sub(1)..(next + 1).min(points.len()))?;
+    around
+        .iter()
+        .filter(|p| p.1.is_finite() && (p.0 - at).abs() <= gap)
+        .min_by(|a, b| (a.0 - at).abs().total_cmp(&(b.0 - at).abs()))
+        .copied()
+}
+
+/// The values of `lines` at the second `at` in a chart drawn as `geom`; none outside of what it
+/// shows. It looks each value up, so a cursor that follows a finger draws no line again.
+pub fn live_cursor(
+    spec: &LiveSpec,
+    geom: &LiveGeom,
+    lines: &[LiveLine<'_>],
+    at: f64,
+) -> Option<LiveCursor> {
+    let (x0, x1) = geom.shown;
+    if geom.empty || !(x0..=x1).contains(&at) {
+        return None;
+    }
+    let digits = u8::from(x1 - x0 <= 120.0);
+    Some(LiveCursor {
+        x: Linear::new((x0, x1), (0.0, PLOT_W)).at(at),
+        time: time_text(spec.lang, at, digits),
+        rows: lines
+            .iter()
+            .map(|line| {
+                let value = nearest(line.points, at, spec.gap).map(|p| p.1);
+                CursorRow {
+                    slot: line.slot,
+                    dash: line.dash,
+                    label: line.label.to_string(),
+                    text: value.map_or("\u{2013}".to_string(), |v| spec.write(v)),
+                    y: value.map(|v| geom.y.at(v)),
+                }
+            })
+            .collect(),
+    })
+}
+
+/// The part of a time axis that is shown when it is `factor` times larger around `at`, inside
+/// `whole`; none when that is all of it.
+pub fn zoomed_range(
+    shown: (f64, f64),
+    whole: (f64, f64),
+    factor: f64,
+    at: f64,
+) -> Option<(f64, f64)> {
+    let all = whole.1 - whole.0;
+    let sound = all.is_finite() && all > 0.0 && factor.is_finite() && factor > 0.0;
+    if !sound || !at.is_finite() {
+        return None;
+    }
+    let was = (shown.1 - shown.0).max(f64::MIN_POSITIVE);
+    // A thousandth of it is as near as it goes, and a second where that is less.
+    let is = (was / factor).max((all / 1000.0).max(1.0));
+    if is >= all * 0.999 {
+        return None;
+    }
+    let part = ((at - shown.0) / was).clamp(0.0, 1.0);
+    let from = (at - part * is).clamp(whole.0, whole.1 - is);
+    Some((from, from + is))
+}
+
+/// The shown part moved by `by` seconds, and not out of `whole`.
+pub fn moved_range(shown: (f64, f64), whole: (f64, f64), by: f64) -> (f64, f64) {
+    let long = shown.1 - shown.0;
+    let by = if by.is_finite() { by } else { 0.0 };
+    let from = (shown.0 + by).min(whole.1 - long).max(whole.0);
+    (from, from + long)
 }
 
 /// The round steps of a time axis, in seconds.
@@ -307,7 +433,7 @@ fn spread(ends: &mut [EndLabel], top: f64, bottom: f64) {
 }
 
 /// The marks inside the window with the rows their labels take, and how many rows that is.
-fn place_marks(marks: &[LiveMark], x: &Linear, width: f64) -> (Vec<MarkLine>, usize) {
+pub(crate) fn place_marks(marks: &[LiveMark], x: &Linear, width: f64) -> (Vec<MarkLine>, usize) {
     let mut rows: Vec<Vec<(f64, f64)>> = vec![Vec::new(); MARK_ROWS];
     let mut used = 0;
     let mut out = Vec::new();
@@ -384,12 +510,18 @@ pub fn live(spec: &LiveSpec, lines: &[LiveLine<'_>]) -> LiveGeom {
             ends_width: spec.ends_width.max(0.0),
             marks: Vec::new(),
             limits: Vec::new(),
+            shown: (0.0, 0.0),
+            whole: (0.0, 0.0),
+            y: Linear::new((0.0, 1.0), (height, 0.0)),
             summary: texts(lang).charts.no_values.to_string(),
         };
     }
     // A line shorter than the window grows into it from the left, then the window moves.
+    let range = (spec.range).filter(|r| r.0.is_finite() && r.1.is_finite() && r.1 > r.0);
     let window = spec.window.filter(|w| w.is_finite() && *w > 0.0);
+    let window = if range.is_some() { None } else { window };
     let (x0, x1) = match window {
+        None if range.is_some() => range.unwrap_or_default(),
         Some(window) if end - start < window => (start, start + window),
         Some(window) => (end - window, end),
         None => (start, end.max(start + 1.0)),
@@ -411,6 +543,8 @@ pub fn live(spec: &LiveSpec, lines: &[LiveLine<'_>]) -> LiveGeom {
         .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), v| {
             (low.min(v), high.max(v))
         });
+    // A zoomed part without a value still has an axis.
+    let (low, high) = if low <= high { (low, high) } else { (0.0, 1.0) };
     let ticks = nice_ticks(low, high, 5);
     let y = Linear::new((ticks[0], ticks[ticks.len() - 1]), (height - PLOT_PAD, top));
     let y_digits = tick_digits(&ticks);
@@ -424,13 +558,7 @@ pub fn live(spec: &LiveSpec, lines: &[LiveLine<'_>]) -> LiveGeom {
         })
         .collect();
 
-    let write = |value: f64| {
-        let number = format::number(lang, value, spec.digits);
-        match spec.unit.as_str() {
-            "" => number,
-            unit => format!("{number} {unit}"),
-        }
-    };
+    let write = |value: f64| spec.write(value);
     let series: Vec<LivePath> = lines
         .iter()
         .zip(&paths)
@@ -488,6 +616,9 @@ pub fn live(spec: &LiveSpec, lines: &[LiveLine<'_>]) -> LiveGeom {
         ends_width,
         marks,
         limits,
+        shown: (x0, x1),
+        whole: (start, end.max(start)),
+        y,
         summary: summary(spec, lines, &paths, &lasts, (x0, x1.min(end)), &write),
     }
 }
@@ -611,6 +742,84 @@ mod tests {
             ..spec()
         };
         assert_eq!(draw(&joined, &points).series[0].d.matches('M').count(), 2);
+    }
+
+    #[test]
+    fn a_range_shows_exactly_its_seconds_also_an_empty_one() {
+        let points = feed(100, 1.0, |x| x);
+        let part = LiveSpec {
+            range: Some((20.0, 40.0)),
+            window: Some(5.0),
+            ..spec()
+        };
+        let geom = draw(&part, &points);
+        assert_eq!((geom.shown, geom.whole), ((20.0, 40.0), (0.0, 99.0)));
+        assert!(geom.series[0].d.starts_with("M0 ") && geom.ends.is_empty());
+        assert_eq!(geom.y_ticks[0].value, 20.0);
+        let beyond = LiveSpec {
+            range: Some((200.0, 210.0)),
+            ..spec()
+        };
+        let geom = draw(&beyond, &points);
+        assert!(geom.series[0].d.is_empty() && geom.y_ticks.len() > 1);
+        let odd = LiveSpec {
+            range: Some((9.0, 9.0)),
+            ..spec()
+        };
+        assert_eq!(draw(&odd, &points).shown, (0.0, 99.0));
+    }
+
+    #[test]
+    fn a_cursor_reads_the_nearest_value_and_none_in_a_hole() {
+        let points = [
+            (0.0, 0.0),
+            (1.0, 10.0),
+            (2.0, 20.0),
+            (8.0, 80.0),
+            (10.0, 100.0),
+        ];
+        let spec = LiveSpec {
+            unit: "m".into(),
+            ..spec()
+        };
+        let lines = [LiveLine {
+            label: "Altitude",
+            slot: Slot(1),
+            dash: Dash::Solid,
+            points: &points,
+        }];
+        let geom = live(&spec, &lines);
+        let read = |at| live_cursor(&spec, &geom, &lines, at);
+        let near = read(1.2).expect("inside");
+        assert_eq!((near.x, near.time.as_str()), (120.0, "0:01.2"));
+        assert_eq!(near.rows[0].text, "10.0 m");
+        assert_eq!(near.text(), "0:01.2: Altitude 10.0 m");
+        let top = read(10.0).and_then(|c| c.rows[0].y);
+        assert_eq!(top, geom.series[0].last.as_ref().map(|l| l.1));
+        let hole = read(5.0).expect("inside");
+        assert_eq!(
+            (hole.rows[0].text.as_str(), hole.rows[0].y),
+            ("\u{2013}", None)
+        );
+        assert!(read(-0.1).is_none() && read(10.1).is_none() && read(f64::NAN).is_none());
+    }
+
+    #[test]
+    fn a_zoom_stays_around_its_second_and_inside_the_whole() {
+        let whole = (0.0, 600.0);
+        assert_eq!(zoomed_range(whole, whole, 2.0, 300.0), Some((150.0, 450.0)));
+        assert_eq!(zoomed_range(whole, whole, 2.0, 0.0), Some((0.0, 300.0)));
+        assert_eq!(zoomed_range((0.0, 300.0), whole, 0.5, 100.0), None, "all");
+        assert_eq!(
+            zoomed_range((10.0, 20.0), whole, 0.5, 10.0),
+            Some((10.0, 30.0))
+        );
+        let least = zoomed_range((10.0, 11.0), whole, 9.0, 10.5).expect("a part");
+        assert!((least.1 - least.0 - 1.0).abs() < 1e-9);
+        assert_eq!(zoomed_range(whole, (0.0, 0.0), 2.0, 0.0), None);
+        assert_eq!(moved_range((10.0, 20.0), whole, -50.0), (0.0, 10.0));
+        assert_eq!(moved_range((10.0, 20.0), whole, 5.0), (15.0, 25.0));
+        assert_eq!(moved_range((10.0, 20.0), whole, 9e9), (590.0, 600.0));
     }
 
     #[test]

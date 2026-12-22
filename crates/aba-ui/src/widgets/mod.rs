@@ -29,7 +29,15 @@
 //! | `timeline` | [`EventTimeline`](timeline::EventTimeline) (0.10.0) |
 //! | `live` | [`Readout`](live::Readout), [`Readouts`](live::Readouts) (0.10.0) |
 //! | `pointer` | [`BearingPointer`](pointer::BearingPointer) (0.10.0) |
-//! | `track` | [`GroundTrack`](track::GroundTrack) (0.10.0) |
+//! | `track` | [`GroundTrack`](track::GroundTrack), its map [`TileLayer`](track::TileLayer) (0.10.0) |
+//! | `scrubber` | [`Scrubber`](scrubber::Scrubber) (0.10.0) |
+//! | `device` | [`use_device_position`](device::use_device_position), [`use_device_heading`](device::use_device_heading), [`AccessButton`](device::AccessButton) (0.10.0) |
+//! | `sound` | [`SoundCues`](sound::SoundCues), [`SoundControls`](sound::SoundControls) (0.10.0) |
+//! | `screen` | [`KeepAwake`](screen::KeepAwake), [`FullScreenButton`](screen::FullScreenButton) (0.10.0) |
+//! | `logtail` | [`LogTail`](logtail::LogTail), [`LogBuffer`](logtail::LogBuffer) (0.10.0) |
+//! | `checklist` | [`CheckList`](checklist::CheckList) (0.10.0) |
+//! | `qr` | [`QrCode`](qr::QrCode) (0.10.0) |
+//! | `legible` | [`LegibilitySwitch`](legible::LegibilitySwitch), [`provide_legibility`](legible::provide_legibility) (0.10.0) |
 //! | `strip` | [`StatusStrip`](strip::StatusStrip) (0.10.0) |
 //! | `menu` | [`ActionMenu`](menu::ActionMenu), [`use_menu`](menu::use_menu), [`MenuAnchor`](menu::MenuAnchor), [`MenuList`](menu::MenuList), [`MenuItem`](menu::MenuItem) (0.9.0) |
 //! | `more` | [`ScrollMore`](more::ScrollMore) (0.8.0) |
@@ -43,11 +51,13 @@ pub mod avatar;
 pub mod badge;
 pub mod button;
 pub mod card;
+pub mod checklist;
 pub mod chips;
-mod common;
+pub(crate) mod common;
 pub mod cover;
 pub mod data;
 pub mod daygroup;
+pub mod device;
 pub mod disclosure;
 pub mod dock;
 pub mod empty;
@@ -55,16 +65,22 @@ pub mod filedrop;
 pub mod gauge;
 pub mod hold;
 pub mod lamp;
+pub mod legible;
 pub mod live;
+pub mod logtail;
 pub mod menu;
 pub mod more;
 pub mod notice;
 pub mod pictures;
 pub mod pointer;
 pub mod progress;
+pub mod qr;
 pub mod radio;
 pub mod rating;
+pub mod screen;
+pub mod scrubber;
 pub mod slider;
+pub mod sound;
 pub mod strip;
 pub mod table;
 pub mod timeline;

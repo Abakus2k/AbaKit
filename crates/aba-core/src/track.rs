@@ -8,6 +8,7 @@ use crate::chart::text_px;
 use crate::format;
 use crate::lang::{Lang, fill};
 use crate::texts::texts;
+use crate::tiles::{MapTile, TileLayer, tiles};
 
 /// The size of the plot in px where the real one is unknown.
 pub const TRACK_SIZE: f64 = 320.0;
@@ -80,6 +81,56 @@ pub struct Doubt {
     pub radius: f64,
 }
 
+/// The part of the ground a person moved the plot to, in metres around the origin.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TrackView {
+    /// The middle.
+    pub east: f64,
+    pub north: f64,
+    /// From edge to edge.
+    pub span: f64,
+}
+
+/// How near and how far a moved plot goes, in metres from edge to edge.
+pub const VIEW_SPAN: std::ops::RangeInclusive<f64> = 10.0..=2_000_000.0;
+
+impl TrackView {
+    /// The ground moved by a finger or a mouse that went (`dx`, `dy`) px on a plot `size` px wide.
+    pub fn moved(self, dx: f64, dy: f64, size: f64) -> TrackView {
+        let metres = self.span / size;
+        TrackView {
+            east: self.east - dx * metres,
+            north: self.north + dy * metres,
+            ..self
+        }
+    }
+
+    /// `factor` times larger; what lies at `at` (px from the top left corner) stays there.
+    pub fn zoomed(self, factor: f64, at: (f64, f64), size: f64) -> TrackView {
+        let factor = if factor.is_finite() && factor > 0.0 {
+            factor
+        } else {
+            1.0
+        };
+        let span = (self.span / factor).clamp(*VIEW_SPAN.start(), *VIEW_SPAN.end());
+        let (x, y) = (at.0 / size - 0.5, at.1 / size - 0.5);
+        TrackView {
+            east: self.east + x * (self.span - span),
+            north: self.north - y * (self.span - span),
+            span,
+        }
+    }
+
+    /// Two fingers that went from `from` to `to`: the ground stays under them.
+    pub fn pinched(self, from: [(f64, f64); 2], to: [(f64, f64); 2], size: f64) -> TrackView {
+        let apart = |[a, b]: [(f64, f64); 2]| (a.0 - b.0).hypot(a.1 - b.1).max(1.0);
+        let between = |[a, b]: [(f64, f64); 2]| ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+        let (was, is) = (between(from), between(to));
+        self.moved(is.0 - was.0, is.1 - was.1, size)
+            .zoomed(apart(to) / apart(from), is, size)
+    }
+}
+
 /// What a plot shows.
 #[derive(Debug, Clone, Copy)]
 pub struct TrackSpec<'a> {
@@ -97,6 +148,10 @@ pub struct TrackSpec<'a> {
     pub known: bool,
     /// A step of [`ZOOM`].
     pub zoom: i32,
+    /// Where a person moved the plot to, instead of the fitted picture and its zoom.
+    pub view: Option<TrackView>,
+    /// The map under the plot.
+    pub map: Option<&'a TileLayer>,
     /// The plot's side in px.
     pub size: f64,
 }
@@ -126,6 +181,10 @@ pub struct TrackGeom {
     pub size: f64,
     /// There is no origin: nothing is drawn.
     pub empty: bool,
+    /// The part of the ground it shows.
+    pub view: TrackView,
+    /// The map under it; nothing without one.
+    pub tiles: Vec<MapTile>,
     pub path: String,
     /// The newest point of the track.
     pub head: Option<(f64, f64)>,
@@ -281,6 +340,12 @@ pub fn track(spec: &TrackSpec<'_>) -> TrackGeom {
     let mut geom = TrackGeom {
         size,
         empty: !spec.known,
+        view: TrackView {
+            east: 0.0,
+            north: 0.0,
+            span: LEAST_SPAN,
+        },
+        tiles: Vec::new(),
         path: String::new(),
         head: None,
         markers: Vec::new(),
@@ -318,13 +383,24 @@ pub fn track(spec: &TrackSpec<'_>) -> TrackGeom {
             ]
         })));
     let zoom = spec.zoom.clamp(*ZOOM.start(), *ZOOM.end());
-    let span = span / 2f64.powi(zoom);
+    let mut span = span / 2f64.powi(zoom);
     if zoom > 0
         && let Some((east, north)) = head
     {
         // Zoomed in it follows the newest point, a quarter of the picture at a time.
         let grid = span / 4.0;
         middle = ((east / grid).round() * grid, (north / grid).round() * grid);
+    }
+    if let Some(view) = spec.view {
+        (middle, span) = ((view.east, view.north), view.span);
+    }
+    geom.view = TrackView {
+        east: middle.0,
+        north: middle.1,
+        span,
+    };
+    if let Some(map) = spec.map {
+        geom.tiles = tiles(map, middle, span, size);
     }
     let scale = size / span;
     let place = |(east, north): (f64, f64)| {
@@ -359,7 +435,12 @@ pub fn track(spec: &TrackSpec<'_>) -> TrackGeom {
     // The north arrow, the zoom buttons, the scale bar and the symbols are taken before any text is placed.
     let mut taken = vec![
         [size - 34.0, 0.0, size, 44.0],
-        [size - 54.0, size - 104.0, size, size],
+        [
+            size - 54.0,
+            size - if spec.map.is_some() { 154.0 } else { 104.0 },
+            size,
+            size,
+        ],
         [0.0, size - 30.0, size * 0.42, size],
         [
             geom.origin.0 - 8.0,
@@ -496,8 +577,69 @@ mod tests {
             origin: None,
             known: true,
             zoom: 0,
+            view: None,
+            map: None,
             size: 320.0,
         }
+    }
+
+    #[test]
+    fn a_moved_view_keeps_the_ground_under_the_finger() {
+        let view = TrackView {
+            east: 100.0,
+            north: 50.0,
+            span: 400.0,
+        };
+        let on = |v: TrackView, (x, y): (f64, f64)| {
+            (
+                v.east + (x / 200.0 - 0.5) * v.span,
+                v.north - (y / 200.0 - 0.5) * v.span,
+            )
+        };
+        let same = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1) < 1e-6;
+        let moved = view.moved(30.0, -10.0, 200.0);
+        assert!(same(on(view, (60.0, 60.0)), on(moved, (90.0, 50.0))));
+        let near = view.zoomed(2.0, (150.0, 40.0), 200.0);
+        assert_eq!(near.span, 200.0);
+        assert!(same(on(view, (150.0, 40.0)), on(near, (150.0, 40.0))));
+        let (from, to) = (
+            [(80.0, 100.0), (120.0, 100.0)],
+            [(40.0, 90.0), (120.0, 90.0)],
+        );
+        let pinched = view.pinched(from, to, 200.0);
+        assert_eq!(pinched.span, 200.0);
+        assert!(same(on(view, from[0]), on(pinched, to[0])));
+        assert!(same(on(view, from[1]), on(pinched, to[1])));
+        // It ends somewhere, and odd fingers break nothing.
+        assert_eq!(view.zoomed(1e9, (0.0, 0.0), 200.0).span, *VIEW_SPAN.start());
+        assert_eq!(view.zoomed(f64::NAN, (0.0, 0.0), 200.0).span, 400.0);
+        let odd = view.pinched([(5.0, 5.0); 2], [(5.0, 5.0); 2], 200.0);
+        assert_eq!(odd, view);
+    }
+
+    #[test]
+    fn a_map_lies_under_the_picture_and_a_moved_view_is_shown_as_it_is() {
+        let map = TileLayer::new(
+            "/tiles/{z}/{x}/{y}.png",
+            crate::tiles::GeoPoint::new(48.0, 11.0),
+            "Data: example",
+        );
+        let path = [(0.0, 0.0), (100.0, 40.0)];
+        let mut spec = spec(&path, &[]);
+        assert!(track(&spec).tiles.is_empty());
+        spec.map = Some(&map);
+        let fitted = track(&spec);
+        assert!(!fitted.tiles.is_empty());
+        spec.view = Some(TrackView {
+            east: 100.0,
+            north: 40.0,
+            span: 80.0,
+        });
+        let moved = track(&spec);
+        assert_eq!(moved.head, Some((160.0, 160.0)));
+        assert_ne!(moved.tiles, fitted.tiles);
+        spec.known = false;
+        assert!(track(&spec).tiles.is_empty());
     }
 
     #[test]

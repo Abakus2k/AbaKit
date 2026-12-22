@@ -35,6 +35,25 @@ fn eighth(degrees: f64) -> usize {
     (normal(degrees) / 45.0).round() as usize % 8
 }
 
+/// Where a phone looks, from the angles of a browser's `deviceorientation` event measured against
+/// the earth (`alpha`, `beta`, `gamma` in degrees) and the angle its screen is turned by: the
+/// direction of the screen's upper edge when it lies flat, of its back when it is held upright,
+/// and between the two in between. None when it looks straight up or down.
+pub fn compass_heading(alpha: f64, beta: f64, gamma: f64, screen: f64) -> Option<f64> {
+    let (sa, ca) = alpha.to_radians().sin_cos();
+    let (sb, cb) = beta.to_radians().sin_cos();
+    let (sg, cg) = gamma.to_radians().sin_cos();
+    let (st, ct) = screen.to_radians().sin_cos();
+    // The device's own axes on the ground (east, north): right, top, and out of the screen.
+    let right = (ca * cg - sa * sb * sg, sa * cg + ca * sb * sg);
+    let top = (-sa * cb, ca * cb);
+    let out = (ca * sg + sa * sb * cg, sa * sg - ca * sb * cg);
+    let east = right.0 * st + top.0 * ct - out.0;
+    let north = right.1 * st + top.1 * ct - out.1;
+    let long = east.hypot(north);
+    (long.is_finite() && long > 0.05).then(|| bearing_of(east, north))
+}
+
 /// The compass word of a direction, short: "NE", in German "NO".
 pub fn compass(lang: Lang, degrees: f64) -> &'static str {
     let t = texts(lang).live;
@@ -161,6 +180,22 @@ pub fn turn_text(lang: Lang, bearing: f64, heading: Option<f64>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_phone_looks_the_same_way_flat_and_upright_and_turned() {
+        let looks = |a, b, g, s| compass_heading(a, b, g, s).map(|h| h.round() as i32 % 360);
+        // alpha counts to the left: 90 is west, 270 is east.
+        for tilt in [0.0, 30.0, 60.0, 90.0] {
+            assert_eq!(looks(0.0, tilt, 0.0, 0.0), Some(0), "{tilt}");
+            assert_eq!(looks(270.0, tilt, 0.0, 0.0), Some(90), "{tilt}");
+        }
+        // Flat and turned a quarter to the left: its top points west, the screen's top north.
+        assert_eq!(looks(90.0, 0.0, 0.0, 90.0), Some(0));
+        assert_eq!(looks(270.0, 0.0, 0.0, 270.0), Some(0));
+        // Straight up and down has no direction, and a sensor without values has none.
+        assert_eq!(looks(10.0, -45.0, 0.0, 0.0), None);
+        assert_eq!(looks(f64::NAN, 0.0, 0.0, 0.0), None);
+    }
 
     #[test]
     fn an_angle_is_normal_and_a_direction_comes_from_a_place() {

@@ -28,6 +28,7 @@
 //! | `/maud/v090-tiles` | the 0.9.0 avatars, cards with a cover, key and value list, row end icon (src/maud_pages/v090_tiles.rs) |
 //! | `/maud/live` | the 0.10.0 live displays (src/maud_pages/live.rs) |
 //! | `/maud/live-charts` | the 0.10.0 live chart, ground track and bearing pointer (src/maud_pages/live_charts.rs) |
+//! | `/maud/tools` | the 0.10.0 map tiles, QR code, log and check list (src/maud_pages/tools.rs) |
 //! | `/maud/v090-chips`, `v090-more*`, `v090-pager-1` to `-5` | the 0.9.0 chips with icons, the end-of-list link and the pager (src/maud_pages/v090_maud.rs) |
 //!
 //! Two more switches belong to the 0.6.0 pages: `?density=compact` writes the data apps' compact
@@ -252,6 +253,7 @@ mod v090_fields;
 mod live;
 // The 0.10.0 live chart, ground track and bearing pointer.
 mod live_charts;
+mod tools;
 
 /// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
@@ -272,6 +274,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(v090_fields::PAGES)
         .chain(live::PAGES)
         .chain(live_charts::PAGES)
+        .chain(tools::PAGES)
 }
 
 /// The routes of the maud gallery (absolute paths, merged into the test server).

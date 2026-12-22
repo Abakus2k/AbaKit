@@ -14,6 +14,7 @@
 //! | `data.rs` | the data widgets (0.6.0) |
 //! | `value.rs` | the value widgets (0.6.0) |
 //! | `live.rs` | the live displays (0.10.0) |
+//! | `tools.rs` | the tools around live values (0.10.0) |
 
 pub mod blocks;
 pub mod charts;
@@ -23,5 +24,6 @@ pub mod existing;
 pub mod flows;
 pub mod live;
 pub mod themes;
+pub mod tools;
 pub mod value;
 pub mod widgets;

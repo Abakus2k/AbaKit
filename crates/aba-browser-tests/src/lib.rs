@@ -585,6 +585,8 @@ impl Session {
                 .request_timeout(Duration::from_secs(30))
                 .arg("--no-first-run")
                 .arg("--no-default-browser-check")
+                // A test of sounds is not heard in the room.
+                .arg("--mute-audio")
                 .arg("--disable-gpu");
             if std::env::var_os("CI").is_some() && cfg!(target_os = "linux") {
                 config = config.no_sandbox();

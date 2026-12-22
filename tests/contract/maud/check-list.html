@@ -1,0 +1,51 @@
+<!-- maud/check-list: CheckList as a form: each row posts its number as item, the reset button posts reset. The maud twin of tools/check-list (0.10.0). -->
+<div aria-label="Before the start" class="checks" role="group">
+  <form action="/checks" method="post">
+    <p class="checks-left">
+      2 of 3 left
+    </p>
+    <ol class="checks-list">
+      <li>
+        <button aria-checked="true" class="check-item" name="item" role="checkbox" type="submit" value="0">
+          <span aria-hidden="true" class="check-box">
+            <svg aria-hidden="true" class="icon" focusable="false" viewbox="0 0 24 24">
+              <path d="M20 6L9 17l-5-5">
+              </path>
+            </svg>
+          </span>
+          <span class="check-name">
+            Valve closed
+          </span>
+          <span class="check-time">
+            14:05:12
+          </span>
+        </button>
+      </li>
+      <li>
+        <button aria-checked="false" class="check-item" name="item" role="checkbox" type="submit" value="1">
+          <span aria-hidden="true" class="check-box">
+          </span>
+          <span class="check-name">
+            Area clear
+          </span>
+          <span class="check-time">
+          </span>
+        </button>
+      </li>
+      <li>
+        <button aria-checked="false" class="check-item" disabled name="item" role="checkbox" type="submit" value="2">
+          <span aria-hidden="true" class="check-box">
+          </span>
+          <span class="check-name">
+            Countdown
+          </span>
+          <span class="check-time">
+          </span>
+        </button>
+      </li>
+    </ol>
+    <button class="btn" name="reset" type="submit" value="1">
+      Start over
+    </button>
+  </form>
+</div>

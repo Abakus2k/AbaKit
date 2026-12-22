@@ -13,11 +13,15 @@ publish = false
 # The one Markdown renderer of both twins (aba-ui's `Markdown` and aba-kit's `ui::markdown`), so
 # they cannot drift: pulldown-cmark, pure Rust. aba-ui and aba-kit both turn it on (0.5.0).
 markdown = ["dep:pulldown-cmark"]
+# The QR codes of both twins (0.10.0): the encoder alone, pure Rust, no picture formats.
+qr = ["dep:qrcode"]
 
 [dependencies]
 # CommonMark to HTML; raw HTML in the source is shown as text. The version and features the
 # Leptos apps already lock (moved here from aba-ui in 0.5.0).
 pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"], optional = true }
+# ISO/IEC 18004 codes as a grid of modules; without its default features it has no dependency.
+qrcode = { version = "0.15.0", default-features = false, optional = true }
 
 [lints.rust]
 # On Windows, link.exe prints "creating library" lines in some locales; they are not problems.

@@ -906,6 +906,33 @@ a plain text field.
 - `HoldButton` is protection against a stray touch, not a safety device: what must not happen
   twice or at the wrong time is checked where the command arrives.
 
+## Tools around live values (0.10.0)
+
+| Widget | Props | maud twin |
+|---|---|---|
+| `GroundTrack` with `map: TileLayer` | `TileLayer::new("/tiles/{z}/{x}/{y}.png", GeoPoint::new(lat, lon) of the origin, credit)`, `.credit_href(..)`, `.levels(first, last)`; `GeoPoint::metres_from(origin)` turns a position into the track's metres | `.map(TileLayer)`: it does not move |
+| `LiveChart` with `cursor`, `ChartZoomBar` | `ChartCursor::new()`, handed to each chart and to the bar; `.at` and `.range` are signals of the app's to read and set | none (a script) |
+| `Scrubber` | `label`, `bind: Bind<f64>` in seconds, `to`, (`from`, `step` 1, `marks: Vec<LiveMark>`, `range: Bind<Option<(f64, f64)>>`, `format`, `disabled`) | none (a script) |
+| `use_device_position`, `use_device_heading`, `AccessButton` | `DevicePosition { access, fix }` (`DeviceFix`: `lat`, `lon`, `accuracy`, `altitude`, `speed`, `at_ms`), `DeviceHeading { access, heading, accuracy }`; the button: `label`, `access`, (`detail`) | none |
+| `QrCode`, `copy_text` | `label`, `text`, (`caption`, `least` 192 px, `show_text` true) | `QrCode::new(lang, label, text)`, `.caption(..)`, `.least(..)`, `.hide_text()`: no copy button |
+| `SoundCues`, `SoundControls` | `SoundCues::new()` or `::with(muted, volume)`; `.play(Tone::new(hertz, ms).times(n))`, `.say(phrase)`, `.stop()`, `.state()`, `.playing()`; the controls: `cues`, (`test: Cue`) | none |
+| `KeepAwake`, `use_keep_awake`, `FullScreenButton` | (`bind: Bind<bool>` for a switch, `label`); `use_keep_awake(on) -> Signal<AwakeState>`; (`target`: an element's id, `label`) | none |
+| `LogTail`, `LogBuffer` | `LogBuffer::new(most)` with `.push(line)`, `.extend(lines)`, `.clear()`; `label`, `log`, (`filter` true, `paused`) | `LogTail::new(lang, label, lines)`: the lines alone |
+| `CheckList` | `label`, `items: Vec<String>`, `bind: Bind<Vec<Option<f64>>>` (`Date.now()` of each tick), (`in_order` true, `time`, `reset` true) | `CheckList::new(lang, label).item(CheckItem::new(..).ticked(time)).action(href)`, `.any_order()`: a form |
+| `LegibilitySwitch`, `provide_legibility` | (`bind: Bind<bool>`); docs/themes.md, section 7 | the class `legible` |
+
+- The map's tiles come from the app's own server: a path (`/tiles/..`), which the CSP allows as it
+  is. An address of another server draws nothing. The credit is always shown; serve tiles whose
+  licence allows it, and say whose they are.
+- Position, heading, the screen that stays on and the clipboard need a secure address (https, or
+  localhost), and an app that sends a `Permissions-Policy` must allow `geolocation`,
+  `accelerometer`, `gyroscope`, `magnetometer`, `screen-wake-lock` and `fullscreen` for itself.
+  A phone asks its question only after a press: run `access.ask` in a click, or use `AccessButton`.
+- Sounds need one press on the page first. `SoundControls` says so while a cue waits, and its test
+  button is that press. A phrase is read by a voice that is on the device; without one for the
+  app's language two tones sound in its place. A cue that waited over ten seconds is dropped.
+- `KeepAwake` and `SoundCues` stop with the view that made them.
+
 ## The maud twins of the browse widgets (0.9.0)
 
 - `ChoiceChips::check(legend, name)` (or `::radio`) with `.chip(ChoiceChip::new(value, text).icon(Icon))`

@@ -7182,6 +7182,42 @@ label.chart-key {
   height: 100%;
 }
 
+/* A map under the plot: a finger moves it, so it does not scroll the page there. The tiles are
+   toned towards the ground, which keeps what is drawn over them readable in both schemes. */
+.track-plot.map > svg {
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+
+.track-plot.map.held > svg {
+  cursor: grabbing;
+}
+
+.track-map {
+  opacity: 0.7;
+}
+
+.track-tile {
+  image-rendering: auto;
+}
+
+.track-plot.map .track-range {
+  fill: var(--text);
+}
+
+.track-plot.map .track-ring {
+  stroke: var(--text);
+}
+
+.track-credit {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
 .track-none {
   display: grid;
   height: 100%;
@@ -7427,6 +7463,525 @@ label.chart-key {
   .pointer-arrow,
   .pointer-north {
     fill: CanvasText;
+  }
+}
+
+/* Owner: the tools around live values. The shared chart cursor, Scrubber, AccessButton, KeepAwake,
+   FullScreenButton, SoundControls, LogTail, CheckList, QrCode, and the high legibility mode
+   (0.10.0); tokens only, but for the QR code's own black and white, which its SVG carries. */
+
+/* LiveChart with a cursor: a finger that goes sideways reads the values, up and down scrolls. */
+
+.chart-plot.points {
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.chart-now:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.chart-cursor {
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
+/* It is always there (the newest values while nobody points), so a cursor that comes moves
+   nothing. */
+.chart-at {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  min-height: 1.75rem;
+  margin: 0 0 4px;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-at-time {
+  min-width: 4em;
+  font-weight: 700;
+}
+
+.chart-at-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.chart-at-name {
+  overflow: hidden;
+  max-width: 10em;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chart-at-value {
+  min-width: 4.5em;
+  color: var(--text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.chart-zoom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+
+.chart-zoom-range {
+  padding-inline-start: 8px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-zoom [aria-disabled="true"],
+.scrub-tools [aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Scrubber: the names and ticks over a native range input. Its thumb is 16 px wide and stops with
+   its edge at the end of the track, so the ticks keep half of it free on both sides. */
+
+.scrub-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.scrub-head > .field {
+  min-width: 0;
+}
+
+.scrub-track {
+  margin-inline: 8px;
+}
+
+.scrub-marks {
+  display: block;
+  overflow: visible;
+}
+
+.scrub-band {
+  fill: var(--primary);
+}
+
+.scrub > .slider {
+  display: block;
+  width: 100%;
+}
+
+.scrub-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.scrub-tools:empty {
+  display: none;
+}
+
+.scrub-tools > .btn {
+  margin: 0;
+}
+
+.scrub-range {
+  font-variant-numeric: tabular-nums;
+}
+
+/* What a browser may refuse: the button (or a switch) and what became of it. */
+
+.access,
+.awake {
+  margin: 0 0 12px;
+}
+
+.access > .btn {
+  margin: 0 0 4px;
+}
+
+.access-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 1.5rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.access-state .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.access.not-asked .access-state,
+.access.asking .access-state {
+  color: var(--muted);
+}
+
+.access.granted .access-state,
+.awake.held .access-state {
+  color: var(--ok-text);
+}
+
+.access.refused .access-state,
+.access.unavailable .access-state,
+.access.not-secure .access-state,
+.awake.refused .access-state,
+.awake.unavailable .access-state,
+.full-screen .access-state,
+.sound .access-state {
+  color: var(--warn-text);
+}
+
+.sound {
+  max-width: 30rem;
+  margin: 0 0 12px;
+}
+
+/* LogTail: long lines wrap, so the page never gets wider. */
+
+.log {
+  min-width: 0;
+  margin: 0 0 12px;
+}
+
+.log-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+}
+
+.log-tools > .icon-btn {
+  flex: none;
+}
+
+.log-tools > :first-child:not(.icon-btn) {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.log-lines {
+  height: 18rem;
+  max-height: 60vh;
+  padding: 8px 10px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+/* A page without a script starts at the newest line: a box that is filled from its end is
+   scrolled there. A log that is shorter than the box still begins at the top. */
+.log-lines.from-end {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.log-lines.from-end > div {
+  margin-bottom: auto;
+}
+
+.log-line {
+  min-height: 1.5em;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.log-none {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* As high without the button: following again moves nothing. */
+.log-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 52px;
+  font-size: 0.875rem;
+}
+
+.log-foot > .btn {
+  margin: 0;
+}
+
+.log-state {
+  font-weight: 600;
+}
+
+/* CheckList: a whole row is the target. */
+
+.checks {
+  min-width: 0;
+  margin: 0 0 12px;
+}
+
+.checks-left {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.checks-list {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.check-item {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.3;
+  text-align: start;
+  cursor: pointer;
+}
+
+.check-item:disabled,
+.check-item[aria-disabled="true"] {
+  cursor: default;
+}
+
+.check-item[aria-checked="false"]:disabled,
+.check-item[aria-checked="false"][aria-disabled="true"] {
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.check-box {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--control-border);
+  border-radius: 6px;
+  place-items: center;
+}
+
+.check-box .icon {
+  width: 20px;
+  height: 20px;
+  stroke-width: 3;
+}
+
+.check-item[aria-checked="true"] .check-box {
+  border-color: var(--ok-text);
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.check-name {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.check-time {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* QrCode: the picture shrinks with its place, and its text stands beside it where there is room. */
+
+.qr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 16px;
+  min-width: 0;
+  margin: 0 0 12px;
+}
+
+.qr-code {
+  flex: none;
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
+.qr-caption {
+  flex: 1 1 12rem;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.qr-text {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.qr-text > code {
+  display: block;
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+  -webkit-user-select: all;
+  user-select: all;
+}
+
+.qr-text > .btn {
+  margin: 0;
+}
+
+.qr-said {
+  min-height: 1.5em;
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+}
+
+.qr-none {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* The high legibility mode: `legible` on <html> or on any element around the widgets. The drawings
+   are drawn larger as a whole (`zoom`), so their texts and lines grow and nothing meets; the small
+   type is a normal size; every state's edge is thick and of its own kind, beside its word. */
+
+.legible .chart-grid,
+.legible .scrub-track,
+.legible .track-plot {
+  zoom: 1.3;
+}
+
+.legible :is(.live-label, .live-range, .live-state, .live-note, .gauge-ends, .lamp-state, .lamp-age),
+.legible :is(.timeline-state, .timeline-plan, .hold-hint, .pointer-from, .pointer-turn),
+.legible :is(.track-credit, .access-state, .check-time, .chart-at, .chart-legend, .log-lines),
+.legible :is(.log-foot, .qr-said) {
+  font-size: 1rem;
+}
+
+.legible .readout.compact .live-label {
+  font-size: 0.875rem;
+}
+
+.legible :is(.live-label, .lamp-state, .timeline-state, .live-range) {
+  font-weight: 700;
+}
+
+.legible :is(.readout, .gauge, .lamp, .pointer) {
+  border-width: 3px;
+  border-color: var(--control-border);
+}
+
+.legible :is(.readout, .gauge, .lamp).caution {
+  border-width: 5px;
+  border-color: var(--warn-text);
+}
+
+.legible :is(.readout, .gauge, .lamp).warning {
+  border-width: 6px;
+  border-style: double;
+  border-color: var(--danger);
+}
+
+.legible .readout.warning {
+  border-color: var(--on-danger);
+  outline: 3px solid var(--danger);
+}
+
+.legible .readout.compact {
+  border-width: 2px;
+}
+
+.legible :is(.live-label, .live-number, .live-range, .muted, .gauge-ends, .lamp-age),
+.legible :is(.timeline-plan, .timeline-state, .pointer-from) {
+  color: inherit;
+}
+
+.legible :is(.chart-path, .track-path) {
+  stroke-width: 4;
+}
+
+.legible :is(.chart-limit, .chart-mark, .chart-cursor) {
+  stroke-width: 2;
+}
+
+.legible .chart-gridline {
+  stroke: var(--control-border);
+}
+
+.legible :is(.chart-y, .chart-x, .chart-ends) text,
+.legible :is(.track-range, .track-name, .chart-note) {
+  fill: var(--text);
+  font-weight: 600;
+}
+
+.legible .gauge-needle {
+  stroke-width: 1;
+}
+
+.legible .gauge.arc .gauge-track {
+  stroke-width: 7px;
+}
+
+.legible :is(.lamp-light, .timeline-mark, .check-box) {
+  border-width: 3px;
+}
+
+.legible .pointer-rim {
+  stroke-width: 4;
+}
+
+.legible .hold-bar {
+  border-bottom-width: 12px;
+}
+
+.legible .check-item {
+  border-width: 2px;
+}
+
+@media (forced-colors: active) {
+  .chart-cursor {
+    stroke: Highlight;
+  }
+
+  .scrub-band {
+    fill: Highlight;
+  }
+
+  .check-box {
+    border-color: ButtonText;
+  }
+
+  .check-item[aria-checked="true"] .check-box {
+    border-color: Highlight;
+    color: Highlight;
+  }
+
+  .qr-code {
+    forced-color-adjust: none;
   }
 }
 

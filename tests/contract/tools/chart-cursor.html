@@ -1,0 +1,177 @@
+<!-- tools/chart-cursor: ChartZoomBar and a LiveChart with the shared cursor: the newest values stand in .chart-at until somebody points. Leptos only (0.10.0). -->
+<div aria-label="Time shown" class="chart-zoom" role="group">
+  <button aria-disabled="true" aria-label="Earlier" class="icon-btn" title="Earlier" type="button">
+    <svg aria-hidden="true" class="icon" focusable="false" viewbox="0 0 24 24">
+      <path d="M14 6l-6 6 6 6">
+      </path>
+    </svg>
+  </button>
+  <button aria-disabled="true" aria-label="Zoom out" class="icon-btn" title="Zoom out" type="button">
+    <svg aria-hidden="true" class="icon" focusable="false" viewbox="0 0 24 24">
+      <path d="M5 12h14">
+      </path>
+    </svg>
+  </button>
+  <button aria-label="Zoom in" class="icon-btn" title="Zoom in" type="button">
+    <svg aria-hidden="true" class="icon" focusable="false" viewbox="0 0 24 24">
+      <path d="M12 5v14M5 12h14">
+      </path>
+    </svg>
+  </button>
+  <button aria-disabled="true" aria-label="Later" class="icon-btn" title="Later" type="button">
+    <svg aria-hidden="true" class="icon" focusable="false" viewbox="0 0 24 24">
+      <path d="M10 6l6 6-6 6">
+      </path>
+    </svg>
+  </button>
+  <button aria-disabled="true" aria-label="Show everything" class="icon-btn" title="Show everything" type="button">
+    <svg aria-hidden="true" class="icon" focusable="false" viewbox="0 0 24 24">
+      <path d="M8 3H5a2 2 0 0 0-2 2v3">
+      </path>
+      <path d="M21 8V5a2 2 0 0 0-2-2h-3">
+      </path>
+      <path d="M16 21h3a2 2 0 0 0 2-2v-3">
+      </path>
+      <path d="M3 16v3a2 2 0 0 0 2 2h3">
+      </path>
+    </svg>
+  </button>
+  <span class="chart-zoom-range">
+  </span>
+</div>
+<figure aria-describedby="c1-keys" aria-labelledby="c1-title" class="chart chart-now" id="c1" tabindex="0">
+  <figcaption class="chart-head chart-title">
+    <span id="c1-title">
+      Altitude
+    </span>
+  </figcaption>
+  <p class="sr-only" id="c1-sum">
+    Measured: last 31.5 m, 0.0 m to 31.5 m in view. Estimate: last 10.0 m, 2.0 m to 10.0 m in view. Time 0:00 to 0:02.
+  </p>
+  <p class="sr-only" id="c1-keys">
+    Left and right arrow keys read the values, plus and minus zoom, 0 shows everything.
+  </p>
+  <div class="sr-only" role="status">
+  </div>
+  <ul class="chart-legend">
+    <li class="chart-key s-1" data-s="0">
+      <svg aria-hidden="true" class="chart-swatch" focusable="false" viewbox="0 0 16 8">
+        <line x1="0" x2="16" y1="4" y2="4">
+        </line>
+      </svg>
+      <span class="chart-key-name">
+        Measured
+      </span>
+    </li>
+    <li class="chart-key s-2" data-s="1">
+      <svg aria-hidden="true" class="chart-swatch dash-dashed" focusable="false" viewbox="0 0 16 8">
+        <line x1="0" x2="16" y1="4" y2="4">
+        </line>
+      </svg>
+      <span class="chart-key-name">
+        Estimate
+      </span>
+    </li>
+  </ul>
+  <p class="chart-at">
+    <span class="chart-at-time">
+      0:02.0
+    </span>
+    <span class="chart-at-row s-1">
+      <svg aria-hidden="true" class="chart-swatch" focusable="false" viewbox="0 0 16 8">
+        <line x1="0" x2="16" y1="4" y2="4">
+        </line>
+      </svg>
+      <span class="chart-at-name">
+        Measured
+      </span>
+      <span class="chart-at-value">
+        31.5 m
+      </span>
+    </span>
+    <span class="chart-at-row s-2">
+      <svg aria-hidden="true" class="chart-swatch dash-dashed" focusable="false" viewbox="0 0 16 8">
+        <line x1="0" x2="16" y1="4" y2="4">
+        </line>
+      </svg>
+      <span class="chart-at-name">
+        Estimate
+      </span>
+      <span class="chart-at-value">
+        10.0 m
+      </span>
+    </span>
+  </p>
+  <div class="chart-grid">
+    <svg aria-hidden="true" class="chart-y" height="200" width="52">
+      <text dy="0.32em" text-anchor="end" x="46" y="192">
+        0
+      </text>
+      <text dy="0.32em" text-anchor="end" x="46" y="146">
+        10
+      </text>
+      <text dy="0.32em" text-anchor="end" x="46" y="100">
+        20
+      </text>
+      <text dy="0.32em" text-anchor="end" x="46" y="54">
+        30
+      </text>
+      <text dy="0.32em" text-anchor="end" x="46" y="8">
+        40
+      </text>
+    </svg>
+    <div class="chart-plot points">
+      <svg aria-labelledby="c1-title c1-sum" class="chart-lines" height="200" preserveaspectratio="none" role="img" viewbox="0 0 1000 200" width="100%">
+        <line class="chart-gridline chart-zero" x1="0" x2="1000" y1="192" y2="192">
+        </line>
+        <line class="chart-gridline" x1="0" x2="1000" y1="146" y2="146">
+        </line>
+        <line class="chart-gridline" x1="0" x2="1000" y1="100" y2="100">
+        </line>
+        <line class="chart-gridline" x1="0" x2="1000" y1="54" y2="54">
+        </line>
+        <line class="chart-gridline" x1="0" x2="1000" y1="8" y2="8">
+        </line>
+        <g class="chart-series s-1" data-s="0">
+          <path class="chart-path" d="M0 192 L500 136.8 L1000 47.1">
+          </path>
+        </g>
+        <g class="chart-series dash-dashed s-2" data-s="1">
+          <path class="chart-path" d="M0 182.8 L500 146">
+          </path>
+        </g>
+      </svg>
+      <svg aria-hidden="true" class="chart-over" height="200" width="100%">
+        <circle class="chart-newest s-1" cx="100%" cy="47.1" r="4">
+        </circle>
+        <circle class="chart-newest s-2" cx="50%" cy="146" r="4">
+        </circle>
+      </svg>
+    </div>
+    <svg aria-hidden="true" class="chart-ends" height="200" width="46">
+      <text class="chart-end s-1" data-s="0" dy="0.32em" x="6" y="47.1">
+        31.5 m
+      </text>
+      <text class="chart-end s-2" data-s="1" dy="0.32em" x="6" y="146">
+        10.0 m
+      </text>
+    </svg>
+    <svg aria-hidden="true" class="chart-x" height="18" width="100%">
+      <text text-anchor="middle" x="0%" y="13">
+        0:00.0
+      </text>
+      <text text-anchor="middle" x="25%" y="13">
+        0:00.5
+      </text>
+      <text text-anchor="middle" x="50%" y="13">
+        0:01.0
+      </text>
+      <text text-anchor="middle" x="75%" y="13">
+        0:01.5
+      </text>
+      <text text-anchor="middle" x="100%" y="13">
+        0:02.0
+      </text>
+    </svg>
+  </div>
+</figure>
