@@ -7,12 +7,13 @@ const EN: View = View::phone().lang("en");
 const PALETTES: [&str; 5] = ["aba", "ember", "ocean", "plum", "contrast"];
 
 /// The Leptos pages of this file.
-const PAGES: [&str; 5] = [
+const PAGES: [&str; 6] = [
     "/data/readout",
     "/data/gauge",
     "/data/status-lights",
     "/data/timeline",
     "/data/press",
+    "/data/pictures",
 ];
 
 fn at(name: &str, rest: &str) -> String {
@@ -635,5 +636,207 @@ fn a_long_press_on_an_icon_button_opens_a_sheet() {
     s.sleep_ms(400);
     assert!(is_open(&s, &sheet), "letting go does not close it");
     assert_eq!(counted(&s, "played"), 0);
+    s.assert_clean();
+}
+
+// ---- pictures ---------------------------------------------------------------------------------
+
+/// The counter's visible words.
+fn position(s: &Session, inside: &str) -> String {
+    s.eval(&format!(
+        "document.querySelector({}).firstChild.textContent.trim()",
+        js_string(&at("pictures", &format!("{inside} .photos-count")))
+    ))
+}
+
+/// How the picture on the full screen stands now: its zoom and its shift, after the glide.
+fn zoomed(s: &Session) -> Vec<f64> {
+    s.sleep_ms(250);
+    s.eval(
+        "(() => { const m = new DOMMatrix(getComputedStyle(document.querySelector('.photos-full[open] .photos-move')).transform); \
+         return [m.a, m.e, m.f].map(n => Math.round(n * 100) / 100); })()",
+    )
+}
+
+/// A finger that goes from `from` to `to`.
+fn stroke(s: &Session, from: (f64, f64), to: (f64, f64)) {
+    s.touch(0, &[from]);
+    for step in 1..=6 {
+        let f = f64::from(step) / 6.0;
+        s.touch(
+            1,
+            &[(from.0 + (to.0 - from.0) * f, from.1 + (to.1 - from.1) * f)],
+        );
+    }
+    s.touch(1, &[]);
+    s.sleep_ms(100);
+}
+
+#[test]
+fn pictures_step_by_arrow_key_and_swipe_and_nothing_jumps() {
+    let mut s = Session::new();
+    s.open("/data/pictures", EN);
+    let open = at("pictures", ".photos-open");
+    let height = |s: &Session| -> f64 {
+        s.eval(&format!(
+            "document.querySelector({}).getBoundingClientRect().height",
+            js_string(&open)
+        ))
+    };
+    let before = height(&s);
+    assert_eq!(position(&s, ".photos-bar"), "1 of 3");
+    let next = at("pictures", "[aria-label='Next picture']");
+    s.click(&next);
+    assert_eq!(position(&s, ".photos-bar"), "2 of 3");
+    assert_eq!(height(&s), before, "a tall picture takes the same place");
+    // The keys, also at the end of the row, where the arrow is off but keeps the focus.
+    s.press("ArrowRight");
+    assert_eq!(position(&s, ".photos-bar"), "3 of 3");
+    assert_eq!(s.attr(&next, "aria-disabled").as_deref(), Some("true"));
+    assert_eq!(height(&s), before, "nor a missing one");
+    s.press("ArrowRight");
+    assert_eq!(position(&s, ".photos-bar"), "3 of 3");
+    s.press("ArrowLeft");
+    s.press("Home");
+    assert_eq!(position(&s, ".photos-bar"), "1 of 3");
+    // A finger: sideways steps and opens nothing.
+    let (x, y) = s.middle(&open);
+    stroke(&s, (x + 80.0, y), (x - 80.0, y + 5.0));
+    assert_eq!(position(&s, ".photos-bar"), "2 of 3");
+    stroke(&s, (x - 80.0, y), (x + 80.0, y + 5.0));
+    assert_eq!(position(&s, ".photos-bar"), "1 of 3");
+    assert!(!s.exists(".photos-full[open]"));
+    assert_eq!(
+        s.count(&at("picture-one", ".photos-bar")),
+        0,
+        "one picture needs no arrows"
+    );
+    s.assert_clean();
+}
+
+#[test]
+fn a_picture_opens_full_screen_and_every_way_out_closes_it() {
+    let mut s = Session::new();
+    for view in [
+        View::small_phone().lang("en").light(),
+        View::desktop().lang("en").dark(),
+    ] {
+        s.open("/data/pictures", view);
+        let open = at("pictures", ".photos-open");
+        s.click(&open);
+        s.wait_until("!!document.querySelector('.photos-full[open]')", 2000);
+        let fills: bool = s.eval(
+            "(() => { const r = document.querySelector('.photos-full').getBoundingClientRect(); \
+             return r.left === 0 && r.top === 0 && Math.round(r.width) === innerWidth && Math.round(r.height) === innerHeight; })()",
+        );
+        assert!(fills, "the whole window");
+        s.screenshot(&format!("picture-full-{}", view.slug()));
+        let ax = s.ax_of(".photos-full[open]");
+        assert_eq!(
+            (ax.role.as_str(), ax.name.as_str()),
+            ("dialog", "Three pictures")
+        );
+        // The step there is the step in the page.
+        s.press("ArrowRight");
+        assert_eq!(position(&s, ".photos-full"), "2 of 3");
+        s.press("Escape");
+        s.wait_until("!document.querySelector('.photos-full[open]')", 2000);
+        assert_eq!(position(&s, ".photos-bar"), "2 of 3");
+        assert_eq!(s.focused().class, "photos-open", "the focus goes back");
+    }
+    // Closed, and the history's step back (which closing takes) and its popstate are over: a
+    // press within those milliseconds would open a layer that the late event closes.
+    let shut = "!document.querySelector('.photos-full[open]') \
+                && !String(history.state).startsWith('aba-layer')";
+    s.wait_until(shut, 2000);
+    s.sleep_ms(250);
+    s.press("Enter");
+    s.wait_until("!!document.querySelector('.photos-full[open]')", 2000);
+    s.click(".photos-full[open] .photos-close");
+    s.wait_until(shut, 2000);
+    s.sleep_ms(250);
+    s.press("Enter");
+    s.wait_until("!!document.querySelector('.photos-full[open]')", 2000);
+    s.sleep_ms(200);
+    let _: bool = s.eval("(history.back(), true)");
+    s.wait_until(shut, 2000);
+    assert!(s.exists(&at("pictures", ".photos-open")), "the same page");
+    s.assert_clean();
+}
+
+#[test]
+fn a_full_screen_picture_zooms_by_fingers() {
+    let mut s = Session::new();
+    s.open("/data/pictures", EN);
+    s.click(&at("pictures", ".photos-open"));
+    s.wait_until("!!document.querySelector('.photos-full[open]')", 2000);
+    let (x, y) = s.middle(".photos-full[open] .photos-stage");
+    assert_eq!(zoomed(&s), [1.0, 0.0, 0.0]);
+    // Two fingers go apart to three times their distance.
+    s.touch(0, &[(x - 40.0, y)]);
+    s.touch(1, &[(x - 40.0, y), (x + 40.0, y)]);
+    for step in 1..=8 {
+        let d = 40.0 + 10.0 * f64::from(step);
+        s.touch(2, &[(x - d, y), (x + d, y)]);
+    }
+    s.touch(2, &[]);
+    let after = zoomed(&s);
+    assert!((after[0] - 3.0).abs() < 0.2, "a pinch: {after:?}");
+    let page: f64 = s.eval("visualViewport.scale");
+    assert_eq!(page, 1.0, "the page itself did not zoom");
+    // One finger moves it, and does not step to the next picture.
+    stroke(&s, (x + 60.0, y), (x - 60.0, y));
+    let moved = zoomed(&s);
+    assert!(moved[1] < after[1] - 80.0, "{after:?} then {moved:?}");
+    assert_eq!(position(&s, ".photos-full"), "1 of 3");
+    // A double tap goes back to rest, another one zooms in.
+    let double = |s: &Session| {
+        for _ in 0..2 {
+            s.touch(0, &[(x, y)]);
+            s.touch(1, &[]);
+        }
+    };
+    double(&s);
+    assert_eq!(zoomed(&s), [1.0, 0.0, 0.0]);
+    double(&s);
+    assert_eq!(zoomed(&s)[0], 2.5);
+    s.sleep_ms(400);
+    double(&s);
+    assert_eq!(zoomed(&s)[0], 1.0);
+    // At rest a finger steps.
+    stroke(&s, (x + 80.0, y), (x - 80.0, y));
+    assert_eq!(position(&s, ".photos-full"), "2 of 3");
+    assert_eq!(zoomed(&s), [1.0, 0.0, 0.0]);
+    s.assert_clean();
+}
+
+#[test]
+fn a_full_screen_picture_zooms_without_a_touch_screen() {
+    let mut s = Session::new();
+    s.open("/data/pictures", View::desktop().lang("en"));
+    s.click(&at("pictures", ".photos-open"));
+    s.wait_until("!!document.querySelector('.photos-full[open]')", 2000);
+    let out = ".photos-full[open] [aria-label='Zoom out']";
+    assert_eq!(s.attr(out, "aria-disabled").as_deref(), Some("true"));
+    s.click(".photos-full[open] [aria-label='Zoom in']");
+    assert_eq!(zoomed(&s)[0], 1.5);
+    assert_eq!(s.attr(out, "aria-disabled"), None);
+    s.press("+");
+    assert_eq!(zoomed(&s)[0], 2.25);
+    s.press("ArrowRight");
+    let moved = zoomed(&s);
+    assert_eq!(moved[1], -60.0, "an arrow key moves the zoomed picture");
+    assert_eq!(position(&s, ".photos-full"), "1 of 3");
+    s.press("0");
+    assert_eq!(zoomed(&s), [1.0, 0.0, 0.0]);
+    let _: bool = s.eval(
+        "(() => { const t = document.querySelector('.photos-full[open] .photos-stage'); const r = t.getBoundingClientRect(); \
+         return !t.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -200, \
+         clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); })()",
+    );
+    assert_eq!(zoomed(&s)[0], 1.49);
+    s.press("0");
+    s.press("ArrowRight");
+    assert_eq!(position(&s, ".photos-full"), "2 of 3");
     s.assert_clean();
 }

@@ -1,0 +1,11 @@
+<!-- pictures/picture-viewer: PictureViewer at its first picture (0.10.0): the picture as the button that opens the full screen, the arrows (at an end aria-disabled, so the focus stays) around the counter, the caption, and the closed dialog. Leptos only; a page without a script has maud/picture-strip. -->
+<div class="photos" role="group" aria-label="Pictures of the dam">
+  <button class="photos-open" type="button" aria-haspopup="dialog"><img class="img" src="/img/a.jpg" alt="The dam from the south" loading="eager"><span class="sr-only">Full screen</span></button>
+  <div class="photos-bar">
+    <button class="icon-btn" type="button" aria-label="Previous picture" title="Previous picture" aria-disabled="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></button>
+    <p class="photos-count" role="status">1 of 2<span class="sr-only">: The dam from the south</span></p>
+    <button class="icon-btn" type="button" aria-label="Next picture" title="Next picture"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></button>
+  </div>
+  <p class="photos-caption">Before the rain</p>
+  <dialog class="photos-full" aria-label="Pictures of the dam"></dialog>
+</div>

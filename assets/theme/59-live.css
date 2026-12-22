@@ -621,6 +621,197 @@
   }
 }
 
+/* PictureViewer: one picture in a frame of a fixed shape, so nothing jumps while the next one
+   loads; the whole picture shows, never a crop. A sideways swipe steps, the rest is the page's. */
+
+.photos {
+  min-width: 0;
+  margin: 0 0 12px;
+}
+
+.photos-open {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: pan-y pinch-zoom;
+  cursor: zoom-in;
+}
+
+.photos-open .img,
+.photos-move .img {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  object-fit: contain;
+}
+
+.photos-open .img-fallback,
+.photos-move .img-fallback {
+  height: 100%;
+  min-height: 0;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+}
+
+.photos-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.photos-count {
+  min-width: 5rem;
+  margin: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.photos [aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.photos-caption {
+  margin: 4px 0 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+.photos-none {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* The full screen: the buttons above the picture, the caption and the arrows under it. */
+
+.photos-full {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  overflow: hidden;
+  border: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.photos-full[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.photos-top {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 4px 8px;
+}
+
+.photos-close {
+  margin-left: 12px;
+}
+
+.photos-stage {
+  position: relative;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+  cursor: zoom-in;
+}
+
+.photos-stage.zoomed {
+  cursor: grab;
+}
+
+.photos-stage.zoomed.held {
+  cursor: grabbing;
+}
+
+.photos-move {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+  transition: transform 150ms ease-out;
+}
+
+.photos-stage.held .photos-move {
+  transition: none;
+}
+
+.photos-foot {
+  padding: 4px 8px 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photos-move {
+    transition: none;
+  }
+}
+
+/* PictureStrip (maud): a row that snaps to one picture at a time, without a script. */
+
+.photo-strip {
+  display: flex;
+  gap: 12px;
+  margin: 0 0 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+}
+
+.photo-strip-item {
+  flex: 0 0 min(100%, 26rem);
+  min-width: 0;
+  margin: 0;
+  scroll-snap-align: start;
+}
+
+.photo-strip-item > a {
+  display: block;
+}
+
+.photo-strip-item > a:focus-visible {
+  outline-offset: -3px;
+}
+
+.photo-strip-item .img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: var(--surface-2);
+  object-fit: contain;
+}
+
+.photo-strip-item figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding: 6px 0;
+}
+
+.photo-strip-item .photos-count {
+  min-width: 0;
+  color: var(--muted);
+}
+
 /* Forced colours: the fills go, so the edge says how strong the state is. */
 @media (forced-colors: active) {
   .readout,

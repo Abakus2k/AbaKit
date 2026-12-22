@@ -74,8 +74,10 @@ web-sys = { version = "0.3.107", features = [
     "ScrollLogicalPosition",
     "Storage",
     "StorageEvent",
+    "UiEvent",
     "Url",
     "VisibilityState",
+    "WheelEvent",
     "Window",
 ] }
 

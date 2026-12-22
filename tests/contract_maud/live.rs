@@ -6,7 +6,7 @@ use super::*;
 
 use aba_kit::ui::{
     Annunciator, Direction, EventTimeline, Gauge, GaugeShape, GaugeZone, LampState, LiveState,
-    Readout, ReadoutSize, StatusLight, TimelineStep, readouts,
+    Picture, PictureStrip, Readout, ReadoutSize, StatusLight, TimelineStep, readouts,
 };
 
 /// Every fixture this file compares, as `<folder>/<name>`.
@@ -15,6 +15,7 @@ pub(super) const TESTED: &[&str] = &[
     "live/gauge-arc",
     "live/gauge-no-data",
     "live/lamps",
+    "maud/picture-strip",
     "live/timeline",
     "live/readout",
     "live/readout-full",
@@ -157,5 +158,19 @@ fn a_timeline_with_a_step_in_every_state() {
     check(
         "live/timeline",
         EventTimeline::new(EN, "Test run", steps).now(20.0).render(),
+    );
+}
+
+// ---- pictures ---------------------------------------------------------------------------------
+
+#[test]
+fn a_strip_of_pictures() {
+    let pictures = [
+        Picture::new("/img/a.jpg", "The dam from the south").caption("Before the rain"),
+        Picture::new("/img/b.jpg", "The spillway").full("/img/b-large.jpg"),
+    ];
+    check(
+        "maud/picture-strip",
+        PictureStrip::new(EN, "Pictures of the dam", pictures).render(),
     );
 }

@@ -36,6 +36,11 @@ What a page that shows live values needs. Everything is additive.
 - `on_long_press` on `Button` and `IconButton` (aba-ui): a resting finger, a right click, the menu
   key or Shift+F10 opens more than the click does; no text selection, no browser menu, no stray
   click. Fixtures `press/*-long-press`. Without the prop their markup is unchanged.
+- `PictureViewer` (aba-ui): pictures (`Picture`) one at a time with arrows, keys, a swipe and a
+  counter; a tap opens a full screen with pinch and double-tap zoom, panning, the wheel, keys and
+  buttons, closed by Escape, its button and the back gesture. For a page without a script
+  `PictureStrip` (maud), a row that snaps to one picture at a time. Fixtures
+  `pictures/picture-viewer*`, `maud/picture-strip`.
 - `aba_core::live` (the states, their words and icons), `aba_core::gauge` (the geometry) and the icon `Icon::WarningOctagon`.
 
 ## 0.9.0 (2026-12-20)

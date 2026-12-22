@@ -284,6 +284,8 @@ with. The states are `aba_core::live::LiveState`: normal (no class), `caution`, 
 | EventTimeline | `live/timeline` | `div.timeline > ol.timeline-steps[aria-label] > li.timeline-step.STATE[aria-current=step]? > span.timeline-mark[aria-hidden] (an icon per state) + span.timeline-name + span.timeline-time? + span.timeline-plan? + span.timeline-state`; STATE is `waiting`, `current`, `done`, `overdue` or `skipped` (`aba_core::timeline`). `aria-current` is on the first open step, whether current or overdue. A time is `T−0:10` or `T+1:05` (`aba_core::format::relative_time`). Upright below 700 px of its own width, along the line from there. With `announce` the Leptos one ends with a `span.sr-only[role=status]` |
 | HoldButton (Leptos only: it needs a script) | `press/hold-button` | `div.hold > button.btn.hold-btn.long-press[aria-describedby] (icon? + span + span.hold-bar[aria-hidden]) + span.hold-hint + dialog.sheet` (the second step, a ConfirmSheet). `holding` on the button while it is held, `again` on the hint after a press that was too short. The bar's time is the custom property `--hold-time`, set by the script |
 | Button, IconButton with `on_long_press` (Leptos only) | `press/button-long-press`, `press/icon-button-long-press` | the button of section 2 with the class `long-press` and `aria-keyshortcuts="Shift+F10"` |
+| PictureViewer (Leptos only) | `pictures/picture-viewer`, `picture-viewer-one` | `div.photos[role=group][aria-label] > button.photos-open[aria-haspopup=dialog] (the picture, or its fallback, + span.sr-only) + div.photos-bar? (two `.icon-btn` around `p.photos-count[role=status]`) + p.photos-caption? + dialog.photos-full[aria-label]`. The dialog is filled while it is open: `div.photos-top` (zoom out, zoom in, `.photos-close`), `div.photos-stage[.zoomed][.held] > div.photos-move` (the script sets its `transform`), `div.photos-foot`. An arrow at the end of the row is `aria-disabled`, not `disabled`: the focus stays |
+| PictureStrip (maud only) | `maud/picture-strip` | `div.photo-strip[role=group][aria-label] > figure.photo-strip-item > a[href] > img.img`, then `figcaption (span.photos-count + span?)`: a row that snaps to one picture at a time, each a link to its larger version |
 
 Behaviour (browser tests, `v0100_live.rs`): over thirty values at ten a second no piece of a readout
 moves or changes its size (of a gauge only the marker moves) and no live region changes; a state that lasts less than a second is not
@@ -321,6 +323,7 @@ nothing.
 | end-of-list link, pager (0.9.0) | `maud/scroll-more`, `maud/scroll-more-busy`, `maud/pager`, `maud/pager-first` (and the Leptos `widgets/scroll-more`, `widgets/scroll-more-busy`) |
 | colour field, hidden text label, radio option with a control | `fields/field-color`, `fields/field-color-automatic`, `fields/field-color-plain`, `fields/field-text-hidden-label`, `fields/radio-group-trailing` |
 | ThemePicker form | `themes/theme-picker` |
+| picture strip (0.10.0, maud only) | `maud/picture-strip` |
 | event timeline (0.10.0) | `live/timeline` |
 | status light, annunciator (0.10.0) | `live/lamps` |
 | gauge (0.10.0) | `live/gauge`, `live/gauge-arc`, `live/gauge-no-data` |

@@ -4,7 +4,7 @@
 
 use aba_kit::ui::{
     Annunciator, Direction, EventTimeline, Gauge, GaugeShape, GaugeZone, LampState, LiveState,
-    Readout, ReadoutSize, StatusLight, TimelineStep, readouts,
+    Picture, PictureStrip, Readout, ReadoutSize, StatusLight, TimelineStep, readouts,
 };
 use maud::{Markup, html};
 
@@ -78,5 +78,16 @@ fn live_page(ctx: &Ctx) -> Markup {
                 TimelineStep::new("Cut-off").at(65.0),
             ]).now(20.0))
         }))
+        (state("picture-strip", html! {
+            (PictureStrip::new(lang, "Three pictures", [
+                Picture::new(WIDE, "Mountains under an orange sun").caption("Wide: 16 to 9"),
+                Picture::new(TALL, "A tower with a round roof"),
+                Picture::new(WIDE, "The mountains again"),
+            ]))
+        }))
     }
 }
+
+/// The Leptos page's pictures.
+const WIDE: &str = "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='900' viewBox='0 0 1600 900'%3E%3Crect width='1600' height='900' fill='%23c9d8c5'/%3E%3Cpath d='M0 900L500 300L900 700L1200 400L1600 900z' fill='%235d7f5a'/%3E%3Ccircle cx='1300' cy='180' r='90' fill='%23d98f2b'/%3E%3C/svg%3E";
+const TALL: &str = "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='900' viewBox='0 0 600 900'%3E%3Crect width='600' height='900' fill='%23b7c7e0'/%3E%3Crect x='200' y='200' width='200' height='700' fill='%235a6f99'/%3E%3Ccircle cx='300' cy='200' r='100' fill='%23e0a878'/%3E%3C/svg%3E";

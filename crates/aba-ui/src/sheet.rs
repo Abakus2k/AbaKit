@@ -25,7 +25,7 @@ fn on_dialog_itself(ev: &web_sys::Event) -> bool {
 
 /// Which way a pager step goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Step {
+pub(crate) enum Step {
     Previous,
     Next,
 }
@@ -41,7 +41,7 @@ const SLIDE_MS: u64 = 150;
 /// The step a press that moved `dx`, `dy` px in `ms` milliseconds asks for: a swipe is at least
 /// 60 px sideways, clearly more sideways than vertical (1.5 times) and quick (under 600 ms). A swipe
 /// to the left shows the next item, one to the right the previous one.
-fn swipe_step(dx: f64, dy: f64, ms: f64) -> Option<Step> {
+pub(crate) fn swipe_step(dx: f64, dy: f64, ms: f64) -> Option<Step> {
     let sideways =
         dx.abs() >= SWIPE_MIN_PX && dx.abs() > 1.5 * dy.abs() && (0.0..SWIPE_MAX_MS).contains(&ms);
     sideways.then_some(if dx < 0.0 { Step::Next } else { Step::Previous })

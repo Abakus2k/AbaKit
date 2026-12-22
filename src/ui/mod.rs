@@ -36,6 +36,7 @@
 //! | [`Gauge`] ([`GaugeZone`], [`GaugeShape`]) | `gauge` | `Gauge` (0.10.0) | `live/gauge*` |
 //! | [`StatusLight`] ([`LampState`]), [`Annunciator`] | `lamp` | `StatusLight`, `Annunciator` (0.10.0; the time does not count on) | `live/lamps` |
 //! | [`EventTimeline`] ([`TimelineStep`], [`StepState`]) | `timeline` | `EventTimeline` (0.10.0; at the `now` it was rendered with) | `live/timeline*` |
+//! | [`PictureStrip`] ([`Picture`]) | `pictures` | `PictureViewer` is the one with a script (arrows, zoom, full screen); this is a row to scroll (0.10.0) | `maud/picture-strip` |
 //!
 //! What a maud page cannot have (it needs a script): sheets (a maud `Sheet` is not built; a page that
 //! steps through items uses [`Pager`]) and confirm sheets, tabs, the stepper,
@@ -68,7 +69,7 @@
 //! | `tooltip` (0.8.0) | choice |
 //! | `avatar`, `cover` (0.9.0) | blocks |
 //! | `browse` (0.9.0) | choice |
-//! | `live`, `gauge`, `lamp`, `timeline` (0.10.0) | live displays |
+//! | `live`, `gauge`, `lamp`, `timeline`, `pictures` (0.10.0) | live displays |
 //! | `icon`, `theme_picker`, `util`, this file | shared |
 
 mod avatar;
@@ -90,6 +91,7 @@ mod live;
 mod markdown;
 mod menu;
 mod notice;
+mod pictures;
 mod progress;
 mod settings;
 mod table;
@@ -128,6 +130,7 @@ pub use live::*;
 pub use markdown::*;
 pub use menu::*;
 pub use notice::*;
+pub use pictures::*;
 pub use progress::*;
 pub use settings::*;
 pub use table::*;

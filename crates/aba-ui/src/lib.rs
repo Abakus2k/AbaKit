@@ -45,6 +45,7 @@ pub mod shell;
 pub mod stepper;
 pub mod toast;
 pub mod util;
+mod zoom;
 
 // The new widgets.
 pub mod widgets;

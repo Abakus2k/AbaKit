@@ -1,11 +1,14 @@
-//! The buttons that are held (0.10.0) against the fixtures in tests/contract/press/: HoldButton,
-//! and Button and IconButton with `on_long_press`. They need a script, so no maud twin has them.
+//! The widgets of 0.10.0 that need a script, so no maud twin has them, against their fixtures:
+//! the buttons that are held (tests/contract/press/: HoldButton, and Button and IconButton with
+//! `on_long_press`) and the picture viewer (tests/contract/pictures/).
 
 use aba_ui::*;
 use leptos::prelude::*;
 
 /// Every fixture this file compares.
 const TESTED: &[&str] = &[
+    "pictures/picture-viewer",
+    "pictures/picture-viewer-one",
     "press/button-long-press",
     "press/hold-button",
     "press/icon-button-long-press",
@@ -25,6 +28,7 @@ fn check<V: IntoView + 'static>(name: &str, build: impl FnOnce() -> V) -> String
 #[test]
 fn every_press_fixture_is_tested() {
     aba_contract::assert_every_fixture_tested("press", TESTED);
+    aba_contract::assert_every_fixture_tested("pictures", TESTED);
 }
 
 #[test]
@@ -66,4 +70,44 @@ fn a_busy_hold_button_is_off() {
     });
     assert!(html.contains("disabled") && html.contains(r#"aria-busy="true""#));
     assert!(html.contains("Hold for 1 s"), "{html}");
+}
+
+fn dam() -> Vec<Picture> {
+    vec![
+        Picture::new("/img/a.jpg", "The dam from the south").caption("Before the rain"),
+        Picture::new("/img/b.jpg", "The spillway").full("/img/b-large.jpg"),
+    ]
+}
+
+#[test]
+fn a_picture_viewer_at_its_first_picture() {
+    check("pictures/picture-viewer", || {
+        view! { <PictureViewer label="Pictures of the dam" pictures=dam() /> }
+    });
+}
+
+#[test]
+fn a_single_picture_has_no_arrows_and_none_says_so() {
+    check("pictures/picture-viewer-one", || {
+        let one = vec![Picture::new("/img/a.jpg", "The dam from the south")];
+        view! { <PictureViewer label="The dam" pictures=one /> }
+    });
+    let none = check("", || {
+        view! { <PictureViewer label="The dam" pictures=Vec::new() /> }
+    });
+    assert!(
+        none.contains("No pictures") && !none.contains("<button"),
+        "{none}"
+    );
+}
+
+#[test]
+fn an_index_past_the_end_shows_the_last_picture() {
+    let html = check("", || {
+        view! { <PictureViewer label="The dam" pictures=dam() index=RwSignal::new(9_usize) /> }
+    });
+    assert!(
+        html.contains("2 of 2") && html.contains("/img/b.jpg"),
+        "{html}"
+    );
 }

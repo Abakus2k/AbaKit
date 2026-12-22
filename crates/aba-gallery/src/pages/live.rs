@@ -48,6 +48,13 @@ pub fn pages(area: Area) -> Vec<PageDef> {
                 frame: Frame::Gallery,
                 view: press,
             },
+            PageDef {
+                slug: "pictures",
+                title: "Picture viewer",
+                about: "0.10.0: pictures one at a time with arrows, keys and a swipe, and a full screen with zoom.",
+                frame: Frame::Gallery,
+                view: pictures,
+            },
         ],
         _ => Vec::new(),
     }
@@ -421,6 +428,45 @@ fn press() -> AnyView {
                     <p>"Opened by a long press."</p>
                 </Sheet>
             },
+        )}
+    }
+    .into_any()
+}
+
+// ---- pictures ---------------------------------------------------------------------------------
+
+/// A wide landscape and a tall tower as inline SVG (the CSP allows `data:` images).
+const WIDE: &str = "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='900' viewBox='0 0 1600 900'%3E%3Crect width='1600' height='900' fill='%23c9d8c5'/%3E%3Cpath d='M0 900L500 300L900 700L1200 400L1600 900z' fill='%235d7f5a'/%3E%3Ccircle cx='1300' cy='180' r='90' fill='%23d98f2b'/%3E%3C/svg%3E";
+const TALL: &str = "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='900' viewBox='0 0 600 900'%3E%3Crect width='600' height='900' fill='%23b7c7e0'/%3E%3Crect x='200' y='200' width='200' height='700' fill='%235a6f99'/%3E%3Ccircle cx='300' cy='200' r='100' fill='%23e0a878'/%3E%3C/svg%3E";
+
+fn pictures() -> AnyView {
+    let all = vec![
+        Picture::new(WIDE, "Mountains under an orange sun").caption("Wide: 16 to 9"),
+        Picture::new(TALL, "A tower with a round roof").caption(
+            "Tall, with a caption that is long enough to take more than one line on a phone",
+        ),
+        Picture::new("data:image/png;base64,AAAA", "A picture that does not load"),
+    ];
+    view! {
+        {state(
+            "pictures",
+            view! {
+                <PictureViewer label="Three pictures" pictures=all />
+                <p>"Text under the pictures, which stays where it is."</p>
+            },
+        )}
+        {state(
+            "picture-one",
+            view! {
+                <PictureViewer
+                    label="One picture"
+                    pictures=vec![Picture::new(TALL, "A tower with a round roof")]
+                />
+            },
+        )}
+        {state(
+            "picture-none",
+            view! { <PictureViewer label="No picture yet" pictures=Vec::new() /> },
         )}
     }
     .into_any()

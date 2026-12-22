@@ -25,6 +25,7 @@
 //! | `gauge` | [`Gauge`](gauge::Gauge) (0.10.0) |
 //! | `hold` | [`HoldButton`](hold::HoldButton) (0.10.0) |
 //! | `lamp` | [`StatusLight`](lamp::StatusLight), [`Annunciator`](lamp::Annunciator) (0.10.0) |
+//! | `pictures` | [`PictureViewer`](pictures::PictureViewer) (0.10.0) |
 //! | `timeline` | [`EventTimeline`](timeline::EventTimeline) (0.10.0) |
 //! | `live` | [`Readout`](live::Readout), [`Readouts`](live::Readouts) (0.10.0) |
 //! | `menu` | [`ActionMenu`](menu::ActionMenu), [`use_menu`](menu::use_menu), [`MenuAnchor`](menu::MenuAnchor), [`MenuList`](menu::MenuList), [`MenuItem`](menu::MenuItem) (0.9.0) |
@@ -55,6 +56,7 @@ pub mod live;
 pub mod menu;
 pub mod more;
 pub mod notice;
+pub mod pictures;
 pub mod progress;
 pub mod radio;
 pub mod rating;
