@@ -340,6 +340,18 @@ maud one needs no script. The CSS is `assets/theme/59-sideview.css`.
 |---|---|---|
 | SideView | `sideview/sideview`, `sideview-lying`, `sideview-standing`, `sideview-empty` | `figure.sideview.auto\|lying\|standing > figcaption.live-label + div.sideview-draw.lying[aria-hidden]? + div.sideview-draw.standing[aria-hidden]? + p.sr-only`. `auto` (no direction given) holds both drawings and the stylesheet shows the standing one where the figure is narrower than 500 px. Lying: `svg.sideview-flags?` (the labels above) `+ div.sideview-plot (svg.sideview-shape[viewBox] > path.sideview-line.outside\|inside\|highlighted[.closed], and over it svg.sideview-over: line.sideview-leader, svg.sideview-mark[x][y] > path.sideview-ring + path.sideview-ink?) + svg.sideview-flags?` (below) `+ svg.sideview-ruler`. Standing: `div.sideview-stand > svg.sideview-ruler + div.sideview-plot + svg.sideview-flags`. The viewBox has one unit for both directions. `p.sr-only` is the sentence: the title, the length, each mark's place from the tip and the distance between neighbours. Without anything to draw, `p.sideview-empty.muted` takes the drawings' place |
 
+## 5k. 0.11.0: rows, disclosures, tiles, a colour key, two fields
+
+| Widget | Fixtures | Notes |
+|---|---|---|
+| Row body | `widgets/row-body` | `div.row-body` inside `.row-main`, after `span.row-title` and before `span.row-meta`, so the stretched target of a whole-row link or button covers it; blocks, nothing to click |
+| Row value in the description | `widgets/row-link`, `row-end-icon`, `row-button` | a whole-row `a.row-main` or `button.row-main` has `aria-describedby` to the `id` of its `span.row-value`, when the value has text or its icon a label; other rows have neither |
+| Disclosure line | `widgets/disclosure-line` | `summary > (title or h2..h6) + span.badge? + span.disclosure-line`, outside the heading; an empty line is none |
+| Tile as a card | `widgets/tile-detailed` | with a heading, markup for the name, badges or content: `a.tile.detailed[aria-labelledby][aria-describedby]` (planned: `div.tile.detailed.planned`), `h2..h6.tile-name` or `span.tile-name`, then `div.tile-more` (`span.tile-about?`, `div.tile-badges?`, the content); markup for the name is `span[aria-hidden=true] + span.sr-only` |
+| Stat link and button | `data/stat-link`, `widgets/stat-button` | with an href `a.stat`, with a click `button.stat` (Leptos only); the parts are then `span`s with the same classes |
+| ColorKey | `widgets/color-key` | `ul.color-key[aria-label?] > li > span.key-mark.<s-N\|key-ok\|key-warn\|key-danger\|key-info>.<solid\|dashed\|outline>[aria-hidden=true] + span.key-text` |
+| FieldPair, field_pair | `widgets/field-pair` | `div.field-pair` around the two fields |
+
 ## 6. Which fixture each maud twin matches
 
 | Twin | Fixtures |
@@ -375,6 +387,7 @@ maud one needs no script. The CSS is `assets/theme/59-sideview.css`.
 | event timeline (0.10.0) | `live/timeline` |
 | status light, annunciator (0.10.0) | `live/lamps` |
 | gauge (0.10.0) | `live/gauge`, `live/gauge-arc`, `live/gauge-no-data` |
+| row body, disclosure line, card without a cover, Stat link, colour key, field pair (0.11.0) | `widgets/row-body`, `widgets/disclosure-line`, `widgets/tile-detailed`, `data/stat-link`, `widgets/color-key`, `widgets/field-pair` |
 | side view (0.11.0) | `sideview/sideview`, `sideview/sideview-lying`, `sideview/sideview-standing`, `sideview/sideview-empty` |
 | status strip (0.10.0) | `live/strip` |
 | live chart, ground track, bearing pointer (0.10.0) | `live/chart`, `live/chart-empty`; `live/track`, `live/track-origin`, `live/track-none`; `live/pointer`, `live/pointer-arrived`, `live/pointer-no-target`, `live/pointer-no-position` |

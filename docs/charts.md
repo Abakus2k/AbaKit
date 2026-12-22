@@ -348,6 +348,9 @@ data CSS cannot collide: `stat`, `stats`, `stat-label`, `stat-value`, `stat-note
 tips (0.8.0): `has-tips`, `heat-wrap`, `lead-key`, `lead-row`, `lead-first`, `lead-second`,
 `lead-even`, `chart-tip-extra`. A Stat's note, its
 Delta and its spark are slots: the app passes rendered markup (`delta(..)`, `sparkline(..)`).
+From 0.11.0 a Stat with a target is `a.stat` or `button.stat` with `span`s for its parts (the
+markup contract, section 5k); the colour key outside a chart (`color-key`, `key-mark`,
+`key-text`) reuses the series classes `.s-N`.
 
 ## 3. Colour tokens
 

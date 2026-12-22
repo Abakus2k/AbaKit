@@ -267,6 +267,8 @@ mod v0110_track;
 mod v0110_live;
 // The 0.11.0 huge and practice buttons.
 mod v0110_hold;
+// The 0.11.0 row body, disclosure line, cards, Stat link, colour key and field pair.
+mod v0110_rows;
 
 /// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
@@ -292,6 +294,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(v0110_sideview::PAGES)
         .chain(v0110_live::PAGES)
         .chain(v0110_hold::PAGES)
+        .chain(v0110_rows::PAGES)
 }
 
 /// The routes of the maud gallery (absolute paths, merged into the test server).

@@ -7,6 +7,25 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
 ## Unreleased
 
+- `Row` takes `body` (maud `Row::body`): a block of the app's own between the title and the second
+  line (`div.row-body`), inside the whole-row link or button, so two progress bars under a title
+  are part of one target. Fixture `widgets/row-body`.
+- **Breaking** (markup): a whole-row `a.row-main` or `button.row-main` with a value (or an end
+  icon with a label) has `aria-describedby` to its `span.row-value`, which gets an `id`, so a
+  screen reader hears the value with the row (aba-ui and maud).
+- `Disclosure` takes `summary_line` (maud `Disclosure::line`): a line under the title, inside the
+  summary and outside the heading, shown closed and open (`span.disclosure-line`).
+- Fixed: an app that closed a `Disclosure` through `bind` while the focus was inside it dropped
+  the focus to the page; the summary gets it now.
+- `Stat` takes `href` or `on_click` and the maud `Stat::href`: the whole tile is a link
+  (`a.stat`) or a button (`button.stat`), at least 44 px high, with a focus ring.
+- `Tile` takes `heading`, `label_view`, `badges` and children (maud `.heading(..)`,
+  `.label_markup(..)`, `.badges(..)`, `.body(..)`): a linked card without a cover
+  (`a.tile.detailed`), named by its name and described by the rest, in a grid of wider cells.
+- `ColorKey` (aba-ui and maud) with `KeyEntry`, `KeyColor` and `KeyMark` (`aba_core::key`): a key
+  of swatches (a chart series slot or a tone; solid, dashed or outline) and their texts, outside a
+  chart (`ul.color-key`).
+- `FieldPair` (maud `field_pair`): two fields side by side, stacked on a phone (`div.field-pair`).
 - **Breaking:** `chart::LiveSpec` has two new fields, `floor` and `no_end_label` (a `LiveSpec`
   written with `..LiveSpec::new(lang)` needs no change).
 - **Breaking:** a `LiveChart` (aba-ui and maud) writes no value beside the plot for a series whose

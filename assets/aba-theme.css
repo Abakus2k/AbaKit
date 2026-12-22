@@ -3915,6 +3915,36 @@ a.chip[aria-current="page"]::before {
   }
 }
 
+/* A line under the title (0.11.0, summary_line): inside the summary, the whole width under the
+   title and the count; the chevron stays at the end, centred on both. */
+.disclosure > summary:has(> .disclosure-line) {
+  position: relative;
+  flex-wrap: wrap;
+  align-content: center;
+  row-gap: 2px;
+  padding-inline-end: 42px;
+}
+
+.disclosure > summary > .disclosure-line {
+  flex: 0 0 100%;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.disclosure > summary:has(> .disclosure-line)::after {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 14px;
+  margin: -0.45em 4px 0 0;
+}
+
+.disclosure[open] > summary:has(> .disclosure-line)::after {
+  margin-top: -0.05em;
+}
+
 /* Notice: an inline note with a kind (the icon says it as well as the colour), a title, text
    and actions; it wraps its actions under the text on a narrow screen. */
 
@@ -4270,6 +4300,33 @@ a.chip[aria-current="page"]::before {
   grid-column: 2;
 }
 
+/* A block of the app's own between the title and the second line (0.11.0, Row body): inside
+   .row-main, so the stretched target of a row that is one link covers it. */
+.row-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin-block: 4px;
+}
+
+.row-body > :first-child {
+  margin-top: 0;
+}
+
+.row-body > :last-child,
+.row-body > .progress-row {
+  margin-bottom: 0;
+}
+
+.row-main:has(> .row-lead) > .row-body {
+  grid-column: 2;
+}
+
+.row-main:has(> .row-body) > .row-lead {
+  grid-row: 1 / span 3;
+}
+
 /* The whole row as one target (0.7.0): the link or the button that is .row-main, stretched over
    the row by a pseudo-element, so a tap on the value or the padding counts too. Its own box is at
    least 44 px high. The row's actions, fold and other children stay above it, so they keep their
@@ -4382,6 +4439,122 @@ a.tile:hover {
   border-style: dashed;
   box-shadow: none;
   color: var(--muted);
+}
+
+/* A card without a cover (0.11.0, a Tile with a heading, badges or content of its own): wider
+   cells, one column on a phone. */
+.tiles:has(> li > .tile.detailed) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+}
+
+.tile.detailed {
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.tile.detailed > .tile-name {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+.tile-more {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tile-more > * {
+  margin: 0;
+}
+
+/* A colour key outside a chart (0.11.0, ColorKey): swatches and their texts in a row that wraps.
+   A swatch is drawn with its borders, so it stays in forced colours: filled, a broken line or an
+   empty box. A series slot gives it the chart's colour (.s-N, 58-charts.css), a tone these. */
+.color-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.color-key > li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.key-mark {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 22px;
+  height: 14px;
+  border: 0 solid currentColor;
+  border-radius: 3px;
+}
+
+.key-mark.solid {
+  border-width: 7px 11px;
+}
+
+.key-mark.dashed {
+  height: 4px;
+  border-top: 4px dashed currentColor;
+  border-radius: 0;
+}
+
+.key-mark.outline {
+  border-width: 2px;
+}
+
+.key-ok {
+  color: var(--ok);
+}
+
+.key-warn {
+  color: var(--warn-text);
+}
+
+.key-danger {
+  color: var(--danger);
+}
+
+.key-info {
+  color: var(--info);
+}
+
+.key-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Two fields side by side (0.11.0, FieldPair and field_pair): one under the other where they do
+   not fit at 14rem each. In a stack of fields the pair is spaced as a field is. */
+.field-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.field-pair > * {
+  min-width: 0;
+  margin-block: 0;
+}
+
+:where(.fields, .settings-section, .sheet-body) > .field-pair + :is(.field-group, fieldset, .field-pair),
+:where(.fields, .settings-section, .sheet-body) > :is(.field-group, fieldset) + .field-pair {
+  margin-top: 12px;
+}
+
+/* As a field of the stack does (35-forms.css): a help line ends its field, the stack spaces. */
+:where(.fields, .settings-section, .sheet-body) > .field-pair > .field-group > .hint {
+  margin-bottom: 0;
 }
 
 /* A card with a cover (0.9.0, CoverTile): the cover on top, edge to edge and square, then the
@@ -5046,6 +5219,24 @@ main:has(.sheet-pager > a) {
   grid-row: 2 / span 3;
   align-self: end;
   line-height: 0;
+}
+
+/* A tile that is a link or a button (0.11.0, Stat href and on_click): the whole tile is the
+   target, at least 44 px high. */
+a.stat,
+button.stat {
+  width: 100%;
+  min-height: 44px;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+a.stat:hover,
+button.stat:hover {
+  background: var(--surface-2);
 }
 
 /* Delta and MoneyText: the sign and an arrow carry the direction, the colour only repeats it. */

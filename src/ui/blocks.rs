@@ -15,13 +15,19 @@
 //! 0.7.0, the same as aba-ui's `Row`: a picture before the title ([`Row::lead`], `span.row-lead`;
 //! `widgets/row-lead`) and the whole row as one link ([`Row::link`], `a.row-main`;
 //! `widgets/row-link`; [`Row::link_external`], `widgets/row-link-external`).
+//!
+//! 0.11.0, the same as aba-ui: a block between a row's title and its second line ([`Row::body`],
+//! `div.row-body`; `widgets/row-body`), a whole-row link described by its value, a line under a
+//! disclosure's title ([`Disclosure::line`]; `widgets/disclosure-line`), a tile that is a card
+//! ([`Tile::heading`], [`Tile::badges`], [`Tile::body`]; `widgets/tile-detailed`) and two fields
+//! side by side ([`field_pair`]; `widgets/field-pair`).
 
 use aba_core::{Icon, Lang, fill, texts};
 use maud::{Markup, Render, html};
 
 use super::badge::BadgeKind;
 use super::icon::icon;
-use super::util::{class_list, rendered};
+use super::util::{class_list, rendered, uid};
 
 // ---- card head --------------------------------------------------------------------------------
 
@@ -75,6 +81,7 @@ pub struct Row {
     link: Option<RowLink>,
     tone: BadgeKind,
     end: Option<(Icon, String)>,
+    body: Option<Markup>,
 }
 
 /// The whole row as one link ([`Row::link`]).
@@ -111,6 +118,7 @@ impl Row {
             link: None,
             tone: BadgeKind::Neutral,
             end: None,
+            body: None,
         }
     }
 
@@ -144,6 +152,16 @@ impl Row {
             href: href.into(),
             external_hint: Some(texts(lang).flows.opens_in_new_tab),
         });
+        self
+    }
+
+    /// A block of the page's own between the title and the second line (`div.row-body` inside
+    /// `.row-main`; 0.11.0), spaced by the kit and part of the whole-row link: two
+    /// [`ProgressBar`](super::ProgressBar)s under a title. Nothing to click or focus in it, since it
+    /// sits inside the link; it is read as part of the row's name. Twin of aba-ui's `Row` with
+    /// `body`.
+    pub fn body(mut self, body: impl Render) -> Row {
+        self.body = Some(rendered(body));
         self
     }
 
@@ -220,25 +238,31 @@ pub fn rows(items: impl IntoIterator<Item = Row>) -> Markup {
                 @let tone = row.tone.class().map(|t| format!("tone-{t}"));
                 li class=(class_list(if row.quiet { "row quiet" } else { "row" }, &[tone.as_deref()]))
                     aria-current=[row.current.then_some("step")] {
+                    // A whole-row link is described by its value, which is its sibling.
+                    @let said = row.value.as_ref().is_some_and(|v| !v.0.is_empty())
+                        || row.end.as_ref().is_some_and(|(_, label)| !label.is_empty());
+                    @let value_id = (row.link.is_some() && said).then(|| uid("row-value"));
                     @let inside = html! {
                         @if let Some(lead) = &row.lead { span class="row-lead" { (lead) } }
                         span class="row-title" { (row.title) }
+                        @if let Some(body) = &row.body { div class="row-body" { (body) } }
                         @if let Some(meta) = &row.meta { span class="row-meta" { (meta) } }
                     };
                     @match &row.link {
                         Some(RowLink { href, external_hint: Some(hint) }) => {
-                            a class="row-main" href=(href) target="_blank" rel="noopener noreferrer" {
+                            a class="row-main" href=(href) target="_blank" rel="noopener noreferrer"
+                                aria-describedby=[value_id.as_deref()] {
                                 (inside)
                                 span class="sr-only" { (hint) }
                             }
                         }
                         Some(RowLink { href, external_hint: None }) => {
-                            a class="row-main" href=(href) { (inside) }
+                            a class="row-main" href=(href) aria-describedby=[value_id.as_deref()] { (inside) }
                         }
                         None => { div class="row-main" { (inside) } }
                     }
                     @if row.value.is_some() || row.end.is_some() {
-                        span class="row-value" {
+                        span class="row-value" id=[value_id.as_deref()] {
                             @if let Some(value) = &row.value { (value) }
                             @if let Some((which, label)) = &row.end {
                                 (icon(*which))
@@ -256,21 +280,25 @@ pub fn rows(items: impl IntoIterator<Item = Row>) -> Markup {
 
 // ---- tiles ------------------------------------------------------------------------------------
 
-/// One tile of [`tiles`]: a link with a name and a line, or a planned one that leads nowhere.
+/// One tile of [`tiles`]: a link with a name and a line, or a planned one that leads nowhere;
+/// with a heading, badges or content of its own, a card (0.11.0).
 #[derive(Debug, Clone)]
 pub struct Tile {
     name: String,
     about: Option<String>,
     href: Option<String>,
+    heading: Option<u8>,
+    label_markup: Option<Markup>,
+    badges: Option<Markup>,
+    body: Option<Markup>,
 }
 
 impl Tile {
     /// A tile that links to `href`.
     pub fn link(name: impl Into<String>, href: impl Into<String>) -> Tile {
         Tile {
-            name: name.into(),
-            about: None,
             href: Some(href.into()),
+            ..Tile::planned(name)
         }
     }
 
@@ -280,6 +308,10 @@ impl Tile {
             name: name.into(),
             about: None,
             href: None,
+            heading: None,
+            label_markup: None,
+            badges: None,
+            body: None,
         }
     }
 
@@ -288,9 +320,88 @@ impl Tile {
         self.about = Some(about.into());
         self
     }
+
+    /// The name as a heading of this `level` in the card (2 to 6; anything else is 2), so it is
+    /// in the page's outline (0.11.0). It makes the tile a card (see [`tiles`]).
+    pub fn heading(mut self, level: u8) -> Tile {
+        self.heading = Some(if (2..=6).contains(&level) { level } else { 2 });
+        self
+    }
+
+    /// The name drawn with markup (a formula with a subscript; 0.11.0). The name of
+    /// [`Tile::link`] stays what a screen reader hears. Nothing to click or focus in it.
+    pub fn label_markup(mut self, label: impl Render) -> Tile {
+        self.label_markup = Some(rendered(label));
+        self
+    }
+
+    /// Badges under the line (`div.tile-badges`; 0.11.0).
+    pub fn badges(mut self, badges: impl Render) -> Tile {
+        self.badges = Some(rendered(badges));
+        self
+    }
+
+    /// A summary and fact lines under the badges (0.11.0). Nothing to click or focus: the card
+    /// is one link.
+    pub fn body(mut self, body: impl Render) -> Tile {
+        self.body = Some(rendered(body));
+        self
+    }
+
+    /// Whether the tile is a card: a heading, markup for its name, badges or content of its own.
+    fn is_detailed(&self) -> bool {
+        self.heading.is_some()
+            || self.label_markup.is_some()
+            || self.badges.is_some()
+            || self.body.is_some()
+    }
+
+    /// The card: the name (a heading, when asked for) and the rest, which describes the card.
+    fn card(&self) -> Markup {
+        let name_id = uid("tile-name");
+        let more_id = uid("tile-more");
+        let more = self.about.is_some() || self.badges.is_some() || self.body.is_some();
+        let name = html! {
+            @if let Some(label) = &self.label_markup {
+                span aria-hidden="true" { (label) }
+                span class="sr-only" { (self.name) }
+            } @else {
+                (self.name)
+            }
+        };
+        let inside = html! {
+            @match self.heading {
+                Some(3) => { h3 class="tile-name" id=(name_id) { (name) } }
+                Some(4) => { h4 class="tile-name" id=(name_id) { (name) } }
+                Some(5) => { h5 class="tile-name" id=(name_id) { (name) } }
+                Some(6) => { h6 class="tile-name" id=(name_id) { (name) } }
+                Some(_) => { h2 class="tile-name" id=(name_id) { (name) } }
+                None => { span class="tile-name" id=(name_id) { (name) } }
+            }
+            @if more {
+                div class="tile-more" id=(more_id) {
+                    @if let Some(about) = &self.about { span class="tile-about" { (about) } }
+                    @if let Some(badges) = &self.badges { div class="tile-badges" { (badges) } }
+                    @if let Some(body) = &self.body { (body) }
+                }
+            }
+        };
+        html! {
+            @if let Some(href) = &self.href {
+                a class="tile detailed" href=(href) aria-labelledby=(name_id)
+                    aria-describedby=[more.then_some(more_id.as_str())] { (inside) }
+            } @else {
+                div class="tile detailed planned" { (inside) }
+            }
+        }
+    }
 }
 
 /// A grid of tiles (`ul.tiles > li > a.tile`): the start page's services, a menu of areas.
+///
+/// A tile with a [`Tile::heading`], [`Tile::label_markup`], [`Tile::badges`] or [`Tile::body`] is
+/// a card (`a.tile.detailed`, 0.11.0; the grid's cells are then wider): the whole card is one
+/// link, named by the tile's name and described by the rest.
 ///
 /// ```
 /// use aba_kit::ui::{Tile, tiles};
@@ -309,13 +420,35 @@ pub fn tiles(items: impl IntoIterator<Item = Tile>) -> Markup {
                     @if let Some(about) = &tile.about { span class="tile-about" { (about) } }
                 };
                 li {
-                    @if let Some(href) = &tile.href {
+                    @if tile.is_detailed() {
+                        (tile.card())
+                    } @else if let Some(href) = &tile.href {
                         a class="tile" href=(href) { (inside) }
                     } @else {
                         span class="tile planned" { (inside) }
                     }
                 }
             }
+        }
+    }
+}
+
+// ---- two fields side by side ------------------------------------------------------------------
+
+/// Two fields side by side, one under the other where they do not fit (a phone, a narrow card):
+/// `div.field-pair`, the twin of aba-ui's `FieldPair` (0.11.0; fixture `widgets/field-pair`).
+///
+/// ```
+/// use aba_kit::ui::{Field, field_pair};
+///
+/// let pair = field_pair(Field::number("from", "From"), Field::number("to", "To"));
+/// assert!(pair.into_string().starts_with(r#"<div class="field-pair">"#));
+/// ```
+pub fn field_pair(first: impl Render, second: impl Render) -> Markup {
+    html! {
+        div class="field-pair" {
+            (first)
+            (second)
         }
     }
 }
@@ -482,6 +615,7 @@ pub struct Disclosure {
     count: Option<u32>,
     count_label: Option<String>,
     class: Option<String>,
+    line: Option<Markup>,
 }
 
 impl Disclosure {
@@ -496,6 +630,7 @@ impl Disclosure {
             count: None,
             count_label: None,
             class: None,
+            line: None,
         }
     }
 
@@ -527,6 +662,14 @@ impl Disclosure {
     /// ```
     pub fn count_label(mut self, template: impl Into<String>) -> Disclosure {
         self.count_label = Some(template.into());
+        self
+    }
+
+    /// A line under the title, inside the summary but outside the heading: what is inside, or
+    /// what stands out. Shown closed and open, read after the title (and the count); an empty one
+    /// is no line. Twin of aba-ui's `summary_line` (0.11.0; fixture `widgets/disclosure-line`).
+    pub fn line(mut self, line: impl Render) -> Disclosure {
+        self.line = Some(rendered(line));
         self
     }
 
@@ -579,6 +722,9 @@ impl Render for Disclosure {
                         } @else {
                             span class="badge" { (n) }
                         }
+                    }
+                    @if let Some(line) = self.line.as_ref().filter(|line| !line.0.is_empty()) {
+                        span class="disclosure-line" { (line) }
                     }
                 }
                 div class="disclosure-body" { (self.body) }

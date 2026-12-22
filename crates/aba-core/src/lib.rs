@@ -14,6 +14,7 @@
 //! | [`bearing`] | directions, compass words and distances on the ground (0.10.0) |
 //! | [`chart`] | the chart geometry both chart twins share: scales, ticks, paths, line and bar layouts (0.6.0) |
 //! | [`gauge`] | the geometry of the gauge: zones, marker, bar and arc (0.10.0) |
+//! | [`key`] | a colour key outside a chart: swatch colours and shapes (0.11.0) |
 //! | [`picture`] | one picture of a series (0.10.0) |
 //! | [`sideview`] | the geometry of a thing drawn to scale from the side: outlines, marks, labels, ruler (0.11.0) |
 //! | [`scrub`] | the marks and the selected part along a slider over a time (0.10.0) |
@@ -40,6 +41,7 @@ pub mod contrast;
 pub mod format;
 pub mod gauge;
 pub mod icon;
+pub mod key;
 pub mod lang;
 pub mod live;
 #[cfg(feature = "markdown")]

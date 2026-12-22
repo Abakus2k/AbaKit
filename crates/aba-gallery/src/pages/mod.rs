@@ -50,6 +50,9 @@ pub mod v0110_hold;
 // Since 0.11.0 `v0110_live.rs` shows the problem step, the large bearing pointer, the big notice and
 // the sun and moon icons.
 pub mod v0110_live;
+// Since 0.11.0 `v0110_rows.rs` shows the row body, the disclosure line, cards without a cover, the
+// Stat that is a target, the colour key and two fields side by side.
+pub mod v0110_rows;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -134,6 +137,7 @@ impl Area {
         pages.extend(v0110_sideview::pages(self));
         pages.extend(v0110_hold::pages(self));
         pages.extend(v0110_live::pages(self));
+        pages.extend(v0110_rows::pages(self));
         pages
     }
 }

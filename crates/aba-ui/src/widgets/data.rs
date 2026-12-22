@@ -14,9 +14,14 @@
 //! chart widgets. The compact [`Density`] is `AppFrame`'s `density` prop; it writes
 //! `data-density="compact"` on `<html>`, the stylesheet does the rest (`20-shell.css`,
 //! `57-data.css`).
+//!
+//! 0.11.0: a [`Stat`] with `href` or `on_click` is as a whole a link or a button (`a.stat`,
+//! `button.stat`; fixtures `data/stat-link`, `widgets/stat-button`), and [`ColorKey`], a key of
+//! swatches and their texts outside a chart (`ul.color-key`; fixture `widgets/color-key`).
 
 use aba_core::Lang;
 use aba_core::chart::Day;
+pub use aba_core::key::{KeyColor, KeyEntry, KeyMark};
 use leptos::prelude::*;
 
 use super::common::{class_attr, join_class};
@@ -53,12 +58,15 @@ impl Density {
 
 /// One figure with its name: a tile of [`Stats`]. The delta (`<Delta/>`) and the spark
 /// (`<Sparkline/>`, `aria-hidden`: the value is the text) are slots; the note is a small line
-/// under the value.
+/// under the value. With `href` or `on_click` the whole tile is the target, at least 44 px high,
+/// and its accessible name is what it says (label, value, delta, note).
 ///
 /// ```ignore
 /// <Stats>
 ///     <Stat label="Balance" value="1,204.50" note="since Monday"
 ///           delta=|| view! { <Delta value=2.1 kind=DeltaKind::Pct /> } />
+///     <Stat label="Waiting for you" value="3" href="/tasks" />
+///     <Stat label="Best streak" value="12" on_click=Callback::new(move |()| open.set(true)) />
 /// </Stats>
 /// ```
 #[component]
@@ -74,16 +82,71 @@ pub fn Stat(
     /// A sparkline (or any small drawing) beside the value.
     #[prop(optional, into)]
     spark: Option<ViewFn>,
+    /// The whole tile is a link to here (`a.stat`; 0.11.0).
+    #[prop(optional, into)]
+    href: MaybeProp<String>,
+    /// The whole tile is a button that runs this (`button.stat`); with `href` it runs before
+    /// the browser or the router follows the link (0.11.0).
+    #[prop(optional)]
+    on_click: Option<Callback<()>>,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
-    view! {
-        <div class=class_attr("stat", class)>
-            <p class="stat-label">{move || label.get()}</p>
-            <p class="stat-value">{move || value.get()}</p>
-            {delta.map(|delta| delta.run())}
-            {move || note.get().map(|note| view! { <p class="stat-note">{note}</p> })}
-            {spark.map(|spark| view! { <span class="stat-spark">{spark.run()}</span> })}
-        </div>
+    // A link or a button holds phrasing only, so its parts are spans; the stylesheet draws them
+    // as it draws the paragraphs of a plain tile.
+    let inside = move |target: bool| {
+        let part = move |name: &'static str, text: Signal<String>| {
+            if target {
+                view! { <span class=name>{move || text.get()}</span> }.into_any()
+            } else {
+                view! { <p class=name>{move || text.get()}</p> }.into_any()
+            }
+        };
+        view! {
+            {part("stat-label", label)}
+            {part("stat-value", value)}
+            {delta.clone().map(|delta| move || delta.run())}
+            {move || {
+                note.get()
+                    .map(|note| {
+                        if target {
+                            view! { <span class="stat-note">{note}</span> }.into_any()
+                        } else {
+                            view! { <p class="stat-note">{note}</p> }.into_any()
+                        }
+                    })
+            }}
+            {spark
+                .clone()
+                .map(|spark| view! { <span class="stat-spark">{move || spark.run()}</span> })}
+        }
+    };
+    // Only whether there is a link decides what the tile is, so a changing address keeps it (and
+    // the focus on it).
+    let linked = Memo::new(move |_| href.get().is_some());
+    move || match (linked.get(), on_click) {
+        (true, click) => view! {
+            <a
+                class=class_attr("stat", class)
+                href=move || href.get()
+                on:click=move |_| {
+                    if let Some(callback) = click {
+                        callback.run(());
+                    }
+                }
+            >
+                {inside(true)}
+            </a>
+        }
+        .into_any(),
+        (false, Some(click)) => view! {
+            <button class=class_attr("stat", class) type="button" on:click=move |_| click.run(())>
+                {inside(true)}
+            </button>
+        }
+        .into_any(),
+        (false, None) => {
+            view! { <div class=class_attr("stat", class)>{inside(false)}</div> }.into_any()
+        }
     }
 }
 
@@ -95,6 +158,53 @@ pub fn Stats(
     children: Children,
 ) -> impl IntoView {
     view! { <div class=class_attr("stats", class)>{children()}</div> }
+}
+
+// ---- ColorKey --------------------------------------------------------------------------------
+
+/// What the swatches beside some texts stand for, outside a chart (0.11.0): a list that wraps,
+/// each entry a swatch ([`KeyColor`]: a chart series slot or a tone; [`KeyMark`]: solid, dashed
+/// or outline) and its text. The swatch is for the eye (`aria-hidden`): the text says what the
+/// entry is, and the shapes tell entries apart without colour.
+///
+/// ```ignore
+/// use aba_ui::geometry::Slot;
+///
+/// <ColorKey label="Key" entries=vec![
+///     KeyEntry::new("Done", KeyColor::Series(Slot::nth(0))),
+///     KeyEntry::new("Planned", KeyColor::Series(Slot::nth(0))).dashed(),
+///     KeyEntry::new("Missed", KeyColor::Danger).outline(),
+/// ] />
+/// ```
+#[component]
+pub fn ColorKey(
+    /// The entries, in order; a signal follows its changes.
+    #[prop(into)]
+    entries: Signal<Vec<KeyEntry>>,
+    /// Names the list for a screen reader.
+    #[prop(optional, into)]
+    label: MaybeProp<String>,
+    #[prop(optional, into)] class: MaybeProp<String>,
+) -> impl IntoView {
+    view! {
+        <ul class=class_attr("color-key", class) aria-label=move || label.get()>
+            {move || {
+                entries
+                    .get()
+                    .into_iter()
+                    .map(|entry| {
+                        let mark = entry.mark_class();
+                        view! {
+                            <li>
+                                <span class=mark aria-hidden="true"></span>
+                                <span class="key-text">{entry.text}</span>
+                            </li>
+                        }
+                    })
+                    .collect_view()
+            }}
+        </ul>
+    }
 }
 
 // ---- FilterBar -------------------------------------------------------------------------------

@@ -63,6 +63,9 @@ mod live;
 // 0.11.0: a thing drawn to scale from the side.
 #[path = "contract_maud/sideview.rs"]
 mod sideview;
+// 0.11.0: rows, disclosures, tiles, the Stat link, the colour key, two fields.
+#[path = "contract_maud/v0110_rows.rs"]
+mod v0110_rows;
 // 0.7.0: values that show (highlighted chips, a count's words).
 #[path = "contract_maud/shown.rs"]
 mod shown;
@@ -93,6 +96,7 @@ fn all_tested() -> Vec<&'static str> {
         .chain(live::TESTED)
         .chain(tools::TESTED)
         .chain(sideview::TESTED)
+        .chain(v0110_rows::TESTED)
         .copied()
         .collect()
 }

@@ -1,5 +1,5 @@
 //! A card's head (heading plus a link or badge), a list of rows (name left, numbers
-//! right) and a grid of tiles.
+//! right), a grid of tiles and two fields side by side.
 //!
 //! Markup: docs/markup-contract.md, section 2 (CardHead, RowList, Tiles):
 //!
@@ -27,13 +27,22 @@
 //!
 //! 0.8.0: a tinted row (`tone`: `li.row.tone-ok`, `tone-warn`, `tone-danger`, `tone-info`;
 //! fixture `widgets/row-tone`), a tint and a bar on the start side.
+//!
+//! 0.11.0: a block of the app's own between the title and the second line (`body`:
+//! `div.row-body`; fixture `widgets/row-body`), inside the whole-row target; a whole-row link or
+//! button is described by its value (`aria-describedby` to the `span.row-value`); a [`Tile`] with
+//! a heading, markup for its name, badges and content of its own (`.tile.detailed`; fixture
+//! `widgets/tile-detailed`); [`FieldPair`], two fields side by side (`div.field-pair`; fixture
+//! `widgets/field-pair`).
 
 use leptos::prelude::*;
 
 use super::badge::BadgeKind;
 use super::common::{class_attr, join_class};
+use super::disclosure::heading_level;
 use crate::icon::{Icon, icon};
 use crate::lang::text_or;
+use crate::util::uid;
 
 /// A card's head: the heading on the left and what stands beside it (a link, a badge) on the
 /// right.
@@ -108,6 +117,9 @@ pub fn RowList(
 /// <Row title="Bench press" meta="3 sets" link="/exercises/7"
 ///     lead=|| view! { <img src="/img/7.png" alt="" width="40" height="40" /> } />
 /// <Row title="Open the log" on_click=Callback::new(move |()| open.set(true)) />
+/// // Two progress bars between the title and the second line, all of it one link:
+/// <Row title="Read more" meta="Ends in June" link="/goals/3"
+///     body=move || view! { <ProgressBar label="Pages" value=pages max=300.0 /> } />
 /// ```
 #[component]
 pub fn Row(
@@ -128,6 +140,14 @@ pub fn Row(
     /// row is one.
     #[prop(optional, into)]
     lead: Option<ViewFn>,
+    /// A block of the app's own between the title and the second line (0.11.0): `div.row-body`
+    /// inside `.row-main`, spaced by the kit, so it is part of the whole-row target (two progress
+    /// bars under a title). It may hold blocks, but nothing to click or focus: it sits inside the
+    /// link or button. It is read as part of the row's name. (In a row that is a button the
+    /// browser takes it, but HTML allows only phrasing content in a button: keep it short there,
+    /// or use a link.)
+    #[prop(optional, into)]
+    body: Option<ViewFn>,
     /// The whole row is one link: `.row-main` becomes `a.row-main[href]`, and a tap anywhere on
     /// the row (the value, the padding) follows it. The row's `actions`, `below` and children
     /// stay their own targets. Wins over `href`.
@@ -188,9 +208,17 @@ pub fn Row(
         join_class(&own, class.get())
     };
     let hint = text_or(MaybeProp::<String>::default(), |t| t.flows.opens_in_new_tab);
-    // The picture, the title (a link of its own only when the row is no target) and the second
-    // line: what `.row-main` holds, whichever element it is.
-    let body = move |title_link: bool| {
+    // The value is a sibling of the whole-row target (the stylesheet's stretched target only
+    // covers it), so the target names it as its description; it has an id only then.
+    let value_id = StoredValue::new(uid("row-value"));
+    let says_something = move || {
+        value.get().is_some_and(|text| !text.is_empty())
+            || (end_icon.get().is_some() && end_label.get().is_some_and(|label| !label.is_empty()))
+    };
+    let described = move || says_something().then(|| value_id.get_value());
+    // The picture, the title (a link of its own only when the row is no target), the app's block
+    // and the second line: what `.row-main` holds, whichever element it is.
+    let inside = move |title_link: bool| {
         view! {
             {lead.as_ref().map(|lead| view! { <span class="row-lead">{lead.run()}</span> })}
             <span class="row-title">
@@ -199,6 +227,13 @@ pub fn Row(
                     _ => title.get().into_any(),
                 }}
             </span>
+            {body
+                .clone()
+                .map(|body| {
+                    // Drawn in a place of its own, so what it reads redraws it and not the row
+                    // (which keeps the focus).
+                    view! { <div class="row-body">{move || body.run()}</div> }
+                })}
             {move || meta.get().map(|line| view! { <span class="row-meta">{line}</span> })}
         }
     };
@@ -209,34 +244,44 @@ pub fn Row(
                 href=url
                 target=external.then_some("_blank")
                 rel=external.then_some("noopener noreferrer")
+                aria-describedby=described
                 on:click=move |_| {
                     if let Some(callback) = click {
                         callback.run(());
                     }
                 }
             >
-                {body(false)}
+                {inside(false)}
                 {external.then(|| view! { <span class="sr-only">{move || hint.get()}</span> })}
             </a>
         }
         .into_any(),
         (None, Some(click)) => view! {
-            <button class="row-main" type="button" on:click=move |_| click.run(())>
-                {body(false)}
+            <button
+                class="row-main"
+                type="button"
+                aria-describedby=described
+                on:click=move |_| click.run(())
+            >
+                {inside(false)}
             </button>
         }
         .into_any(),
-        (None, None) => view! { <div class="row-main">{body(true)}</div> }.into_any(),
+        (None, None) => view! { <div class="row-main">{inside(true)}</div> }.into_any(),
     };
     view! {
         <li class=row_class aria-current=move || current.get().then_some("step")>
             {main}
             {move || {
                 let (text, end) = (value.get(), end_icon.get());
+                let target = link.get().is_some() || on_click.is_some();
                 (text.is_some() || end.is_some())
                     .then(|| {
                         view! {
-                            <span class="row-value">
+                            <span
+                                class="row-value"
+                                id=(target && says_something()).then(|| value_id.get_value())
+                            >
                                 {text}
                                 {end.map(icon)}
                                 {end.and(end_label.get().filter(|label| !label.is_empty()))
@@ -277,6 +322,19 @@ pub fn Tiles(
 
 /// One tile of [`Tiles`]: a link, or with `planned` (or without an `href`) a tile that is not a
 /// link yet.
+///
+/// A `heading`, `label_view`, `badges` or children make it a **card** (`.tile.detailed`, 0.11.0),
+/// which needs no cover: the grid then has wider cells, the whole card is one link whose name is
+/// `name` and whose description is the rest.
+///
+/// ```ignore
+/// <Tiles label="Modes">
+///     <Tile name="Exam" about="60 questions" href="/exam" heading=2
+///         badges=|| view! { <Badge kind=BadgeKind::Ok>"Passed"</Badge> }>
+///         <p>"Every chapter, timed."</p>
+///     </Tile>
+/// </Tiles>
+/// ```
 #[component]
 pub fn Tile(
     #[prop(into)] name: Signal<String>,
@@ -285,28 +343,134 @@ pub fn Tile(
     /// Not there yet: shown, not a link.
     #[prop(optional)]
     planned: bool,
+    /// The name is a heading of this level (2 to 6) in the card, so it is in the page's outline
+    /// (0.11.0).
+    #[prop(optional)]
+    heading: Option<u8>,
+    /// The name drawn with markup (a formula with a subscript; 0.11.0). `name` stays what a
+    /// screen reader hears. Nothing to click or focus in it.
+    #[prop(optional, into)]
+    label_view: Option<ViewFn>,
+    /// Badges under the summary (`div.tile-badges`; 0.11.0).
+    #[prop(optional, into)]
+    badges: Option<ViewFn>,
+    /// A summary and fact lines under the badges (0.11.0). Nothing to click or focus: the card
+    /// is one link.
+    #[prop(optional)]
+    children: Option<ChildrenFn>,
 ) -> impl IntoView {
-    let inside = move || {
-        view! {
-            <span class="tile-name">{move || name.get()}</span>
-            {move || about.get().map(|line| view! { <span class="tile-about">{line}</span> })}
+    let detailed =
+        heading.is_some() || label_view.is_some() || badges.is_some() || children.is_some();
+    let ids = StoredValue::new((uid("tile-name"), uid("tile-more")));
+    let level = heading.map(heading_level);
+    // The name, drawn: the app's markup for the eye with the plain name for a screen reader, or
+    // the name itself.
+    let name_view = move || match &label_view {
+        Some(label) => view! {
+            <span aria-hidden="true">
+                {
+                    let label = label.clone();
+                    move || label.run()
+                }
+            </span>
+            <span class="sr-only">{move || name.get()}</span>
         }
+        .into_any(),
+        None => (move || name.get()).into_any(),
+    };
+    // With a heading, a summary or content of its own there is something to describe the card by.
+    let has_more = {
+        let fixed = badges.is_some() || children.is_some();
+        move || fixed || about.get().is_some()
+    };
+    let inside = move || {
+        if !detailed {
+            return view! {
+                <span class="tile-name">{move || name.get()}</span>
+                {move || about.get().map(|line| view! { <span class="tile-about">{line}</span> })}
+            }
+            .into_any();
+        }
+        let id = ids.get_value().0;
+        let title = match level {
+            Some(3) => view! { <h3 class="tile-name" id=id>{name_view()}</h3> }.into_any(),
+            Some(4) => view! { <h4 class="tile-name" id=id>{name_view()}</h4> }.into_any(),
+            Some(5) => view! { <h5 class="tile-name" id=id>{name_view()}</h5> }.into_any(),
+            Some(6) => view! { <h6 class="tile-name" id=id>{name_view()}</h6> }.into_any(),
+            Some(_) => view! { <h2 class="tile-name" id=id>{name_view()}</h2> }.into_any(),
+            None => view! { <span class="tile-name" id=id>{name_view()}</span> }.into_any(),
+        };
+        let (badges, children) = (badges.clone(), children.clone());
+        view! {
+            {title}
+            {move || {
+                has_more()
+                    .then(|| {
+                        view! {
+                            <div class="tile-more" id=ids.get_value().1>
+                                {move || {
+                                    about.get().map(|line| view! { <span class="tile-about">{line}</span> })
+                                }}
+                                {badges
+                                    .clone()
+                                    .map(|badges| {
+                                        view! { <div class="tile-badges">{move || badges.run()}</div> }
+                                    })}
+                                {children.clone().map(|children| move || children())}
+                            </div>
+                        }
+                    })
+            }}
+        }
+        .into_any()
+    };
+    let class = move |planned: bool| match (detailed, planned) {
+        (false, false) => "tile",
+        (false, true) => "tile planned",
+        (true, false) => "tile detailed",
+        (true, true) => "tile detailed planned",
     };
     view! {
         <li>
             {move || match href.get() {
                 Some(href) if !planned => {
                     view! {
-                        <a class="tile" href=href>
+                        <a
+                            class=class(false)
+                            href=href
+                            aria-labelledby=detailed.then(|| ids.get_value().0)
+                            aria-describedby=move || {
+                                (detailed && has_more()).then(|| ids.get_value().1)
+                            }
+                        >
                             {inside()}
                         </a>
                     }
                         .into_any()
                 }
-                _ => {
-                    view! { <span class="tile planned">{inside()}</span> }.into_any()
-                }
+                // A card holds blocks (a heading, paragraphs), so it is no `span`.
+                _ if detailed => view! { <div class=class(true)>{inside()}</div> }.into_any(),
+                _ => view! { <span class=class(true)>{inside()}</span> }.into_any(),
             }}
         </li>
     }
+}
+
+/// Two fields side by side, one under the other where they do not fit (a phone, a narrow card):
+/// `div.field-pair` (0.11.0). Put two fields in it; it is a row of the form like any field.
+///
+/// ```ignore
+/// <FieldPair>
+///     <NumberField label="From" bind=from />
+///     <NumberField label="To" bind=to />
+/// </FieldPair>
+/// ```
+#[component]
+pub fn FieldPair(
+    children: Children,
+    /// Extra classes, for layout only.
+    #[prop(optional, into)]
+    class: MaybeProp<String>,
+) -> impl IntoView {
+    view! { <div class=class_attr("field-pair", class)>{children()}</div> }
 }

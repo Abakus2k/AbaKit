@@ -1,8 +1,8 @@
-<!-- widgets/row-link: The whole row as one link: a.row-main[href] holds the picture, the title and the second line; the value and the actions stay outside it. Twin (0.7.0). -->
+<!-- widgets/row-link: The whole row as one link: a.row-main[href] holds the picture, the title and the second line; the value and the actions stay outside it; the link names the value as its description (0.11.0). Twin (0.7.0). -->
 <ul class="rows">
   <li class="row">
-    <a class="row-main" href="/exercises/7"><span class="row-lead"><img src="/thumb.png" alt="" width="40" height="40"></span><span class="row-title">Bench press</span><span class="row-meta">3 sets</span></a>
-    <span class="row-value">45</span>
+    <a class="row-main" href="/exercises/7" aria-describedby="{{v}}"><span class="row-lead"><img src="/thumb.png" alt="" width="40" height="40"></span><span class="row-title">Bench press</span><span class="row-meta">3 sets</span></a>
+    <span class="row-value" id="{{v}}">45</span>
     <div class="row-actions"><button class="btn" type="button"><span>Edit</span></button></div>
   </li>
   <li class="row">

@@ -57,6 +57,24 @@
   line-height: 0;
 }
 
+/* A tile that is a link or a button (0.11.0, Stat href and on_click): the whole tile is the
+   target, at least 44 px high. */
+a.stat,
+button.stat {
+  width: 100%;
+  min-height: 44px;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+a.stat:hover,
+button.stat:hover {
+  background: var(--surface-2);
+}
+
 /* Delta and MoneyText: the sign and an arrow carry the direction, the colour only repeats it. */
 
 .delta {

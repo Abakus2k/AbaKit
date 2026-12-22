@@ -1,7 +1,7 @@
-<!-- widgets/row-button: The whole row as one button (on_click, no link): button.row-main[type=button]; the value stays outside it. Leptos only: a server-rendered page has no script. (0.7.0). -->
+<!-- widgets/row-button: The whole row as one button (on_click, no link): button.row-main[type=button]; the value stays outside it, the button names it as its description (0.11.0). Leptos only: a server-rendered page has no script. (0.7.0). -->
 <ul class="rows">
   <li class="row">
-    <button class="row-main" type="button"><span class="row-lead"><img src="/thumb.png" alt="" width="40" height="40"></span><span class="row-title">Open the log</span><span class="row-meta">Last week</span></button>
-    <span class="row-value">12</span>
+    <button class="row-main" type="button" aria-describedby="{{v}}"><span class="row-lead"><img src="/thumb.png" alt="" width="40" height="40"></span><span class="row-title">Open the log</span><span class="row-meta">Last week</span></button>
+    <span class="row-value" id="{{v}}">12</span>
   </li>
 </ul>

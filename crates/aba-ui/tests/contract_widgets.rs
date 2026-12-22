@@ -52,10 +52,18 @@ mod v090_tiles;
 // 0.9.0: the Leptos ScrollMore gets its fixtures, beside the maud twins' own.
 #[path = "contract_widgets/v090_maud.rs"]
 mod v090_maud;
+// 0.11.0: rows, disclosures, tiles, the Stat that is a target, the colour key, two fields.
+#[path = "contract_widgets/v0110_rows.rs"]
+mod v0110_rows;
 
 #[test]
 fn every_data_fixture_is_compared() {
-    let tested: Vec<&str> = data::TESTED.iter().chain(value::TESTED).copied().collect();
+    let tested: Vec<&str> = data::TESTED
+        .iter()
+        .chain(value::TESTED)
+        .chain(v0110_rows::DATA_TESTED)
+        .copied()
+        .collect();
     aba_contract::assert_every_fixture_tested("data", &tested);
 }
 
@@ -1020,6 +1028,7 @@ fn every_fixture_is_compared() {
         .chain(shown::TESTED)
         .chain(v090_tiles::TESTED)
         .chain(v090_maud::TESTED)
+        .chain(v0110_rows::TESTED)
         .chain(TESTED_FILES)
         .copied()
         .collect();

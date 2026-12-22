@@ -14,10 +14,16 @@
 //! A Stat's delta, note and spark are slots: the app passes rendered markup (`delta(..)`,
 //! `sparkline(..)`, a text). Nothing here writes a style attribute or a script; the sticky bar
 //! and the compact density are CSS (`57-data.css`, `20-shell.css`).
+//!
+//! 0.11.0: [`Stat::href`] makes the whole tile a link (`a.stat`; `data/stat-link`), and
+//! [`ColorKey`] is a key of swatches and their texts outside a chart (`ul.color-key`;
+//! `widgets/color-key`), the twin of aba-ui's `ColorKey`.
 
 // The type a day group and a month are made from (an app need not depend on aba-core for it).
 pub use aba_core::chart::Day;
+// What a colour key's entry is made from (an app need not depend on aba-core for it).
 use aba_core::chart::{day_label_long, month_short};
+pub use aba_core::key::{KeyColor, KeyEntry, KeyMark};
 use aba_core::{Icon, Lang, texts};
 use maud::{Markup, Render, html};
 
@@ -72,6 +78,7 @@ pub struct Stat {
     note: Option<Markup>,
     spark: Option<Markup>,
     class: Option<String>,
+    href: Option<String>,
 }
 
 impl Stat {
@@ -83,7 +90,16 @@ impl Stat {
             note: None,
             spark: None,
             class: None,
+            href: None,
         }
+    }
+
+    /// The whole tile is a link to `href` (`a.stat`, at least 44 px high; 0.11.0). Its
+    /// accessible name is what it says (label, value, delta, note). A server-rendered page has no
+    /// script, so there is no button: what acts is a form beside it.
+    pub fn href(mut self, href: impl Into<String>) -> Stat {
+        self.href = Some(href.into());
+        self
     }
 
     /// The change since a reference (a rendered `delta(..)`), under the value.
@@ -114,18 +130,95 @@ impl Stat {
 
 impl Render for Stat {
     fn render(&self) -> Markup {
+        let class = class_list("stat", &[self.class.as_deref()]);
+        // A link holds phrasing only, so its parts are spans; the stylesheet draws them as it
+        // draws the paragraphs of a plain tile.
+        let part = |name: &str, text: &Markup| {
+            html! {
+                @if self.href.is_some() {
+                    span class=(name) { (text) }
+                } @else {
+                    p class=(name) { (text) }
+                }
+            }
+        };
+        let inside = html! {
+            (part("stat-label", &self.label))
+            (part("stat-value", &self.value))
+            @if let Some(delta) = &self.delta {
+                (delta)
+            }
+            @if let Some(note) = &self.note {
+                (part("stat-note", note))
+            }
+            @if let Some(spark) = &self.spark {
+                span class="stat-spark" { (spark) }
+            }
+        };
         html! {
-            div class=(class_list("stat", &[self.class.as_deref()])) {
-                p class="stat-label" { (self.label) }
-                p class="stat-value" { (self.value) }
-                @if let Some(delta) = &self.delta {
-                    (delta)
-                }
-                @if let Some(note) = &self.note {
-                    p class="stat-note" { (note) }
-                }
-                @if let Some(spark) = &self.spark {
-                    span class="stat-spark" { (spark) }
+            @if let Some(href) = &self.href {
+                a class=(class) href=(href) { (inside) }
+            } @else {
+                div class=(class) { (inside) }
+            }
+        }
+    }
+}
+
+// ---- ColorKey --------------------------------------------------------------------------------
+
+/// What the swatches beside some texts stand for, outside a chart (0.11.0): a list that wraps,
+/// each entry a swatch (a chart series slot or a tone; solid, dashed or outline) and its text.
+/// The swatch is for the eye (`aria-hidden`), the shapes tell entries apart without colour. Twin
+/// of aba-ui's `ColorKey`.
+///
+/// ```
+/// use aba_kit::ui::{ColorKey, KeyColor, KeyEntry};
+/// use maud::Render;
+///
+/// let key = ColorKey::new([KeyEntry::new("Missed", KeyColor::Danger).outline()]);
+/// let html = key.render().into_string();
+/// assert!(html.contains(r#"<span class="key-mark key-danger outline" aria-hidden="true">"#));
+/// ```
+#[derive(Debug, Clone)]
+pub struct ColorKey {
+    entries: Vec<KeyEntry>,
+    label: Option<String>,
+    class: Option<String>,
+}
+
+impl ColorKey {
+    pub fn new(entries: impl IntoIterator<Item = KeyEntry>) -> ColorKey {
+        ColorKey {
+            entries: entries.into_iter().collect(),
+            label: None,
+            class: None,
+        }
+    }
+
+    /// Names the list for a screen reader.
+    pub fn label(mut self, label: impl Into<String>) -> ColorKey {
+        self.label = Some(label.into());
+        self
+    }
+
+    /// An extra class of the app on the list (layout only).
+    pub fn class(mut self, class: impl Into<String>) -> ColorKey {
+        self.class = Some(class.into());
+        self
+    }
+}
+
+impl Render for ColorKey {
+    fn render(&self) -> Markup {
+        html! {
+            ul class=(class_list("color-key", &[self.class.as_deref()]))
+                aria-label=[self.label.as_deref()] {
+                @for entry in &self.entries {
+                    li {
+                        span class=(entry.mark_class()) aria-hidden="true" {}
+                        span class="key-text" { (entry.text) }
+                    }
                 }
             }
         }

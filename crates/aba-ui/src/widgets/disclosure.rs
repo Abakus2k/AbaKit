@@ -14,12 +14,19 @@
 //!
 //! 0.7.0: `count_label`, what the count means for a screen reader ("{n} active filters"); the
 //! number in the badge is then for the eye only. Fixture `widgets/disclosure-count-label`.
+//!
+//! 0.11.0: `summary_line`, a line under the title that shows closed and open
+//! (`span.disclosure-line`, after the title and the count, outside the heading element; fixture
+//! `widgets/disclosure-line`); and when the app closes it through `bind` while the focus is inside
+//! it, the focus goes to the summary instead of being lost.
 
 use aba_core::fill;
 use leptos::prelude::*;
+use wasm_bindgen::JsCast;
 
 use super::common::class_attr;
 use crate::form::Bind;
+use crate::util::{active_element, in_browser};
 
 /// Whether `details` is open now, read from the event's target (by name, through `Reflect`, as
 /// in 0.4).
@@ -35,6 +42,25 @@ pub(crate) fn heading_level(level: u8) -> u8 {
     if (2..=6).contains(&level) { level } else { 2 }
 }
 
+/// The app is about to close `details`: a control in its body would take the focus with it to
+/// the page, so the summary gets it (nothing when the focus is elsewhere or on the summary).
+fn keep_focus(details: &web_sys::Element) {
+    let Some(active) = active_element() else {
+        return;
+    };
+    if !details.contains(Some(&active)) {
+        return;
+    }
+    let Ok(Some(summary)) = details.query_selector(":scope > summary") else {
+        return;
+    };
+    if summary != active
+        && let Ok(summary) = summary.dyn_into::<web_sys::HtmlElement>()
+    {
+        let _ = summary.focus();
+    }
+}
+
 /// A collapsible section: a title the person taps and a body that shows below it.
 ///
 /// ```ignore
@@ -44,6 +70,10 @@ pub(crate) fn heading_level(level: u8) -> u8 {
 /// // A count a screen reader hears with its meaning ("Filters, 2 active filters"):
 /// <Disclosure title="Filters" count=2_u32 count_label="{n} active filters">
 ///     <FilterForm />
+/// </Disclosure>
+/// // What is inside, on a second line that shows while it is closed:
+/// <Disclosure title="Nutrients" summary_line=summary>
+///     <NutrientTable />
 /// </Disclosure>
 /// // A heading, an anchor and an open state the app closes after a save:
 /// <Disclosure title="Rename" heading=3 id="rename" bind=editing>
@@ -80,9 +110,15 @@ pub fn Disclosure(
     #[prop(optional, into)]
     id: MaybeProp<String>,
     /// Open or closed as the app says: it follows `bind`'s value (the app closes it after a
-    /// save) and writes the person's toggle back into it. Takes the place of `open`.
+    /// save) and writes the person's toggle back into it. Takes the place of `open`. When it
+    /// closes while the focus is inside, the summary gets the focus (0.11.0).
     #[prop(optional, into)]
     bind: Option<Bind<bool>>,
+    /// A line under the title, inside the summary but outside the heading: what is inside, or
+    /// what stands out ("2 too little, 1 too much"). Shown closed and open, read after the
+    /// title (and the count), follows its signal; an empty one is no line (0.11.0).
+    #[prop(optional, into)]
+    summary_line: MaybeProp<String>,
     #[prop(optional, into)] class: MaybeProp<String>,
     children: Children,
 ) -> impl IntoView {
@@ -102,11 +138,24 @@ pub fn Disclosure(
         Some(_) => view! { <h2>{label}</h2> }.into_any(),
         None => view! { {label} }.into_any(),
     };
+    let node = NodeRef::<leptos::html::Details>::new();
+    let open_attr = move || {
+        let now = is_open_now();
+        // Before the attribute goes: afterwards the browser may already have dropped the focus.
+        if !now
+            && in_browser()
+            && let Some(details) = node.get_untracked()
+        {
+            keep_focus(&details);
+        }
+        now
+    };
     view! {
         <details
+            node_ref=node
             class=class_attr("disclosure", class)
             id=move || id.get()
-            open=is_open_now
+            open=open_attr
             on:toggle=move |ev| {
                 let now = is_open(&ev);
                 let before = match bind {
@@ -142,6 +191,12 @@ pub fn Disclosure(
                             }
                             None => view! { <span class="badge">{n}</span> }.into_any(),
                         })
+                }}
+                {move || {
+                    summary_line
+                        .get()
+                        .filter(|line| !line.is_empty())
+                        .map(|line| view! { <span class="disclosure-line">{line}</span> })
                 }}
             </summary>
             <div class="disclosure-body">{children()}</div>

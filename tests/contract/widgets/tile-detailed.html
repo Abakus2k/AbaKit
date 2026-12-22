@@ -1,0 +1,19 @@
+<!-- widgets/tile-detailed: a card without a cover (a.tile.detailed): the name as a heading (here with markup for the eye and the plain name for a screen reader), the line, badges and content of the app; the link is named by the name and described by the rest. A planned card is a div. Twin (0.11.0). -->
+<ul class="tiles">
+  <li>
+    <a class="tile detailed" href="/packs/1" aria-labelledby="{{n}}" aria-describedby="{{m}}">
+      <h3 class="tile-name" id="{{n}}"><span aria-hidden="true">Water, H<sub>2</sub>O</span><span class="sr-only">Water, H2O</span></h3>
+      <div class="tile-more" id="{{m}}">
+        <span class="tile-about">12 cards</span>
+        <div class="tile-badges"><span class="badge">New</span></div>
+        <p>Boils at 100 degrees.</p>
+      </div>
+    </a>
+  </li>
+  <li>
+    <div class="tile detailed planned">
+      <h3 class="tile-name" id="{{p}}">Gases</h3>
+      <div class="tile-more" id="{{q}}"><span class="tile-about">Planned</span></div>
+    </div>
+  </li>
+</ul>

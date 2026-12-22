@@ -24,3 +24,5 @@ pub use crate::widgets::rating::{Heart, StarRating, Stars};
 pub use crate::widgets::slider::Slider;
 pub use crate::widgets::table::{CellTone, Column, DataTable, SortDir};
 pub use crate::widgets::tooltip::{Fact, FactList, TipPlace, Tooltip};
+// 0.11.0: two fields side by side (the colour key is in `data.rs`).
+pub use crate::widgets::card::FieldPair;

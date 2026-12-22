@@ -216,6 +216,8 @@ fn a_disclosure_has_a_heading_an_id_and_an_open_state_the_app_holds() {
         }
     });
     assert!(!closed.contains(" open"), "{closed}");
+    // (Without the markers Leptos leaves where nothing is drawn.)
+    let closed = closed.replace("<!>", "");
     assert!(
         closed.contains(r#"<summary><h4>Sets</h4><span class="badge">3</span></summary>"#),
         "{closed}"
