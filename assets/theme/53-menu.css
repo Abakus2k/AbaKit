@@ -75,6 +75,15 @@
   overflow-wrap: anywhere;
 }
 
+/* One choice of several (0.11.0): the mark stands at the end of the line, its place kept when the
+   item is not the chosen one, so the labels line up. */
+.menu-check {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 20px;
+  margin-inline-start: auto;
+}
+
 .menu-item:hover,
 .menu-item:focus-visible {
   background: var(--surface-2);

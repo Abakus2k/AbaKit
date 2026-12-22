@@ -15,7 +15,11 @@
 //! the early way.
 //!
 //! The app flips `busy` while it loads and appends to its list *before* it sets `busy` back to
-//! false; `done` says that nothing is left.
+//! false; `done` says that nothing is left. `failed` (0.11.0) says that the load did not work:
+//! while it is true nothing is asked for by itself (without it, a failed load appends nothing, the
+//! end stays in view and it is asked for again at once, without end) and the button offers "Try
+//! again". Set it before or together with `busy` going false, and clear it when the next load
+//! starts.
 
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
@@ -58,16 +62,17 @@ fn stop_watching(watch: StoredValue<Option<Watch>, LocalStorage>) {
 }
 
 /// Whether the next page may be asked for: the element is in range, the earlier ask is over
-/// (`armed`), and nothing is loading or finished.
-pub(crate) fn may_ask(in_range: bool, armed: bool, busy: bool, done: bool) -> bool {
-    in_range && armed && !busy && !done
+/// (`armed`), and nothing is loading, failed or finished.
+pub(crate) fn may_ask(in_range: bool, armed: bool, busy: bool, failed: bool, done: bool) -> bool {
+    in_range && armed && !busy && !failed && !done
 }
 
 /// The end of a long list that loads the next page by itself.
 ///
 /// ```ignore
 /// <For each=move || items.get() key=|i| i.id children=row />
-/// <ScrollMore on_more=Callback::new(move |()| load_next()) busy=loading done=all_loaded />
+/// <ScrollMore on_more=Callback::new(move |()| load_next()) busy=loading failed=load_failed
+///     done=all_loaded />
 /// ```
 #[component]
 pub fn ScrollMore(
@@ -80,6 +85,10 @@ pub fn ScrollMore(
     /// Everything is loaded: nothing renders.
     #[prop(into)]
     done: Signal<bool>,
+    /// The last load did not work (0.11.0): nothing is asked for by itself, and the button reads
+    /// "Try again". The press calls `on_more`, as always.
+    #[prop(optional, into)]
+    failed: Signal<bool>,
     /// The button's text; the built-in `load_more` ("Load more") by default.
     #[prop(optional, into)]
     label: MaybeProp<String>,
@@ -90,6 +99,7 @@ pub fn ScrollMore(
 ) -> impl IntoView {
     let label = text_or(label, |t| t.widgets.load_more);
     let loading = text_or(MaybeProp::default(), |t| t.widgets.loading_more);
+    let again = text_or(MaybeProp::default(), |t| t.existing.retry);
     let margin = margin_px.unwrap_or(DEFAULT_MARGIN_PX);
     let place = NodeRef::<leptos::html::Div>::new();
     // The ask for this approach has not been made yet.
@@ -101,6 +111,7 @@ pub fn ScrollMore(
             true,
             armed.get_value(),
             busy.get_untracked(),
+            failed.get_untracked(),
             done.get_untracked(),
         ) {
             armed.set_value(false);
@@ -170,6 +181,20 @@ pub fn ScrollMore(
         now
     });
 
+    // The app took back a failure without a load of its own: the end may be asked for again.
+    Effect::new(move |had_failed: Option<bool>| {
+        let now = failed.get();
+        if had_failed == Some(true) && !now && !busy.get_untracked() {
+            armed.set_value(true);
+            watch.try_with_value(|w| {
+                if let Some(w) = w {
+                    w.look_again();
+                }
+            });
+        }
+        now
+    });
+
     on_cleanup(move || {
         stop_watching(watch);
     });
@@ -192,7 +217,17 @@ pub fn ScrollMore(
                     {move || {
                         busy.get().then(|| view! { <span class="spinner small" aria-hidden="true"></span> })
                     }}
-                    <span>{move || if busy.get() { loading.get() } else { label.get() }}</span>
+                    <span>
+                        {move || {
+                            if busy.get() {
+                                loading.get()
+                            } else if failed.get() {
+                                again.get()
+                            } else {
+                                label.get()
+                            }
+                        }}
+                    </span>
                 </button>
             </div>
         </Show>
@@ -205,10 +240,14 @@ mod tests {
 
     #[test]
     fn it_asks_only_in_range_once_and_not_while_busy_or_done() {
-        assert!(may_ask(true, true, false, false));
-        assert!(!may_ask(false, true, false, false), "out of range");
-        assert!(!may_ask(true, false, false, false), "already asked");
-        assert!(!may_ask(true, true, true, false), "a load runs");
-        assert!(!may_ask(true, true, false, true), "everything is loaded");
+        assert!(may_ask(true, true, false, false, false));
+        assert!(!may_ask(false, true, false, false, false), "out of range");
+        assert!(!may_ask(true, false, false, false, false), "already asked");
+        assert!(!may_ask(true, true, true, false, false), "a load runs");
+        assert!(!may_ask(true, true, false, true, false), "the load failed");
+        assert!(
+            !may_ask(true, true, false, false, true),
+            "everything is loaded"
+        );
     }
 }

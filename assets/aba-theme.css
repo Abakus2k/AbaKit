@@ -1587,19 +1587,37 @@ html[data-density="compact"] body {
 }
 
 /* The spinner of a busy button takes the button's text colour, so it shows on every kind. */
-.btn .spinner {
+.btn .spinner,
+.icon-btn .spinner {
   border-color: currentColor;
   border-top-color: transparent;
 }
 
-.btn[aria-busy="true"] {
-  cursor: progress;
+/* A link's face of its own (markup with indices, a thumbnail) is running text, not a row of
+   parts: a row would set an index apart from its symbol. It wraps, with room above and below. */
+a.btn.face {
+  padding: 8px 16px;
 }
 
+a.btn.face > span {
+  display: block;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* A button that is off: disabled, or (0.11.0) only busy or a link that goes nowhere, which keep
+   the focus or stay in the reading order and say aria-disabled. */
 .btn:disabled,
-.icon-btn:disabled {
+.icon-btn:disabled,
+.btn[aria-disabled="true"],
+.icon-btn[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.btn[aria-busy="true"],
+.icon-btn[aria-busy="true"] {
+  cursor: progress;
 }
 
 .btn-row {
@@ -1626,6 +1644,38 @@ html[data-density="compact"] body {
 .icon-btn:hover {
   background: var(--surface-2);
   color: var(--text);
+}
+
+/* A count on an icon button (0.11.0), in its upper corner: the drawing and the count share the
+   button's one cell, so the button itself is not positioned and an app may place it. The edge
+   is transparent here and drawn in forced colours, where the fill goes. */
+/* The browser's own padding of a button would keep the count off the corner. */
+.icon-btn:has(> .icon-badge) {
+  padding: 0;
+}
+
+.icon-btn:has(> .icon-badge) > * {
+  grid-area: 1 / 1;
+}
+
+.icon-btn > .icon-badge {
+  align-self: start;
+  justify-self: end;
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  margin-block-start: 1px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
 .badges {
@@ -3782,6 +3832,15 @@ a.chip[aria-current="page"]::before {
 .menu-item > span {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* One choice of several (0.11.0): the mark stands at the end of the line, its place kept when the
+   item is not the chosen one, so the labels line up. */
+.menu-check {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 20px;
+  margin-inline-start: auto;
 }
 
 .menu-item:hover,
@@ -9146,7 +9205,8 @@ html:has(.strip.sticky) {
   outline-offset: 2px;
 }
 
-.file-btn:has(input:disabled) {
+.file-btn:has(input:disabled),
+.file-btn:has(input[aria-disabled="true"]) {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -9190,7 +9250,8 @@ html:has(.strip.sticky) {
   outline-offset: 2px;
 }
 
-.file-drop-zone:has(input:disabled) {
+.file-drop-zone:has(input:disabled),
+.file-drop-zone:has(input[aria-disabled="true"]) {
   opacity: 0.55;
   cursor: progress;
 }

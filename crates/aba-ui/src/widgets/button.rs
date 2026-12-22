@@ -5,8 +5,9 @@
 //! `huge`), and
 //! `.icon-btn`, all in `assets/theme/30-blocks.css`.
 //!
-//! - [`Button`]: the label in a `span`, an optional icon before it. While `busy` it is disabled,
-//!   says so (`aria-busy`) and shows a small spinner in place of the icon. With `pressed` it is a
+//! - [`Button`]: the label in a `span`, an optional icon before it. While `busy` it takes no press,
+//!   says so (`aria-busy`, and from 0.11.0 `aria-disabled` in place of `disabled`, so the focus
+//!   stays on it) and shows a small spinner in place of the icon. With `pressed` it is a
 //!   toggle (`aria-pressed`). `aria_label` (0.5.0) gives it a longer accessible name than its
 //!   text ("Replace Tomato soup" for a row's "Replace"), written only when it differs from the
 //!   text; `title` a tooltip. From 0.7.0 `icon` is a [`MaybeProp`]: a signal swaps the icon of
@@ -30,13 +31,18 @@
 //! 0.10.0: both take `on_long_press`, which opens more than the click does (a menu, a sheet): a
 //! finger held for half a second, a right click, the menu key or Shift+F10 runs it, unless the
 //! button is disabled or busy. The rules are in `press.rs`; without the prop nothing changes.
+//!
+//! 0.11.0: `IconButton` takes `busy`, a count `badge` (with `badge_label`, its words in the name)
+//! and a `description`; `LinkButton` takes its face as children.
 
+use aba_core::count::{badge_text, counted_name};
 use leptos::prelude::*;
 
 use super::common::class_attr;
 use crate::form::focus_when_mounted;
 use crate::icon::{Icon, icon as draw};
-use crate::press::LongPress;
+use crate::lang::use_lang;
+use crate::press::{LongPress, busy_disabled, refuses_press};
 
 /// How a button looks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -177,7 +183,8 @@ pub fn Button(
     #[prop(optional)]
     submit: bool,
     #[prop(optional, into)] disabled: Signal<bool>,
-    /// The action runs: the button is disabled, `aria-busy`, and a small spinner replaces the icon.
+    /// The action runs: the button takes no press, says `aria-busy` and `aria-disabled` (0.11.0:
+    /// not `disabled`, so the focus stays on it), and a small spinner replaces the icon.
     #[prop(optional, into)]
     busy: Signal<bool>,
     /// A toggle: `aria-pressed` with this value. Without it the button is no toggle.
@@ -251,7 +258,8 @@ pub fn Button(
             autofocus=autofocus
             aria-label=move || button_name(has_face, aria_label.get(), &label.get())
             title=move || title.get()
-            disabled=move || disabled.get() || busy.get()
+            disabled=move || disabled.get()
+            aria-disabled=move || busy_disabled(busy.get(), disabled.get())
             aria-busy=move || busy.get().then_some("true")
             aria-pressed=move || pressed.get().map(|on| on.to_string())
             aria-haspopup=haspopup.map(Haspopup::as_str)
@@ -266,7 +274,7 @@ pub fn Button(
             on:keydown=move |ev| long.key_down(&ev)
             on:contextmenu=move |ev| long.context_menu(&ev)
             on:click=move |ev| {
-                if long.swallows(&ev) {
+                if long.swallows(&ev) || refuses_press(&ev, busy) {
                     return;
                 }
                 if let Some(callback) = on_click {
@@ -282,8 +290,14 @@ pub fn Button(
 
 /// A button that shows only an icon. `label` is its accessible name and its tooltip.
 ///
+/// With a `badge` (0.11.0) a small count stands in its upper corner and the name says it too
+/// ("Make a picture, 3 waiting"). A `description` is a second sentence, what a long press does for
+/// instance: it is the tooltip then, and what a screen reader reads after the name.
+///
 /// ```ignore
 /// <IconButton icon=Icon::Edit label="Edit" on_click=edit />
+/// <IconButton icon=Icon::Image label="Make a picture" badge=waiting
+///     description="Hold for the settings." on_long_press=open_settings on_click=make />
 /// // The icon may follow a signal (0.7.0):
 /// <IconButton icon=Signal::derive(move || if on.get() { Icon::Pause } else { Icon::Play }) label="Play or pause" />
 /// ```
@@ -297,6 +311,21 @@ pub fn IconButton(
     label: Signal<String>,
     #[prop(optional)] submit: bool,
     #[prop(optional, into)] disabled: Signal<bool>,
+    /// The action runs (0.11.0), as on [`Button`]: no press, `aria-busy` and `aria-disabled`, the
+    /// focus stays, and a small spinner replaces the icon.
+    #[prop(optional, into)]
+    busy: Signal<bool>,
+    /// A count in the button's upper corner (0.11.0): nothing at 0 or without one, "99+" above 99.
+    #[prop(optional, into)]
+    badge: MaybeProp<u32>,
+    /// The words of the count in the button's name (0.11.0), with `{n}` for the number:
+    /// "{n} pictures to come". "{n} waiting" / "{n} wartend" by default.
+    #[prop(optional, into)]
+    badge_label: MaybeProp<String>,
+    /// A second sentence about the button (0.11.0), apart from its name: its accessible
+    /// description and its tooltip.
+    #[prop(optional, into)]
+    description: MaybeProp<String>,
     /// A toggle: `aria-pressed` with this value.
     #[prop(optional, into)]
     pressed: MaybeProp<bool>,
@@ -314,14 +343,28 @@ pub fn IconButton(
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     let long = LongPress::new(on_long_press);
+    let lang = use_lang();
+    let name = Signal::derive(move || {
+        let count = badge.get().unwrap_or(0);
+        let words = badge_label.get().unwrap_or_else(|| {
+            aba_core::texts(lang.get())
+                .widgets
+                .badge_waiting
+                .to_string()
+        });
+        counted_name(&label.get(), &words, count)
+    });
+    let about = move || description.get().filter(|text| !text.trim().is_empty());
     view! {
         <button
             id=move || id.get()
             class=class_attr(long.class("icon-btn"), class)
             type=if submit { "submit" } else { "button" }
-            aria-label=move || label.get()
-            title=move || label.get()
+            aria-label=move || name.get()
+            title=move || about().unwrap_or_else(|| name.get())
             disabled=move || disabled.get()
+            aria-disabled=move || busy_disabled(busy.get(), disabled.get())
+            aria-busy=move || busy.get().then_some("true")
             aria-pressed=move || pressed.get().map(|on| on.to_string())
             aria-haspopup=haspopup.map(Haspopup::as_str)
             aria-expanded=move || expanded.get().map(|on| on.to_string())
@@ -335,7 +378,7 @@ pub fn IconButton(
             on:keydown=move |ev| long.key_down(&ev)
             on:contextmenu=move |ev| long.context_menu(&ev)
             on:click=move |ev| {
-                if long.swallows(&ev) {
+                if long.swallows(&ev) || refuses_press(&ev, busy) {
                     return;
                 }
                 if let Some(callback) = on_click {
@@ -343,7 +386,19 @@ pub fn IconButton(
                 }
             }
         >
-            {move || icon.get().map(|which| draw(which).into_any())}
+            {move || {
+                if busy.get() {
+                    Some(view! { <span class="spinner small" aria-hidden="true"></span> }.into_any())
+                } else {
+                    icon.get().map(|which| draw(which).into_any())
+                }
+            }}
+            {move || {
+                badge
+                    .get()
+                    .and_then(badge_text)
+                    .map(|text| view! { <span class="icon-badge" aria-hidden="true">{text}</span> })
+            }}
         </button>
     }
 }
@@ -353,6 +408,10 @@ pub fn IconButton(
 /// ```ignore
 /// <LinkButton href="/recipes" label="All recipes" kind=ButtonKind::Ghost icon=Icon::ChevronRight />
 /// <LinkButton href="/plan" label="To the plan" on_click=Callback::new(move |()| open.set(false)) />
+/// // A face with markup (0.11.0): the label is then only the accessible name.
+/// <LinkButton href="/calc/3" label="Centre of mass l SP">
+///     "Centre of mass l" <sub>"SP"</sub>
+/// </LinkButton>
 /// ```
 #[component]
 pub fn LinkButton(
@@ -382,16 +441,32 @@ pub fn LinkButton(
     download: MaybeProp<String>,
     #[prop(optional, into)] id: MaybeProp<String>,
     #[prop(optional, into)] class: MaybeProp<String>,
+    /// The link's face (0.11.0): markup of the app's own in the place of the text (a symbol with
+    /// an index, a thumbnail). It is laid out as running text and wraps. `label` is then the
+    /// accessible name and always written as `aria-label`.
+    #[prop(optional)]
+    children: Option<Children>,
 ) -> impl IntoView {
+    let face = children.map(|children| children());
+    let has_face = face.is_some();
+    let classes = if has_face {
+        format!("{} face", btn_classes(kind, size))
+    } else {
+        btn_classes(kind, size)
+    };
+    let inside = match face {
+        Some(face) => view! { <span>{face}</span> }.into_any(),
+        None => view! { <span>{move || label.get()}</span> }.into_any(),
+    };
     view! {
         <a
             id=move || id.get()
-            class=class_attr(btn_classes(kind, size), class)
+            class=class_attr(classes, class)
             href=move || href.get()
             download=move || download.get()
             target=external.then_some("_blank")
             rel=external.then_some("noopener noreferrer")
-            aria-label=move || name_beyond_text(aria_label.get(), &label.get())
+            aria-label=move || button_name(has_face, aria_label.get(), &label.get())
             title=move || title.get()
             on:click=move |_| {
                 if let Some(callback) = on_click {
@@ -400,7 +475,7 @@ pub fn LinkButton(
             }
         >
             {move || icon.get().map(|which| draw(which).into_any())}
-            <span>{move || label.get()}</span>
+            {inside}
         </a>
     }
 }

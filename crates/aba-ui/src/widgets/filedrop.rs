@@ -13,6 +13,9 @@
 //! are in `60-flows.css` (`.file-drop`, `.file-btn`). There is no maud twin: the picking needs a
 //! script, and the server-rendered pages have the plain file `Field`.
 //!
+//! While busy (0.11.0) the input is not `disabled` but `aria-disabled`, so the keyboard focus
+//! stays where it was; a press opens no chooser and a drop is ignored (`press.rs`).
+//!
 //! ```ignore
 //! <FileDrop
 //!     accept=".csv,text/csv"
@@ -34,6 +37,7 @@ use crate::flows::image::{CameraSide, ReadAs, read_file, size_text};
 use crate::flows::settings::ImportedFile;
 use crate::icon::{Icon, icon};
 use crate::lang::{text_or, texts, use_lang};
+use crate::press::{busy_disabled, refuses_press};
 
 /// A file a person picked or dropped, read in full: its name, the type the browser names for it
 /// (empty when it does not know one) and its bytes, as they are on disk.
@@ -164,8 +168,9 @@ impl Intake {
                 }
             }
             reading.try_set(false);
+            // The view may have closed while the files were read; its callback is gone then.
             if !picked.is_empty() {
-                on_files.run(picked);
+                on_files.try_run(picked);
             }
         });
     }
@@ -189,8 +194,9 @@ fn files_of(list: Option<web_sys::FileList>) -> Vec<web_sys::File> {
 /// under the zone that names it and says why (too large, wrong type, unreadable), and the rest of
 /// the batch still goes through. Without `multiple` only the first file is taken.
 ///
-/// `busy` (the app is sending the files) and its own reading disable the zone and set
-/// `aria-busy`; a drop in that time is ignored. `label` replaces the built-in text.
+/// `busy` (the app is sending the files) and its own reading set `aria-busy` and
+/// `aria-disabled` (0.11.0: not `disabled`, so the focus stays); a press or a drop in that time
+/// is ignored. `label` replaces the built-in text.
 #[component]
 pub fn FileDrop(
     /// What the zone says; "Drop a file here or choose one" by default.
@@ -207,7 +213,7 @@ pub fn FileDrop(
     max_bytes: Option<u64>,
     /// Gets the files that passed, once per batch.
     on_files: Callback<Vec<PickedFile>>,
-    /// The app is busy with the files it got: the zone is disabled until it is false.
+    /// The app is busy with the files it got: the zone takes nothing until it is false.
     #[prop(optional, into)]
     busy: Signal<bool>,
     #[prop(optional, into)] class: MaybeProp<String>,
@@ -225,7 +231,7 @@ pub fn FileDrop(
         reading,
         problems,
     };
-    let working = move || busy.get() || reading.get();
+    let working = Signal::derive(move || busy.get() || reading.get());
     let text = move || {
         if reading.get() {
             texts().data.file_reading.to_string()
@@ -324,8 +330,11 @@ pub fn FileDrop(
                     type="file"
                     accept=accept_attr
                     multiple=multiple
-                    disabled=working
-                    aria-busy=move || working().then_some("true")
+                    aria-disabled=move || busy_disabled(working.get(), false)
+                    aria-busy=move || working.get().then_some("true")
+                    on:click=move |ev| {
+                        refuses_press(&ev, working);
+                    }
                     on:change=pick
                 />
             </label>
@@ -354,7 +363,8 @@ pub fn FileButton(
     /// The icon before the text; none by default.
     #[prop(optional)]
     icon: Option<Icon>,
-    /// Disables the button while the app handles the last file.
+    /// The app handles the last file: the button opens no chooser and says `aria-busy` and
+    /// `aria-disabled` until it is false.
     #[prop(optional, into)]
     busy: Signal<bool>,
     /// Set to true when a file cannot be read, to false at the next pick.
@@ -376,7 +386,10 @@ pub fn FileButton(
         let name = file.name();
         error.set(false);
         read_file(&file, ReadAs::Text, move |result| match result {
-            Ok(text) => on_file.run(ImportedFile { name, text }),
+            // The view may have closed while the file was read; its callback is gone then.
+            Ok(text) => {
+                on_file.try_run(ImportedFile { name, text });
+            }
             Err(()) => {
                 error.try_set(true);
             }
@@ -405,9 +418,12 @@ pub fn FileButton(
                 class="sr-only"
                 type="file"
                 accept=accept_attr
-                disabled=move || busy.get()
+                aria-disabled=move || busy_disabled(busy.get(), false)
                 aria-busy=move || busy.get().then_some("true")
                 aria-describedby=move || described_by.get()
+                on:click=move |ev| {
+                    refuses_press(&ev, busy);
+                }
                 on:change=pick
             />
         </label>
@@ -422,9 +438,9 @@ pub fn FileButton(
 /// over the file, not its text.
 ///
 /// It is a `label.btn.file-btn` around a hidden `input[type=file]`, so Tab reaches it, Space or
-/// Enter opens the chooser and the focus ring is drawn on the label. While `disabled` (the app is
-/// busy) the input is disabled and the label looks it. The input is cleared after every pick, so
-/// choosing the same file twice still fires.
+/// Enter opens the chooser and the focus ring is drawn on the label. While `busy` (0.11.0) it opens
+/// no chooser and keeps the focus; while `disabled` the input is disabled; the label looks it in
+/// both. The input is cleared after every pick, so choosing the same file twice still fires.
 ///
 /// ```ignore
 /// <FilePicker label="Choose an audio file" icon=Icon::Mic accept="audio/*"
@@ -453,9 +469,13 @@ pub fn FilePicker(
     /// How the button looks (the plain one by default).
     #[prop(optional)]
     kind: ButtonKind,
-    /// The app is busy: the input is disabled and `aria-busy`.
+    /// The input is disabled (and `aria-busy`).
     #[prop(optional, into)]
     disabled: Signal<bool>,
+    /// The app is busy with the last file (0.11.0): `aria-busy` and `aria-disabled`, no chooser,
+    /// and the focus stays. Use this rather than `disabled` for work in progress.
+    #[prop(optional, into)]
+    busy: Signal<bool>,
     /// Gets the chosen files, in order, once per pick.
     on_files: Callback<Vec<web_sys::File>>,
     #[prop(optional, into)] class: MaybeProp<String>,
@@ -486,7 +506,11 @@ pub fn FilePicker(
                 capture=capture.map(CameraSide::attribute)
                 multiple=multiple
                 disabled=move || disabled.get()
-                aria-busy=move || disabled.get().then_some("true")
+                aria-disabled=move || busy_disabled(busy.get(), disabled.get())
+                aria-busy=move || (busy.get() || disabled.get()).then_some("true")
+                on:click=move |ev| {
+                    refuses_press(&ev, busy);
+                }
                 on:change=pick
             />
         </label>

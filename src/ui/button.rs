@@ -16,8 +16,13 @@
 //! [`Button::label_markup`] (the label's `span` holds the app's own markup: laid-out text, a
 //! thumbnail), the twins of aba-ui's `autofocus`, `pressed` and children. With a markup face
 //! the label text is only the accessible name.
+//!
+//! 0.11.0: a link ([`Button::href`]) that is [`Button::disabled`] is no link (`span.btn` with
+//! `role="link"` and `aria-disabled`, as a pager's end); [`IconButton`] takes `pressed`, `class`,
+//! a count [`IconButton::badge`] and a [`IconButton::description`].
 
-use aba_core::Icon;
+use aba_core::count::{badge_text, counted_name};
+use aba_core::{Icon, Lang, texts};
 use maud::{Markup, Render, html};
 
 use super::icon::icon;
@@ -296,6 +301,16 @@ impl Button {
         self
     }
 
+    /// Not available now. A button is `disabled`; a link (`href`) becomes a `span` that says it is
+    /// a link and `aria-disabled`, as nothing can go to its page (0.11.0).
+    ///
+    /// ```
+    /// use aba_kit::ui::Button;
+    /// use maud::Render;
+    ///
+    /// let off = Button::new("Next").href("/2").disabled().render().into_string();
+    /// assert_eq!(off, r#"<span class="btn" role="link" aria-disabled="true"><span>Next</span></span>"#);
+    /// ```
     pub fn disabled(mut self) -> Button {
         self.disabled = true;
         self
@@ -341,6 +356,10 @@ impl Render for Button {
         let pressed = self.pressed.map(|on| if on { "true" } else { "false" });
         let title = self.title.as_deref();
         match &self.href {
+            Some(_) if self.disabled => html! {
+                span class=(class) role="link" aria-disabled="true" aria-label=[aria_label]
+                    title=[title] { (inside) }
+            },
             Some(href) => html! {
                 a class=(class) href=(href) download=[self.download.as_deref()]
                     aria-label=[aria_label] title=[title]
@@ -379,6 +398,11 @@ pub struct IconButton {
     disabled: bool,
     expanded: Option<bool>,
     haspopup: Option<Haspopup>,
+    pressed: Option<bool>,
+    class: Option<String>,
+    badge: Option<(Lang, u32)>,
+    badge_label: Option<String>,
+    description: Option<String>,
 }
 
 impl IconButton {
@@ -392,7 +416,56 @@ impl IconButton {
             disabled: false,
             expanded: None,
             haspopup: None,
+            pressed: None,
+            class: None,
+            badge: None,
+            badge_label: None,
+            description: None,
         }
+    }
+
+    /// A toggle (`aria-pressed`, 0.11.0): `true` when it is on. Without it the button is no
+    /// toggle.
+    pub fn pressed(mut self, on: bool) -> IconButton {
+        self.pressed = Some(on);
+        self
+    }
+
+    /// Extra classes of the app, for layout only (a margin, a grid place), never to restyle.
+    pub fn class(mut self, class: impl Into<String>) -> IconButton {
+        self.class = Some(class.into());
+        self
+    }
+
+    /// A count in the button's upper corner (0.11.0): nothing at 0, "99+" above 99. The name says
+    /// it too, in `lang` ("Inbox, 3 waiting") or in the words of [`IconButton::badge_label`].
+    ///
+    /// ```
+    /// use aba_kit::Lang;
+    /// use aba_kit::ui::{Icon, IconButton};
+    /// use maud::Render;
+    ///
+    /// let html = IconButton::new(Icon::Image, "Make a picture")
+    ///     .badge(Lang::English, 3).render().into_string();
+    /// assert!(html.contains(r#"aria-label="Make a picture, 3 waiting""#));
+    /// assert!(html.contains(r#"<span class="icon-badge" aria-hidden="true">3</span>"#));
+    /// ```
+    pub fn badge(mut self, lang: Lang, count: u32) -> IconButton {
+        self.badge = Some((lang, count));
+        self
+    }
+
+    /// The words of the count in the name, with `{n}` for the number: "{n} pictures to come".
+    pub fn badge_label(mut self, words: impl Into<String>) -> IconButton {
+        self.badge_label = Some(words.into());
+        self
+    }
+
+    /// A second sentence about the button, apart from its name: its accessible description and
+    /// its tooltip.
+    pub fn description(mut self, text: impl Into<String>) -> IconButton {
+        self.description = Some(text.into());
+        self
     }
 
     pub fn submit(mut self) -> IconButton {
@@ -429,11 +502,34 @@ impl Render for IconButton {
         let value = self.named.as_ref().map(|(_, value)| value);
         let expanded = self.expanded.map(|on| if on { "true" } else { "false" });
         let haspopup = self.haspopup.map(Haspopup::as_str);
+        let class = class_list("icon-btn", &[self.class.as_deref()]);
+        let pressed = self.pressed.map(|on| if on { "true" } else { "false" });
+        let count = self.badge.map_or(0, |(_, count)| count);
+        let called = match self.badge {
+            Some((lang, count)) => {
+                let words = self
+                    .badge_label
+                    .as_deref()
+                    .unwrap_or_else(|| texts(lang).widgets.badge_waiting);
+                counted_name(&self.label, words, count)
+            }
+            None => self.label.clone(),
+        };
+        let title = self
+            .description
+            .as_deref()
+            .filter(|text| !text.trim().is_empty())
+            .unwrap_or(&called);
         html! {
-            button class="icon-btn" type=(if self.submit { "submit" } else { "button" })
-                aria-label=(self.label) title=(self.label) name=[name] value=[value]
-                aria-haspopup=[haspopup] aria-expanded=[expanded]
-                disabled[self.disabled] { (icon(self.icon)) }
+            button class=(class) type=(if self.submit { "submit" } else { "button" })
+                aria-label=(called) title=(title) name=[name] value=[value]
+                aria-pressed=[pressed] aria-haspopup=[haspopup] aria-expanded=[expanded]
+                disabled[self.disabled] {
+                (icon(self.icon))
+                @if let Some(text) = badge_text(count) {
+                    span class="icon-badge" aria-hidden="true" { (text) }
+                }
+            }
         }
     }
 }

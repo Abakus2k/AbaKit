@@ -12,12 +12,37 @@
 //! - A button that is off (`disabled`, `busy`, or in a disabled `fieldset`) runs nothing: pointers and
 //!   right clicks reach it all the same, so each way asks first, and the timer again when it ends.
 //! - The class `long-press` (assets/theme/59-live.css) stops the text selection.
+//!
+//! # Busy (0.11.0)
+//!
+//! A control that is only busy is not `disabled`: the browser would take the focus away from it,
+//! and the person who just pressed Save with the keyboard would be back at the top of the page. It
+//! says `aria-disabled` (and `aria-busy`), keeps the focus and refuses its presses here
+//! ([`refuses_press`]); [`busy_disabled`] is the attribute. A press that is refused also sends no
+//! form and opens no file chooser. `Button`, `IconButton`, `FilePicker`, `FileButton` and
+//! `FileDrop` use it.
 
 use leptos::leptos_dom::helpers::TimeoutHandle;
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
 use crate::util::{after, after_cancellable, is_off, now_ms};
+
+/// `aria-disabled` of a control that is busy: not when it is `disabled`, which says it already.
+pub(crate) fn busy_disabled(busy: bool, disabled: bool) -> Option<&'static str> {
+    (busy && !disabled).then_some("true")
+}
+
+/// Whether a busy control refuses this press; the press goes no further then: no callback, no
+/// form sent, no file chooser.
+pub(crate) fn refuses_press(ev: &web_sys::Event, busy: Signal<bool>) -> bool {
+    let busy = busy.try_get_untracked().unwrap_or(false);
+    if busy {
+        ev.prevent_default();
+        ev.stop_propagation();
+    }
+    busy
+}
 
 /// How long a finger rests before it is a long press, in milliseconds: as long as Android's.
 pub(crate) const LONG_PRESS_MS: f64 = 500.0;
@@ -204,6 +229,14 @@ mod tests {
         assert!(rests((100.0, 100.0), (107.0, 107.0)));
         assert!(!rests((100.0, 100.0), (108.0, 108.0)));
         assert!(!rests((100.0, 100.0), (100.0, 111.0)));
+    }
+
+    #[test]
+    fn a_busy_control_says_aria_disabled_and_a_disabled_one_does_not() {
+        assert_eq!(busy_disabled(true, false), Some("true"));
+        assert_eq!(busy_disabled(true, true), None);
+        assert_eq!(busy_disabled(false, false), None);
+        assert_eq!(busy_disabled(false, true), None);
     }
 
     #[test]

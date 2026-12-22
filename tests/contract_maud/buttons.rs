@@ -5,7 +5,7 @@
 
 use super::*;
 
-use aba_kit::ui::{CameraSide, FilePicker, Haspopup, IconLinkButton};
+use aba_kit::ui::{ActionMenu, CameraSide, FilePicker, Haspopup, IconLinkButton, MenuItem};
 
 /// Every fixture this file compares; `contract_maud.rs` joins it with the others.
 pub(super) const TESTED: &[&str] = &[
@@ -21,6 +21,12 @@ pub(super) const TESTED: &[&str] = &[
     "widgets/file-picker-camera",
     "widgets/icon-button-menu",
     "widgets/icon-link-button",
+    "widgets/button-link-off",
+    "widgets/icon-button-badge",
+    "widgets/icon-button-badge-many",
+    "widgets/icon-button-pressed",
+    "widgets/link-button-face",
+    "widgets/menu-maud-choices",
 ];
 
 #[test]
@@ -171,5 +177,98 @@ fn a_rehearsal_in_the_largest_size() {
     check(
         "widgets/button-practice",
         Button::new("Practice").practice().huge().render(),
+    );
+}
+
+#[test]
+fn a_link_button_takes_a_face_with_markup() {
+    check(
+        "widgets/link-button-face",
+        Button::new("Centre of mass l SP")
+            .primary()
+            .big()
+            .href("/calc/3")
+            .label_markup(html! { "Centre of mass l" sub { "SP" } })
+            .render(),
+    );
+}
+
+#[test]
+fn an_icon_button_carries_a_count_and_says_it() {
+    check(
+        "widgets/icon-button-badge",
+        IconButton::new(Icon::Image, "Make a picture")
+            .badge(Lang::English, 3)
+            .render(),
+    );
+    check(
+        "widgets/icon-button-badge-many",
+        IconButton::new(Icon::Image, "Make a picture")
+            .badge(Lang::English, 120)
+            .badge_label("{n} pictures to come")
+            .description("Hold for the settings.")
+            .render(),
+    );
+    let german = IconButton::new(Icon::Image, "Bild machen")
+        .badge(Lang::German, 2)
+        .render()
+        .into_string();
+    assert!(
+        german.contains(r#"aria-label="Bild machen, 2 wartend""#),
+        "{german}"
+    );
+    let none = IconButton::new(Icon::Image, "Make a picture")
+        .badge(Lang::English, 0)
+        .render()
+        .into_string();
+    assert!(
+        !none.contains("icon-badge") && none.contains(r#"aria-label="Make a picture""#),
+        "{none}"
+    );
+}
+
+#[test]
+fn an_icon_button_is_a_toggle_and_takes_the_apps_class() {
+    check(
+        "widgets/icon-button-pressed",
+        IconButton::new(Icon::Heart, "Favourite")
+            .pressed(true)
+            .render(),
+    );
+    let placed = IconButton::new(Icon::Edit, "Edit")
+        .class("corner")
+        .render()
+        .into_string();
+    assert!(placed.contains(r#"class="icon-btn corner""#), "{placed}");
+}
+
+#[test]
+fn a_disabled_link_button_is_no_link() {
+    check(
+        "widgets/button-link-off",
+        Button::new("Next")
+            .primary()
+            .href("/page/3")
+            .aria_label("Next page")
+            .title("No more pages")
+            .disabled()
+            .render(),
+    );
+    let off = Button::new("Next")
+        .href("/page/3")
+        .disabled()
+        .render()
+        .into_string();
+    assert!(!off.contains("href"), "{off}");
+}
+
+#[test]
+fn a_menu_marks_the_chosen_one_of_several() {
+    check(
+        "widgets/menu-maud-choices",
+        ActionMenu::new(Lang::English)
+            .item(MenuItem::link("By name", "/recipes?by=name").checked(true))
+            .item(MenuItem::link("By date", "/recipes?by=date").checked(false))
+            .render(),
     );
 }

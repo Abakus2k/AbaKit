@@ -556,7 +556,7 @@ html! {
 | `EmptyState::new(title)` (`.text`, `.icon`, `.action`) | `EmptyState` |
 | `MessagePage::new(lang, kind)` (`.title`, `.text`, `.home(href, label)`, `.secondary(href, label)`, `.no_home()`, `.extra(markup)`, `.icon(icon)`), `MessageKind::{NotFound, Fault, NoAccess}` | `MessagePage` |
 | `Toast` and `toasts(..)`, `toasts_top(..)` (the top place, below `--toasts-top`): the flash toast after a form post; it fades by CSS after 6 s (12 s for an error), not while hovered or focused, and stays in the accessibility tree. It comes with the page, so a screen reader reads it in page order instead of announcing it: put the area first in the page's content | `ToastArea` |
-| `Button::new(label)` (`.primary()`, `.danger()`, `.ghost()`, `.danger_text()`, `.big()`, `.icon`, `.href` makes it a link, `.submit()`, `.named(name, value)`, `.disabled()`, `.aria_label(name)`, `.title(tip)`), `IconButton::new(icon, label)`, `button_form(action, hidden, button)` (one POST button in its own form; the button a `Button` or an `IconButton`, any `FormButton`) | `Button`, `LinkButton`, `IconButton` |
+| `Button::new(label)` (`.primary()`, `.danger()`, `.ghost()`, `.danger_text()`, `.big()`, `.icon`, `.href` makes it a link, `.submit()`, `.named(name, value)`, `.disabled()` (on a link: no link, 0.11.0), `.aria_label(name)`, `.title(tip)`), `IconButton::new(icon, label)` (`.badge(lang, n)`, `.badge_label(words)`, `.description(text)`, `.pressed(on)`, `.class(..)`, 0.11.0), `button_form(action, hidden, button)` (one POST button in its own form; the button a `Button` or an `IconButton`, any `FormButton`) | `Button`, `LinkButton`, `IconButton` |
 | `ProgressBar`, `Meter` (native `<progress>` and `<meter>`; `.hide_label()`, `.decorative()`, `.announce()`; the bar also `.tone(ProgressTone)`, `.neutral()`, `.warn()`, `.thin()`) | `ProgressBar`, `Meter` |
 | `card_head(heading, aside)`, `card_head_level`, `rows([Row::new(title, value).meta(..)])` (`Row::titled(title)` without a value, `.actions(markup)`, `.below(markup)`, `.current()`, `.quiet()`), `tiles([Tile::link(name, href).about(..), Tile::planned(name)])`, `chips(items)`, `disclosure(summary, open, body)` and `Disclosure::new(summary, body)` (`.open(..)`, `.heading(level)`, `.id(..)`, `.class(..)`) | `CardHead`, `RowList`, `Tiles`, `Chips`, `Disclosure` |
 | `Row::body(markup)`, `Disclosure::line(text)`, `Tile::heading(level)`, `.label_markup(..)`, `.badges(..)`, `.body(..)`, `field_pair(first, second)`, `Stat::href(url)`, `ColorKey::new([KeyEntry::new(text, KeyColor::Series(slot)).dashed()]).label(..)` (0.11.0) | `Row` `body`, `Disclosure` `summary_line`, `Tile` `heading`, `label_view`, `badges`, children; `FieldPair`, `Stat` `href`, `ColorKey` |
@@ -876,6 +876,17 @@ a plain text field.
   `details` with links (`MenuItem::link`) and one-button forms (`MenuItem::post`) and no script,
   without a `role=menu` it could not keep.
 
+Since 0.11.0:
+
+- A busy `Button`, `IconButton`, `FilePicker`, `FileButton` or `FileDrop` keeps the keyboard
+  focus: it says `aria-disabled` and `aria-busy` and takes no press.
+- `IconButton badge` counts in the corner and says the count in the button's name; `description`
+  is a second sentence (tooltip and accessible description). `LinkButton` takes children as its face.
+- `ScrollMore failed`: pass it. Without it a load that fails is asked for again without end.
+- `ActionMenu` closes on the phone's back and when the focus leaves; `MenuItem::link`, `::checked`
+  and `::at_once`. A plain item's callback runs after the menu's history step, so it may navigate or
+  open a sheet; one that needs the click itself (clipboard, share, file chooser) is `.at_once()`.
+
 ## Live values, lamps, timelines, held buttons and pictures (0.10.0)
 
 | Widget | Props | maud twin |
@@ -1183,9 +1194,9 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `TextArea` | as NumberField without its own three, plus (`rows` 4, `grow`) | `textarea.input` (`.grow`) |
 | `Select<T>` | `label`, `options: Signal<Vec<(T, String)>>`, `bind: Bind<Option<T>>`, (`groups: Signal<Vec<OptionGroup<T>>>` as `optgroup`s after the options, `none`, `help`, `error`, `required`, `native_required`, `hide_label`, `autofocus`, `disabled`, `name`, `id`, `label_aside`) | `select.input` |
 | `Checkbox` | `label` or children (markup in the label: a formula with a subscript; one of the two must be there: without both the box has no accessible name), `bind: Bind<bool>`, (`switch`, `help`, `error`, `required`, `native_required`, `autofocus`, `disabled`, `name`, `id`) | `.check-line` (`.toggle`), `.toggle-track` |
-| `Button` | `label`, (`kind: ButtonKind` Default, Primary, Danger, Ghost, DangerText, Practice; `size` Normal, Big or Huge; `icon`, `submit`, `disabled`, `busy`, `pressed`, `on_click`, `id`, `aria_label` (a longer name that starts with the label: "Replace Tomato soup"), `title`) | `.btn` (+ kind) |
-| `IconButton` | `icon`, `label` (its name and tooltip), (`submit`, `disabled`, `pressed`, `on_click`, `id`) | `.icon-btn` |
-| `LinkButton` | `href`, `label`, (`kind`, `size`, `icon`, `external`, `id`, `aria_label`, `title`, `on_click`: runs before the navigation and does not stop it) | `a.btn` |
+| `Button` | `label`, (`kind: ButtonKind` Default, Primary, Danger, Ghost, DangerText, Practice; `size` Normal, Big or Huge; `icon`, `submit`, `disabled`, `busy` (no press, the focus stays, 0.11.0), `pressed`, `on_click`, `id`, `aria_label` (a longer name that starts with the label: "Replace Tomato soup"), `title`) | `.btn` (+ kind) |
+| `IconButton` | `icon`, `label` (its name and tooltip), (`submit`, `disabled`, `busy`, `badge`, `badge_label`, `description`, `pressed`, `on_click`, `id`) | `.icon-btn`, `.icon-badge` |
+| `LinkButton` | `href`, `label`, (`kind`, `size`, `icon`, `external`, `id`, `aria_label`, `title`, `on_click`: runs before the navigation and does not stop it; children: a face of its own, `label` is then the name, 0.11.0) | `a.btn` |
 | `ProgressBar` | `label`, (`value` none: indeterminate; `max` 100, `value_text`, `hide_value`, `hide_label`, `decorative` (inside a link that says the numbers), `announce` (the label is read when it changes), `tone: ProgressTone` Primary, Neutral, Warn; `thin`) | `.progress-row`, `.progress` (`.neutral`, `.warn`, `.thin`), `.progress-label`, `.progress-value` |
 | `Meter` | `label`, `value`, (`min`, `max` 100, `low`, `high`, `optimum`, `value_text`, `hide_value`, `hide_label`, `decorative`, `announce`) | `.meter` in the same row |
 | `Chips` | `items: Signal<Vec<String>>`, (`label`) | `ul.chips`, `.chip` |

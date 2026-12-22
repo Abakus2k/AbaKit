@@ -21,6 +21,7 @@
 //! | `previous`, `next`, `position` | `Sheet` with a pager (0.8.0): the arrows' names, and the "{i} of {n}" between them |
 //! | `more_actions` | `ActionMenu` (0.9.0): the trigger's name and tooltip when the app names none |
 //! | `avatar_more` | `AvatarStack` (0.9.0): the name of the `+n` counter, "{n} more" |
+//! | `badge_waiting` | `IconButton` with `badge` (0.11.0): the words of the count in the button's name when the app gives none |
 //!
 //! `remove` is the bare word, for an app's own use next to a widget.
 
@@ -47,6 +48,7 @@ crate::strings! {
         position: "{i} of {n}", "{i} von {n}";
         more_actions: "More actions", "Weitere Aktionen";
         avatar_more: "{n} more", "{n} weitere";
+        badge_waiting: "{n} waiting", "{n} wartend";
     }
 }
 

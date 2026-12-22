@@ -126,7 +126,8 @@ fn buttons() {
     s.press(" ");
     assert_eq!(s.text("#clicks"), "3");
 
-    // A busy button is disabled, says so, and comes back when the work is done.
+    // A busy button says it is off and busy (aria-disabled, so it keeps the focus), and comes back
+    // when the work is done.
     let live = "#save-live";
     assert_eq!(s.attr(live, "aria-busy"), None);
     s.click(live);
@@ -134,10 +135,10 @@ fn buttons() {
         "document.querySelector('#save-live').getAttribute('aria-busy') === 'true'",
         2_000,
     );
-    assert!(s.exists("#save-live[disabled] .spinner.small"));
+    assert!(s.exists("#save-live[aria-disabled='true'] .spinner.small"));
     assert_eq!(s.ax_of(live).prop("disabled"), "true");
     s.wait_until(
-        "!document.querySelector('#save-live').disabled \
+        "!document.querySelector('#save-live').hasAttribute('aria-disabled') \
          && document.querySelector('#save-live').getAttribute('aria-busy') === null",
         6_000,
     );

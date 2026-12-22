@@ -46,7 +46,8 @@
   outline-offset: 2px;
 }
 
-.file-btn:has(input:disabled) {
+.file-btn:has(input:disabled),
+.file-btn:has(input[aria-disabled="true"]) {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -90,7 +91,8 @@
   outline-offset: 2px;
 }
 
-.file-drop-zone:has(input:disabled) {
+.file-drop-zone:has(input:disabled),
+.file-drop-zone:has(input[aria-disabled="true"]) {
   opacity: 0.55;
   cursor: progress;
 }

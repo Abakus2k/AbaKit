@@ -29,6 +29,16 @@ pub(super) const TESTED: &[&str] = &[
     "widgets/file-picker-camera",
     "widgets/icon-button-menu",
     "widgets/icon-link-button",
+    "widgets/action-menu-choices",
+    "widgets/button-link-off",
+    "widgets/file-picker-waiting",
+    "widgets/icon-button-badge",
+    "widgets/icon-button-badge-many",
+    "widgets/icon-button-busy",
+    "widgets/icon-button-pressed",
+    "widgets/link-button-face",
+    "widgets/menu-maud-choices",
+    "widgets/scroll-more-failed",
 ];
 
 #[test]
@@ -477,5 +487,104 @@ fn a_menu_is_the_menu_button_pattern_and_nothing_inline() {
 fn a_rehearsal_in_the_largest_size() {
     check("widgets/button-practice", || {
         view! { <Button label="Practice" kind=ButtonKind::Practice size=ButtonSize::Huge /> }
+    });
+}
+
+#[test]
+fn a_link_button_takes_a_face_with_markup() {
+    check("widgets/link-button-face", || {
+        view! {
+            <LinkButton
+                href="/calc/3"
+                label="Centre of mass l SP"
+                kind=ButtonKind::Primary
+                size=ButtonSize::Big
+            >
+                "Centre of mass l"
+                <sub>"SP"</sub>
+            </LinkButton>
+        }
+    });
+}
+
+#[test]
+fn an_icon_button_carries_a_count_and_says_it() {
+    check("widgets/icon-button-badge", || {
+        view! { <IconButton icon=Icon::Image label="Make a picture" badge=3_u32 /> }
+    });
+    check("widgets/icon-button-badge-many", || {
+        view! {
+            <IconButton
+                icon=Icon::Image
+                label="Make a picture"
+                badge=120_u32
+                badge_label="{n} pictures to come"
+                description="Hold for the settings."
+            />
+        }
+    });
+    let german = render(Lang::German, || {
+        view! { <IconButton icon=Icon::Image label="Bild machen" badge=2_u32 /> }
+    });
+    assert!(
+        german.contains(r#"aria-label="Bild machen, 2 wartend""#),
+        "{german}"
+    );
+    let none = render(Lang::English, || {
+        view! { <IconButton icon=Icon::Image label="Make a picture" badge=0_u32 /> }
+    });
+    assert!(!none.contains("icon-badge"), "{none}");
+}
+
+#[test]
+fn an_icon_button_is_a_toggle_and_says_when_it_is_busy() {
+    check("widgets/icon-button-pressed", || {
+        view! { <IconButton icon=Icon::Heart label="Favourite" pressed=true /> }
+    });
+    check("widgets/icon-button-busy", || {
+        view! { <IconButton icon=Icon::ArrowUp label="Upload" busy=true /> }
+    });
+    // Disabled says it natively, busy or not.
+    let both = render(Lang::English, || {
+        view! { <Button label="Save" busy=true disabled=true /> }
+    });
+    assert!(
+        both.contains(" disabled") && !both.contains("aria-disabled"),
+        "{both}"
+    );
+}
+
+#[test]
+fn a_busy_file_picker_is_not_disabled() {
+    check("widgets/file-picker-waiting", || {
+        view! { <FilePicker busy=true on_files=Callback::new(|_| {}) /> }
+    });
+}
+
+#[test]
+fn after_a_failed_load_the_end_of_the_list_offers_another_try() {
+    check("widgets/scroll-more-failed", || {
+        view! {
+            <ScrollMore on_more=Callback::new(|()| {}) busy=false done=false failed=true />
+        }
+    });
+}
+
+#[test]
+fn a_menu_holds_links_and_one_choice_of_several() {
+    let none = Callback::new(|()| {});
+    check("widgets/action-menu-choices", || {
+        let open = RwSignal::new(true);
+        view! {
+            <ActionMenu
+                open=Bind::from(open)
+                items=vec![
+                    MenuItem::link("All recipes", "/recipes"),
+                    MenuItem::new("By name", none).checked(true),
+                    MenuItem::new("By date", none).checked(false),
+                    MenuItem::link("Archive", "/archive").disabled(true),
+                ]
+            />
+        }
     });
 }

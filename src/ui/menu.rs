@@ -9,6 +9,10 @@
 //! and does not keep it is worse than a list of links. It does not close on an outside tap or on
 //! Escape either (the summary toggles it); a page that follows an item reloads anyway.
 //!
+//! An item that is one choice of several ([`MenuItem::checked`], 0.11.0) carries a check mark
+//! and, when it is the chosen one, `aria-current`: without `role=menu` there is no
+//! `menuitemradio`.
+//!
 //! The list opens towards the start of the line, aligned to the trigger's end edge, for a trigger
 //! at the end of a row (the place of a "more" button); [`ActionMenu::at_start`] opens it towards
 //! the end for a trigger at the start of the row.
@@ -47,6 +51,7 @@ pub struct MenuItem {
     icon: Option<Icon>,
     danger: bool,
     disabled: bool,
+    checked: Option<bool>,
 }
 
 impl MenuItem {
@@ -58,6 +63,7 @@ impl MenuItem {
             icon: None,
             danger: false,
             disabled: false,
+            checked: None,
         }
     }
 
@@ -72,6 +78,7 @@ impl MenuItem {
             icon: None,
             danger: false,
             disabled: false,
+            checked: None,
         }
     }
 
@@ -97,6 +104,12 @@ impl MenuItem {
         self
     }
 
+    /// One choice of several (0.11.0): a check mark, and `aria-current="true"` on the chosen one.
+    pub fn checked(mut self, on: bool) -> MenuItem {
+        self.checked = Some(on);
+        self
+    }
+
     /// The action is not available now: the button is disabled; a link becomes plain text with
     /// `aria-disabled`, as nothing can go to its page.
     pub fn disabled(mut self) -> MenuItem {
@@ -111,20 +124,27 @@ impl Render for MenuItem {
         let inside = html! {
             @if let Some(which) = self.icon { (icon(which)) }
             span { (self.label) }
+            @if let Some(on) = self.checked {
+                span class="menu-check" aria-hidden="true" {
+                    @if on { (icon(Icon::Check)) }
+                }
+            }
         };
+        let current = (self.checked == Some(true)).then_some("true");
         match &self.act {
             Act::Link(_) if self.disabled => html! {
-                span class=(class) aria-disabled="true" { (inside) }
+                span class=(class) aria-current=[current] aria-disabled="true" { (inside) }
             },
             Act::Link(href) => html! {
-                a class=(class) href=(href) { (inside) }
+                a class=(class) href=(href) aria-current=[current] { (inside) }
             },
             Act::Post { action, hidden } => html! {
                 form class="btn-form" method="post" action=(action) {
                     @for (name, value) in hidden {
                         input type="hidden" name=(name) value=(value);
                     }
-                    button class=(class) type="submit" disabled[self.disabled] { (inside) }
+                    button class=(class) type="submit" aria-current=[current]
+                        disabled[self.disabled] { (inside) }
                 }
             },
         }

@@ -38,6 +38,7 @@ pub mod bearing;
 pub mod chart;
 pub mod checklist;
 pub mod contrast;
+pub mod count;
 pub mod format;
 pub mod gauge;
 pub mod icon;

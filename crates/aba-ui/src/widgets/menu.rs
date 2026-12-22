@@ -1,6 +1,6 @@
 //! A popup menu of actions anchored to a trigger button (0.9.0).
 //!
-//! Markup: docs/markup-contract.md, section 5d, and the fixtures `buttons/action-menu*`. The
+//! Markup: docs/markup-contract.md, section 5d, and the fixtures `widgets/action-menu*`. The
 //! pattern is WAI-ARIA's menu button:
 //!
 //! - the trigger is a button with `aria-haspopup="menu"` and `aria-expanded`;
@@ -10,7 +10,14 @@
 //! - opening puts the focus on the first item (on the last one for ArrowUp on the trigger);
 //!   ArrowDown and ArrowUp move (wrapping), Home and End go to the ends, a disabled item is never
 //!   reached; Escape, a press outside, Tab and a choice close it, and the focus goes back to the
-//!   trigger (a press outside leaves the focus where the person pressed);
+//!   trigger (a press outside leaves the focus where the person pressed); the focus leaving the
+//!   frame closes it too (0.11.0: a menu whose items are all disabled keeps the focus on its
+//!   trigger, and Tab moves on from there);
+//! - an open menu is a layer of the history (0.11.0): the phone's back closes it and stays on
+//!   the page. So that a choice may navigate or open a sheet, its callback runs once the menu's
+//!   history step is taken back, a moment after the click; see [`MenuItem::at_once`];
+//! - 0.11.0: an item may be a link ([`MenuItem::link`], `a[role=menuitem]`, Enter and Space
+//!   follow it) and may be one choice of several ([`MenuItem::checked`], `menuitemradio`);
 //! - the menu opens below the trigger, flips above it when there is no room below, and is moved
 //!   sideways into the viewport (a 320 px phone) with an 8 px margin: Rust measures it and writes
 //!   the shift through the CSSOM (`--menu-x`, never a style attribute: the apps' CSP).
@@ -58,12 +65,32 @@ use super::tooltip::{must_flip, shift_into_view};
 use crate::form::Bind;
 use crate::icon::{Icon, icon as draw};
 use crate::lang::text_or;
+use crate::layer::{back_closes, close_then};
 use crate::util::{
-    active_element, after, element_by_id, focus_id, root_element, roving_target, uid,
+    active_element, after, element_by_id, focus_id, in_browser, root_element, roving_target, uid,
 };
+
+/// Sets `history.scrollRestoration` to `to` when it is `from`; whether it was.
+fn swap_restoration(from: &str, to: &str) -> bool {
+    let Ok(history) = window().history() else {
+        return false;
+    };
+    let key = wasm_bindgen::JsValue::from_str("scrollRestoration");
+    let is = js_sys::Reflect::get(&history, &key).ok();
+    is.and_then(|v| v.as_string()).as_deref() == Some(from)
+        && js_sys::Reflect::set(&history, &key, &to.into()).unwrap_or(false)
+}
 
 /// The room the menu keeps to the edge of the viewport.
 const MARGIN: f64 = 8.0;
+
+/// What choosing an item does.
+#[derive(Clone)]
+enum Act {
+    Run(Callback<()>),
+    /// Follows a link.
+    Go(String),
+}
 
 /// One action of an [`ActionMenu`] (or a [`MenuList`]): a label, an optional icon, and what runs
 /// when it is chosen.
@@ -73,20 +100,51 @@ pub struct MenuItem {
     icon: Option<Icon>,
     danger: bool,
     disabled: bool,
-    on_select: Callback<()>,
+    checked: Option<bool>,
+    at_once: bool,
+    act: Act,
 }
 
 impl MenuItem {
     /// An action named `label` that runs `on_select` when it is chosen (the menu is closed and
-    /// the focus is back on the trigger by then).
+    /// the focus is back on the trigger by then). It may navigate and open a sheet: it runs after
+    /// the menu has taken its history step back, a moment after the click.
     pub fn new(label: impl Into<String>, on_select: Callback<()>) -> MenuItem {
+        MenuItem::with(label.into(), Act::Run(on_select))
+    }
+
+    /// An entry that goes to `href` (0.11.0): a real link (`a.menu-item`), so it can be opened
+    /// in a new tab, and the app's router follows it as any other.
+    pub fn link(label: impl Into<String>, href: impl Into<String>) -> MenuItem {
+        MenuItem::with(label.into(), Act::Go(href.into()))
+    }
+
+    fn with(label: String, act: Act) -> MenuItem {
         MenuItem {
-            label: label.into(),
+            label,
             icon: None,
             danger: false,
             disabled: false,
-            on_select,
+            checked: None,
+            at_once: false,
+            act,
         }
+    }
+
+    /// One choice of several (0.11.0): `menuitemradio` with `aria-checked` and a check mark on
+    /// the chosen one. The app holds which one that is.
+    pub fn checked(mut self, on: bool) -> MenuItem {
+        self.checked = Some(on);
+        self
+    }
+
+    /// The callback runs inside the click itself (0.11.0), for what a browser allows only there:
+    /// writing to the clipboard, sharing, opening a file chooser or a new window. Such an action
+    /// must not navigate and must not open a sheet: the menu's history step is still to be
+    /// taken. A link item ignores it.
+    pub fn at_once(mut self) -> MenuItem {
+        self.at_once = true;
+        self
     }
 
     /// An icon before the label.
@@ -139,6 +197,8 @@ pub struct MenuControl {
     start: StoredValue<Start>,
     flipped: RwSignal<bool>,
     placing: RwSignal<bool>,
+    /// The menu as a layer of the history: it follows `open`, and back sets it to false.
+    layer: RwSignal<bool>,
     root: NodeRef<html::Div>,
 }
 
@@ -163,6 +223,7 @@ impl MenuControl {
             start: StoredValue::new(Start::First),
             flipped: RwSignal::new(false),
             placing: RwSignal::new(false),
+            layer: RwSignal::new(false),
             root: NodeRef::new(),
         }
     }
@@ -234,7 +295,9 @@ fn enabled_items(list_id: &str) -> Vec<web_sys::HtmlElement> {
     let Some(list) = element_by_id(list_id) else {
         return Vec::new();
     };
-    let Ok(found) = list.query_selector_all("[role=menuitem]:not(:disabled)") else {
+    let Ok(found) =
+        list.query_selector_all("[role^=menuitem]:not(:disabled):not([aria-disabled='true'])")
+    else {
         return Vec::new();
     };
     (0..found.length())
@@ -398,6 +461,66 @@ pub fn MenuAnchor(
     });
     on_cleanup(remove_listeners);
 
+    // The phone's back closes the menu and stays on the page.
+    back_closes(menu.layer);
+    // The page scrolls on beside an open menu, and the step back would put it where it was when
+    // the menu opened. So the page's history entry is told to leave the scrolling alone until
+    // that step (`true`: this menu told it).
+    let kept = StoredValue::new(false);
+    Effect::new(move |_| {
+        let open = menu.open.get();
+        if menu.layer.get_untracked() != open {
+            if open && swap_restoration("auto", "manual") {
+                kept.set_value(true);
+            }
+            menu.layer.set(open);
+        }
+    });
+    let give_back = move || {
+        if kept.try_update_value(std::mem::take) == Some(true) {
+            swap_restoration("manual", "auto");
+        }
+    };
+    // Not on the host, which has no window to listen at.
+    if in_browser() {
+        let on_step = window_event_listener(ev::popstate, move |_| give_back());
+        on_cleanup(move || {
+            on_step.remove();
+            give_back();
+        });
+    }
+    Effect::new(move |was_up: Option<bool>| {
+        let up = menu.layer.get();
+        if was_up == Some(true) && !up && menu.open.get_untracked() {
+            if menu.focus_inside() {
+                menu.close_to_trigger();
+            } else {
+                menu.close();
+            }
+        }
+        up
+    });
+
+    // The focus going to something outside the frame closes the menu. Not to nothing (the
+    // window lost the focus) and not to an element around the frame (a browser that gives a
+    // pressed button no focus gives it to the sheet around the menu).
+    let on_focus_out = move |ev: ev::FocusEvent| {
+        // A browser also sends this for a focused item that is being taken out of the page,
+        // when the menu is already gone.
+        if menu.open.try_get_untracked() != Some(true) {
+            return;
+        }
+        let next = ev
+            .related_target()
+            .and_then(|t| t.dyn_into::<web_sys::Node>().ok());
+        if let (Some(next), Some(root)) = (next, menu.root.try_get_untracked().flatten())
+            && !root.contains(Some(&next))
+            && !next.contains(Some(&root))
+        {
+            menu.close();
+        }
+    };
+
     let on_key = move |ev: ev::KeyboardEvent| {
         let key = ev.key();
         let on_trigger = target_in(&ev, &menu.trigger_id());
@@ -425,6 +548,16 @@ pub fn MenuAnchor(
             menu.close_to_trigger();
             return;
         }
+        if key == " "
+            && let Some(link) = active_element().filter(|el| el.tag_name() == "A")
+        {
+            // Space chooses a menu item; a link would only scroll.
+            ev.prevent_default();
+            if let Ok(link) = link.dyn_into::<web_sys::HtmlElement>() {
+                link.click();
+            }
+            return;
+        }
         let items = enabled_items(&menu.list_id());
         let current =
             active_element().and_then(|active| items.iter().position(|item| **item == active));
@@ -435,7 +568,12 @@ pub fn MenuAnchor(
     };
 
     view! {
-        <div node_ref=menu.root class=class_attr("menu", class) on:keydown=on_key>
+        <div
+            node_ref=menu.root
+            class=class_attr("menu", class)
+            on:keydown=on_key
+            on:focusout=on_focus_out
+        >
             {children()}
         </div>
     }
@@ -467,28 +605,125 @@ pub fn MenuList(menu: MenuControl, #[prop(into)] items: Signal<Vec<MenuItem>>) -
                 items
                     .get()
                     .into_iter()
-                    .map(|item| {
-                        let MenuItem { label, icon, danger, disabled, on_select } = item;
-                        view! {
-                            <button
-                                class=if danger { "menu-item danger" } else { "menu-item" }
-                                type="button"
-                                role="menuitem"
-                                tabindex="-1"
-                                disabled=disabled
-                                on:click=move |_| {
-                                    menu.close_to_trigger();
-                                    on_select.run(());
-                                }
-                            >
-                                {icon.map(draw)}
-                                <span>{label}</span>
-                            </button>
-                        }
-                    })
+                    .map(|item| item_view(menu, item))
                     .collect_view()
             }}
         </div>
+    }
+}
+
+/// One entry of the list.
+fn item_view(menu: MenuControl, item: MenuItem) -> AnyView {
+    let MenuItem {
+        label,
+        icon,
+        danger,
+        disabled,
+        checked,
+        at_once,
+        act,
+    } = item;
+    let class = if danger {
+        "menu-item danger"
+    } else {
+        "menu-item"
+    };
+    let role = if checked.is_some() {
+        "menuitemradio"
+    } else {
+        "menuitem"
+    };
+    let checked_value = checked.map(|on| on.to_string());
+    let inside = view! {
+        {icon.map(draw)}
+        <span>{label}</span>
+        {checked
+            .map(|on| {
+                view! {
+                    <span class="menu-check" aria-hidden="true">
+                        {on.then(|| draw(Icon::Check))}
+                    </span>
+                }
+            })}
+    };
+    match act {
+        Act::Run(on_select) => view! {
+            <button
+                class=class
+                type="button"
+                role=role
+                aria-checked=checked_value
+                tabindex="-1"
+                disabled=disabled
+                on:click=move |_| {
+                    menu.close_to_trigger();
+                    if at_once {
+                        on_select.run(());
+                    } else {
+                        close_then(
+                            menu.layer,
+                            move || {
+                                on_select.try_run(());
+                            },
+                        );
+                    }
+                }
+            >
+                {inside}
+            </button>
+        }
+        .into_any(),
+        Act::Go(_) if disabled => view! {
+            <span class=class role=role aria-checked=checked_value aria-disabled="true">
+                {inside}
+            </span>
+        }
+        .into_any(),
+        Act::Go(href) => {
+            // The second click of one choice is the one that follows the link.
+            let passing = StoredValue::new(false);
+            view! {
+                <a
+                    class=class
+                    role=role
+                    aria-checked=checked_value
+                    tabindex="-1"
+                    href=href
+                    // On the element itself: a router listens on the window and would follow
+                    // the link before the menu has stepped back.
+                    on:click:capture=move |ev: ev::MouseEvent| {
+                        if passing.try_get_value() == Some(true) {
+                            passing.set_value(false);
+                            return;
+                        }
+                        // A new tab or window: the browser's own business.
+                        if ev.button() != 0 || ev.ctrl_key() || ev.meta_key() || ev.shift_key()
+                            || ev.alt_key()
+                        {
+                            menu.close();
+                            return;
+                        }
+                        ev.prevent_default();
+                        let link = ev
+                            .current_target()
+                            .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok());
+                        menu.close_to_trigger();
+                        close_then(
+                            menu.layer,
+                            move || {
+                                if let Some(link) = link {
+                                    passing.try_set_value(true);
+                                    link.click();
+                                }
+                            },
+                        );
+                    }
+                >
+                    {inside}
+                </a>
+            }
+            .into_any()
+        }
     }
 }
 
@@ -584,6 +819,19 @@ mod tests {
         assert_eq!(item.label, "Delete");
         assert_eq!(item.icon, Some(Icon::Trash));
         assert!(item.danger && item.disabled);
+        assert!(item.checked.is_none() && !item.at_once);
+    }
+
+    #[test]
+    fn a_link_a_choice_and_an_action_at_once_are_said_so() {
+        let link = MenuItem::link("Recipes", "/recipes").checked(true);
+        assert!(matches!(&link.act, Act::Go(href) if href == "/recipes"));
+        assert_eq!(link.checked, Some(true));
+        assert!(
+            MenuItem::new("Copy", Callback::new(|()| {}))
+                .at_once()
+                .at_once
+        );
     }
 
     #[test]

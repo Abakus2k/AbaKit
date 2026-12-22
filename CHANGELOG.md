@@ -188,6 +188,30 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   picture, and a read that ended after the view was closed panicked.
 - `CoverTiles shape=CoverShape::Portrait` (maud `cover_tiles_shaped`): covers of 2:3 that show the
   whole picture. Fixture `widgets/cover-tile-portrait`.
+- `IconButton` (aba-ui and maud): a count `badge` in the upper corner (nothing at 0, "99+" above
+  99) whose words are part of the accessible name ("Make a picture, 3 waiting"; `badge_label` with
+  `{n}` for your own words) and a `description`, a second sentence that is its accessible
+  description and tooltip. The maud one also takes `pressed` and `class`.
+- **Breaking:** `texts::Widgets` has a new field, `badge_waiting`.
+- `LinkButton` takes its face as children (markup such as an index); `label` is then the accessible
+  name. A link with a face of its own (also maud `Button::href(..).label_markup(..)`) is running
+  text that wraps.
+- **Breaking** (markup and behaviour): a `Button` that is only `busy` is no longer `disabled`: it
+  says `aria-disabled` and `aria-busy`, takes no press, sends no form and keeps the keyboard focus.
+  The same for `FileButton` and `FileDrop` (their input). A test that asks `.disabled` of a busy
+  button must ask `aria-busy`. `IconButton` and `FilePicker` take `busy`.
+- Fixed: a `FileDrop` or `FileButton` whose view closed while a file was read stopped the app.
+- `ScrollMore`: `failed`; while it is true nothing is asked for by itself and the button offers
+  "Try again". Fixed with it, for a list that passes it: a failed load was asked for again at once,
+  without end.
+- Fixed: a maud `Button::href(..).disabled()` was a live link; it is a `span` that says it is a
+  link and `aria-disabled` now.
+- `ActionMenu`: the phone's back closes it and stays on the page, and the focus leaving it closes
+  it (a menu whose items are all disabled stayed open). `MenuItem::link`, `MenuItem::checked`
+  (`menuitemradio`; maud `aria-current`) and `MenuItem::at_once`.
+- **Breaking** (behaviour): a `MenuItem`'s callback runs after the menu's history step is taken
+  back, a moment after the click, so it may navigate or open a sheet. An item that needs the click
+  itself (clipboard, share, a file chooser, a new window) says `.at_once()`.
 
 ## 0.10.0 (2026-12-22)
 

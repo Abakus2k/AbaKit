@@ -2,7 +2,7 @@
 //! `/widgets/files`, in headless Chrome under the production CSP. A picked file and a dropped
 //! file reach the callback with their bytes (not text: the demo's files hold cp1252 umlauts), a
 //! file over the limit or of the wrong type is named and the rest of the batch goes through, the
-//! zone is operable by keyboard and named in the accessibility tree, a busy zone is disabled,
+//! zone is operable by keyboard and named in the accessibility tree, a busy zone is off,
 //! `download_bytes` writes the bytes it was given, and the day groups write the markup the
 //! maud twin writes.
 
@@ -289,7 +289,7 @@ fn the_zone_is_named_and_operable_by_keyboard() {
 }
 
 #[test]
-fn a_busy_zone_is_disabled_until_the_app_is_done() {
+fn a_busy_zone_is_off_until_the_app_is_done() {
     let mut s = Session::new();
     s.open("/widgets/files", EN);
     let input = format!("{} input[type='file']", st("file-drop-busy"));
@@ -297,7 +297,7 @@ fn a_busy_zone_is_disabled_until_the_app_is_done() {
     pick(&s, &input, &[("a.csv", "text/csv", &b64("a"))]);
     s.wait_until(
         &format!(
-            "document.querySelector({}).disabled === true",
+            "document.querySelector({}).getAttribute('aria-disabled') === 'true'",
             js_string(&input)
         ),
         3_000,
@@ -314,7 +314,7 @@ fn a_busy_zone_is_disabled_until_the_app_is_done() {
     // The demo frees the zone after 1.2 s.
     s.wait_until(
         &format!(
-            "document.querySelector({}).disabled === false",
+            "!document.querySelector({}).hasAttribute('aria-disabled')",
             js_string(&input)
         ),
         5_000,
