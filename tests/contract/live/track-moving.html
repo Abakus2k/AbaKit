@@ -1,0 +1,65 @@
+<!-- live/track-moving: GroundTrack with moving marks (with a course, without one, old), one left out of the fit with its arrow at the edge, and a target. The Leptos one also has the zoom buttons. Twin (0.11.0). -->
+<figure aria-labelledby="{{id}}-title" class="track">
+  <figcaption class="track-title" id="{{id}}-title">
+    Ground track
+  </figcaption>
+  <p class="sr-only" id="{{id}}-sum">
+    Goal: 85 m east of Base. 4 moving marks.
+  </p>
+  <div class="track-plot">
+    <svg aria-labelledby="{{id}}-title {{id}}-sum" role="img" viewbox="0 0 320 320">
+      <circle class="track-ring" cx="120" cy="160" r="80">
+      </circle>
+      <circle class="track-ring" cx="120" cy="160" r="160">
+      </circle>
+      <circle class="track-ring" cx="120" cy="160" r="240">
+      </circle>
+      <path class="track-origin" d="M120 160 m-6 0 h12 m-6 -6 v12">
+      </path>
+      <path class="moving track-marker" d="M0 -9 L6.5 7.5 L0 3.5 L-6.5 7.5 Z" transform="translate(216 96) rotate(135)">
+      </path>
+      <path class="moving track-marker" d="M-3.5 -6 H3.5 L7 0 L3.5 6 H-3.5 L-7 0 Z" transform="translate(56 128)">
+      </path>
+      <path class="moving old track-marker" d="M0 -9 L6.5 7.5 L0 3.5 L-6.5 7.5 Z" transform="translate(88 240) rotate(300)">
+      </path>
+      <path class="target track-marker" d="M0 -8 L8 0 L0 8 L-8 0 Z" transform="translate(248 208)">
+      </path>
+      <path class="moving track-edge" d="M0 -8 L6 5 L-6 5 Z" transform="translate(159.3 10) rotate(359.7)">
+      </path>
+      <text class="track-range" text-anchor="middle" x="120" y="84">
+        50 m
+      </text>
+      <text class="track-range" text-anchor="middle" x="280" y="164">
+        100 m
+      </text>
+      <text class="track-name" text-anchor="start" x="227" y="100">
+        N1
+      </text>
+      <text class="track-name" text-anchor="start" x="67" y="132">
+        N2
+      </text>
+      <text class="old track-name" text-anchor="start" x="99" y="244">
+        N3
+      </text>
+      <text class="track-name" text-anchor="start" x="259" y="212">
+        Goal
+      </text>
+      <text class="track-name" text-anchor="start" x="131" y="164">
+        Base
+      </text>
+      <text class="track-name" text-anchor="middle" x="159.3" y="30">
+        Far 5.0 km
+      </text>
+      <path class="track-north" d="M302 6 l7 18 l-7 -5 l-7 5 Z">
+      </path>
+      <text class="track-name" text-anchor="middle" x="302" y="38">
+        N
+      </text>
+      <path class="track-scale" d="M10 305 v5 h80 v-5">
+      </path>
+      <text class="track-name" text-anchor="middle" x="50" y="304">
+        50 m
+      </text>
+    </svg>
+  </div>
+</figure>

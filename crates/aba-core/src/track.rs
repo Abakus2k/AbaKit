@@ -1,12 +1,15 @@
 //! The geometry of a plan view in metres around an origin (0.10.0): a track, markers, a circle of
 //! doubt, range rings, a scale. North is up, a metre is as long in both directions, and the picture
 //! stands still while the track grows inside it: its size and its middle move in round steps.
+//!
+//! Since 0.11.0 also named areas ([`TrackArea`]), a cloud of dots, moving marks
+//! ([`MarkerKind::Moving`]) and an arrow at the edge for a marker outside the picture.
 
-use crate::bearing::{bearing_of, compass_word, distance_text};
+use crate::bearing::{bearing_of, compass_word, distance_text, normal};
 use crate::chart::path::{Gaps, coord, line};
 use crate::chart::text_px;
 use crate::format;
-use crate::lang::{Lang, fill};
+use crate::lang::{Lang, fill, plural};
 use crate::texts::texts;
 use crate::tiles::{MapTile, TileLayer, tiles};
 
@@ -16,8 +19,20 @@ pub const TRACK_SIZE: f64 = 320.0;
 /// How far the plot zooms: each step doubles the scale, 0 shows everything.
 pub const ZOOM: std::ops::RangeInclusive<i32> = -2..=6;
 
+/// How many areas a plot draws; later ones are left out.
+pub const MOST_AREAS: usize = 6;
+
+/// How many dots of a cloud a plot draws; later ones are left out.
+pub const MOST_DOTS: usize = 300;
+
 /// The least extent of a picture, in metres.
 const LEAST_SPAN: f64 = 20.0;
+
+/// An area or a dot farther from the origin than this (metres) is no place on a plan.
+const FARTHEST: f64 = 1e9;
+
+/// How far inside the plot's edge the arrow toward a marker outside it stands.
+const EDGE_IN: f64 = 10.0;
 
 /// What a marker stands for; each kind has a shape of its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -29,6 +44,9 @@ pub enum MarkerKind {
     Position,
     /// Where it should go: a diamond.
     Target,
+    /// Something that moves: an arrow head along its [`TrackMarker::course`], a hexagon without
+    /// one. Its name is left out where it would cover another one's.
+    Moving,
 }
 
 impl MarkerKind {
@@ -38,10 +56,11 @@ impl MarkerKind {
             MarkerKind::Place => "place",
             MarkerKind::Position => "position",
             MarkerKind::Target => "target",
+            MarkerKind::Moving => "moving",
         }
     }
 
-    /// The drawing, around 0 0.
+    /// The drawing, around 0 0; for [`MarkerKind::Moving`] the arrow head that points north.
     pub const fn path(self) -> &'static str {
         match self {
             MarkerKind::Place => "M-5 -5 H5 V5 H-5 Z",
@@ -49,9 +68,13 @@ impl MarkerKind {
                 "M-7 0 A7 7 0 1 0 7 0 A7 7 0 1 0 -7 0 Z M-3 0 A3 3 0 1 0 3 0 A3 3 0 1 0 -3 0 Z"
             }
             MarkerKind::Target => "M0 -8 L8 0 L0 8 L-8 0 Z",
+            MarkerKind::Moving => "M0 -9 L6.5 7.5 L0 3.5 L-6.5 7.5 Z",
         }
     }
 }
+
+/// The drawing of a moving mark whose course is unknown.
+const MOVING_PLAIN: &str = "M-3.5 -6 H3.5 L7 0 L3.5 6 H-3.5 L-7 0 Z";
 
 /// A named place, in metres east and north of the origin.
 #[derive(Debug, Clone, PartialEq)]
@@ -60,6 +83,12 @@ pub struct TrackMarker {
     pub north: f64,
     pub label: String,
     pub kind: MarkerKind,
+    /// Where a moving mark goes, in degrees clockwise from north.
+    pub course: Option<f64>,
+    /// What it says is old: it is drawn dimmed.
+    pub old: bool,
+    /// It does not count for the fitted picture: outside it, an arrow at the edge stands for it.
+    pub outside_fit: bool,
 }
 
 impl TrackMarker {
@@ -69,7 +98,29 @@ impl TrackMarker {
             north,
             label: label.into(),
             kind,
+            course: None,
+            old: false,
+            outside_fit: false,
         }
+    }
+
+    /// Where it goes, in degrees clockwise from north; `None` (or a number that is not finite)
+    /// for unknown. Only a [`MarkerKind::Moving`] mark turns with it.
+    pub fn course(mut self, degrees: impl Into<Option<f64>>) -> TrackMarker {
+        self.course = degrees.into();
+        self
+    }
+
+    /// What it says is old.
+    pub fn old(mut self, old: bool) -> TrackMarker {
+        self.old = old;
+        self
+    }
+
+    /// It does not count for the fitted picture, so a far one does not shrink it.
+    pub fn outside_fit(mut self) -> TrackMarker {
+        self.outside_fit = true;
+        self
     }
 }
 
@@ -79,6 +130,79 @@ pub struct Doubt {
     pub east: f64,
     pub north: f64,
     pub radius: f64,
+}
+
+/// The outline of an area, in metres east and north of the origin.
+#[derive(Debug, Clone, PartialEq)]
+pub enum AreaShape {
+    /// An ellipse around a middle: `half_a` and `half_b` are its half axes, `direction` where the
+    /// `half_a` axis points, in degrees clockwise from north.
+    Ellipse {
+        east: f64,
+        north: f64,
+        half_a: f64,
+        half_b: f64,
+        direction: f64,
+    },
+    /// Corners in their order; the last one is joined to the first.
+    Polygon(Vec<(f64, f64)>),
+}
+
+/// How an area's outline is drawn; the three are told apart without colour.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum AreaStroke {
+    /// Thick and unbroken.
+    #[default]
+    Strong,
+    /// A fine unbroken line.
+    Thin,
+    /// Broken into dashes.
+    Dashed,
+}
+
+impl AreaStroke {
+    /// The class beside `.track-area`.
+    pub const fn class(self) -> &'static str {
+        match self {
+            AreaStroke::Strong => "strong",
+            AreaStroke::Thin => "thin",
+            AreaStroke::Dashed => "dashed",
+        }
+    }
+}
+
+/// A named area of the ground.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TrackArea {
+    pub shape: AreaShape,
+    /// Its name in the key under the plot.
+    pub label: String,
+    pub stroke: AreaStroke,
+    /// What it says is old: it is drawn dimmed, and the key says so.
+    pub old: bool,
+}
+
+impl TrackArea {
+    pub fn new(shape: AreaShape, label: impl Into<String>) -> TrackArea {
+        TrackArea {
+            shape,
+            label: label.into(),
+            stroke: AreaStroke::default(),
+            old: false,
+        }
+    }
+
+    /// How its outline is drawn ([`AreaStroke::Strong`] without this).
+    pub fn stroke(mut self, stroke: AreaStroke) -> TrackArea {
+        self.stroke = stroke;
+        self
+    }
+
+    /// What it says is old.
+    pub fn old(mut self, old: bool) -> TrackArea {
+        self.old = old;
+        self
+    }
 }
 
 /// The part of the ground a person moved the plot to, in metres around the origin.
@@ -140,6 +264,10 @@ pub struct TrackSpec<'a> {
     pub track: &'a [(f64, f64)],
     pub markers: &'a [TrackMarker],
     pub doubt: Option<Doubt>,
+    /// Named areas, the first [`MOST_AREAS`] that can be drawn.
+    pub areas: &'a [TrackArea],
+    /// A cloud of places without names, the first [`MOST_DOTS`].
+    pub dots: &'a [(f64, f64)],
     /// The radii of the rings around the origin; round ones that fit the picture without them.
     pub rings: Option<&'a [f64]>,
     /// The origin's name; the built-in word without it.
@@ -172,7 +300,92 @@ pub struct MarkerGeom {
     pub x: f64,
     pub y: f64,
     pub kind: MarkerKind,
-    pub label: PlotLabel,
+    /// The way a moving mark points, between 0 and 360.
+    pub course: Option<f64>,
+    pub old: bool,
+    /// None where a moving mark's name would cover another one.
+    pub label: Option<PlotLabel>,
+}
+
+/// The classes of a drawn mark: `base`, its kind and `old`.
+fn mark_class(base: &str, kind: MarkerKind, old: bool) -> String {
+    let old = if old { " old" } else { "" };
+    format!("{base} {}{old}", kind.class())
+}
+
+impl MarkerGeom {
+    /// The classes of its `path`.
+    pub fn class(&self) -> String {
+        mark_class("track-marker", self.kind, self.old)
+    }
+
+    /// Its drawing, around 0 0.
+    pub fn path(&self) -> &'static str {
+        match (self.kind, self.course) {
+            (MarkerKind::Moving, None) => MOVING_PLAIN,
+            (kind, _) => kind.path(),
+        }
+    }
+
+    /// Where it stands and, for a moving mark, where it points.
+    pub fn transform(&self) -> String {
+        let at = format!("translate({} {})", coord(self.x), coord(self.y));
+        match (self.kind, self.course) {
+            (MarkerKind::Moving, Some(course)) => format!("{at} rotate({})", coord(course)),
+            _ => at,
+        }
+    }
+}
+
+/// The arrow at the plot's edge toward a marker outside the picture.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EdgeGeom {
+    pub x: f64,
+    pub y: f64,
+    /// Which way the arrow points, in degrees clockwise from up.
+    pub toward: f64,
+    pub kind: MarkerKind,
+    pub old: bool,
+    /// The marker's name and its distance from the origin, or the distance alone; none where
+    /// neither has room.
+    pub label: Option<PlotLabel>,
+}
+
+impl EdgeGeom {
+    /// The arrow, pointing up, around 0 0.
+    pub const PATH: &'static str = "M0 -8 L6 5 L-6 5 Z";
+
+    /// The classes of its `path`.
+    pub fn class(&self) -> String {
+        mark_class("track-edge", self.kind, self.old)
+    }
+
+    pub fn transform(&self) -> String {
+        format!(
+            "translate({} {}) rotate({})",
+            coord(self.x),
+            coord(self.y),
+            coord(self.toward)
+        )
+    }
+}
+
+/// An area as it is drawn.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AreaGeom {
+    /// Its outline.
+    pub d: String,
+    pub label: String,
+    pub stroke: AreaStroke,
+    pub old: bool,
+}
+
+impl AreaGeom {
+    /// The classes of its `path`.
+    pub fn class(&self) -> String {
+        let old = if self.old { " old" } else { "" };
+        format!("track-area {}{old}", self.stroke.class())
+    }
 }
 
 /// Everything a plot draws, in px of a square `size` wide.
@@ -188,7 +401,13 @@ pub struct TrackGeom {
     pub path: String,
     /// The newest point of the track.
     pub head: Option<(f64, f64)>,
+    /// The markers in the picture, the moving ones first, so that the others lie over them.
     pub markers: Vec<MarkerGeom>,
+    /// The arrows toward the markers outside it.
+    pub edges: Vec<EdgeGeom>,
+    pub areas: Vec<AreaGeom>,
+    /// The cloud of dots as one path; empty without one.
+    pub dots: String,
     pub doubt: Option<(f64, f64, f64)>,
     pub origin: (f64, f64),
     pub origin_label: Option<PlotLabel>,
@@ -246,6 +465,101 @@ fn finite((east, north): (f64, f64)) -> bool {
     east.is_finite() && north.is_finite()
 }
 
+/// A place of an area or a dot: finite and not beyond any plan.
+fn on_a_plan((east, north): (f64, f64)) -> bool {
+    east.abs() <= FARTHEST && north.abs() <= FARTHEST
+}
+
+/// The box (west, south, east, north) of an area; none for one that cannot be drawn.
+fn area_bounds(shape: &AreaShape) -> Option<[f64; 4]> {
+    match shape {
+        &AreaShape::Ellipse {
+            east,
+            north,
+            half_a,
+            half_b,
+            direction,
+        } => {
+            let sound = |half: f64| half > 0.0 && half <= FARTHEST;
+            if !on_a_plan((east, north))
+                || !sound(half_a)
+                || !sound(half_b)
+                || !direction.is_finite()
+            {
+                return None;
+            }
+            let (sin, cos) = normal(direction).to_radians().sin_cos();
+            let wide = (half_a * sin).hypot(half_b * cos);
+            let high = (half_a * cos).hypot(half_b * sin);
+            Some([east - wide, north - high, east + wide, north + high])
+        }
+        AreaShape::Polygon(points) => {
+            let mut corners = points.iter().copied().filter(|p| on_a_plan(*p));
+            let (e, n) = corners.next()?;
+            let mut bounds = [e, n, e, n];
+            let mut count = 1;
+            for (e, n) in corners {
+                bounds = [
+                    bounds[0].min(e),
+                    bounds[1].min(n),
+                    bounds[2].max(e),
+                    bounds[3].max(n),
+                ];
+                count += 1;
+            }
+            (count >= 3).then_some(bounds)
+        }
+    }
+}
+
+/// The outline of an area that [`area_bounds`] accepts, in the plot's px.
+fn area_path(shape: &AreaShape, scale: f64, place: impl Fn((f64, f64)) -> (f64, f64)) -> String {
+    let at = |(x, y): (f64, f64)| format!("{} {}", coord(x), coord(y));
+    match shape {
+        &AreaShape::Ellipse {
+            east,
+            north,
+            half_a,
+            half_b,
+            direction,
+        } => {
+            let (cx, cy) = place((east, north));
+            let (sin, cos) = normal(direction).to_radians().sin_cos();
+            // The half axes in px: `a` along the direction, `b` a quarter turn right of it.
+            let a = (half_a * scale * sin, -half_a * scale * cos);
+            let b = (half_b * scale * cos, half_b * scale * sin);
+            // Four cubic curves: an arc of half a turn would have no sure middle once rounded.
+            const K: f64 = 0.552_284_749_830_793_4;
+            let point = |u: f64, v: f64| at((cx + u * a.0 + v * b.0, cy + u * a.1 + v * b.1));
+            let curve = |c1: (f64, f64), c2: (f64, f64), end: (f64, f64)| {
+                format!(
+                    "C{} {} {}",
+                    point(c1.0, c1.1),
+                    point(c2.0, c2.1),
+                    point(end.0, end.1)
+                )
+            };
+            format!(
+                "M{} {} {} {} {} Z",
+                point(1.0, 0.0),
+                curve((1.0, K), (K, 1.0), (0.0, 1.0)),
+                curve((-K, 1.0), (-1.0, K), (-1.0, 0.0)),
+                curve((-1.0, -K), (-K, -1.0), (0.0, -1.0)),
+                curve((K, -1.0), (1.0, -K), (1.0, 0.0)),
+            )
+        }
+        AreaShape::Polygon(points) => {
+            let corners: Vec<String> = points
+                .iter()
+                .copied()
+                .filter(|p| on_a_plan(*p))
+                .map(|p| at(place(p)))
+                .collect();
+            format!("M{} Z", corners.join(" L"))
+        }
+    }
+}
+
 /// The middle and the extent (metres from edge to edge) that show all of `boxes`
 /// (west, south, east, north).
 fn fit(boxes: impl Iterator<Item = [f64; 4]>) -> ((f64, f64), f64) {
@@ -282,12 +596,42 @@ fn meet(a: [f64; 4], b: [f64; 4]) -> bool {
     a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 }
 
-/// Puts `text` beside a point where it covers nothing in `taken` and stays inside the plot: right,
-/// left, above, below; right (or left at the right edge) when all are taken.
-fn beside(x: f64, y: f64, text: &str, size: f64, taken: &mut Vec<[f64; 4]>) -> PlotLabel {
+/// A place a text may stand: its `x`, `y` and anchor, and the box it covers there.
+type Spot = (f64, f64, &'static str, [f64; 4]);
+
+/// How long a text of the plot is in px.
+fn long_px(text: &str) -> f64 {
     // `text_px` is for 11 px; the plot writes 12 px.
-    let long = text_px(text) * 1.2;
-    let places = [
+    text_px(text) * 1.2
+}
+
+/// Whether a box lies in a plot `size` wide.
+fn within(b: &[f64; 4], size: f64) -> bool {
+    b[0] >= 0.0 && b[1] >= 0.0 && b[2] <= size && b[3] <= size
+}
+
+fn label_at(spot: &Spot, text: &str) -> PlotLabel {
+    PlotLabel {
+        x: spot.0,
+        y: spot.1,
+        anchor: spot.2,
+        text: text.to_string(),
+    }
+}
+
+/// The text in the first spot that is inside the plot and covers nothing in `taken`.
+fn free(spots: &[Spot], text: &str, size: f64, taken: &mut Vec<[f64; 4]>) -> Option<PlotLabel> {
+    let spot = spots
+        .iter()
+        .find(|p| within(&p.3, size) && !taken.iter().any(|t| meet(*t, p.3)))?;
+    taken.push(spot.3);
+    Some(label_at(spot, text))
+}
+
+/// The spots beside a point: right, left, above, below.
+fn around(x: f64, y: f64, text: &str) -> [Spot; 4] {
+    let long = long_px(text);
+    [
         (
             x + 11.0,
             y + 4.0,
@@ -312,19 +656,98 @@ fn beside(x: f64, y: f64, text: &str, size: f64, taken: &mut Vec<[f64; 4]>) -> P
             "middle",
             [x - long / 2.0, y + 9.0, x + long / 2.0, y + 25.0],
         ),
-    ];
-    let inside = |b: &[f64; 4]| b[0] >= 0.0 && b[1] >= 0.0 && b[2] <= size && b[3] <= size;
-    let free = places
-        .iter()
-        .find(|p| inside(&p.3) && !taken.iter().any(|t| meet(*t, p.3)))
-        .or_else(|| places.iter().find(|p| inside(&p.3)))
-        .unwrap_or(&places[0]);
-    taken.push(free.3);
-    PlotLabel {
-        x: free.0,
-        y: free.1,
-        anchor: free.2,
-        text: text.to_string(),
+    ]
+}
+
+/// Puts `text` beside a point where it covers nothing in `taken` and stays inside the plot; right
+/// (or left at the right edge) when all are taken: what a fixed marker is called is always said.
+fn beside(x: f64, y: f64, text: &str, size: f64, taken: &mut Vec<[f64; 4]>) -> PlotLabel {
+    let spots = around(x, y, text);
+    free(&spots, text, size, taken).unwrap_or_else(|| {
+        let spot = spots
+            .iter()
+            .find(|p| within(&p.3, size))
+            .unwrap_or(&spots[0]);
+        taken.push(spot.3);
+        label_at(spot, text)
+    })
+}
+
+/// The edge of the plot an arrow stands on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Side {
+    Left,
+    Right,
+    Top,
+    Bottom,
+}
+
+/// Where the arrow toward the point (`x`, `y`) outside the plot stands, and which way it points:
+/// on the inner edge toward it, clear of the north arrow, the zoom buttons (`buttons` px high)
+/// and the scale bar.
+fn at_edge(x: f64, y: f64, size: f64, buttons: f64) -> Option<(f64, f64, Side, f64)> {
+    let middle = size / 2.0;
+    let (dx, dy) = (x - middle, y - middle);
+    let far = dx.abs().max(dy.abs());
+    if !far.is_finite() || far <= 0.0 {
+        return None;
+    }
+    let half = middle - EDGE_IN;
+    let (mut px, mut py) = (middle + dx / far * half, middle + dy / far * half);
+    // Not `clamp`, which panics where a small plot leaves no room between the two.
+    let held = |v: f64, lo: f64, hi: f64| v.min(hi).max(lo);
+    let side = if dx.abs() >= dy.abs() {
+        if dx > 0.0 { Side::Right } else { Side::Left }
+    } else if dy > 0.0 {
+        Side::Bottom
+    } else {
+        Side::Top
+    };
+    match side {
+        Side::Right => py = held(py, 44.0 + EDGE_IN, size - buttons - EDGE_IN),
+        Side::Left => py = held(py, EDGE_IN, size - 30.0 - EDGE_IN),
+        Side::Top => px = held(px, EDGE_IN, size - 34.0 - EDGE_IN),
+        Side::Bottom => px = held(px, size * 0.42 + EDGE_IN, size - 54.0 - EDGE_IN),
+    }
+    Some((px, py, side, bearing_of(dx, -dy)))
+}
+
+/// The spots inward of an arrow on an edge.
+fn inward(x: f64, y: f64, side: Side, text: &str, size: f64) -> [Spot; 3] {
+    let long = long_px(text);
+    match side {
+        Side::Left | Side::Right => [0.0, -18.0, 18.0].map(|down: f64| {
+            let y = y + down;
+            if side == Side::Right {
+                let end = x - 11.0;
+                (
+                    end,
+                    y + 4.0,
+                    "end",
+                    [end - long - 2.0, y - 8.0, end, y + 8.0],
+                )
+            } else {
+                let start = x + 11.0;
+                (
+                    start,
+                    y + 4.0,
+                    "start",
+                    [start, y - 8.0, start + long + 2.0, y + 8.0],
+                )
+            }
+        }),
+        Side::Top | Side::Bottom => [0.0, -1.0, 1.0].map(|along: f64| {
+            // Over the arrow's middle, or to one side of it, and never past the plot's edge.
+            let at = x + along * (long / 2.0 + 6.0);
+            let at = at.min(size - long / 2.0).max(long / 2.0);
+            let top = if side == Side::Top { y + 8.0 } else { y - 24.0 };
+            (
+                at,
+                top + 12.0,
+                "middle",
+                [at - long / 2.0, top, at + long / 2.0, top + 16.0],
+            )
+        }),
     }
 }
 
@@ -349,6 +772,9 @@ pub fn track(spec: &TrackSpec<'_>) -> TrackGeom {
         path: String::new(),
         head: None,
         markers: Vec::new(),
+        edges: Vec::new(),
+        areas: Vec::new(),
+        dots: String::new(),
         doubt: None,
         origin: (size / 2.0, size / 2.0),
         origin_label: None,
@@ -365,6 +791,19 @@ pub fn track(spec: &TrackSpec<'_>) -> TrackGeom {
         .iter()
         .filter(|m| finite((m.east, m.north)))
         .collect();
+    let areas: Vec<(&TrackArea, [f64; 4])> = spec
+        .areas
+        .iter()
+        .filter_map(|a| area_bounds(&a.shape).map(|b| (a, b)))
+        .take(MOST_AREAS)
+        .collect();
+    let dots: Vec<(f64, f64)> = spec
+        .dots
+        .iter()
+        .copied()
+        .filter(|p| on_a_plan(*p))
+        .take(MOST_DOTS)
+        .collect();
     let doubt = spec
         .doubt
         .filter(|d| finite((d.east, d.north)) && d.radius.is_finite() && d.radius > 0.0);
@@ -372,8 +811,10 @@ pub fn track(spec: &TrackSpec<'_>) -> TrackGeom {
 
     let point = |(east, north): (f64, f64)| [east, north, east, north];
     let (mut middle, span) = fit((spec.track.iter().copied().filter(|p| finite(*p)))
-        .chain(markers.iter().map(|m| (m.east, m.north)))
+        .chain((markers.iter().filter(|m| !m.outside_fit)).map(|m| (m.east, m.north)))
+        .chain(dots.iter().copied())
         .map(point)
+        .chain(areas.iter().map(|(_, bounds)| *bounds))
         .chain(doubt.map(|d| {
             [
                 d.east - d.radius,
@@ -431,16 +872,26 @@ pub fn track(spec: &TrackSpec<'_>) -> TrackGeom {
         (x, y, d.radius * scale)
     });
     geom.origin = place((0.0, 0.0));
+    geom.areas = areas
+        .iter()
+        .map(|(area, _)| AreaGeom {
+            d: area_path(&area.shape, scale, place),
+            label: area.label.clone(),
+            stroke: area.stroke,
+            old: area.old,
+        })
+        .collect();
+    // A line of no length with round ends is a dot.
+    for dot in &dots {
+        let (x, y) = place(*dot);
+        geom.dots.push_str(&format!("M{} {}h0", coord(x), coord(y)));
+    }
 
     // The north arrow, the zoom buttons, the scale bar and the symbols are taken before any text is placed.
+    let buttons = if spec.map.is_some() { 154.0 } else { 104.0 };
     let mut taken = vec![
         [size - 34.0, 0.0, size, 44.0],
-        [
-            size - 54.0,
-            size - if spec.map.is_some() { 154.0 } else { 104.0 },
-            size,
-            size,
-        ],
+        [size - 54.0, size - buttons, size, size],
         [0.0, size - 30.0, size * 0.42, size],
         [
             geom.origin.0 - 8.0,
@@ -449,25 +900,88 @@ pub fn track(spec: &TrackSpec<'_>) -> TrackGeom {
             geom.origin.1 + 8.0,
         ],
     ];
-    for marker in &markers {
+    // Moving marks first, so that the fixed ones are drawn over them.
+    let (moving, fixed): (Vec<&TrackMarker>, Vec<&TrackMarker>) = markers
+        .iter()
+        .copied()
+        .partition(|m| m.kind == MarkerKind::Moving);
+    // Which arrow stands for which marker, and on which edge.
+    let mut beyond: Vec<(&TrackMarker, Side)> = Vec::new();
+    let mut shown: Vec<&TrackMarker> = Vec::new();
+    for marker in moving.iter().chain(&fixed).copied() {
         let (x, y) = place((marker.east, marker.north));
-        taken.push([x - 8.0, y - 8.0, x + 8.0, y + 8.0]);
-    }
-    for marker in &markers {
-        let at = place((marker.east, marker.north));
-        if inside(at) {
+        if inside((x, y)) {
+            taken.push([x - 8.0, y - 8.0, x + 8.0, y + 8.0]);
             geom.markers.push(MarkerGeom {
-                x: at.0,
-                y: at.1,
+                x,
+                y,
                 kind: marker.kind,
-                label: beside(at.0, at.1, &marker.label, size, &mut taken),
+                course: marker.course.filter(|c| c.is_finite()).map(normal),
+                old: marker.old,
+                label: None,
             });
+            shown.push(marker);
+        } else if let Some((x, y, side, toward)) = at_edge(x, y, size, buttons) {
+            taken.push([x - 8.0, y - 8.0, x + 8.0, y + 8.0]);
+            geom.edges.push(EdgeGeom {
+                x,
+                y,
+                toward,
+                kind: marker.kind,
+                old: marker.old,
+                label: None,
+            });
+            beyond.push((marker, side));
         }
     }
+    // The order the names are given in: the fixed markers as the app listed them, the moving ones
+    // the nearest to the origin first, so that the farther one goes without.
+    let order = |list: &[&TrackMarker]| {
+        let mut order: Vec<usize> = (0..list.len()).collect();
+        order.sort_by(|&a, &b| {
+            let far = |i: usize| {
+                let m = list[i];
+                if m.kind == MarkerKind::Moving {
+                    m.east.hypot(m.north)
+                } else {
+                    -1.0
+                }
+            };
+            far(a).total_cmp(&far(b))
+        });
+        order
+    };
     let origin_name = spec.origin.unwrap_or(t.origin);
+    let names = order(&shown);
+    for &i in names
+        .iter()
+        .filter(|&&i| shown[i].kind != MarkerKind::Moving)
+    {
+        let (x, y) = (geom.markers[i].x, geom.markers[i].y);
+        geom.markers[i].label = Some(beside(x, y, &shown[i].label, size, &mut taken));
+    }
     if inside(geom.origin) {
         let (x, y) = geom.origin;
         geom.origin_label = Some(beside(x, y, origin_name, size, &mut taken));
+    }
+    for &i in names
+        .iter()
+        .filter(|&&i| shown[i].kind == MarkerKind::Moving)
+    {
+        let (x, y) = (geom.markers[i].x, geom.markers[i].y);
+        let text = &shown[i].label;
+        geom.markers[i].label = free(&around(x, y, text), text, size, &mut taken);
+    }
+    let edge_markers: Vec<&TrackMarker> = beyond.iter().map(|(m, _)| *m).collect();
+    let mut edge_order = order(&edge_markers);
+    edge_order.sort_by_key(|&i| edge_markers[i].kind == MarkerKind::Moving);
+    for i in edge_order {
+        let (marker, side) = beyond[i];
+        let (x, y) = (geom.edges[i].x, geom.edges[i].y);
+        let far = distance_text(lang, marker.east.hypot(marker.north));
+        let named = format!("{} {far}", marker.label);
+        geom.edges[i].label = free(&inward(x, y, side, &named, size), &named, size, &mut taken)
+            .or_else(|| free(&inward(x, y, side, &far, size), &far, size, &mut taken));
     }
 
     // The rings that cross the picture, each named where it is free, first in the north.
@@ -497,27 +1011,12 @@ pub fn track(spec: &TrackSpec<'_>) -> TrackGeom {
         let r = radius * scale;
         geom.rings.push(r);
         let text = length_text(lang, radius);
-        let long = text_px(&text) * 1.2 / 2.0 + 2.0;
+        let long = long_px(&text) / 2.0 + 2.0;
         let (ox, oy) = geom.origin;
-        let place = [(ox, oy - r), (ox, oy + r), (ox + r, oy), (ox - r, oy)]
-            .into_iter()
-            .map(|(x, y)| (x, y, [x - long, y - 8.0, x + long, y + 8.0]))
-            .find(|(_, _, b)| {
-                b[0] >= 0.0
-                    && b[1] >= 0.0
-                    && b[2] <= size
-                    && b[3] <= size
-                    && !taken.iter().any(|t| meet(*t, *b))
-            });
-        if let Some((x, y, b)) = place {
-            taken.push(b);
-            geom.ring_labels.push(PlotLabel {
-                x,
-                y: y + 4.0,
-                anchor: "middle",
-                text,
-            });
-        }
+        let spots = [(ox, oy - r), (ox, oy + r), (ox + r, oy), (ox - r, oy)]
+            .map(|(x, y)| (x, y + 4.0, "middle", [x - long, y - 8.0, x + long, y + 8.0]));
+        geom.ring_labels
+            .extend(free(&spots, &text, size, &mut taken));
     }
 
     // The longest round length up to a third of the picture.
@@ -539,13 +1038,36 @@ pub fn track(spec: &TrackSpec<'_>) -> TrackGeom {
             ],
         )
     };
+    let dated = |label: &str, old: bool| {
+        if old {
+            format!("{label} {}", t.old_note)
+        } else {
+            label.to_string()
+        }
+    };
     let mut parts: Vec<String> = Vec::new();
     if let Some(head) = head {
         parts.push(format!("{}: {}.", t.track_now, from_origin(head)));
     }
-    for marker in &markers {
+    for marker in &fixed {
         let away = from_origin((marker.east, marker.north));
-        parts.push(format!("{}: {away}.", marker.label));
+        parts.push(format!("{}: {away}.", dated(&marker.label, marker.old)));
+    }
+    for (area, [west, south, east, north]) in &areas {
+        let middle = ((west + east) / 2.0, (south + north) / 2.0);
+        parts.push(fill(
+            t.area,
+            &[
+                ("label", &dated(&area.label, area.old)),
+                ("place", &from_origin(middle)),
+            ],
+        ));
+    }
+    if !dots.is_empty() {
+        parts.push(plural(dots.len() as i64, t.dots_one, t.dots_other));
+    }
+    if !moving.is_empty() {
+        parts.push(plural(moving.len() as i64, t.moving_one, t.moving_other));
     }
     if let Some(doubt) = doubt {
         parts.push(fill(
@@ -573,6 +1095,8 @@ mod tests {
             track,
             markers,
             doubt: None,
+            areas: &[],
+            dots: &[],
             rings: None,
             origin: None,
             known: true,
@@ -737,7 +1261,7 @@ mod tests {
         let anchors: std::collections::HashSet<_> = geom
             .markers
             .iter()
-            .map(|m| (m.label.anchor, coord(m.label.y)))
+            .map(|m| m.label.as_ref().map(|l| (l.anchor, coord(l.y))))
             .collect();
         assert_eq!(anchors.len(), 3, "{:?}", geom.markers);
     }
@@ -796,6 +1320,330 @@ mod tests {
         assert_eq!(
             [250.0, 6.7, 500.0, 0.3].map(round_down),
             [200.0, 5.0, 500.0, 0.2]
+        );
+    }
+
+    // ---- areas, dots, moving marks, the edge (0.11.0) -----------------------------------------
+
+    fn ellipse(east: f64, north: f64, half_a: f64, half_b: f64, direction: f64) -> AreaShape {
+        AreaShape::Ellipse {
+            east,
+            north,
+            half_a,
+            half_b,
+            direction,
+        }
+    }
+
+    /// The numbers of a path, in pairs.
+    fn points(d: &str) -> Vec<(f64, f64)> {
+        let numbers: Vec<f64> = d
+            .split(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-'))
+            .filter_map(|n| n.parse().ok())
+            .collect();
+        numbers.chunks(2).map(|c| (c[0], c[1])).collect()
+    }
+
+    #[test]
+    fn an_ellipse_has_the_bounds_its_direction_gives_it_and_they_count_in_the_fit() {
+        // Along the north: as high as `half_a`, as wide as `half_b`.
+        assert_eq!(
+            area_bounds(&ellipse(10.0, 20.0, 100.0, 30.0, 0.0)),
+            Some([-20.0, -80.0, 40.0, 120.0])
+        );
+        let east = area_bounds(&ellipse(0.0, 0.0, 100.0, 30.0, 90.0)).expect("bounds");
+        assert!((east[2] - 100.0).abs() < 1e-9 && (east[3] - 30.0).abs() < 1e-9);
+        let slant = area_bounds(&ellipse(0.0, 0.0, 100.0, 30.0, 45.0)).expect("bounds");
+        let half = (100.0_f64.powi(2) / 2.0 + 30.0_f64.powi(2) / 2.0).sqrt();
+        assert!((slant[2] - half).abs() < 1e-9 && (slant[3] - half).abs() < 1e-9);
+
+        // The drawn curve goes through the ends of the axes, and it is inside the picture.
+        let areas = [TrackArea::new(
+            ellipse(500.0, 300.0, 400.0, 100.0, 60.0),
+            "Likely",
+        )];
+        let mut spec = spec(&[], &[]);
+        spec.areas = &areas;
+        let geom = track(&spec);
+        let at = points(&geom.areas[0].d);
+        assert!(
+            at.iter()
+                .all(|(x, y)| (0.0..=320.0).contains(x) && (0.0..=320.0).contains(y)),
+            "{at:?}"
+        );
+        // The first point is the end of `half_a`, east-northeast of the middle.
+        let scale = 320.0 / geom.view.span;
+        let middle = (
+            160.0 + (500.0 - geom.view.east) * scale,
+            160.0 - (300.0 - geom.view.north) * scale,
+        );
+        let (sin, cos) = 60.0_f64.to_radians().sin_cos();
+        assert!((at[0].0 - middle.0 - 400.0 * scale * sin).abs() < 0.2);
+        assert!((at[0].1 - middle.1 + 400.0 * scale * cos).abs() < 0.2);
+        // The half-way point of the first curve is on the ellipse, not a chord across it.
+        let t: (f64, f64) = [0.125, 0.375, 0.375, 0.125]
+            .iter()
+            .zip(&at[..4])
+            .fold((0.0, 0.0), |s, (w, p)| (s.0 + w * p.0, s.1 + w * p.1));
+        let (dx, dy) = (t.0 - middle.0, t.1 - middle.1);
+        let (along, across) = (dx * sin - dy * cos, dx * cos + dy * sin);
+        let on = (along / (400.0 * scale)).powi(2) + (across / (100.0 * scale)).powi(2);
+        assert!((on - 1.0).abs() < 0.02, "{on}");
+    }
+
+    #[test]
+    fn six_areas_at_most_and_one_that_cannot_be_drawn_is_left_out() {
+        let square = AreaShape::Polygon(vec![(0.0, 0.0), (50.0, 0.0), (50.0, 50.0), (0.0, 50.0)]);
+        let broken = [
+            ellipse(0.0, 0.0, 0.0, 5.0, 0.0),
+            ellipse(0.0, 0.0, -1.0, 5.0, 0.0),
+            ellipse(f64::NAN, 0.0, 1.0, 5.0, 0.0),
+            ellipse(0.0, 0.0, 1.0, f64::INFINITY, 0.0),
+            ellipse(0.0, 0.0, 1.0, 5.0, f64::NAN),
+            ellipse(1e300, 0.0, 1.0, 5.0, 0.0),
+            AreaShape::Polygon(vec![]),
+            AreaShape::Polygon(vec![(0.0, 0.0), (5.0, 5.0), (f64::NAN, 1.0)]),
+        ];
+        let mut areas: Vec<TrackArea> = broken
+            .into_iter()
+            .map(|s| TrackArea::new(s, "No"))
+            .collect();
+        areas.extend((0..9).map(|k| TrackArea::new(square.clone(), format!("Area {k}"))));
+        let mut spec = spec(&[], &[]);
+        spec.areas = &areas;
+        let geom = track(&spec);
+        let names: Vec<&str> = geom.areas.iter().map(|a| a.label.as_str()).collect();
+        assert_eq!(
+            names,
+            ["Area 0", "Area 1", "Area 2", "Area 3", "Area 4", "Area 5"]
+        );
+        assert!(geom.areas.iter().all(|a| !a.d.contains("NaN")));
+        assert_eq!(geom.areas[0].d.matches('L').count(), 3);
+        assert!(!geom.summary.contains("Area 6"), "{}", geom.summary);
+    }
+
+    #[test]
+    fn a_cloud_is_one_path_of_at_most_300_dots_and_counts_in_the_fit() {
+        let dots: Vec<(f64, f64)> = (0..400)
+            .map(|k| (f64::from(k), f64::from(k % 7)))
+            .chain([(f64::NAN, 0.0)])
+            .collect();
+        let mut spec = spec(&[], &[]);
+        spec.dots = &dots;
+        let geom = track(&spec);
+        assert_eq!(geom.dots.matches('M').count(), MOST_DOTS);
+        assert_eq!(geom.dots.matches("h0").count(), MOST_DOTS);
+        let at = points(&geom.dots.replace("h0", " "));
+        assert!(at.iter().all(|(x, _)| (0.0..=320.0).contains(x)), "{at:?}");
+        assert!(geom.view.span > 299.0, "{}", geom.view.span);
+        assert_eq!(geom.summary, "300 dots.");
+    }
+
+    fn moving(east: f64, north: f64, label: &str) -> TrackMarker {
+        TrackMarker::new(MarkerKind::Moving, east, north, label)
+    }
+
+    #[test]
+    fn a_moving_mark_points_along_its_course_and_has_a_plain_shape_without_one() {
+        let markers = [
+            moving(50.0, 0.0, "East").course(-90.0),
+            moving(0.0, 50.0, "Lost"),
+            moving(-50.0, 0.0, "Odd").course(f64::NAN).old(true),
+        ];
+        let geom = track(&spec(&[], &markers));
+        assert_eq!(geom.markers[0].course, Some(270.0));
+        assert!(geom.markers[0].transform().ends_with(" rotate(270)"));
+        assert_eq!(geom.markers[0].path(), MarkerKind::Moving.path());
+        for plain in &geom.markers[1..] {
+            assert_eq!(plain.path(), MOVING_PLAIN);
+            assert!(!plain.transform().contains("rotate"));
+        }
+        assert_ne!(MOVING_PLAIN, MarkerKind::Target.path());
+        assert_eq!(geom.markers[2].class(), "track-marker moving old");
+        assert_eq!(geom.summary, "3 moving marks.");
+        // A fixed marker does not turn.
+        let fixed = [TrackMarker::new(MarkerKind::Target, 5.0, 5.0, "Goal").course(40.0)];
+        let geom = track(&spec(&[], &fixed));
+        assert!(!geom.markers[0].transform().contains("rotate"));
+    }
+
+    #[test]
+    fn the_farther_of_two_moving_marks_goes_without_a_name_and_fixed_ones_never_do() {
+        // Six marks on one spot: four places beside it, so two have no room, the farthest ones.
+        let crowd: Vec<TrackMarker> = (0..6)
+            .rev()
+            .map(|k| moving(100.0 + f64::from(k) * 0.1, 100.0, &format!("Craft {k}")))
+            .collect();
+        let geom = track(&spec(&[], &crowd));
+        let named: Vec<String> = geom
+            .markers
+            .iter()
+            .filter_map(|m| m.label.as_ref().map(|l| l.text.clone()))
+            .collect();
+        assert!((1..6).contains(&named.len()), "{named:?}");
+        for k in 0..named.len() {
+            assert!(named.contains(&format!("Craft {k}")), "{named:?}");
+        }
+        let fixed: Vec<TrackMarker> = (0..6)
+            .map(|k| TrackMarker::new(MarkerKind::Place, 100.0, 100.0, format!("Place {k}")))
+            .collect();
+        let geom = track(&spec(&[], &fixed));
+        assert!(geom.markers.iter().all(|m| m.label.is_some()));
+    }
+
+    /// The boxes of all the names of the moving marks and the arrows.
+    fn name_boxes(geom: &TrackGeom) -> Vec<[f64; 4]> {
+        (geom.markers.iter().filter_map(|m| m.label.as_ref()))
+            .chain(geom.edges.iter().filter_map(|e| e.label.as_ref()))
+            .map(|l| {
+                let long = long_px(&l.text);
+                let left = match l.anchor {
+                    "start" => l.x,
+                    "end" => l.x - long,
+                    _ => l.x - long / 2.0,
+                };
+                [left, l.y - 11.0, left + long, l.y + 3.0]
+            })
+            .collect()
+    }
+
+    #[test]
+    fn thirty_moving_marks_have_names_that_do_not_cover_each_other() {
+        let crowd: Vec<TrackMarker> = (0..30)
+            .map(|k| {
+                let a = f64::from(k) * 2.4;
+                let r = 20.0 + f64::from(k) * 6.0;
+                moving(r * a.cos(), r * a.sin(), &format!("N{k:02}"))
+            })
+            .collect();
+        let geom = track(&spec(&[], &crowd));
+        let boxes = name_boxes(&geom);
+        assert!(boxes.len() >= 10, "{}", boxes.len());
+        for (i, a) in boxes.iter().enumerate() {
+            assert!(a[0] >= -1.0 && a[2] <= 321.0, "{a:?}");
+            for b in &boxes[i + 1..] {
+                assert!(!meet(*a, *b), "{a:?} {b:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_marker_left_out_of_the_fit_shows_as_an_arrow_at_the_edge_with_its_distance() {
+        let near = TrackMarker::new(MarkerKind::Target, 100.0, 0.0, "Goal");
+        let alone = track(&spec(&[], std::slice::from_ref(&near)));
+        let far = [
+            near.clone(),
+            moving(0.0, 4200.0, "North").outside_fit(),
+            moving(5000.0, 0.0, "East").outside_fit(),
+            moving(-3000.0, -3000.0, "Southwest")
+                .outside_fit()
+                .old(true),
+        ];
+        let geom = track(&spec(&[], &far));
+        assert_eq!(
+            geom.view, alone.view,
+            "the far ones do not shrink the picture"
+        );
+        assert_eq!(geom.markers.len(), 1);
+        assert_eq!(geom.edges.len(), 3);
+        let [north, east, corner] = [&geom.edges[0], &geom.edges[1], &geom.edges[2]];
+        assert_eq!(north.y, EDGE_IN);
+        assert!(
+            north.toward < 20.0 || north.toward > 340.0,
+            "{}",
+            north.toward
+        );
+        assert_eq!(east.x, 320.0 - EDGE_IN);
+        assert!((east.toward - 90.0).abs() < 20.0, "{}", east.toward);
+        assert!((corner.toward - 225.0).abs() < 25.0, "{}", corner.toward);
+        assert_eq!(corner.class(), "track-edge moving old");
+        let text = |e: &EdgeGeom| e.label.as_ref().map(|l| l.text.clone()).unwrap_or_default();
+        assert_eq!(text(north), "North 4.2 km");
+        assert_eq!(text(east), "East 5.0 km");
+        assert!(
+            geom.summary.ends_with("3 moving marks."),
+            "{}",
+            geom.summary
+        );
+        // Without `outside_fit` the picture grows to hold them.
+        let inside = [near.clone(), moving(0.0, 4200.0, "North")];
+        let geom = track(&spec(&[], &inside));
+        assert!(geom.edges.is_empty() && geom.markers.len() == 2);
+    }
+
+    #[test]
+    fn arrows_stay_clear_of_the_controls_at_the_corners_and_of_each_other_in_name() {
+        for size in [100.0, 280.0, 320.0, 560.0] {
+            for k in 0..72 {
+                let a = f64::from(k) * 5.0_f64.to_radians();
+                let markers = [moving(1e6 * a.sin(), 1e6 * a.cos(), "Far").outside_fit()];
+                let geom = track(&TrackSpec {
+                    size,
+                    ..spec(&[], &markers)
+                });
+                let edge = &geom.edges[0];
+                assert!(
+                    (0.0..=size).contains(&edge.x) && (0.0..=size).contains(&edge.y),
+                    "{size} {k} {edge:?}"
+                );
+                if size >= 280.0 {
+                    let north = edge.x > size - 34.0 && edge.y < 44.0;
+                    let buttons = edge.x > size - 54.0 && edge.y > size - 104.0;
+                    let bar = edge.x < size * 0.42 && edge.y > size - 30.0;
+                    assert!(!north && !buttons && !bar, "{size} {k} {edge:?}");
+                }
+            }
+        }
+        // Many in one direction: one name has room, or two, never one over another.
+        let many: Vec<TrackMarker> = (0..8)
+            .map(|k| moving(9000.0 + f64::from(k), 0.0, &format!("Craft {k}")).outside_fit())
+            .collect();
+        let geom = track(&spec(&[], &many));
+        assert_eq!(geom.edges.len(), 8);
+        let boxes = name_boxes(&geom);
+        assert!(!boxes.is_empty() && boxes.len() < 8, "{}", boxes.len());
+        for (i, a) in boxes.iter().enumerate() {
+            assert!(boxes[i + 1..].iter().all(|b| !meet(*a, *b)), "{boxes:?}");
+        }
+    }
+
+    #[test]
+    fn a_marker_at_the_end_of_the_numbers_breaks_nothing() {
+        let markers = [
+            moving(1e308, -1e308, "Edge of all").outside_fit(),
+            moving(f64::INFINITY, 0.0, "No place"),
+        ];
+        let geom = track(&spec(&[(0.0, 0.0)], &markers));
+        for edge in &geom.edges {
+            assert!(edge.x.is_finite() && edge.y.is_finite(), "{edge:?}");
+        }
+        assert!(!geom.summary.contains("No place"));
+    }
+
+    #[test]
+    fn the_summary_names_the_areas_and_counts_the_dots_and_the_moving_marks() {
+        let areas = [
+            TrackArea::new(ellipse(0.0, 300.0, 50.0, 20.0, 0.0), "Likely"),
+            TrackArea::new(ellipse(400.0, 0.0, 50.0, 20.0, 0.0), "Possible").old(true),
+        ];
+        let markers = [
+            TrackMarker::new(MarkerKind::Place, 0.0, 0.0, "Mast").old(true),
+            moving(10.0, 10.0, "N1"),
+        ];
+        let mut spec = spec(&[], &markers);
+        spec.areas = &areas;
+        spec.dots = &[(1.0, 1.0)];
+        assert_eq!(
+            track(&spec).summary,
+            "Mast (old): at Origin. Area Likely: 300 m north of Origin. \
+             Area Possible (old): 400 m east of Origin. 1 dot. 1 moving mark."
+        );
+        spec.lang = Lang::German;
+        assert_eq!(
+            track(&spec).summary,
+            "Mast (veraltet): bei Ursprung. Fläche Likely: 300 m in Richtung Norden ab Ursprung. \
+             Fläche Possible (veraltet): 400 m in Richtung Osten ab Ursprung. 1 Punkt. \
+             1 bewegtes Zeichen."
         );
     }
 }

@@ -35,7 +35,7 @@
 //! | [`Readout`] ([`ReadoutSize`], [`LiveState`]), [`readouts`] | `live` | `Readout`, `Readouts` (0.10.0; the value it was rendered with) | `live/readout*` |
 //! | [`StatusStrip`] | `live` | `StatusStrip` (0.10.0; the Leptos app frame has a slot for it, a page writes it first in its content with `.sticky()`) | `live/strip` |
 //! | [`LiveChart`] | `chart` | `LiveChart` (0.10.0; as it was when it was rendered, no pause button) | `live/chart*` |
-//! | [`GroundTrack`] ([`TrackMarker`], [`MarkerKind`], [`Doubt`], [`TileLayer`]) | `track` | `GroundTrack` (0.10.0; no zoom buttons, a map stands still) | `live/track*` |
+//! | [`GroundTrack`] ([`TrackMarker`], [`MarkerKind`], [`TrackArea`], [`AreaShape`], [`AreaStroke`], [`Doubt`], [`TileLayer`]) | `track` | `GroundTrack` (0.10.0; no zoom buttons, a map stands still) | `live/track*` |
 //! | [`QrCode`] | `tools` | `QrCode` (0.10.0; no copy button) | `tools/qr-code*` |
 //! | [`LogTail`] | `tools` | `LogTail` (0.10.0; the lines alone, no filter and no pause) | `maud/log` |
 //! | [`CheckList`] ([`CheckItem`]) | `tools` | `CheckList` (0.10.0; a form, each row posts its number) | `maud/check-list*` |

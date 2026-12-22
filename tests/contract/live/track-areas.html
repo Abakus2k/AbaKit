@@ -1,0 +1,85 @@
+<!-- live/track-areas: GroundTrack with areas (an ellipse, an old dashed polygon, a thin circle), a cloud of dots and the key under the plot. The Leptos one also has the zoom buttons. Twin (0.11.0). -->
+<figure aria-labelledby="{{id}}-title" class="track">
+  <figcaption class="track-title" id="{{id}}-title">
+    Ground track
+  </figcaption>
+  <p class="sr-only" id="{{id}}-sum">
+    Area Likely: 112 m northeast of Base. Area Possible (old): 67 m northwest of Base. Area Third: 60 m south of Base. 3 dots.
+  </p>
+  <div class="track-plot">
+    <svg aria-labelledby="{{id}}-title {{id}}-sum" role="img" viewbox="0 0 320 320">
+      <circle class="track-ring" cx="120" cy="160" r="53.3">
+      </circle>
+      <circle class="track-ring" cx="120" cy="160" r="106.7">
+      </circle>
+      <circle class="track-ring" cx="120" cy="160" r="160">
+      </circle>
+      <circle class="track-ring" cx="120" cy="160" r="213.3">
+      </circle>
+      <path class="track-dots" d="M216 106.7h0M237.3 101.3h0M226.7 117.3h0">
+      </path>
+      <path class="strong track-area" d="M269.3 106.7 C269.3 118.4 250.2 128 226.7 128 C203.1 128 184 118.4 184 106.7 C184 94.9 203.1 85.3 226.7 85.3 C250.2 85.3 269.3 94.9 269.3 106.7 Z">
+      </path>
+      <path class="dashed old track-area" d="M34.7 160 L77.3 149.3 L66.7 96 Z">
+      </path>
+      <path class="thin track-area" d="M120 192 C137.7 192 152 206.3 152 224 C152 241.7 137.7 256 120 256 C102.3 256 88 241.7 88 224 C88 206.3 102.3 192 120 192 Z">
+      </path>
+      <path class="track-origin" d="M120 160 m-6 0 h12 m-6 -6 v12">
+      </path>
+      <text class="track-range" text-anchor="middle" x="120" y="110.7">
+        50 m
+      </text>
+      <text class="track-range" text-anchor="middle" x="120" y="57.3">
+        100 m
+      </text>
+      <text class="track-range" text-anchor="middle" x="280" y="164">
+        150 m
+      </text>
+      <text class="track-name" text-anchor="start" x="131" y="164">
+        Base
+      </text>
+      <path class="track-north" d="M302 6 l7 18 l-7 -5 l-7 5 Z">
+      </path>
+      <text class="track-name" text-anchor="middle" x="302" y="38">
+        N
+      </text>
+      <path class="track-scale" d="M10 305 v5 h106.7 v-5">
+      </path>
+      <text class="track-name" text-anchor="middle" x="63.3" y="304">
+        100 m
+      </text>
+    </svg>
+  </div>
+  <ul class="track-key">
+    <li class="track-key-item">
+      <svg aria-hidden="true" class="track-key-sample" viewbox="0 0 28 12">
+        <path class="strong track-area" d="M2 6 H26">
+        </path>
+      </svg>
+      <span class="track-key-name">
+        Likely
+      </span>
+    </li>
+    <li class="old track-key-item">
+      <svg aria-hidden="true" class="track-key-sample" viewbox="0 0 28 12">
+        <path class="dashed track-area" d="M2 6 H26">
+        </path>
+      </svg>
+      <span class="track-key-name">
+        Possible
+      </span>
+      <span class="track-key-old">
+        (old)
+      </span>
+    </li>
+    <li class="track-key-item">
+      <svg aria-hidden="true" class="track-key-sample" viewbox="0 0 28 12">
+        <path class="thin track-area" d="M2 6 H26">
+        </path>
+      </svg>
+      <span class="track-key-name">
+        Third
+      </span>
+    </li>
+  </ul>
+</figure>

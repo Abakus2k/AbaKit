@@ -6,9 +6,10 @@ use super::*;
 
 use aba_kit::ui::chart_spec::{Dash, LiveLimit, LiveLine, LiveMark, LiveSpec, Slot};
 use aba_kit::ui::{
-    Annunciator, BearingPointer, Direction, Doubt, EventTimeline, Gauge, GaugeShape, GaugeZone,
-    GroundTrack, LampState, LiveChart, LiveState, MarkerKind, Picture, PictureStrip, Readout,
-    ReadoutSize, StatusLight, StatusStrip, TimelineStep, TrackMarker, readouts,
+    Annunciator, AreaShape, AreaStroke, BearingPointer, Direction, Doubt, EventTimeline, Gauge,
+    GaugeShape, GaugeZone, GroundTrack, LampState, LiveChart, LiveState, MarkerKind, Picture,
+    PictureStrip, Readout, ReadoutSize, StatusLight, StatusStrip, TimelineStep, TrackArea,
+    TrackMarker, readouts,
 };
 
 /// Every fixture this file compares, as `<folder>/<name>`.
@@ -30,6 +31,8 @@ pub(super) const TESTED: &[&str] = &[
     "live/track",
     "live/track-origin",
     "live/track-none",
+    "live/track-areas",
+    "live/track-moving",
     "live/pointer",
     "live/pointer-arrived",
     "live/pointer-no-target",
@@ -333,6 +336,62 @@ fn a_ground_track_without_an_origin() {
         "live/track-none",
         GroundTrack::new(EN, "Ground track", &[(1.0, 1.0)])
             .known(false)
+            .render(),
+    );
+}
+
+fn ellipse(east: f64, north: f64, half_a: f64, half_b: f64, direction: f64) -> AreaShape {
+    AreaShape::Ellipse {
+        east,
+        north,
+        half_a,
+        half_b,
+        direction,
+    }
+}
+
+#[test]
+fn a_ground_track_with_areas_and_a_cloud_of_dots() {
+    let polygon = AreaShape::Polygon(vec![(-80.0, 0.0), (-40.0, 10.0), (-50.0, 60.0)]);
+    check(
+        "live/track-areas",
+        GroundTrack::new(EN, "Ground track", &[])
+            .area(TrackArea::new(
+                ellipse(100.0, 50.0, 40.0, 20.0, 90.0),
+                "Likely",
+            ))
+            .area(
+                TrackArea::new(polygon, "Possible")
+                    .stroke(AreaStroke::Dashed)
+                    .old(true),
+            )
+            .area(
+                TrackArea::new(ellipse(0.0, -60.0, 30.0, 30.0, 0.0), "Third")
+                    .stroke(AreaStroke::Thin),
+            )
+            .dots([(90.0, 50.0), (110.0, 55.0), (100.0, 40.0)])
+            .origin("Base")
+            .render(),
+    );
+}
+
+#[test]
+fn a_ground_track_with_moving_marks() {
+    let marker = TrackMarker::new;
+    let moving = MarkerKind::Moving;
+    check(
+        "live/track-moving",
+        GroundTrack::new(EN, "Ground track", &[])
+            .marker(marker(moving, 60.0, 40.0, "N1").course(135.0))
+            .marker(marker(moving, -40.0, 20.0, "N2"))
+            .marker(marker(moving, -20.0, -50.0, "N3").course(300.0).old(true))
+            .marker(
+                marker(moving, 0.0, 5000.0, "Far")
+                    .course(180.0)
+                    .outside_fit(),
+            )
+            .marker(marker(MarkerKind::Target, 80.0, -30.0, "Goal"))
+            .origin("Base")
             .render(),
     );
 }

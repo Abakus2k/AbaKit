@@ -36,6 +36,8 @@ const TESTED: &[&str] = &[
     "live/track",
     "live/track-origin",
     "live/track-none",
+    "live/track-areas",
+    "live/track-moving",
     "live/pointer",
     "live/pointer-arrived",
     "live/pointer-no-target",
@@ -439,6 +441,59 @@ fn a_ground_track_without_an_origin() {
     check("live/track-none", || {
         view! { <GroundTrack label="Ground track" track=vec![(1.0, 1.0)] known=false /> }
     });
+}
+
+fn ellipse(east: f64, north: f64, half_a: f64, half_b: f64, direction: f64) -> AreaShape {
+    AreaShape::Ellipse {
+        east,
+        north,
+        half_a,
+        half_b,
+        direction,
+    }
+}
+
+#[test]
+fn a_ground_track_with_areas_and_a_cloud_of_dots() {
+    let html = render(Lang::English, || {
+        let polygon = AreaShape::Polygon(vec![(-80.0, 0.0), (-40.0, 10.0), (-50.0, 60.0)]);
+        view! {
+            <GroundTrack
+                label="Ground track"
+                areas=vec![
+                    TrackArea::new(ellipse(100.0, 50.0, 40.0, 20.0, 90.0), "Likely"),
+                    TrackArea::new(polygon, "Possible").stroke(AreaStroke::Dashed).old(true),
+                    TrackArea::new(ellipse(0.0, -60.0, 30.0, 30.0, 0.0), "Third")
+                        .stroke(AreaStroke::Thin),
+                ]
+                dots=vec![(90.0, 50.0), (110.0, 55.0), (100.0, 40.0)]
+                origin="Base"
+            />
+        }
+    });
+    aba_contract::assert_fixture("live/track-areas", &without_zoom(&html));
+}
+
+#[test]
+fn a_ground_track_with_moving_marks() {
+    let html = render(Lang::English, || {
+        let marker = TrackMarker::new;
+        let moving = MarkerKind::Moving;
+        view! {
+            <GroundTrack
+                label="Ground track"
+                markers=vec![
+                    marker(moving, 60.0, 40.0, "N1").course(135.0),
+                    marker(moving, -40.0, 20.0, "N2"),
+                    marker(moving, -20.0, -50.0, "N3").course(300.0).old(true),
+                    marker(moving, 0.0, 5000.0, "Far").course(180.0).outside_fit(),
+                    marker(MarkerKind::Target, 80.0, -30.0, "Goal"),
+                ]
+                origin="Base"
+            />
+        }
+    });
+    aba_contract::assert_fixture("live/track-moving", &without_zoom(&html));
 }
 
 // ---- bearing pointer --------------------------------------------------------------------------

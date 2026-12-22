@@ -4,8 +4,8 @@
 
 use aba_core::chart::{coord, text_px};
 pub use aba_core::tiles::{GeoPoint, TileLayer};
-pub use aba_core::track::{Doubt, MarkerKind, TrackMarker};
-use aba_core::track::{PlotLabel, TRACK_SIZE, TrackSpec, track};
+pub use aba_core::track::{AreaShape, AreaStroke, Doubt, MarkerKind, TrackArea, TrackMarker};
+use aba_core::track::{EdgeGeom, PlotLabel, TRACK_SIZE, TrackSpec, track};
 use aba_core::{Lang, texts};
 use maud::{Markup, Render, html};
 
@@ -30,6 +30,8 @@ pub struct GroundTrack<'a> {
     track: &'a [(f64, f64)],
     markers: Vec<TrackMarker>,
     doubt: Option<Doubt>,
+    areas: Vec<TrackArea>,
+    dots: Vec<(f64, f64)>,
     rings: Option<Vec<f64>>,
     origin: Option<String>,
     known: bool,
@@ -46,6 +48,8 @@ impl<'a> GroundTrack<'a> {
             track,
             markers: Vec::new(),
             doubt: None,
+            areas: Vec::new(),
+            dots: Vec::new(),
             rings: None,
             origin: None,
             known: true,
@@ -63,6 +67,18 @@ impl<'a> GroundTrack<'a> {
     /// The circle something is in.
     pub fn doubt(mut self, doubt: Doubt) -> GroundTrack<'a> {
         self.doubt = Some(doubt);
+        self
+    }
+
+    /// One more named area (the first six that can be drawn are), with a key under the plot.
+    pub fn area(mut self, area: TrackArea) -> GroundTrack<'a> {
+        self.areas.push(area);
+        self
+    }
+
+    /// A cloud of places without names (the first 300), drawn as one path.
+    pub fn dots(mut self, dots: impl Into<Vec<(f64, f64)>>) -> GroundTrack<'a> {
+        self.dots = dots.into();
         self
     }
 
@@ -107,6 +123,8 @@ impl Render for GroundTrack<'_> {
             track: self.track,
             markers: &self.markers,
             doubt: self.doubt,
+            areas: &self.areas,
+            dots: &self.dots,
             rings: self.rings.as_deref(),
             origin: self.origin.as_deref(),
             known: self.known,
@@ -122,6 +140,7 @@ impl Render for GroundTrack<'_> {
                 text class=(class) x=(coord(l.x)) y=(coord(l.y)) text-anchor=(l.anchor) { (l.text) }
             }
         };
+        let name_of = |old: bool| if old { "track-name old" } else { "track-name" };
         let (ox, oy) = (coord(g.origin.0), coord(g.origin.1));
         let (size, bar) = (g.size, g.scale.0);
         let over = (10.0 + bar / 2.0).max(10.0 + text_px(&g.scale.1) * 0.6);
@@ -149,14 +168,21 @@ impl Render for GroundTrack<'_> {
                             @if let Some((x, y, r)) = g.doubt {
                                 circle class="track-doubt" cx=(coord(x)) cy=(coord(y)) r=(coord(r)) {}
                             }
+                            @if !g.dots.is_empty() {
+                                path class="track-dots" d=(g.dots) {}
+                            }
+                            @for a in &g.areas {
+                                path class=(a.class()) d=(a.d) {}
+                            }
                             @if !g.path.is_empty() {
                                 path class="track-path" d=(g.path) {}
                             }
                             path class="track-origin" d=(format!("M{ox} {oy} m-6 0 h12 m-6 -6 v12")) {}
                             @for m in &g.markers {
-                                path class=(format!("track-marker {}", m.kind.class()))
-                                    transform=(format!("translate({} {})", coord(m.x), coord(m.y)))
-                                    d=(m.kind.path()) {}
+                                path class=(m.class()) transform=(m.transform()) d=(m.path()) {}
+                            }
+                            @for e in &g.edges {
+                                path class=(e.class()) transform=(e.transform()) d=(EdgeGeom::PATH) {}
                             }
                             @if let Some((x, y)) = g.head {
                                 circle class="track-head" cx=(coord(x)) cy=(coord(y)) r="4" {}
@@ -165,10 +191,17 @@ impl Render for GroundTrack<'_> {
                                 (label(l, "track-range"))
                             }
                             @for m in &g.markers {
-                                (label(&m.label, "track-name"))
+                                @if let Some(l) = &m.label {
+                                    (label(l, name_of(m.old)))
+                                }
                             }
                             @if let Some(l) = &g.origin_label {
                                 (label(l, "track-name"))
+                            }
+                            @for e in &g.edges {
+                                @if let Some(l) = &e.label {
+                                    (label(l, name_of(e.old)))
+                                }
                             }
                             path class="track-north" d=(format!("M{0} 6 l7 18 l-7 -5 l-7 5 Z", coord(size - 18.0))) {}
                             text class="track-name" x=(coord(size - 18.0)) y="38" text-anchor="middle" { (t.n) }
@@ -176,6 +209,21 @@ impl Render for GroundTrack<'_> {
                                 d=(format!("M10 {0} v5 h{1} v-5", coord(size - 15.0), coord(bar))) {}
                             text class="track-name" x=(coord(over)) y=(coord(size - 16.0)) text-anchor="middle" {
                                 (g.scale.1)
+                            }
+                        }
+                    }
+                }
+                @if !g.areas.is_empty() {
+                    ul class="track-key" {
+                        @for a in &g.areas {
+                            li class=(if a.old { "track-key-item old" } else { "track-key-item" }) {
+                                svg class="track-key-sample" viewBox="0 0 28 12" aria-hidden="true" {
+                                    path class=(format!("track-area {}", a.stroke.class())) d="M2 6 H26" {}
+                                }
+                                span class="track-key-name" { (a.label) }
+                                @if a.old {
+                                    span class="track-key-old" { (t.old_note) }
+                                }
                             }
                         }
                     }

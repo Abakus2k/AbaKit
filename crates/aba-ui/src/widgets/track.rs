@@ -10,22 +10,41 @@
 //!
 //! With `map` the tiles of the app's own server lie under it ([`aba_core::tiles`]), and the plot is
 //! moved: a finger or the mouse drags it, two fingers and Ctrl with the wheel zoom, as do the
-//! buttons and the keys. A moved plot stands still until "Show everything" is pressed.
+//! buttons and the keys. A moved plot stands still until "Show everything" is pressed. A tile that
+//! did not load is asked for again after a wait that doubles (at most a minute), and at once when
+//! the browser is online again.
+//!
+//! Since 0.11.0 it also draws named areas (with a key under the plot), a cloud of dots, moving
+//! marks and an arrow at the edge toward a marker outside the picture.
 
 use aba_core::chart::{coord, text_px};
 pub use aba_core::tiles::{GeoPoint, TileLayer};
-use aba_core::track::{TRACK_SIZE, TrackSpec, TrackView, VIEW_SPAN, ZOOM, track};
+use aba_core::track::{EdgeGeom, TRACK_SIZE, TrackSpec, TrackView, VIEW_SPAN, ZOOM, track};
 use leptos::html;
+use leptos::leptos_dom::helpers::TimeoutHandle;
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
-pub use aba_core::track::{Doubt, MarkerKind, TrackMarker};
+pub use aba_core::track::{AreaShape, AreaStroke, Doubt, MarkerKind, TrackArea, TrackMarker};
 
 use super::common::{join_class, tool_button};
 use crate::fingers::{Fingers, Point, Went};
 use crate::icon::Icon;
 use crate::lang::{lang, texts};
-use crate::util::{on_size, uid};
+use crate::util::{after_cancellable, in_browser, on_size, uid};
+
+/// Asks for a tile's picture again: the same address, set anew.
+fn ask_again(tile: &web_sys::Element) {
+    if let Some(url) = tile.get_attribute("href") {
+        let _ = tile.remove_attribute("href");
+        let _ = tile.set_attribute("href", &url);
+    }
+}
+
+/// How long a tile that had failed `tries` times before waits for its next one, in ms.
+fn retry_wait(tries: u32) -> f64 {
+    f64::from(1_u32 << tries.min(6)).min(60.0) * 1000.0
+}
 
 /// One of the two zoom buttons.
 fn zoom_button(place: Place, step: i32) -> impl IntoView {
@@ -112,6 +131,14 @@ pub fn GroundTrack(
     /// The circle something is in.
     #[prop(optional, into)]
     doubt: MaybeProp<Doubt>,
+    /// Named areas (the first six that can be drawn), with a key under the plot. They count for
+    /// the fitted picture.
+    #[prop(optional, into)]
+    areas: Signal<Vec<TrackArea>>,
+    /// A cloud of places without names (the first 300), drawn as one path. They count for the
+    /// fitted picture.
+    #[prop(optional, into)]
+    dots: Signal<Vec<(f64, f64)>>,
     /// The radii of the range rings in metres; round ones that fit the picture without it.
     #[prop(optional, into)]
     rings: MaybeProp<Vec<f64>>,
@@ -148,23 +175,38 @@ pub fn GroundTrack(
     let geom = Memo::new(move |_| {
         points.with(|points| {
             markers.with(|markers| {
-                let rings = rings.get();
-                let origin = origin.get();
-                let map = map.get();
-                self::track(&TrackSpec {
-                    lang: lang(),
-                    track: points,
-                    markers,
-                    doubt: doubt.get(),
-                    rings: rings.as_deref(),
-                    origin: origin.as_deref(),
-                    known: known.get(),
-                    zoom: place.zoom.get(),
-                    view: place.view.get().filter(|_| map.is_some()),
-                    map: map.as_ref(),
-                    size: size.get(),
+                areas.with(|areas| {
+                    dots.with(|dots| {
+                        let rings = rings.get();
+                        let origin = origin.get();
+                        let map = map.get();
+                        self::track(&TrackSpec {
+                            lang: lang(),
+                            track: points,
+                            markers,
+                            doubt: doubt.get(),
+                            areas,
+                            dots,
+                            rings: rings.as_deref(),
+                            origin: origin.as_deref(),
+                            known: known.get(),
+                            zoom: place.zoom.get(),
+                            view: place.view.get().filter(|_| map.is_some()),
+                            map: map.as_ref(),
+                            size: size.get(),
+                        })
+                    })
                 })
             })
+        })
+    });
+    // The areas as the key names them; it is not built again for every new point.
+    let named = Memo::new(move |_| {
+        geom.with(|g| {
+            g.areas
+                .iter()
+                .map(|a| (a.label.clone(), a.stroke, a.old))
+                .collect::<Vec<_>>()
         })
     });
     let empty = Memo::new(move |_| geom.with(|g| g.empty));
@@ -175,6 +217,34 @@ pub fn GroundTrack(
     // ---- moving it (with a map only) ----
     let fingers = StoredValue::new(Fingers::default());
     let held = RwSignal::new(false);
+    // The plot can go away under a finger that is down (the origin got lost), and no `pointerup`
+    // comes then: the fingers are forgotten with it.
+    Effect::new(move |_| {
+        if empty.get() {
+            fingers.set_value(Fingers::default());
+            held.set(false);
+        }
+    });
+    // Back online: the tiles that did not load are asked for at once.
+    if in_browser() {
+        let online = window_event_listener_untyped("online", move |_| {
+            let Some(Ok(failed)) = plot
+                .get_untracked()
+                .map(|el| el.query_selector_all("image[data-failed]"))
+            else {
+                return;
+            };
+            for k in 0..failed.length() {
+                if let Some(tile) = failed
+                    .get(k)
+                    .and_then(|n| n.dyn_into::<web_sys::Element>().ok())
+                {
+                    ask_again(&tile);
+                }
+            }
+        });
+        on_cleanup(move || online.remove());
+    }
     let change = move |f: &dyn Fn(TrackView, f64) -> TrackView| {
         let now = geom.with_untracked(|g| g.view);
         let size = size.get_untracked();
@@ -262,6 +332,34 @@ pub fn GroundTrack(
                                     .map_or((0.0, 0.0, 0.0, 0.0), |t| (t.left, t.top, t.width, t.height))
                             })
                         });
+                        // A tile that did not load is asked for again, each time after a longer wait.
+                        let tries = StoredValue::new(0_u32);
+                        let waiting = StoredValue::new(None::<TimeoutHandle>);
+                        let stop = move || {
+                            if let Some(timer) = waiting.try_update_value(Option::take).flatten() {
+                                timer.clear();
+                            }
+                        };
+                        on_cleanup(stop);
+                        let failed = move |target: Option<web_sys::EventTarget>| {
+                            let Some(tile) = target.and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+                            else {
+                                return;
+                            };
+                            stop();
+                            let _ = tile.set_attribute("data-failed", "");
+                            let wait = retry_wait(tries.get_value());
+                            tries.update_value(|n| *n = n.saturating_add(1));
+                            waiting.set_value(after_cancellable(wait, move || ask_again(&tile)));
+                        };
+                        let loaded = move |target: Option<web_sys::EventTarget>| {
+                            stop();
+                            tries.set_value(0);
+                            if let Some(tile) = target.and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+                            {
+                                let _ = tile.remove_attribute("data-failed");
+                            }
+                        };
                         view! {
                             <image
                                 class="track-tile"
@@ -271,6 +369,8 @@ pub fn GroundTrack(
                                 width=move || coord(now.get().2)
                                 height=move || coord(now.get().3)
                                 preserveAspectRatio="none"
+                                on:error=move |ev| failed(ev.target())
+                                on:load=move |ev| loaded(ev.target())
                             ></image>
                         }
                     }
@@ -301,6 +401,13 @@ pub fn GroundTrack(
         });
         let path = (!g.path.is_empty())
             .then(|| view! { <path class="track-path" d=g.path.clone()></path> });
+        let areas = g
+            .areas
+            .iter()
+            .map(|a| view! { <path class=a.class() d=a.d.clone()></path> })
+            .collect_view();
+        let dots = (!g.dots.is_empty())
+            .then(|| view! { <path class="track-dots" d=g.dots.clone()></path> });
         let cross = format!("M{ox} {oy} m-6 0 h12 m-6 -6 v12");
         let head = g.head.map(|(x, y)| {
             view! { <circle class="track-head" cx=coord(x) cy=coord(y) r="4"></circle> }
@@ -309,13 +416,14 @@ pub fn GroundTrack(
             .markers
             .iter()
             .map(|m| {
-                view! {
-                    <path
-                        class=format!("track-marker {}", m.kind.class())
-                        transform=format!("translate({} {})", coord(m.x), coord(m.y))
-                        d=m.kind.path()
-                    ></path>
-                }
+                view! { <path class=m.class() transform=m.transform() d=m.path()></path> }
+            })
+            .collect_view();
+        let edges = g
+            .edges
+            .iter()
+            .map(|e| {
+                view! { <path class=e.class() transform=e.transform() d=EdgeGeom::PATH></path> }
             })
             .collect_view();
         let ring_labels: Vec<_> = g
@@ -323,9 +431,11 @@ pub fn GroundTrack(
             .into_iter()
             .map(|l| label(l, "track-range"))
             .collect();
-        let names: Vec<_> = (g.markers.into_iter().map(|m| m.label))
-            .chain(g.origin_label)
-            .map(|l| label(l, "track-name"))
+        let name_of = |old: bool| if old { "track-name old" } else { "track-name" };
+        let names: Vec<_> = (g.markers.into_iter())
+            .filter_map(|m| m.label.map(|l| label(l, name_of(m.old))))
+            .chain(g.origin_label.map(|l| label(l, "track-name")))
+            .chain((g.edges.into_iter()).filter_map(|e| e.label.map(|l| label(l, name_of(e.old)))))
             .collect();
         let size = g.size;
         let bar = g.scale.0;
@@ -336,9 +446,12 @@ pub fn GroundTrack(
         view! {
             {rings}
             {doubt}
+            {dots}
+            {areas}
             {path}
             <path class="track-origin" d=cross></path>
             {markers}
+            {edges}
             {head}
             {ring_labels}
             {names}
@@ -351,6 +464,35 @@ pub fn GroundTrack(
                 {g.scale.1}
             </text>
         }
+    };
+
+    let area_key = move || {
+        let areas = named.get();
+        (!areas.is_empty()).then(|| {
+            let items = areas
+                .into_iter()
+                .map(|(name, stroke, old)| {
+                    view! {
+                        <li class=if old { "track-key-item old" } else { "track-key-item" }>
+                            <svg class="track-key-sample" viewBox="0 0 28 12" aria-hidden="true">
+                                <path
+                                    class=format!("track-area {}", stroke.class())
+                                    d="M2 6 H26"
+                                ></path>
+                            </svg>
+                            <span class="track-key-name">{name}</span>
+                            {old
+                                .then(|| {
+                                    view! {
+                                        <span class="track-key-old">{texts().live.old_note}</span>
+                                    }
+                                })}
+                        </li>
+                    }
+                })
+                .collect_view();
+            view! { <ul class="track-key">{items}</ul> }
+        })
     };
 
     let credit_keys_id = keys_id.clone();
@@ -425,6 +567,7 @@ pub fn GroundTrack(
                     }
                 }}
             </div>
+            {area_key}
             {move || {
                 map.get()
                     .map(|map| {

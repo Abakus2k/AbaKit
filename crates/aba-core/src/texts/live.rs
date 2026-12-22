@@ -68,6 +68,13 @@ crate::strings! {
         away: "{distance} {way} of {origin}", "{distance} in Richtung {way} ab {origin}";
         at_origin: "at {origin}", "bei {origin}";
         doubt: "Circle of doubt: {radius} around a place {place}.", "Unsicherheitskreis: {radius} um einen Ort {place}.";
+        /// The ground track's areas, its cloud of dots and its moving marks (0.11.0).
+        area: "Area {label}: {place}.", "Fläche {label}: {place}.";
+        old_note: "(old)", "(veraltet)";
+        dots_one: "{n} dot.", "{n} Punkt.";
+        dots_other: "{n} dots.", "{n} Punkte.";
+        moving_one: "{n} moving mark.", "{n} bewegtes Zeichen.";
+        moving_other: "{n} moving marks.", "{n} bewegte Zeichen.";
         /// A plot that is moved (a map, a chart's zoom): the button that shows everything again,
         /// and what the keys do.
         show_all: "Show everything", "Alles zeigen";

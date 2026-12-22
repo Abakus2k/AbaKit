@@ -159,6 +159,10 @@ fn a_missing_tile_is_plain_ground_and_a_growing_track_keeps_its_tiles() {
     // Nothing broken is drawn and nothing is said in the console.
     s.sleep_ms(500);
     s.assert_clean();
+    // A plot that was moved stands still while the track grows, so every tile it has stays in it.
+    s.focus(&at("track-map-live", ".track-plot"));
+    s.press("ArrowRight");
+    s.sleep_ms(300);
     let _: bool = s.eval(&format!(
         "(() => {{ window.__tile = document.querySelector({}); return true; }})()",
         js_string(&at("track-map-live", ".track-tile"))
@@ -166,8 +170,8 @@ fn a_missing_tile_is_plain_ground_and_a_growing_track_keeps_its_tiles() {
     let points = "Number(document.querySelector('[data-points]').dataset.points)";
     let before: u32 = s.eval(points);
     s.wait_until(&format!("{points} > {}", before + 2), 5000);
-    // The tiles are the same elements: nothing is loaded again for a new point.
-    let kept: bool = s.eval("document.contains(window.__tile) || document.querySelectorAll('[data-state=track-map-live] .track-tile').length > 0");
+    // The tile is the same element: nothing is loaded again for a new point.
+    let kept: bool = s.eval("document.contains(window.__tile)");
     assert!(kept);
 }
 

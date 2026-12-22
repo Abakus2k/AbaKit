@@ -7369,6 +7369,147 @@ html:has(.strip.sticky) {
   fill: var(--muted);
 }
 
+/* Areas: the three strokes are told apart by width and by the dashes, never by a colour. The key
+   under the plot draws the same stroke beside the name. */
+.track-area {
+  fill: none;
+  stroke: var(--text);
+  stroke-linejoin: round;
+}
+
+.track-area.strong {
+  stroke-width: 3.5;
+}
+
+.track-area.thin {
+  stroke-width: 1;
+}
+
+.track-area.dashed {
+  stroke-width: 2;
+  stroke-dasharray: 7 5;
+}
+
+.track-area.old {
+  opacity: 0.45;
+}
+
+/* A cloud of dots: lines of no length with round ends. */
+.track-dots {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  opacity: 0.6;
+}
+
+.track-marker.moving {
+  fill: var(--series-3);
+}
+
+.track-marker.old,
+.track-edge.old {
+  opacity: 0.5;
+}
+
+.track-name.old {
+  fill: var(--muted);
+}
+
+/* The arrow at the edge toward a marker outside the picture, in its marker's colour. */
+.track-edge {
+  fill: var(--text);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+
+.track-edge.position {
+  fill: var(--series-1);
+}
+
+.track-edge.target {
+  fill: var(--series-2);
+}
+
+.track-edge.moving {
+  fill: var(--series-3);
+}
+
+.track-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.track-key-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.track-key-sample {
+  flex: none;
+  width: 28px;
+  height: 12px;
+}
+
+.track-key-item.old .track-key-sample {
+  opacity: 0.45;
+}
+
+.track-key-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.track-key-old {
+  color: var(--muted);
+}
+
+.legible .track-area.strong {
+  stroke-width: 5;
+}
+
+.legible .track-area.thin {
+  stroke-width: 1.5;
+}
+
+.legible .track-area.dashed {
+  stroke-width: 3;
+}
+
+.legible .track-dots {
+  opacity: 0.55;
+}
+
+.legible .track-key {
+  font-size: 1rem;
+}
+
+.legible .track-key-old,
+.legible .track-name.old {
+  color: inherit;
+  fill: var(--text);
+}
+
+@media (forced-colors: active) {
+  .track-area,
+  .track-dots {
+    stroke: CanvasText;
+  }
+
+  .track-marker.moving,
+  .track-edge {
+    fill: CanvasText;
+    stroke: Canvas;
+  }
+}
+
 .track-zoom {
   position: absolute;
   right: 6px;

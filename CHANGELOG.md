@@ -27,6 +27,25 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   newest second in view; "Zoom out" works on windowed charts.
 - `LiveChart` with a cursor: a button in the read-out puts the cursor away, and a finger that
   scrolls the page leaves none.
+- **Breaking** (only code that names every case or builds these types field by field):
+  `MarkerKind` has a variant `Moving`; `TrackMarker` has the fields `course`, `old` and
+  `outside_fit` (build one with `TrackMarker::new`). In `aba_core::track`, `TrackSpec` has `areas`
+  and `dots`, `TrackGeom` has `areas`, `dots` and `edges`, `MarkerGeom::label` is an `Option` and it
+  has `course` and `old`.
+- **Breaking** (behaviour): a `GroundTrack` that is zoomed or moved draws an arrow at its edge
+  toward a marker that left the picture, with its name and distance; before, the marker was gone.
+- `GroundTrack` (aba-ui and maud): `areas` (`TrackArea`: an `AreaShape::Ellipse` or `Polygon` in
+  metres, a label, an `AreaStroke` `Strong`, `Thin` or `Dashed`, and `old`), up to six, with a key
+  under the plot; `dots`, up to 300, drawn as one path; maud `.area(..)` and `.dots(..)`. Both
+  count for the fitted picture. Fixtures `live/track-areas`.
+- `MarkerKind::Moving`: an arrow head along `.course(degrees)`, a hexagon without one. Its name is
+  left out where it would cover another one's, the farther mark first. `TrackMarker::old(true)`
+  dims a marker, `.outside_fit()` keeps it from shrinking the picture. The plot's text for a screen
+  reader names the areas and counts the dots and the moving marks. Fixtures `live/track-moving`.
+- Fixed: a map tile that failed to load was never asked for again. It is now, after a wait that
+  doubles from one second to a minute, and at once when the browser is online again (aba-ui).
+- Fixed: a finger that was down on a map while the origin got lost stayed "down" once the plot came
+  back, so the next finger zoomed it (aba-ui).
 
 ## 0.10.0 (2026-12-22)
 

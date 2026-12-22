@@ -11,6 +11,7 @@
 //! | `/__harness/covered` | the click check's page: a free link, a covered one, one in a frame scrolled away from it, one under a fixed bar (0.5.1) |
 //! | `/__harness/sw`, `/__harness/sw.js` | a page that registers a service worker, which answers `/__harness/sw-page` itself (0.5.1) |
 //! | `/tiles/{z}/{x}/{y}`, `/tiles/holes/{z}/{x}/{y}` | drawn map tiles that name themselves; every second one of the latter is missing (0.10.0) |
+//! | `/tiles/flaky/{fails}/{z}/{x}/{y}` | drawn map tiles that answer their first `fails` requests with nothing (0.11.0) |
 //! | `/pwa-demo`, `/sw.js`, `/manifest.webmanifest`, `/aba/pwa.js`, `/aba/offline.html` | an app on `aba_kit::pwa` (src/pwa_demo.rs, tests/pwa_worker.rs) |
 //! | `/__harness/slow` | a page sent in two parts 800 ms apart (0.5.1) |
 //! | `/__harness/hyphens` | prose whose hyphenated words break after their hyphens (0.5.1) |
@@ -204,6 +205,36 @@ fn tile(z: u8, x: u32, y: u32) -> Response {
     ([(header::CONTENT_TYPE, "image/svg+xml")], body).into_response()
 }
 
+// ---- tiles that fail a few times (0.11.0) ------------------------------------------------------
+
+/// When each tile of `/tiles/flaky/...` was asked for, by its path.
+static FLAKY: std::sync::Mutex<std::collections::BTreeMap<String, Vec<std::time::Instant>>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// A tile that answers its first `fails` requests with nothing.
+async fn flaky_tile(Path((fails, z, x, y)): Path<(usize, u8, u32, u32)>) -> Response {
+    let asked = {
+        let mut asks = FLAKY.lock().expect("the asks");
+        let times = asks.entry(format!("{fails}/{z}/{x}/{y}")).or_default();
+        times.push(std::time::Instant::now());
+        times.len()
+    };
+    if asked <= fails {
+        StatusCode::NO_CONTENT.into_response()
+    } else {
+        tile(z, x, y)
+    }
+}
+
+/// When each tile of `/tiles/flaky/{fails}/...` was asked for, one list per tile.
+pub fn flaky_asks(fails: usize) -> Vec<Vec<std::time::Instant>> {
+    let start = format!("{fails}/");
+    (FLAKY.lock().expect("the asks").iter())
+        .filter(|(path, _)| path.starts_with(&start))
+        .map(|(_, times)| times.clone())
+        .collect()
+}
+
 /// The router of the test server for the gallery built into `dist`.
 pub fn router(dist: PathBuf) -> Router {
     Router::new()
@@ -243,6 +274,7 @@ pub fn router(dist: PathBuf) -> Router {
                 }
             }),
         )
+        .route("/tiles/flaky/{fails}/{z}/{x}/{y}", get(flaky_tile))
         .route("/__harness/slow", get(slow_page))
         .route("/__harness/hyphens", get(|| async { Html(HYPHENS_PAGE) }))
         .route("/favicon.ico", get(|| async { StatusCode::NO_CONTENT }))
