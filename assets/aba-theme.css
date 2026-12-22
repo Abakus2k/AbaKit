@@ -7334,6 +7334,7 @@ html:has(.strip.sticky) {
   display: block;
   width: 100%;
   max-height: 70vh;
+  max-height: 70dvh;
   aspect-ratio: 4 / 3;
   padding: 0;
   overflow: hidden;
@@ -7551,6 +7552,7 @@ html:has(.strip.sticky) {
 .photos-place .img {
   width: 100%;
   max-height: 70vh;
+  max-height: 70dvh;
   background: var(--surface-2);
   object-fit: contain;
 }
@@ -7562,6 +7564,7 @@ html:has(.strip.sticky) {
 
 .photos-place .img-fallback {
   max-height: 70vh;
+  max-height: 70dvh;
 }
 
 /* The arrows over the strip's edges are for a mouse; a finger swipes. */
