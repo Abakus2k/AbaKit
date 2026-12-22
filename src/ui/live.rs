@@ -5,7 +5,7 @@
 
 pub use aba_core::format::Direction;
 pub use aba_core::live::LiveState;
-use aba_core::live::{known, size_text, value_text};
+use aba_core::live::{known, room_class, size_text, value_text};
 use aba_core::{Icon, Lang, fill, texts};
 use maud::{Markup, Render, html};
 
@@ -20,19 +20,50 @@ pub enum ReadoutSize {
     Normal,
     /// 2.75 rem on a phone, up to 5 rem on a wide screen: the one value read from a distance.
     Big,
+    /// As large as its box allows, for a value read from across a room; the box needs a height
+    /// (10 rem without one).
+    Fill,
+    /// Two short lines for a [`StatusStrip`]: the state is its icon and edge, its word is read by
+    /// a screen reader.
+    Compact,
 }
 
-/// `p.live-value`: the number in a place as wide as `size`, its unit and its trend.
+impl ReadoutSize {
+    /// The class that goes with `.readout`; none for the normal size.
+    const fn class(self) -> Option<&'static str> {
+        match self {
+            ReadoutSize::Normal => None,
+            ReadoutSize::Big => Some("big"),
+            ReadoutSize::Fill => Some("fill"),
+            ReadoutSize::Compact => Some("compact"),
+        }
+    }
+
+    /// How large the unit is against the number where both must fit one line (0 where it may go
+    /// below); the stylesheet draws it so.
+    const fn beside(self) -> f64 {
+        match self {
+            ReadoutSize::Fill => 0.5,
+            ReadoutSize::Compact => 0.7,
+            _ => 0.0,
+        }
+    }
+}
+
+/// `p.live-value`: the number in a place as wide as `size`, its unit and its trend; `beside`
+/// as in [`room_class`].
 pub(super) fn value_line(
     lang: Lang,
     shown: &str,
     size: &str,
     unit: Option<&str>,
     trend: Option<Direction>,
+    beside: f64,
 ) -> Markup {
     let t = texts(lang).live;
+    let room = room_class(size, unit, trend.is_some(), beside);
     html! {
-        p class="live-value" {
+        p class=(class_list("live-value", &[Some(&room)])) {
             span class="live-number" {
                 span class="live-size" aria-hidden="true" { (size) }
                 span class="live-digits" { (shown) }
@@ -84,6 +115,7 @@ pub(super) fn state_line(lang: Lang, state: LiveState, own: Option<&str>) -> Mar
 pub struct Readout {
     lang: Lang,
     label: String,
+    note: Option<String>,
     value: Option<f64>,
     text: Option<String>,
     unit: Option<String>,
@@ -103,6 +135,7 @@ impl Readout {
         Readout {
             lang,
             label: label.into(),
+            note: None,
             value,
             text: None,
             unit: None,
@@ -116,6 +149,12 @@ impl Readout {
             size: ReadoutSize::Normal,
             class: None,
         }
+    }
+
+    /// A short word on where the value comes from, beside the label ("est.", "max", "derived").
+    pub fn note(mut self, note: impl Into<String>) -> Readout {
+        self.note = Some(note.into());
+        self
     }
 
     /// A text in the place of the number (a clock, a mode).
@@ -170,7 +209,7 @@ impl Readout {
         self
     }
 
-    /// The large size: the one value read from a distance.
+    /// How large the number is ([`ReadoutSize`]).
     pub fn size(mut self, size: ReadoutSize) -> Readout {
         self.size = size;
         self
@@ -193,7 +232,6 @@ impl Render for Readout {
         };
         let state = self.state.shown(self.text.is_some() || value.is_some());
         let size = size_text(self.lang, self.widest, self.digits, &shown);
-        let big = (self.size == ReadoutSize::Big).then_some("big");
         let end = |pattern: &str, value: Option<f64>| {
             known(value).map(|v| {
                 let text = value_text(self.lang, Some(v), self.digits);
@@ -204,10 +242,16 @@ impl Render for Readout {
         let own = self.state_text.as_deref().filter(|s| !s.trim().is_empty());
         let id = uid("readout");
         html! {
-            div class=(class_list("readout", &[big, state.class(), self.class.as_deref()]))
+            div class=(class_list("readout", &[self.size.class(), state.class(), self.class.as_deref()]))
                 role="group" aria-labelledby=(id) {
-                p class="live-label" id=(id) { (self.label) }
-                (value_line(self.lang, &shown, &size, self.unit.as_deref(), self.trend))
+                p class="live-label" id=(id) {
+                    (self.label)
+                    @if let Some(note) = &self.note {
+                        " " span class="live-note" { (note) }
+                    }
+                }
+                (value_line(self.lang, &shown, &size, self.unit.as_deref(), self.trend,
+                    self.size.beside()))
                 @if ends.iter().any(Option::is_some) {
                     p class="live-range" {
                         @for end in ends.iter().flatten() {
@@ -216,6 +260,69 @@ impl Render for Readout {
                     }
                 }
                 (state_line(self.lang, state, own))
+            }
+        }
+    }
+}
+
+/// A named row of compact [`Readout`]s that wraps to two lines on a phone, with a control at its end
+/// (the twin of aba-ui's `StatusStrip`). [`StatusStrip::sticky`] keeps it at the top of the window
+/// while the page scrolls: write it first in the page's content.
+///
+/// ```
+/// use aba_kit::{Lang, ui::{Readout, ReadoutSize, StatusStrip}};
+///
+/// let level = Readout::new(Lang::English, "Level", Some(4.2)).unit("m").size(ReadoutSize::Compact);
+/// let html = maud::Render::render(&StatusStrip::new("Plant status", [level]).sticky()).into_string();
+/// assert!(html.contains("strip sticky"));
+/// ```
+#[derive(Debug, Clone)]
+pub struct StatusStrip {
+    label: String,
+    values: Vec<Markup>,
+    end: Option<Markup>,
+    sticky: bool,
+}
+
+impl StatusStrip {
+    pub fn new<R: Render>(
+        label: impl Into<String>,
+        values: impl IntoIterator<Item = R>,
+    ) -> StatusStrip {
+        StatusStrip {
+            label: label.into(),
+            values: values.into_iter().map(|value| value.render()).collect(),
+            end: None,
+            sticky: false,
+        }
+    }
+
+    /// A control at the end of the strip (a link, a one-button form).
+    pub fn end(mut self, control: impl Render) -> StatusStrip {
+        self.end = Some(control.render());
+        self
+    }
+
+    /// Stays at the top of the window while the page scrolls.
+    pub fn sticky(mut self) -> StatusStrip {
+        self.sticky = true;
+        self
+    }
+}
+
+impl Render for StatusStrip {
+    fn render(&self) -> Markup {
+        html! {
+            div class=(class_list("strip", &[self.sticky.then_some("sticky")]))
+                role="region" aria-label=(self.label) {
+                div class="strip-values" {
+                    @for value in &self.values {
+                        (value)
+                    }
+                }
+                @if let Some(end) = &self.end {
+                    div class="strip-end" { (end) }
+                }
             }
         }
     }

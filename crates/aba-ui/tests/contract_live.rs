@@ -26,9 +26,11 @@ const TESTED: &[&str] = &[
     "live/lamps",
     "live/timeline",
     "live/readout",
+    "live/readout-fill",
     "live/readout-full",
     "live/readout-stale",
     "live/readouts",
+    "live/strip",
 ];
 
 #[test]
@@ -113,6 +115,62 @@ fn only_an_announcing_readout_has_a_live_region_and_it_starts_empty() {
     let region = told.split(r#"role="status""#).nth(1).expect("a region");
     let text = region.split("</span>").next().unwrap_or_default();
     assert!(!text.contains("Warning"), "{told}");
+}
+
+#[test]
+fn a_readout_that_fills_its_box_with_a_note_beside_its_label() {
+    check("live/readout-fill", || {
+        view! {
+            <Readout
+                label="Speed"
+                note="derived"
+                value=42.0
+                unit="km/h"
+                digits=0
+                widest=123.0
+                trend=Direction::Up
+                size=ReadoutSize::Fill
+            />
+        }
+    });
+}
+
+#[test]
+fn a_strip_of_compact_readouts_with_a_control() {
+    check("live/strip", || {
+        view! {
+            <StatusStrip label="Plant status" end=|| view! { <a href="/stop">"Stop"</a> }>
+                <Readout label="Level" value=4.2 unit="m" size=ReadoutSize::Compact />
+                <Readout
+                    label="Flow"
+                    value=12.5
+                    unit="l/s"
+                    state=LiveState::Caution
+                    size=ReadoutSize::Compact
+                />
+            </StatusStrip>
+        }
+    });
+}
+
+#[test]
+fn the_app_frame_holds_a_strip_over_main_and_is_unchanged_without_one() {
+    let nav = || vec![NavLink::new("/", "Home")];
+    let with = render(Lang::English, move || {
+        view! {
+            <AppFrame app="Plant" nav=nav() path="/" strip=|| view! { <StatusStrip label="Status">"x"</StatusStrip> }>
+                <h1>"Home"</h1>
+            </AppFrame>
+        }
+    });
+    let body = with.find("shell-body").expect("the wrapper");
+    let strip = with.find("shell-strip").expect("the strip");
+    let main = with.find("<main").expect("main");
+    assert!(body < strip && strip < main, "{with}");
+    let without = render(Lang::English, move || {
+        view! { <AppFrame app="Plant" nav=nav() path="/"><h1>"Home"</h1></AppFrame> }
+    });
+    assert!(!without.contains("shell-body") && !without.contains("shell-strip"));
 }
 
 // ---- gauge ------------------------------------------------------------------------------------

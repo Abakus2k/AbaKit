@@ -3,6 +3,8 @@
 //! The crate-private ones touch the document, timers and the focus only in a browser, so every
 //! widget renders to HTML on the host (the markup tests) as well.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -10,6 +12,7 @@ use std::time::Duration;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use wasm_bindgen::JsCast;
+use wasm_bindgen::closure::Closure;
 
 /// A page-wide unique id for `for`, `aria-labelledby` and `aria-describedby`: `prefix-N`.
 pub fn uid(prefix: &str) -> String {
@@ -164,6 +167,51 @@ pub(crate) fn focus_id(id: &str) {
 /// The element that has the focus, in a browser.
 pub(crate) fn active_element() -> Option<web_sys::Element> {
     document_of_page()?.active_element()
+}
+
+/// A size observer and its callback.
+type SizeWatch = (web_sys::ResizeObserver, Closure<dyn FnMut()>);
+
+thread_local! {
+    /// The size observers of mounted elements, by id (a `Closure` cannot be in a view's cleanup,
+    /// which must be `Send`).
+    static SIZE_WATCHES: RefCell<HashMap<String, SizeWatch>> = RefCell::new(HashMap::new());
+}
+
+/// Calls `told` with the element's box (width, height) in px when it appears and whenever its size
+/// changes, until the calling view goes. Nothing on the host.
+pub(crate) fn on_size(node: NodeRef<leptos::html::Div>, told: impl Fn(f64, f64) + Clone + 'static) {
+    if !in_browser() {
+        return;
+    }
+    let id = uid("size");
+    let mine = id.clone();
+    Effect::new(move |_| {
+        let Some(el) = node.get() else {
+            return;
+        };
+        let el: web_sys::Element = el.into();
+        let watched = el.clone();
+        let told = told.clone();
+        let read = Closure::<dyn FnMut()>::new(move || {
+            let area = watched.get_bounding_client_rect();
+            told(area.width(), area.height());
+        });
+        let Ok(observer) = web_sys::ResizeObserver::new(read.as_ref().unchecked_ref()) else {
+            return;
+        };
+        // The first observation reports the size at once.
+        observer.observe(&el);
+        let before = SIZE_WATCHES.with_borrow_mut(|m| m.insert(mine.clone(), (observer, read)));
+        if let Some((observer, _)) = before {
+            observer.disconnect();
+        }
+    });
+    on_cleanup(move || {
+        if let Some((observer, _)) = SIZE_WATCHES.with_borrow_mut(|m| m.remove(&id)) {
+            observer.disconnect();
+        }
+    });
 }
 
 /// The index of the item a roving-focus key leads to in a row of `len` items (tabs, a segmented

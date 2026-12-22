@@ -33,6 +33,7 @@
 //! | [`ActionMenu`] ([`MenuItem`]) | `menu` | `ActionMenu` (0.9.0; a native `details`, no script) | `maud/action-menu*` |
 //! | [`ScrollMore`], [`Pager`] | `browse` | `ScrollMore`, the pager of `Sheet` (0.9.0; links, with `/aba/aba-more.js` and `/aba/aba-pager.js` as the progressive script) | `widgets/scroll-more*`, `maud/scroll-more*`, `maud/pager*` |
 //! | [`Readout`] ([`ReadoutSize`], [`LiveState`]), [`readouts`] | `live` | `Readout`, `Readouts` (0.10.0; the value it was rendered with) | `live/readout*` |
+//! | [`StatusStrip`] | `live` | `StatusStrip` (0.10.0; the Leptos app frame has a slot for it, a page writes it first in its content with `.sticky()`) | `live/strip` |
 //! | [`Gauge`] ([`GaugeZone`], [`GaugeShape`]) | `gauge` | `Gauge` (0.10.0) | `live/gauge*` |
 //! | [`StatusLight`] ([`LampState`]), [`Annunciator`] | `lamp` | `StatusLight`, `Annunciator` (0.10.0; the time does not count on) | `live/lamps` |
 //! | [`EventTimeline`] ([`TimelineStep`], [`StepState`]) | `timeline` | `EventTimeline` (0.10.0; at the `now` it was rendered with) | `live/timeline*` |

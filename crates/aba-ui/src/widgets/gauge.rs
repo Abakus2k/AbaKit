@@ -162,7 +162,7 @@ pub fn Gauge(
             <p class="live-label" id=label_id.clone()>
                 {move || label.get()}
             </p>
-            {value_line(shown, kept, unit, MaybeProp::default())}
+            {value_line(shown, kept, unit, MaybeProp::default(), 0.0)}
             // Without a value there is nothing to measure: a picture named by the label.
             <div
                 class="gauge-dial"

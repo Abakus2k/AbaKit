@@ -56,6 +56,22 @@ pub fn pages(area: Area) -> Vec<PageDef> {
                 view: pictures,
             },
         ],
+        Area::Flows => vec![
+            PageDef {
+                slug: "app-frame-strip",
+                title: "App frame with a status strip",
+                about: "0.10.0: a row of live values that stays at the top of the window on every page, with a control at its end.",
+                frame: Frame::Bare,
+                view: frame_strip,
+            },
+            PageDef {
+                slug: "app-frame-strip-full",
+                title: "Status strip over a full-screen view",
+                about: "0.10.0: the strip over a view that fills the screen; only the view scrolls.",
+                frame: Frame::Bare,
+                view: frame_strip_full,
+            },
+        ],
         _ => Vec::new(),
     }
 }
@@ -118,6 +134,55 @@ fn readout() -> AnyView {
             },
         )}
         {state(
+            "readout-notes",
+            view! {
+                <Readouts>
+                    <Readout label="Speed" note="derived" value=12.0 unit="m/s" />
+                    <Readout label="Altitude" note="est." value=1234.5 unit="m" state=LiveState::Caution />
+                </Readouts>
+                <div data-narrow="" style:width="150px">
+                    <Readout label="150 px wide" value=-12345.6 unit="m" state=LiveState::Stale />
+                </div>
+            },
+        )}
+        {state(
+            "readout-fill",
+            view! {
+                <div style:height="260px">
+                    <Readout
+                        label="Altitude"
+                        note="est."
+                        value=height
+                        digits=0
+                        widest=-1200.0
+                        unit="m"
+                        trend=trend
+                        size=ReadoutSize::Fill
+                    />
+                </div>
+                <div style:display="grid" style:grid-template-columns="1fr 1fr" style:gap="8px" style:margin-top="8px">
+                    <Readout
+                        label="Speed"
+                        value=42.0
+                        unit="km/h"
+                        lowest=0.0
+                        highest=130.5
+                        state=LiveState::Warning
+                        size=ReadoutSize::Fill
+                    />
+                    <Readout label="Mode" text="Standby" size=ReadoutSize::Fill />
+                </div>
+            },
+        )}
+        {state(
+            "readout-compact",
+            view! {
+                <StatusStrip label="Four values">
+                    {strip_values(height, 4)}
+                </StatusStrip>
+            },
+        )}
+        {state(
             "readout-live",
             view! {
                 <p data-ticks=move || count.get().to_string()>"Ten values a second."</p>
@@ -134,6 +199,95 @@ fn readout() -> AnyView {
         )}
     }
     .into_any()
+}
+
+// ---- the strip --------------------------------------------------------------------------------
+
+/// `n` compact values of the feed (a wave of 1200 up and down), some of them in a state.
+fn strip_values(height: Signal<f64>, n: usize) -> AnyView {
+    // The label, the unit, the widest value, the decimals.
+    let all: [(&str, &str, f64, u8, LiveState); 8] = [
+        ("Level", "m", -1200.0, 0, LiveState::Normal),
+        ("Speed over ground", "m/s", -24.0, 1, LiveState::Normal),
+        ("Battery", "V", -12.0, 1, LiveState::Caution),
+        ("Signal", "dBm", -120.0, 0, LiveState::Stale),
+        ("Pressure", "hPa", -1200.0, 0, LiveState::Normal),
+        ("Current", "A", -9.0, 2, LiveState::Warning),
+        ("Heading", "°", -180.0, 0, LiveState::Normal),
+        ("Distance", "km", -12.0, 1, LiveState::Normal),
+    ];
+    all.into_iter()
+        .take(n)
+        .map(|(label, unit, widest, digits, state)| {
+            let value = Signal::derive(move || height.get() / 1200.0 * widest);
+            view! {
+                <Readout
+                    label=label
+                    unit=unit
+                    value=value
+                    widest=widest
+                    digits=digits
+                    state=state
+                    size=ReadoutSize::Compact
+                />
+            }
+        })
+        .collect_view()
+        .into_any()
+}
+
+/// A frame with the strip; its `path` moves with the buttons, as a router's does.
+fn frame_with_strip(full: bool) -> AnyView {
+    let count = ticks();
+    let height = Signal::derive(move || (f64::from(count.get()) * 0.21).sin() * 1200.0);
+    let path = RwSignal::new("/".to_string());
+    let stopped = RwSignal::new(0_u32);
+    let nav = vec![
+        NavLink::new("/", "Overview").with_icon(Icon::Star),
+        NavLink::new("/log", "Log").with_icon(Icon::Book),
+    ];
+    let strip = move || {
+        view! {
+            <StatusStrip
+                label="Plant status"
+                end=move || {
+                    view! {
+                        <Button
+                            id="strip-stop"
+                            label="Stop"
+                            kind=ButtonKind::Danger
+                            on_click=Callback::new(move |()| stopped.update(|n| *n += 1))
+                        />
+                    }
+                }
+            >
+                {strip_values(height, 8)}
+            </StatusStrip>
+        }
+    };
+    view! {
+        <AppFrame app="Plant" lang=use_lang() nav=nav path=path strip=strip full_screen=full toast_place=ToastPlace::Top>
+            <Page>
+                <h1>{move || if path.get() == "/" { "Overview" } else { "Log" }}</h1>
+                <p>"Stopped: " <span id="stopped">{move || stopped.get()}</span></p>
+                <div class="btn-row">
+                    <Button id="to-log" label="To the log" on_click=Callback::new(move |()| path.set("/log".into())) />
+                </div>
+                {(0..40)
+                    .map(|n| view! { <p><a href="#main" id=format!("line-{n}")>{format!("Line {n}")}</a></p> })
+                    .collect_view()}
+            </Page>
+        </AppFrame>
+    }
+    .into_any()
+}
+
+fn frame_strip() -> AnyView {
+    frame_with_strip(false)
+}
+
+fn frame_strip_full() -> AnyView {
+    frame_with_strip(true)
 }
 
 // ---- gauge ------------------------------------------------------------------------------------

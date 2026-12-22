@@ -28,6 +28,7 @@
 //! | `pictures` | [`PictureViewer`](pictures::PictureViewer) (0.10.0) |
 //! | `timeline` | [`EventTimeline`](timeline::EventTimeline) (0.10.0) |
 //! | `live` | [`Readout`](live::Readout), [`Readouts`](live::Readouts) (0.10.0) |
+//! | `strip` | [`StatusStrip`](strip::StatusStrip) (0.10.0) |
 //! | `menu` | [`ActionMenu`](menu::ActionMenu), [`use_menu`](menu::use_menu), [`MenuAnchor`](menu::MenuAnchor), [`MenuList`](menu::MenuList), [`MenuItem`](menu::MenuItem) (0.9.0) |
 //! | `more` | [`ScrollMore`](more::ScrollMore) (0.8.0) |
 //! | `tooltip` | [`Tooltip`](tooltip::Tooltip), [`FactList`](tooltip::FactList) and [`Fact`](tooltip::Fact) (0.8.0) |
@@ -61,6 +62,7 @@ pub mod progress;
 pub mod radio;
 pub mod rating;
 pub mod slider;
+pub mod strip;
 pub mod table;
 pub mod timeline;
 pub mod tooltip;

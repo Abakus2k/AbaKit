@@ -879,7 +879,8 @@ a plain text field.
 
 | Widget | Props | maud twin |
 |---|---|---|
-| `Readout`, `Readouts` | `label`, `value` (none: no data) or `text`, (`unit`, `digits` 1, `widest`, `trend: Direction`, `lowest`, `highest`, `state: LiveState`, `state_text`, `size: ReadoutSize`, `announce`) | `Readout::new(lang, label, value)`, `readouts` |
+| `Readout`, `Readouts` | `label`, `value` (none: no data) or `text`, (`unit`, `digits` 1, `widest`, `trend: Direction`, `lowest`, `highest`, `state: LiveState`, `state_text`, `size: ReadoutSize`, `note`, `announce`) | `Readout::new(lang, label, value)`, `readouts` |
+| `StatusStrip` | `label`, children (four to eight `Readout`s with `size=ReadoutSize::Compact`), (`end`: a control); the app frame shows one above every page with `AppFrame strip=..` | `StatusStrip::new(label, values)` (`.end(control)`, `.sticky()`) |
 | `Gauge` | `label`, `value`, `min`, `max`, (`zones: Vec<GaugeZone>`, `unit`, `digits`, `shape: GaugeShape` Bar or Arc, `state`, `state_text`, `announce`) | `Gauge::new(lang, label, value, min, max)` |
 | `StatusLight`, `Annunciator` | `label`, `state: LampState`, (`state_text`, `changed_at` in ms since 1970); the panel: `label`, children, (`announce` true) | `StatusLight::new(lang, label, state)` (`.age(seconds)`), `Annunciator::new(label, lamps)` |
 | `EventTimeline` | `label`, `steps: Vec<TimelineStep>`, (`now` in seconds from the zero time, `grace`, `digits`, `zero` "T", `announce`) | `EventTimeline::new(lang, label, steps)` |
@@ -890,6 +891,8 @@ a plain text field.
 - A value may change ten times a second: nothing beside it moves, and a screen reader hears only a
   change of the state that lasted a second, and only with `announce` (a panel of lamps announces
   unless told not to).
+- `ReadoutSize::Fill` takes the height and the width of its box, so give the box a height; 260 px is
+  read from 3 m. `note` is a short word on where the value comes from ("est.", "max", "derived").
 - Every state is a word and an icon beside its colour. The app decides what is stale: it gives
   `LiveState::Stale` when its last message is too old.
 - `HoldButton` is protection against a stray touch, not a safety device: what must not happen

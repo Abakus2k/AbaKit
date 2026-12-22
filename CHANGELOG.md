@@ -16,7 +16,14 @@ What a page that shows live values needs. Everything is additive.
   stale, no data) that is a word and an icon beside the colour. The digits are tabular and the
   number's place is as wide as the widest value, so ten values a second move nothing; a screen
   reader is told nothing when the value changes, and with `announce` once when the state changed
-  for a second. Fixtures `live/readout*`; docs/markup-contract.md section 5h.
+  for a second. Two more sizes: `ReadoutSize::Fill` takes its box and is read from across a room,
+  `ReadoutSize::Compact` is two short lines for a strip; `note` is a short word beside the label
+  ("est.", "max", "derived"). In a place too narrow for its digits (150 px) a number gets smaller
+  instead of running out of it. Fixtures `live/readout*`; docs/markup-contract.md section 5h.
+- `StatusStrip` (aba-ui and maud): one row of four to eight compact values with a control at its
+  end, on two lines on a phone. `AppFrame strip=..` (and `Shell`) keeps one at the top of every
+  page, full-screen views too; the focus, sticky bars and toasts stay clear of it (`--strip-h`).
+  Without `strip` the frame's markup is unchanged. Fixture `live/strip`.
 - `Gauge` (aba-ui and maud): where a live value stands between `min` and `max`, with zones
   (`GaugeZone::normal`, `caution`, `warning`, told apart by their thickness as well as by colour)
   and a marker, as a horizontal bar or a half circle (`GaugeShape::Arc`); the number and the zone's

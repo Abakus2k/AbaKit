@@ -12,22 +12,61 @@
   line-height: 1.3;
 }
 
-/* The number is never broken; a unit that has no room beside it goes below. */
+.live-note {
+  font-size: 0.875em;
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+/* The number is never broken; a unit that has no room beside it goes below. --live-font is the
+   size it has, --live-n how many digits wide it is (a class, as the CSP allows no style attribute):
+   where the place is too narrow for that many digits the number gets smaller instead of running
+   out of it. The line keeps the height of the full size, so nothing under it moves. */
 .live-value {
+  --live-font: 2rem;
+  --live-fit: min(var(--live-font), calc(100cqi / (var(--live-n) * 0.62)));
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
+  align-content: center;
   gap: 0 6px;
+  min-height: calc(var(--live-font) * 1.15);
   margin: 0;
-  font-size: 2rem;
   font-weight: 700;
   line-height: 1.15;
 }
+
+.n-1 { --live-n: 1; }
+.n-2 { --live-n: 2; }
+.n-3 { --live-n: 3; }
+.n-4 { --live-n: 4; }
+.n-5 { --live-n: 5; }
+.n-6 { --live-n: 6; }
+.n-7 { --live-n: 7; }
+.n-8 { --live-n: 8; }
+.n-9 { --live-n: 9; }
+.n-10 { --live-n: 10; }
+.n-11 { --live-n: 11; }
+.n-12 { --live-n: 12; }
+.n-13 { --live-n: 13; }
+.n-14 { --live-n: 14; }
+.n-15 { --live-n: 15; }
+.n-16 { --live-n: 16; }
+.n-17 { --live-n: 17; }
+.n-18 { --live-n: 18; }
+.n-19 { --live-n: 19; }
+.n-20 { --live-n: 20; }
+.n-21 { --live-n: 21; }
+.n-22 { --live-n: 22; }
+.n-23 { --live-n: 23; }
+.n-24 { --live-n: 24; }
 
 /* The digits and the widest text lie in the same place: the hidden text keeps the width, the
    digits stand at its end, so the last digit stays where it is when one is added in front. */
 .live-number {
   display: inline-grid;
+  font-size: var(--live-fit);
   font-variant-numeric: tabular-nums;
   overflow-wrap: normal;
   white-space: nowrap;
@@ -44,7 +83,7 @@
 }
 
 .live-unit {
-  font-size: 0.5em;
+  font-size: calc(var(--live-fit) * 0.5);
   font-weight: 600;
 }
 
@@ -90,7 +129,10 @@
   margin: 0 0 12px;
 }
 
+/* In a flex row of an app's own it takes its share: the number's size follows the width, so the
+   width cannot follow the number. */
 .readout {
+  flex: 1 1 9.5rem;
   min-width: 0;
   margin: 0 0 12px;
   padding: 10px 12px;
@@ -105,7 +147,111 @@
 }
 
 .readout.big .live-value {
-  font-size: clamp(2.75rem, 12vw, 5rem);
+  --live-font: clamp(2.75rem, 12vw, 5rem);
+}
+
+/* As large as the box allows: the readout is the measure (cqb is a hundredth of its height), and
+   the label, the number, the extremes and the state share its height. */
+.readout.fill {
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 10rem;
+  margin: 0;
+}
+
+.readout.fill .live-label,
+.readout.fill .live-state {
+  font-size: clamp(0.875rem, 8cqb, 2.5rem);
+}
+
+.readout.fill .live-value {
+  --live-font: 50cqb;
+  flex: none;
+  margin-block: auto;
+  flex-wrap: nowrap;
+  min-height: 0;
+  line-height: 1.05;
+}
+
+.readout.fill:has(> .live-range) .live-value {
+  --live-font: 40cqb;
+}
+
+.readout.fill .live-range {
+  font-size: clamp(0.8125rem, 6cqb, 2rem);
+}
+
+.readout.fill .live-state .icon {
+  width: 1.3em;
+  height: 1.3em;
+}
+
+.readout.fill .live-trend .icon {
+  width: calc(var(--live-fit) * 0.5);
+  height: calc(var(--live-fit) * 0.5);
+}
+
+/* Two short lines for a strip: the state is its icon beside the label (which gives way) and the
+   edge; the word stays for a screen reader. */
+.readout.compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 2px;
+  margin: 0;
+  padding: 2px 5px;
+  border-radius: 8px;
+}
+
+.readout.compact .live-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  letter-spacing: -0.01em;
+}
+
+.readout.compact .live-value {
+  --live-font: 1.125rem;
+  grid-row: 2;
+  grid-column: 1 / -1;
+  flex-wrap: nowrap;
+  gap: 0 3px;
+}
+
+.readout.compact .live-unit {
+  font-size: calc(var(--live-fit) * 0.7);
+}
+
+.readout.compact .live-trend .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.readout.compact .live-range {
+  grid-column: 1 / -1;
+}
+
+.readout.compact .live-state {
+  position: relative;
+  grid-row: 1;
+  grid-column: 2;
+  min-height: 0;
+}
+
+.readout.compact .live-state .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.readout.compact .live-state span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .readout.caution {
@@ -130,6 +276,64 @@
 .readout.stale .live-value,
 .readout.no-data .live-value {
   color: var(--muted);
+}
+
+/* StatusStrip: compact values in one row that stay in view, with a control at the end. Below 700 px
+   of its own width they take two lines: two, three or four beside each other by their number (never
+   four below 340 px: seven or eight values take a third line there and stay readable). */
+
+.strip {
+  container: strip / inline-size;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.strip.sticky {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  margin: 0 0 12px;
+  padding: 6px 0;
+  background: var(--bg);
+}
+
+.strip-values {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  min-width: 0;
+}
+
+.strip-values:has(> :nth-child(5)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@container strip (min-width: 340px) {
+  .strip-values:has(> :nth-child(7)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.strip-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  max-width: 45%;
+}
+
+.strip-end > * {
+  margin: 0;
+}
+
+@container strip (min-width: 700px) {
+  .strip > .strip-values {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    grid-template-columns: none;
+  }
 }
 
 /* Gauge: the same card, never filled (its zones need the plain ground): the edge and the state's

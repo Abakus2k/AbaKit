@@ -4,7 +4,7 @@
 
 use aba_kit::ui::{
     Annunciator, Direction, EventTimeline, Gauge, GaugeShape, GaugeZone, LampState, LiveState,
-    Picture, PictureStrip, Readout, ReadoutSize, StatusLight, TimelineStep, readouts,
+    Picture, PictureStrip, Readout, ReadoutSize, StatusLight, StatusStrip, TimelineStep, readouts,
 };
 use maud::{Markup, html};
 
@@ -57,6 +57,21 @@ fn live_page(ctx: &Ctx) -> Markup {
         (state("readout-big", html! {
             (Readout::new(lang, "Altitude above the start", Some(-1234.5)).unit("m")
                 .trend(Direction::Flat).lowest(-1300.0).highest(12.25).size(ReadoutSize::Big))
+        }))
+        (state("readout-fill", html! {
+            (Readout::new(lang, "Speed", Some(42.0)).note("derived").unit("km/h")
+                .lowest(0.0).highest(130.5).size(ReadoutSize::Fill))
+        }))
+        (state("strip", html! {
+            (StatusStrip::new("Four values", [
+                ("Altitude", 1234.5, "m", LiveState::Normal),
+                ("Battery", 3.12, "V", LiveState::Caution),
+                ("Signal", -75.0, "dBm", LiveState::Stale),
+                ("Current", 12.0, "A", LiveState::Warning),
+            ].map(|(label, value, unit, state)| {
+                Readout::new(lang, label, Some(value)).unit(unit).state(state)
+                    .size(ReadoutSize::Compact)
+            })).end(html! { a class="btn" href="#strip" { "Stop" } }).sticky())
         }))
         (state("gauge-bars", gauges(ctx, GaugeShape::Bar, ("Beyond the range", 92.5))))
         (state("gauge-arcs", gauges(ctx, GaugeShape::Arc, ("At the start", 0.0))))

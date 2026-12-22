@@ -110,7 +110,7 @@
 
 .filter-bar.sticky {
   position: sticky;
-  top: var(--sticky-top, 0px);
+  top: calc(var(--sticky-top, 0px) + var(--strip-h, 0px));
   z-index: 10;
   border-bottom: 1px solid var(--border);
 }
@@ -194,7 +194,7 @@
 
 .day-groups.sticky .day-heading {
   position: sticky;
-  top: calc(var(--sticky-top, 0px) + var(--filter-bar-h, 0px));
+  top: calc(var(--sticky-top, 0px) + var(--strip-h, 0px) + var(--filter-bar-h, 0px));
   z-index: 5;
 }
 

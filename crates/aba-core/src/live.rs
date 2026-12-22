@@ -4,6 +4,7 @@
 //! A state is never colour alone: each one has a word ([`LiveState::word`]) and a drawing of its
 //! own ([`LiveState::icon`]), and the stylesheet adds an edge.
 
+use crate::chart::text_px;
 use crate::format;
 use crate::icon::Icon;
 use crate::lang::Lang;
@@ -157,9 +158,37 @@ pub fn size_text(lang: Lang, widest: Option<f64>, digits: u8, shown: &str) -> St
     }
 }
 
+/// The most digits [`room_class`] counts.
+const MOST_ROOM: f64 = 24.0;
+
+/// The class that tells the stylesheet how wide a value is, in digits (`n-1` to `n-24`): the
+/// number is drawn as large as its size says or as its place allows, whichever is smaller.
+/// `beside` is how large the unit is against the number where the unit and the trend must fit into
+/// the same line (the size that fills its box, the compact one); 0 where the unit may go below.
+pub fn room_class(size: &str, unit: Option<&str>, trend: bool, beside: f64) -> String {
+    let mut px = text_px(size);
+    if beside > 0.0 {
+        px += unit.map_or(0.0, |unit| text_px(unit) * beside + 2.0);
+        px += if trend { 7.0 } else { 0.0 };
+    }
+    // `text_px` counts 6.2 px a digit; a hair less than a whole digit is no digit.
+    let digits = (px / 6.2 - 0.05).ceil().clamp(1.0, MOST_ROOM);
+    format!("n-{digits}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_room_class_counts_digits_and_what_stands_beside_them() {
+        assert_eq!(room_class("123", None, false, 0.0), "n-3");
+        assert_eq!(room_class("\u{2212}1,000.0", None, false, 0.0), "n-8");
+        assert_eq!(room_class("", None, false, 0.0), "n-1");
+        assert_eq!(room_class("123", Some("m/s"), true, 0.0), "n-3");
+        assert_eq!(room_class("123", Some("m/s"), true, 0.5), "n-7");
+        assert_eq!(room_class(&"8".repeat(90), None, false, 0.0), "n-24");
+    }
 
     #[test]
     fn every_state_but_the_normal_one_has_a_class_an_icon_and_a_word_of_its_own() {

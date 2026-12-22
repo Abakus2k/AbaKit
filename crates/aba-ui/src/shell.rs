@@ -26,7 +26,7 @@ use leptos::prelude::*;
 
 use crate::icon::{Icon, icon};
 use crate::lang::{text_or, use_lang};
-use crate::util::{document_of_page, root_element};
+use crate::util::{document_of_page, on_size, root_element};
 
 /// One entry of the navigation.
 #[derive(Clone)]
@@ -185,6 +185,10 @@ pub fn Shell(
     /// `existing.nav_more` by default.
     #[prop(optional, into)]
     more_label: MaybeProp<String>,
+    /// What stays at the top of the window over every page (a [`StatusStrip`](crate::StatusStrip)),
+    /// 0.10.0. Without it the markup is what it was.
+    #[prop(optional_no_strip)]
+    strip: Option<ViewFn>,
     children: Children,
 ) -> impl IntoView {
     let current = current.unwrap_or(nav_active);
@@ -232,6 +236,28 @@ pub fn Shell(
     let shell_class = move || match class.get().filter(|c| !c.trim().is_empty()) {
         Some(more) => format!("shell {more}"),
         None => "shell".to_string(),
+    };
+    let content = view! {
+        <main node_ref=main id="main" class="main" tabindex="-1">
+            {children()}
+        </main>
+    };
+    let content = match strip {
+        Some(strip) => {
+            let bar = NodeRef::<leptos::html::Div>::new();
+            on_size(bar, |_, height| write_strip_height(Some(height)));
+            on_cleanup(|| write_strip_height(None));
+            view! {
+                <div class="shell-body">
+                    <div class="shell-strip" node_ref=bar>
+                        {move || strip.run()}
+                    </div>
+                    {content}
+                </div>
+            }
+            .into_any()
+        }
+        None => content.into_any(),
     };
     let entries = move || {
         let links = nav.get();
@@ -342,10 +368,30 @@ pub fn Shell(
                 </a>
                 <ul class="nav-list">{entries}</ul>
             </nav>
-            <main node_ref=main id="main" class="main" tabindex="-1">
-                {children()}
-            </main>
+            {content}
         </div>
+    }
+}
+
+/// Writes the height of the strip over the pages to `--strip-h` on `<html>` (the stylesheet keeps
+/// a focused control and what sticks to a page's top out from under it), or removes it.
+fn write_strip_height(height: Option<f64>) {
+    use leptos::wasm_bindgen::JsCast;
+    let Some(root) = root_element().and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok()) else {
+        return;
+    };
+    let style = root.style();
+    match height {
+        Some(height) => {
+            let _ = style.set_property("--strip-h", &format!("{}px", height.ceil()));
+        }
+        None => {
+            let _ = style.remove_property("--strip-h");
+            // No empty `style=""` left behind on <html>.
+            if style.length() == 0 {
+                let _ = root.remove_attribute("style");
+            }
+        }
     }
 }
 

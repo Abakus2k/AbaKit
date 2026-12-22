@@ -19,7 +19,7 @@
 //! values that matter: twenty readouts that go stale together would all speak.
 
 use aba_core::format::Direction;
-use aba_core::live::{known, size_text, value_text};
+use aba_core::live::{known, room_class, size_text, value_text};
 use leptos::prelude::*;
 
 pub use aba_core::live::LiveState;
@@ -41,6 +41,13 @@ pub enum ReadoutSize {
     Normal,
     /// 2.75 rem on a phone, up to 5 rem on a wide screen: the one value read from a distance.
     Big,
+    /// As large as its box allows, for a value read from across a room: the readout takes the
+    /// height and the width its place gives it (a grid cell, a box with a height; 10 rem high
+    /// without one). Digits 1.5 cm high can be read from 3 m.
+    Fill,
+    /// Two short lines for a [`StatusStrip`](crate::StatusStrip): the label over the number, the
+    /// state as its icon and edge (a screen reader still reads its word).
+    Compact,
 }
 
 impl ReadoutSize {
@@ -49,6 +56,18 @@ impl ReadoutSize {
         match self {
             ReadoutSize::Normal => "",
             ReadoutSize::Big => "big",
+            ReadoutSize::Fill => "fill",
+            ReadoutSize::Compact => "compact",
+        }
+    }
+
+    /// How large the unit is against the number where both must fit one line (0 where it may go
+    /// below); the stylesheet draws it so.
+    const fn beside(self) -> f64 {
+        match self {
+            ReadoutSize::Fill => 0.5,
+            ReadoutSize::Compact => 0.7,
+            _ => 0.0,
         }
     }
 }
@@ -95,15 +114,26 @@ pub(super) fn settled(source: Signal<String>, ms: u64) -> Signal<String> {
     said.into()
 }
 
-/// The number, its unit and its trend: `p.live-value`.
+/// The number, its unit and its trend: `p.live-value`; `beside` as in
+/// [`room_class`].
 pub(super) fn value_line(
     shown: Signal<String>,
     size: Signal<String>,
     unit: MaybeProp<String>,
     trend: MaybeProp<Direction>,
+    beside: f64,
 ) -> impl IntoView {
+    let room = move || {
+        let room = size.with(|size| {
+            unit.with(|unit| {
+                let trend = trend.with(Option::is_some);
+                room_class(size, unit.as_deref(), trend, beside)
+            })
+        });
+        format!("live-value {room}")
+    };
     view! {
-        <p class="live-value">
+        <p class=room>
             <span class="live-number">
                 <span class="live-size" aria-hidden="true">
                     {move || size.get()}
@@ -190,12 +220,18 @@ pub(super) fn kept_size(shown: Signal<String>, widest: Option<f64>, digits: u8) 
 ///     state=altitude_state trend=climbing highest=highest />
 /// // A text in the place of the number (a clock, a mode); the state is the app's:
 /// <Readout label="Mode" text=mode size=ReadoutSize::Big />
+/// // One value on a screen across the room, computed from others:
+/// <Readout label="Speed" note="derived" value=speed unit="m/s" size=ReadoutSize::Fill />
 /// ```
 #[component]
 pub fn Readout(
     /// What the number is; it names the group.
     #[prop(into)]
     label: Signal<String>,
+    /// A short word on where the value comes from, beside the label and quieter ("est.", "max",
+    /// "derived"); it is read with the label.
+    #[prop(optional, into)]
+    note: MaybeProp<String>,
     /// The number: a plain one, or a signal of an `f64` or an `Option<f64>`. Without a value (or
     /// with one that is not finite) the widget shows a dash and the state "no data".
     #[prop(optional, into)]
@@ -258,8 +294,11 @@ pub fn Readout(
         >
             <p class="live-label" id=label_id.clone()>
                 {move || label.get()}
+                {move || {
+                    note.get().map(|note| view! { " " <span class="live-note">{note}</span> })
+                }}
             </p>
-            {value_line(shown, kept, unit, trend)}
+            {value_line(shown, kept, unit, trend, size.beside())}
             {range}
             {state_line(state, word)}
             {announce.then(|| announced(label, state))}

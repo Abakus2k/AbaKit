@@ -39,6 +39,11 @@
 //! `data-density="compact"` on `<html>` (as it does `lang`), and the stylesheet makes the text
 //! 14 px, the table rows and chips tighter and the side navigation narrower.
 //!
+//! `strip` (0.10.0) is a row that stays at the top of the window on every page: a
+//! [`StatusStrip`](crate::StatusStrip) of live values. The frame writes its height to `--strip-h` on
+//! `<html>`, which the stylesheet reads for the scroll padding, the toasts at the top and what sticks
+//! to the top of a page.
+//!
 //! Markup: the shell's (docs/markup-contract.md, section 1, Leptos Shell) and the toast area's;
 //! `flows/app-frame-full-screen` (0.5.0) is the frame in full-screen mode.
 
@@ -105,6 +110,11 @@ pub fn AppFrame(
     /// targets stay on a touch screen). A constant or a signal; comfortable by default.
     #[prop(optional, into)]
     density: Signal<Density>,
+    /// What stays at the top of the window on every page (0.10.0): a
+    /// [`StatusStrip`](crate::StatusStrip) of the values that must always be in view. It sits in
+    /// the shell, over `main`, so a navigation does not build it again.
+    #[prop(optional, into)]
+    strip: Option<ViewFn>,
     children: Children,
 ) -> impl IntoView {
     provide_lang(lang);
@@ -143,13 +153,13 @@ pub fn AppFrame(
     .into();
     let shell = match brand_icon {
         Some(brand_icon) => view! {
-            <Shell app nav path current brand_icon class title>
+            <Shell app nav path current brand_icon class title strip>
                 {children()}
             </Shell>
         }
         .into_any(),
         None => view! {
-            <Shell app nav path current class title>
+            <Shell app nav path current class title strip>
                 {children()}
             </Shell>
         }

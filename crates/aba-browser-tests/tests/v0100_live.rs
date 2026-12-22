@@ -55,8 +55,14 @@ fn the_live_pages_are_clean_in_every_palette() {
     }
 }
 
-/// The two twins draw the same (an arc is as high as its column is wide, so it is left out): the size of every piece of a state's blocks.
+/// The two twins draw the same (an arc is as high as its column is wide, so it is left out): the size
+/// of every piece of a state's blocks. The two pages are not as wide as each other and a number is as
+/// large as its place allows, so they get a place of one width on both.
 fn sizes(s: &Session, state: &str, block: &str) -> Vec<Vec<f64>> {
+    let _: bool = s.eval(&format!(
+        "(() => {{ document.querySelector({}).parentElement.style.width = '800px'; return true; }})()",
+        js_string(&at(state, block))
+    ));
     s.eval(&format!(
         "[...document.querySelectorAll({})].map(b => [...b.children]).flat()\
          .map(e => e.getBoundingClientRect()).map(r => [Math.round(r.width), Math.round(r.height)])",

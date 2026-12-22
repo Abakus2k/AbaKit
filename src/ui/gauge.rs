@@ -176,7 +176,7 @@ impl Render for Gauge {
             div class=(class_list("gauge", &[shape, state.class(), self.class.as_deref()]))
                 role="group" aria-labelledby=(id) {
                 p class="live-label" id=(id) { (self.label) }
-                (value_line(self.lang, &shown, &size, self.unit.as_deref(), None))
+                (value_line(self.lang, &shown, &size, self.unit.as_deref(), None, 0.0))
                 // Without a value there is nothing to measure: a picture named by the label.
                 div class="gauge-dial" role=(if at.is_some() { "meter" } else { "img" })
                     aria-labelledby=(id) aria-valuemin=[at.map(|_| min)]

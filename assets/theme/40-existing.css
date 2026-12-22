@@ -66,7 +66,7 @@
 }
 
 .toasts.top {
-  top: calc(env(safe-area-inset-top, 0px) + 8px + var(--toasts-top, 0px));
+  top: calc(env(safe-area-inset-top, 0px) + 8px + var(--toasts-top, 0px) + var(--strip-h, 0px));
   bottom: auto;
 }
 
@@ -79,7 +79,7 @@
   }
 
   .toasts.top {
-    top: calc(24px + var(--toasts-top, 0px));
+    top: calc(24px + var(--toasts-top, 0px) + var(--strip-h, 0px));
     bottom: auto;
   }
 }

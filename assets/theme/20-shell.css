@@ -44,6 +44,30 @@ html {
   overflow-wrap: anywhere;
 }
 
+/* A strip of the app over every page (AppFrame's strip, 0.10.0): it stays at the top of the window
+   while the page scrolls. aba-ui writes its height to --strip-h on <html>, so a control that gets
+   the focus is not scrolled behind it, and what sticks to the top of a page sits under it. */
+html:has(.shell-strip) {
+  scroll-padding-top: calc(var(--strip-h, 96px) + 8px);
+}
+
+.shell-body {
+  min-width: 0;
+}
+
+.shell-strip {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 8px 6px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.shell-strip:empty {
+  display: none;
+}
+
 .page {
   max-width: 980px;
   margin: 0 auto;
@@ -331,6 +355,10 @@ html {
   .main {
     padding: 32px 40px 48px;
   }
+
+  .shell-strip {
+    padding-inline: 40px;
+  }
 }
 
 /* A view with its own composer (AppFrame's full_screen, 0.5.0): no tab bar on a phone, the shell
@@ -350,7 +378,20 @@ html {
   display: none;
 }
 
-.shell.full-screen > .main {
+.shell.full-screen > .shell-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.shell.full-screen > .shell-body > .main {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.shell.full-screen > .main,
+.shell.full-screen > .shell-body > .main {
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;

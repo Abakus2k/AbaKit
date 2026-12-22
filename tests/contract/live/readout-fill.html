@@ -1,0 +1,10 @@
+<!-- live/readout-fill: Readout that fills its box, with a note beside its label; the room class counts the unit and the trend too, so all of it fits one line. Twin (0.10.0). -->
+<div class="readout fill" role="group" aria-labelledby="{{id}}">
+  <p class="live-label" id="{{id}}">Speed <span class="live-note">derived</span></p>
+  <p class="live-value n-7">
+    <span class="live-number"><span class="live-size" aria-hidden="true">123</span><span class="live-digits">42</span></span>
+    <span class="live-unit">km/h</span>
+    <span class="live-trend"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span class="sr-only">rising</span></span>
+  </p>
+  <p class="live-state"></p>
+</div>

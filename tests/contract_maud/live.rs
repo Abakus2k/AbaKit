@@ -6,7 +6,7 @@ use super::*;
 
 use aba_kit::ui::{
     Annunciator, Direction, EventTimeline, Gauge, GaugeShape, GaugeZone, LampState, LiveState,
-    Picture, PictureStrip, Readout, ReadoutSize, StatusLight, TimelineStep, readouts,
+    Picture, PictureStrip, Readout, ReadoutSize, StatusLight, StatusStrip, TimelineStep, readouts,
 };
 
 /// Every fixture this file compares, as `<folder>/<name>`.
@@ -18,9 +18,11 @@ pub(super) const TESTED: &[&str] = &[
     "maud/picture-strip",
     "live/timeline",
     "live/readout",
+    "live/readout-fill",
     "live/readout-full",
     "live/readout-stale",
     "live/readouts",
+    "live/strip",
 ];
 
 #[test]
@@ -78,6 +80,43 @@ fn a_grid_of_readouts_with_a_warning_no_value_and_a_text() {
             Readout::new(EN, "Pressure", None),
             Readout::new(EN, "Mode", None).text("Standby"),
         ]),
+    );
+}
+
+#[test]
+fn a_readout_that_fills_its_box_with_a_note_beside_its_label() {
+    check(
+        "live/readout-fill",
+        Readout::new(EN, "Speed", Some(42.0))
+            .note("derived")
+            .unit("km/h")
+            .digits(0)
+            .widest(123.0)
+            .trend(Direction::Up)
+            .size(ReadoutSize::Fill)
+            .render(),
+    );
+}
+
+#[test]
+fn a_strip_of_compact_readouts_with_a_control() {
+    let compact =
+        |label: &str, value| Readout::new(EN, label, Some(value)).size(ReadoutSize::Compact);
+    let strip = StatusStrip::new(
+        "Plant status",
+        [
+            compact("Level", 4.2).unit("m"),
+            compact("Flow", 12.5).unit("l/s").state(LiveState::Caution),
+        ],
+    )
+    .end(maud::html! { a href="/stop" { "Stop" } });
+    check("live/strip", strip.clone().render());
+    assert!(
+        strip
+            .sticky()
+            .render()
+            .into_string()
+            .contains("strip sticky")
     );
 }
 

@@ -1,0 +1,22 @@
+<!-- live/strip: StatusStrip: a named region with two compact readouts, the second one in caution, and a control at its end. Twin (0.10.0). -->
+<div class="strip" role="region" aria-label="Plant status">
+  <div class="strip-values">
+    <div class="readout compact" role="group" aria-labelledby="{{a}}">
+      <p class="live-label" id="{{a}}">Level</p>
+      <p class="live-value n-4">
+        <span class="live-number"><span class="live-size" aria-hidden="true">4.2</span><span class="live-digits">4.2</span></span>
+        <span class="live-unit">m</span>
+      </p>
+      <p class="live-state"></p>
+    </div>
+    <div class="readout compact caution" role="group" aria-labelledby="{{b}}">
+      <p class="live-label" id="{{b}}">Flow</p>
+      <p class="live-value n-6">
+        <span class="live-number"><span class="live-size" aria-hidden="true">12.5</span><span class="live-digits">12.5</span></span>
+        <span class="live-unit">l/s</span>
+      </p>
+      <p class="live-state"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span>Caution</span></p>
+    </div>
+  </div>
+  <div class="strip-end"><a href="/stop">Stop</a></div>
+</div>
