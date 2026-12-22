@@ -58,15 +58,16 @@ fn run() -> Vec<TimelineStep> {
 }
 
 fn timeline_problem() -> AnyView {
-    let lost = RwSignal::new(false);
+    let (jams, cut) = (RwSignal::new(0_u32), RwSignal::new(false));
     let live = Signal::derive(move || {
-        let mut steps = vec![
-            TimelineStep::new("Start").at(0.0).done(0.0),
-            TimelineStep::new("Cut-off").at(65.0),
-        ];
-        if lost.get() {
-            steps.insert(1, TimelineStep::new("Pump jammed").done(21.0).problem());
-        }
+        let mut steps = vec![TimelineStep::new("Start").at(0.0).done(0.0)];
+        steps.extend((0..jams.get()).map(|i| {
+            TimelineStep::new("Pump jammed")
+                .done(21.0 + 13.0 * f64::from(i))
+                .problem()
+        }));
+        let end = TimelineStep::new("Cut-off").at(65.0);
+        steps.push(if cut.get() { end.done(65.0) } else { end });
         steps
     });
     view! {
@@ -90,7 +91,12 @@ fn timeline_problem() -> AnyView {
                     <Button
                         id="jam-pump"
                         label="Jam the pump"
-                        on_click=Callback::new(move |()| lost.set(true))
+                        on_click=Callback::new(move |()| jams.update(|n| *n += 1))
+                    />
+                    <Button
+                        id="cut-off"
+                        label="Cut off"
+                        on_click=Callback::new(move |()| cut.set(true))
                     />
                 </div>
             },
@@ -171,7 +177,8 @@ fn pointer_sizes() -> AnyView {
             "pointer-fill-auto",
             view! {
                 <BearingPointer
-                    label="Landing point"
+                    label="The landing point behind the old stone bridge"
+                    from="from the phone in the second car"
                     bearing=42.0
                     distance=3.0
                     arrive_within=5.0

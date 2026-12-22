@@ -22,18 +22,27 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   stopped short of its right edge, or drew nothing between two points.
 - **Breaking:** `ChartZoomBar` has a `span.sr-only[role=status]` that says what a press shows.
   `ChartZoomBar follow=true` adds a button that keeps a zoomed part at the newest second
-  (`ChartCursor::follow`).
+  (`ChartCursor::follow`); pausing a chart of that cursor switches it off.
 - **Breaking** (behaviour): a zoom starts from what the charts show (their windows) and keeps the
   newest second in view; "Zoom out" works on windowed charts.
-- `LiveChart` with a cursor: a button in the read-out puts the cursor away, and a finger that
-  scrolls the page leaves none.
+- **Breaking** (markup): the read-out `p.chart-at` of a `LiveChart` with a cursor can end with
+  `button.chart-at-close`, which puts the cursor away; a finger that scrolls the page leaves no
+  cursor.
+- **Breaking** (only for code that builds `aba_core::texts::tools::Tools` by hand): two new keys,
+  `follow_newest` and `cursor_close`.
 - **Breaking** (only code that names every case or builds these types field by field):
   `MarkerKind` has a variant `Moving`; `TrackMarker` has the fields `course`, `old` and
   `outside_fit` (build one with `TrackMarker::new`). In `aba_core::track`, `TrackSpec` has `areas`
   and `dots`, `TrackGeom` has `areas`, `dots` and `edges`, `MarkerGeom::label` is an `Option` and it
   has `course` and `old`.
+- **Breaking** (only for code that builds `aba_core::texts::live::Live` by hand): seven new keys
+  for the ground track, `area`, `old_note`, `dots_one`, `dots_other`, `moving_one`,
+  `moving_other` and `moving_old`.
 - **Breaking** (behaviour): a `GroundTrack` that is zoomed or moved draws an arrow at its edge
   toward a marker that left the picture, with its name and distance; before, the marker was gone.
+  The track's newest point gets such an arrow too, with its distance. Arrows toward one corner
+  stand beside one another.
+- `GroundTrack` (aba-ui) draws new points of the track at most five times a second.
 - `GroundTrack` (aba-ui and maud): `areas` (`TrackArea`: an `AreaShape::Ellipse` or `Polygon` in
   metres, a label, an `AreaStroke` `Strong`, `Thin` or `Dashed`, and `old`), up to six, with a key
   under the plot; `dots`, up to 300, drawn as one path; maud `.area(..)` and `.dots(..)`. Both
@@ -41,7 +50,9 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 - `MarkerKind::Moving`: an arrow head along `.course(degrees)`, a hexagon without one. Its name is
   left out where it would cover another one's, the farther mark first. `TrackMarker::old(true)`
   dims a marker, `.outside_fit()` keeps it from shrinking the picture. The plot's text for a screen
-  reader names the areas and counts the dots and the moving marks. Fixtures `live/track-moving`.
+  reader names the areas and counts the dots, the moving marks and how many of those are old.
+  Fixtures `live/track-moving`. Give each area its own `AreaStroke` (or its own stroke and `old`)
+  where the key has to say which is which: the plot does not name them.
 - Fixed: a map tile that failed to load was never asked for again. It is now, after a wait that
   doubles from one second to a minute, and at once when the browser is online again (aba-ui).
 - Fixed: a finger that was down on a map while the origin got lost stayed "down" once the plot came
@@ -49,13 +60,15 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 - `SideView` (aba-ui and maud): a long thing drawn to scale from the side. Closed shapes and lines
   in metres, each of one kind (outside, inside, highlighted: told apart by the line, not by colour),
   one scale in both directions, and a ruler with round steps. Named marks at places along the axis,
-  each with a shape (`AxisMarkKind`) and a label that covers no other one. Zero is the tip: left
+  each with a shape (`AxisMarkKind`) and a label that covers no other one (standing there is an end:
+  from about 17 names of one line at 240 px height they are squeezed together). Zero is the tip: left
   when the thing lies, at the top when it stands; without `standing` it stands where its box is
   narrower than 500 px. A screen reader is told the places and the distances between neighbouring
   marks, and the app's `description`. Thicker lines in the legible look, no script. New:
   `aba_core::sideview`, fixtures `sideview/*`, docs/markup-contract.md section 5j. New texts:
   six keys in `texts::live` (`side_*`).
-- **Breaking** (only for code that builds `aba_core::texts::live::Live` by hand): the six new keys.
+- **Breaking** (only for code that builds `aba_core::texts::live::Live` by hand): the six new keys
+  of `SideView`, and `hold_or_key` of `HoldButton`.
 - **Breaking:** `ButtonKind` (aba-ui and maud) has a sixth case, `Practice`, and `ButtonSize` a third, `Huge`: a `match`
   without a `_` arm needs them.
 - **Breaking:** a `HoldButton` that is only `busy` is `aria-disabled`, no longer `disabled`, so it keeps the focus.
@@ -67,6 +80,9 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   the focus is (not in a text entry, not while a sheet is open, not with Ctrl, Alt or Meta). The hint
   names it (`hold_key_label` for another name) and `aria-keyshortcuts` says it.
 - `HoldButton gap_ms=200`: letting go for a moment pauses the hold instead of ending it.
+- **Breaking** (behaviour): a `HoldButton` whose `label` changes while it is held (or while its
+  sheet asks) ends the hold without acting. A label that carries a live value can no longer be held
+  to the end: what is to be read during the hold goes into `holding_label`.
 - `HoldButton`: `detail` (a second line that names the effect), `holding_label` (stands in the place of
   the label during the hold; the button keeps its size) and `sheet_text` (what the sheet says for a
   click without a press). Fixtures `press/hold-button-huge` and `hold-button-busy`.
@@ -78,13 +94,16 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   or a sheet is open). `flows::keys::is_text_entry` says whether the keys of an element are typing.
 - Fixed: `HoldButton` acted inside a disabled `fieldset`, after a yes in its sheet although it had been
   switched off meanwhile, after a scroll or a change of the page had moved it from under a pointer that
-  did not move, and after the first of two mouse buttons was let go. A tab in the background, a second
-  finger and a label that changes end the hold now.
+  did not move, and after the first of two mouse buttons was let go. A tab in the background and a
+  second finger end the hold now, and so does a sheet that opens over the button. A button hidden by
+  `visibility` takes no `hold_key`.
 - Fixed: a held Enter or Space no longer presses what has the focus after the `HoldButton` acted and went.
 - Fixed: a `Sheet` that is taken out of the page in the moment it opens or closes no longer panics.
-- Fixed: an Escape that ends a hold runs no shortcut of the page.
+- Fixed: an Escape that ends a hold runs no shortcut of the page; one Escape ends every button that
+  is held.
 - Fixed: `KeyboardShortcuts` were dead while the focus was on a checkbox, a radio or a slider. Those keep only
-  the keys they use: the arrows, and Space where the keyboard brought the focus.
+  the keys they use: the arrows, and Space where the keyboard brought the focus. An `input` of type
+  `button`, `submit`, `reset` or `image` keeps its Enter, as a button does.
 - **Breaking** (only code that names every case): `aba_core::timeline::StepState` has one more
   variant, `Problem` (`StepState::ALL` holds 6), and `aba_core::Icon` three more, `Sun`,
   `SunBright` and `Moon` (`Icon::ALL` holds 101), so a `match` over either without a `_` arm
@@ -93,8 +112,11 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   (`StepState::Problem`) for something that happened and is bad. A square filled mark with its own
   sign (the octagon) and the word "Problem" ("Störung") in the danger colour, told apart without
   colour too. It is never the current step and does not make an open step before it "skipped". With
-  `announce` the Leptos one also says the latest problem, after the current step. Fixture
+  `announce` the Leptos one has a second region that says each new problem with its time. Fixture
   `live/timeline-problem`; docs/markup-contract.md section 5h.
+- **Breaking** (behaviour and markup): an `EventTimeline` with `announce` says the step that became
+  current or overdue (also a second one behind the first) and the last one when it is done; it has
+  two `span.sr-only[role=status]`, no longer one.
 - `Icon::Sun`, `Icon::SunBright` (a sun with a solid disc and long rays: bright sunlight) and `Icon::Moon`,
   for a switch of the look.
 - `BearingPointer` `size` (`ReadoutSize`, aba-ui and maud): `Big` grows with its width, `Fill` takes

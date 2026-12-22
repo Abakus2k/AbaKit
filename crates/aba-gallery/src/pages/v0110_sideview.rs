@@ -111,6 +111,33 @@ fn view() -> AnyView {
             },
         )}
         {state(
+            "side-boxed",
+            view! {
+                <div data-box="" style:width="300px" style:max-width="100%" style:height="300px">
+                    <SideView label="Plate in a low box" outlines=plate() marks=four() />
+                </div>
+            },
+        )}
+        {state(
+            "side-tiny",
+            view! {
+                <div data-box="" style:width="240px">
+                    <SideView label="Plate, lying, tiny" outlines=plate() marks=four() standing=false />
+                    <SideView
+                        label="A thick block, tiny"
+                        outlines=vec![
+                            Outline::outside([(0.0, 0.3), (1.0, 0.3), (1.0, -0.3), (0.0, -0.3)]),
+                        ]
+                        marks=vec![
+                            AxisMark::new(0.0, "Front edge", AxisMarkKind::Triangle),
+                            AxisMark::new(0.5, "Centre of mass", AxisMarkKind::Quartered),
+                            AxisMark::new(1.0, "Rear edge", AxisMarkKind::Circle),
+                        ]
+                    />
+                </div>
+            },
+        )}
+        {state(
             "side-legible",
             view! {
                 <div class="legible">

@@ -701,7 +701,9 @@ html:has(.strip.sticky) {
   color: var(--ok-text);
 }
 
-.timeline-step.done::before {
+/* The line runs on behind a step that happened, also behind one that is a problem. */
+.timeline-step.done::before,
+.timeline-step.problem::before {
   border-left-color: var(--ok);
 }
 
@@ -779,7 +781,8 @@ html:has(.strip.sticky) {
     border-left: 0;
   }
 
-  .timeline-step.done:not(:last-child)::before {
+  .timeline-step.done:not(:last-child)::before,
+  .timeline-step.problem:not(:last-child)::before {
     border-top-color: var(--ok);
   }
 
@@ -1378,6 +1381,10 @@ html:has(.strip.sticky) {
   stroke-width: 1.5;
 }
 
+.track-edge.head {
+  fill: var(--series-1);
+}
+
 .track-edge.position {
   fill: var(--series-1);
 }
@@ -1653,7 +1660,8 @@ html:has(.strip.sticky) {
    words under the dial in a box higher than wide and beside it in a wide one. */
 .pointer.fill {
   container-type: size;
-  align-content: center;
+  /* What is higher than the box runs out at its end, never past its top. */
+  align-content: safe center;
   height: 100%;
   min-height: 16rem;
   margin: 0;

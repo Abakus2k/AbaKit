@@ -208,7 +208,9 @@ are the Leptos twin's only.
 - The right edge reads as "now": a series whose last value is older than `gap` before the newest
   second has no value beside the plot (0.11.0). Its dot, its line and the cursor's read-out keep it.
   `LiveSeries::end_label(false)`, or `LiveSpec::no_end_label` (the series' indexes) in the maud
-  twin, switches the value beside the plot off for a series that goes on.
+  twin, switches the value beside the plot off for a series that goes on. A chart with a `gap`
+  so wide that it joins everything (`f64::MAX`) has no series that ended: give such a chart a
+  finite `gap`, or `end_label(false)` on the series that is over.
 - A step of the y axis that only a sliver of the values reaches into (under a quarter of it) is
   left out below: values from -1 to 990 get the ticks 0 to 1000 and an axis that starts at -1.
   `floor` (`LiveSpec::floor`) keeps the axis at or above a value: what is below it is drawn along

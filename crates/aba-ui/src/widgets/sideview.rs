@@ -191,8 +191,9 @@ fn standing_view(drawing: Standing) -> impl IntoView {
 ///
 /// Zero is the tip: left when the thing lies, at the top when it stands. Without `standing` the
 /// drawing follows its box: it stands where the box is narrower than 500 px. A lying drawing is
-/// as wide as its box; a standing one is as high as its box, 480 px where the box has no height
-/// of its own.
+/// as wide as its box; a standing one, set or followed, is as high as its box, 480 px where the
+/// box has no height of its own. Standing, more than about a dozen marks with names crowd the
+/// side (the screen reader still has every name).
 ///
 /// ```ignore
 /// view! {

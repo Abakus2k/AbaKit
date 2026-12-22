@@ -323,7 +323,8 @@ fn a_timeline_in_german_with_its_own_zero_time_and_one_voice() {
         html.contains("Aktuell") && !html.contains("Überfällig"),
         "{html}"
     );
-    assert_eq!(html.matches(r#"role="status""#).count(), 1);
+    // Two regions, both empty when the page opens: the step under way, and the problems.
+    assert_eq!(html.matches(r#"role="status""#).count(), 2);
     assert_eq!(html.matches("aria-current").count(), 1);
 }
 

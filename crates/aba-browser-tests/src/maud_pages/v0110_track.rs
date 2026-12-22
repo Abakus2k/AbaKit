@@ -76,6 +76,10 @@ fn track_page(ctx: &Ctx) -> Markup {
         moving(-260.0, -20.0, "AB-3").course(200.0).old(true),
         moving(150.0, 4200.0, "CD 420").course(180.0).outside_fit(),
         moving(6200.0, -900.0, "Balloon").outside_fit(),
+        moving(-9000.0, -9000.0, "AB-4")
+            .course(45.0)
+            .old(true)
+            .outside_fit(),
     ] {
         traffic = traffic.marker(marker);
     }

@@ -162,6 +162,8 @@ struct State {
     place: (f64, f64),
     /// A second pointer that ended a hold: its own press starts none.
     second: Option<i32>,
+    /// How many sheets that do not hold the button were open when the hold began.
+    sheets: u32,
 }
 
 #[derive(Clone, Copy)]
@@ -206,6 +208,20 @@ impl Hold {
                 .try_get_untracked()
                 .flatten()
                 .is_none_or(|node| is_off(&node))
+    }
+
+    /// How many open sheets do not hold the button: one more than at the start, and a sheet came
+    /// over it during the hold.
+    fn sheets_over(self) -> u32 {
+        let node = self.node.try_get_untracked().flatten();
+        let open = document_of_page().and_then(|d| d.query_selector_all("dialog[open]").ok());
+        let (Some(node), Some(open)) = (node, open) else {
+            return 0;
+        };
+        (0..open.length())
+            .filter_map(|i| open.get(i))
+            .filter(|sheet| !sheet.contains(Some(&node)))
+            .count() as u32
     }
 
     fn rect(self) -> Option<web_sys::DomRect> {
@@ -271,6 +287,7 @@ impl Hold {
         }
         let now = monotonic_ms();
         let place = self.rect().map(|r| (r.left(), r.top()));
+        let sheets = self.sheets_over();
         let begun = self.state.try_update_value(|s| {
             let new = match &s.phase {
                 Phase::Idle => true,
@@ -278,6 +295,7 @@ impl Hold {
                 _ => return None,
             };
             if new {
+                s.sheets = sheets;
                 s.count = Count::from(now);
             } else {
                 s.count.go_on(now);
@@ -342,8 +360,11 @@ impl Hold {
         let Phase::Held(by) = self.phase() else {
             return;
         };
-        let at = self.state.with_value(|s| s.at);
-        if self.is_off() || (matches!(by, By::Pointer(_)) && self.outside(at)) {
+        let (at, sheets) = self.state.with_value(|s| (s.at, s.sheets));
+        if self.is_off()
+            || self.sheets_over() > sheets
+            || (matches!(by, By::Pointer(_)) && self.outside(at))
+        {
             self.end();
         } else if self.confirm.get_untracked().is_some() {
             self.disarm();
@@ -458,7 +479,12 @@ impl Hold {
     /// Not shown, or in a part of the page that takes no input: no key from elsewhere holds it.
     fn is_out_of_reach(self) -> bool {
         self.node.try_get_untracked().flatten().is_none_or(|node| {
-            (node.offset_width() == 0 && node.offset_height() == 0)
+            let unseen = web_sys::window()
+                .and_then(|w| w.get_computed_style(&node).ok().flatten())
+                .and_then(|style| style.get_property_value("visibility").ok())
+                .is_some_and(|visibility| visibility != "visible" && !visibility.is_empty());
+            unseen
+                || (node.offset_width() == 0 && node.offset_height() == 0)
                 || node.closest("[inert]").ok().flatten().is_some()
         })
     }
@@ -645,7 +671,9 @@ pub fn HoldButton(
     /// Runs when a hold ended without acting (0.11.0), for whatever reason: let go too early,
     /// Escape, the button switched off or taken out of the page, the sheet closed without a yes.
     /// It gets the time the button was held (without the gaps); for a click without a press the time
-    /// the sheet was open.
+    /// the sheet was open. A `<fieldset>` switched off around the button is only seen when the time
+    /// is up (the browser tells nobody), and one switched off and on again within one hold not at
+    /// all: switch the button itself off with `disabled` where that matters.
     #[prop(optional, into)]
     on_release: Option<Callback<Duration>>,
     /// How long to hold, in milliseconds (200 to 10000).
@@ -711,6 +739,7 @@ pub fn HoldButton(
             at: (0.0, 0.0),
             place: (0.0, 0.0),
             second: None,
+            sheets: 0,
         }),
         node: NodeRef::new(),
         bar: NodeRef::new(),

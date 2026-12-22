@@ -210,6 +210,17 @@ pub fn is_text_entry(tag: &str, input_type: &str, editable: bool) -> bool {
         }
 }
 
+/// Whether Enter or Space on a focused element press it, as on a button: a control
+/// ([`is_control`]), or an `input` that is a button.
+fn is_pressed_by_keys(tag: &str, input_type: &str) -> bool {
+    is_control(tag)
+        || (tag.eq_ignore_ascii_case("INPUT")
+            && matches!(
+                input_type.to_ascii_lowercase().as_str(),
+                "button" | "submit" | "reset" | "image"
+            ))
+}
+
 /// Whether a focused `input` without text uses `key` itself: the arrows of a slider and of a radio
 /// group always, and the Space that ticks a box while the keyboard brought the focus there (after a
 /// click the Space is the page's, as on a button).
@@ -281,10 +292,11 @@ fn focus_of(ev: &web_sys::KeyboardEvent) -> Focus {
         return Focus::Page;
     };
     let by_keyboard = KEY_FOCUS.with(Cell::get);
-    if input_uses(&input_type(&el), &ev.key(), by_keyboard) {
+    let kind = input_type(&el);
+    if input_uses(&kind, &ev.key(), by_keyboard) {
         // The key is the input's, as a letter is a text field's.
         Focus::Field
-    } else if is_control(&el.tag_name()) && by_keyboard {
+    } else if is_pressed_by_keys(&el.tag_name(), &kind) && by_keyboard {
         Focus::Control
     } else {
         Focus::Page
@@ -349,7 +361,7 @@ pub(crate) fn watch_spent_keys() {
         if let Some(hidden) = spent {
             ev.prevent_default();
             if hidden {
-                ev.stop_immediate_propagation();
+                ev.stop_propagation();
             }
         }
     });
@@ -373,12 +385,13 @@ pub(crate) fn watch_spent_keys() {
 }
 
 /// The key that just went down is used up: until it goes up, its repeats press nothing, whatever
-/// has the focus by then and whether the view that used it is still there. `hidden`: nothing on
-/// the page gets to see it any more either.
+/// has the focus by then and whether the view that used it is still there. `hidden`: nothing in
+/// the page gets to see it any more either (the window's other capture listeners still do, so a
+/// second held button ends with the same Escape).
 pub(crate) fn spend(ev: &web_sys::KeyboardEvent, hidden: bool) {
     ev.prevent_default();
     if hidden {
-        ev.stop_immediate_propagation();
+        ev.stop_propagation();
     }
     let key = HeldKey::of(ev);
     SPENT.with_borrow_mut(|all| {
@@ -738,6 +751,17 @@ mod tests {
         }
         assert!(is_text_entry("select", "", false) && is_text_entry("TEXTAREA", "", false));
         assert!(is_text_entry("P", "", true) && !is_text_entry("BUTTON", "", false));
+    }
+
+    #[test]
+    fn an_input_that_is_a_button_is_pressed_by_enter_as_a_button_is() {
+        for kind in ["button", "submit", "reset", "image"] {
+            assert!(is_pressed_by_keys("INPUT", kind), "{kind}");
+        }
+        assert!(is_pressed_by_keys("BUTTON", "") && is_pressed_by_keys("a", ""));
+        for kind in ["text", "checkbox", "radio", "range"] {
+            assert!(!is_pressed_by_keys("INPUT", kind), "{kind}");
+        }
     }
 
     /// Space ticks a box the keyboard reached, the arrows move a slider: those keys stay theirs.

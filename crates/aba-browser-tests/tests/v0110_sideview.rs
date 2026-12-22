@@ -155,6 +155,8 @@ fn labels_cover_nothing_at_any_width() {
                 "side-lying",
                 "side-standing",
                 "side-narrow",
+                "side-boxed",
+                "side-tiny",
                 "side-legible",
                 "side-odd",
             ][..],
@@ -225,6 +227,34 @@ fn a_mark_and_its_label_stand_at_the_same_place() {
         js_string(&at("side-lying", ".sideview-draw.lying"))
     ));
     assert!(ends.iter().all(|d| d.abs() < 1.5), "{ends:?}");
+}
+
+#[test]
+fn a_drawing_that_follows_a_low_narrow_box_stays_inside_it() {
+    let mut s = Session::new();
+    s.open(PAGE, EN);
+    assert_eq!(shown(&s, "side-boxed"), ["standing"]);
+    let (_, figure) = size(&s, &at("side-boxed", "figure"));
+    assert!((figure - 300.0).abs() < 1.5, "{figure} in 300");
+    s.assert_clean();
+}
+
+#[test]
+fn the_legible_look_in_high_contrast_takes_the_system_s_colours() {
+    let mut s = Session::new();
+    s.open(PAGE, EN);
+    s.forced_colors(true);
+    // A colour of the theme's that must not show: forced colours have the system's.
+    let odd: bool = s.eval(&format!(
+        "(() => {{ const f = document.querySelector({}); f.style.setProperty('--text', 'rgb(1, 2, 3)'); \
+         const t = getComputedStyle(f.querySelector('.sideview-draw.lying text')).fill; \
+         const l = getComputedStyle(f.querySelector('.sideview-leader')).stroke; \
+         return t === 'rgb(1, 2, 3)' || l === 'rgb(1, 2, 3)'; }})()",
+        js_string(&at("side-legible", "figure"))
+    ));
+    assert!(!odd, "a theme colour under forced colours");
+    s.forced_colors(false);
+    s.assert_clean();
 }
 
 #[test]

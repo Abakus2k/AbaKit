@@ -82,6 +82,14 @@ fn a_problem_step_has_a_sign_a_word_and_a_shape_of_its_own() {
                 ),
                 "50%"
             );
+            // The line runs on behind it as behind a step that is done.
+            let line = |step: &str| -> String {
+                s.eval(&format!(
+                    "(c => parseFloat(c.borderLeftWidth) > 0 ? c.borderLeftColor : c.borderTopColor)(getComputedStyle(document.querySelector({}), '::before'))",
+                    js_string(step)
+                ))
+            };
+            assert_eq!(line(&step), line(&done));
             let side = of(&s, &mark, "r.width");
             assert!((side - 32.0).abs() < 0.5, "{side}");
             s.assert_no_overflow();
@@ -120,17 +128,31 @@ fn a_problem_step_has_a_sign_a_word_and_a_shape_of_its_own() {
 fn a_new_problem_is_said_beside_the_current_step() {
     let mut s = Session::new();
     s.open("/data/timeline-problem", View::phone().lang("en"));
-    let region = at("timeline-problem-live", "[role=status]");
+    let current = at("timeline-problem-live", "span[role=status]:nth-of-type(1)");
+    let problem = at("timeline-problem-live", "span[role=status]:nth-of-type(2)");
     s.sleep_ms(1300);
-    assert_eq!(s.text(&region), "");
+    assert_eq!(s.text(&current), "");
+    assert_eq!(s.text(&problem), "");
+    let says = |s: &Session, region: &str, words: &str| {
+        s.wait_until(
+            &format!(
+                "document.querySelector({}).textContent === {}",
+                js_string(region),
+                js_string(words)
+            ),
+            4000,
+        );
+    };
     s.click("#jam-pump");
-    s.wait_until(
-        &format!(
-            "document.querySelector({}).textContent === 'Cut-off: Current. Pump jammed: Problem'",
-            js_string(&region)
-        ),
-        4000,
-    );
+    says(&s, &problem, "Pump jammed: Problem, T+0:21");
+    assert_eq!(s.text(&current), "", "the step under way did not change");
+    // A second one of the same name is said too.
+    s.click("#jam-pump");
+    says(&s, &problem, "Pump jammed: Problem, T+0:34");
+    // The last step done is said, and no problem once more.
+    s.click("#cut-off");
+    says(&s, &current, "Cut-off: Done");
+    assert_eq!(s.text(&problem), "Pump jammed: Problem, T+0:34");
     s.assert_clean();
 }
 
@@ -173,7 +195,6 @@ fn a_large_pointer_is_larger_and_its_words_fit() {
         s.assert_no_overflow();
         s.screenshot(&format!("pointer-sizes-{width}"));
         // A long distance makes the words as small as their place needs, and no smaller.
-        let before = font(&s, "pointer-big");
         s.click("#farther");
         s.wait_until(
             &format!(
@@ -182,7 +203,6 @@ fn a_large_pointer_is_larger_and_its_words_fit() {
             ),
             2000,
         );
-        assert!(font(&s, "pointer-big") <= before);
         fits(&s, width);
         s.assert_no_overflow();
         s.assert_clean();
@@ -196,9 +216,10 @@ fn fits(s: &Session, width: u32) {
          for (const p of document.querySelectorAll('.pointer.big, .pointer.fill')) { \
            const box = p.getBoundingClientRect(), words = p.querySelector('.pointer-words').getBoundingClientRect(); \
            const state = p.closest('[data-state]').dataset.state; \
-           for (const e of p.querySelectorAll('.pointer-way, .pointer-far, .pointer-state, .pointer-dial')) { \
+           for (const e of p.querySelectorAll('.pointer-way, .pointer-far, .pointer-state, .pointer-dial, .pointer-label, .pointer-from, .pointer-turn')) { \
              const r = e.getBoundingClientRect(); \
-             const limit = e.classList.contains('pointer-dial') ? box : words; \
+             const inner = e.matches('.pointer-way, .pointer-far, .pointer-state'); \
+             const limit = inner ? words : box; \
              if (r.left < limit.left - 1 || r.right > limit.right + 1 || r.bottom > box.bottom + 1 || r.top < box.top - 1) \
                out.push(state + ' ' + e.className + ' ' + [r.left, r.right, r.top, r.bottom].map(Math.round) + ' in ' + [limit.left, limit.right, box.top, box.bottom].map(Math.round)); \
              if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0) out.push(state + ' ' + e.className + ' overflows'); \

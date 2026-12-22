@@ -31,7 +31,10 @@ use super::common::{join_class, tool_button};
 use crate::fingers::{Fingers, Point, Went};
 use crate::icon::Icon;
 use crate::lang::{lang, texts};
-use crate::util::{after_cancellable, in_browser, on_size, uid};
+use crate::util::{after_cancellable, in_browser, on_size, throttled, uid};
+
+/// The least time between two drawings for new points of the track.
+const DRAW_MS: f64 = 200.0;
 
 /// Asks for a tile's picture again: the same address, set anew.
 fn ask_again(tile: &web_sys::Element) {
@@ -172,8 +175,11 @@ pub fn GroundTrack(
         }
     });
     let points = track;
+    // A feed faster than anyone can look does not draw the whole plot anew for each point.
+    let redraw = throttled(DRAW_MS, move || points.with(|_| ()));
     let geom = Memo::new(move |_| {
-        points.with(|points| {
+        redraw.track();
+        points.with_untracked(|points| {
             markers.with(|markers| {
                 areas.with(|areas| {
                     dots.with(|dots| {

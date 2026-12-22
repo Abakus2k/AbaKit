@@ -425,6 +425,79 @@ fn space_and_enter_on_the_button_end_the_same_ways() {
 }
 
 #[test]
+fn a_hold_by_enter_ends_when_the_focus_goes_or_the_button_moves() {
+    let s = open();
+    s.focus("#ev");
+    down(&s, "Enter");
+    wait_log(&s, "ev", "start");
+    s.focus("#ev-busy");
+    wait_log(&s, "ev", "start release");
+    up(&s, "Enter");
+    s.focus("#ev");
+    down(&s, "Enter");
+    wait_log(&s, "ev", "start release start");
+    let _: bool = s.eval("(window.scrollBy(0, 40), true)");
+    wait_log(&s, "ev", "start release start release");
+    s.sleep_ms(PAST);
+    up(&s, "Enter");
+    assert_eq!(log(&s, "ev"), "start release start release");
+    s.assert_clean();
+}
+
+#[test]
+fn one_escape_ends_every_button_that_is_held() {
+    let s = open();
+    down(&s, "e");
+    wait_log(&s, "key", "start");
+    let at = press(&s, "#gap-hold");
+    wait_log(&s, "gap", "start");
+    s.press("Escape");
+    wait_log(&s, "key", "start release");
+    wait_log(&s, "gap", "start release");
+    s.sleep_ms(PAST);
+    up(&s, "e");
+    lift(&s, at);
+    assert_eq!(log(&s, "key"), "start release");
+    assert_eq!(log(&s, "gap"), "start release");
+    assert_eq!(number(&s, "escaped"), 0, "the page's Escape did not run");
+    s.assert_clean();
+}
+
+#[test]
+fn a_sheet_that_opens_over_a_held_button_ends_it_without_acting() {
+    let s = open();
+    down(&s, "e");
+    wait_log(&s, "key", "start");
+    plain_click(&s, "key-sheet");
+    s.wait_until("!!document.querySelector('dialog[open]')", 3000);
+    wait_log(&s, "key", "start release");
+    up(&s, "e");
+    assert_eq!(log(&s, "key"), "start release");
+    s.assert_clean();
+}
+
+#[test]
+fn a_button_that_is_hidden_by_visibility_is_out_of_the_key_s_reach() {
+    let s = open();
+    let show = |visibility: &str| {
+        let _: bool = s.eval(&format!(
+            "(document.getElementById('key-hold').style.visibility = '{visibility}', true)"
+        ));
+    };
+    show("hidden");
+    down(&s, "e");
+    s.sleep_ms(300);
+    up(&s, "e");
+    assert_eq!(log(&s, "key"), "");
+    show("visible");
+    down(&s, "e");
+    wait_log(&s, "key", "start");
+    up(&s, "e");
+    wait_log(&s, "key", "start release");
+    s.assert_clean();
+}
+
+#[test]
 fn a_button_that_is_busy_keeps_the_focus_and_takes_no_press() {
     let s = open();
     s.focus("#ev");
@@ -864,6 +937,43 @@ fn a_gap_that_runs_out_is_one_release() {
     s.assert_clean();
 }
 
+/// The gap with a finger (gloves): a lifted finger also leaves the button, and may come back.
+#[test]
+fn a_finger_that_is_lifted_may_come_back_within_the_gap() {
+    let s = open();
+    let (x, y) = s.middle("#gap-hold");
+    s.touch(0, &[(x, y)]);
+    wait_log(&s, "gap", "start");
+    s.sleep_ms(300);
+    s.touch(1, &[]);
+    s.sleep_ms(250);
+    assert_eq!(log(&s, "gap"), "start", "within the gap");
+    s.touch(0, &[(x, y)]);
+    wait_log(&s, "gap", "start hold");
+    s.touch(1, &[]);
+    // A tap elsewhere during the gap ends it at once.
+    let elsewhere: (f64, f64) = s.eval(
+        "(() => { const r = document.getElementById('gap-log').getBoundingClientRect(); \
+         return [r.left + r.width / 2, r.top + r.height / 2]; })()",
+    );
+    let (x, y) = s.middle("#gap-hold");
+    s.touch(0, &[(x, y)]);
+    wait_log(&s, "gap", "start hold start");
+    s.sleep_ms(200);
+    s.touch(1, &[]);
+    assert_eq!(log(&s, "gap"), "start hold start");
+    let before = std::time::Instant::now();
+    s.touch(0, &[elsewhere]);
+    wait_log(&s, "gap", "start hold start release");
+    assert!(
+        before.elapsed().as_millis() < 500,
+        "before the gap ran out: {:?}",
+        before.elapsed()
+    );
+    s.touch(1, &[]);
+    s.assert_clean();
+}
+
 #[test]
 fn leaving_escape_and_the_focus_end_it_at_once_gap_or_not() {
     let s = open();
@@ -1003,6 +1113,24 @@ fn the_largest_size_is_72_px_high_and_fills_its_wrapper() {
 }
 
 /// The text changes during the hold; the name, the size and the second line stay.
+#[test]
+fn the_maud_buttons_are_as_large_and_look_the_same() {
+    let mut s = Session::new();
+    for width in [320, 1280] {
+        s.open_page("/maud/v0110-hold", View::new(width).lang("en"));
+        let high: f64 = s.eval(
+            "document.querySelector(\"[data-state='maud-huge'] .btn.huge\").getBoundingClientRect().height",
+        );
+        assert!(high >= 72.0, "{width}: {high}");
+        let edge: String = s.eval(
+            "getComputedStyle(document.querySelector(\"[data-state='maud-practice'] .btn.practice\")).borderTopStyle",
+        );
+        assert_eq!(edge, "dashed");
+        s.assert_no_overflow();
+        s.assert_clean();
+    }
+}
+
 #[test]
 fn another_text_stands_on_the_button_while_it_is_held() {
     let s = open();

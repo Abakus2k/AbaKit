@@ -277,6 +277,8 @@ pub fn zoomed_range(
     let was = (shown.1 - shown.0).max(f64::MIN_POSITIVE);
     // A thousandth of it is as near as it goes, and a second where that is less.
     let is = (was / factor).max((all / 1000.0).max(1.0));
+    // A window shorter than that stays as it is: zooming in never shows more.
+    let is = if factor > 1.0 { is.min(was) } else { is };
     if is >= all * 0.999 {
         return None;
     }
@@ -698,7 +700,11 @@ pub fn live(spec: &LiveSpec, lines: &[LiveLine<'_>]) -> LiveGeom {
         whole: (start, end.max(start)),
         y,
         floor,
-        summary: summary(spec, lines, &paths, &lasts, (x0, x1.min(end)), &write),
+        // The seconds with something in them; all of the part where the data end before it.
+        summary: {
+            let until = if end < x0 { x1 } else { x1.min(end) };
+            summary(spec, lines, &paths, &lasts, (x0, until), &write)
+        },
     }
 }
 
@@ -1108,6 +1114,30 @@ mod tests {
             "{at:?}"
         );
         assert!(at.iter().all(|y| *y <= geom.height), "{at:?}");
+    }
+
+    #[test]
+    fn a_part_after_the_last_value_is_not_read_backwards() {
+        let part = LiveSpec {
+            range: Some((150.0, 300.0)),
+            ..spec()
+        };
+        let geom = draw(&part, &[(0.0, 1.0), (99.9, 2.0)]);
+        assert!(
+            geom.summary.contains("Time 2:30 to 5:00."),
+            "{}",
+            geom.summary
+        );
+    }
+
+    #[test]
+    fn zooming_in_on_a_short_window_of_a_long_record_shows_no_more_than_it() {
+        let (from, to) =
+            zoomed_range((7195.0, 7200.0), (0.0, 7200.0), 2.0, 7200.0).expect("a part");
+        assert!(
+            (to - from - 5.0).abs() < 1e-9 && to == 7200.0,
+            "{from} {to}"
+        );
     }
 
     #[test]

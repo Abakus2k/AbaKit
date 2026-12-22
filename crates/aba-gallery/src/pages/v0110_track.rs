@@ -2,6 +2,8 @@
 //! marks, arrows at the edge and tiles that are asked for again. All places are invented.
 //! `pages(area)` returns the pages this file adds to `area`; `mod.rs` appends them.
 
+use std::time::Duration;
+
 use aba_ui::*;
 use leptos::prelude::*;
 
@@ -108,6 +110,7 @@ fn areas_and_marks() -> AnyView {
         view! { <Button id=id label=label on_click=act /> }
     };
     view! {
+        {state("track-fed", fed())}
         {state(
             "track-areas",
             view! {
@@ -198,6 +201,24 @@ fn on_a_map() -> AnyView {
         )}
     }
     .into_any()
+}
+
+/// A track that gets forty points within half a second when asked.
+fn fed() -> impl IntoView {
+    let points = RwSignal::new(vec![(0.0, 0.0)]);
+    let feed = move |_| {
+        for k in 1..=40_u32 {
+            set_timeout(
+                move || points.update(|p| p.push((f64::from(k) * 5.0, f64::from(k) * 3.0))),
+                Duration::from_millis(u64::from(k) * 12),
+            );
+        }
+    };
+    view! {
+        <Button id="feed-track" label="Feed the track" on_click=Callback::new(feed) />
+        <p id="fed-points" data-points=move || points.with(Vec::len)>"A track that grows fast."</p>
+        <GroundTrack label="A fast feed" track=points />
+    }
 }
 
 fn retry() -> AnyView {

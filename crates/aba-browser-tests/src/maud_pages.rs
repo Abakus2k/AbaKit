@@ -31,6 +31,7 @@
 //! | `/maud/live-charts` | the 0.10.0 live chart, ground track and bearing pointer (src/maud_pages/live_charts.rs) |
 //! | `/maud/tools` | the 0.10.0 map tiles, QR code, log and check list (src/maud_pages/tools.rs) |
 //! | `/maud/v0110-track` | the 0.11.0 ground track with areas, dots and moving marks (src/maud_pages/v0110_track.rs) |
+//! | `/maud/v0110-hold` | the 0.11.0 huge and practice buttons (src/maud_pages/v0110_hold.rs) |
 //! | `/maud/v090-chips`, `v090-more*`, `v090-pager-1` to `-5` | the 0.9.0 chips with icons, the end-of-list link and the pager (src/maud_pages/v090_maud.rs) |
 //!
 //! Two more switches belong to the 0.6.0 pages: `?density=compact` writes the data apps' compact
@@ -264,6 +265,8 @@ mod v0110_sideview;
 mod v0110_track;
 // The 0.11.0 problem step, large bearing pointer and big notice.
 mod v0110_live;
+// The 0.11.0 huge and practice buttons.
+mod v0110_hold;
 
 /// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
@@ -288,6 +291,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(v0110_track::PAGES)
         .chain(v0110_sideview::PAGES)
         .chain(v0110_live::PAGES)
+        .chain(v0110_hold::PAGES)
 }
 
 /// The routes of the maud gallery (absolute paths, merged into the test server).

@@ -23,7 +23,7 @@ use super::{Swatch, chart_id, class_of, pct, slot_class, slot_dash_class, swatch
 use crate::fingers::{Fingers, Went};
 use crate::icon::{Icon, icon as draw};
 use crate::lang::{lang, texts};
-use crate::util::{on_size, throttled};
+use crate::util::{active_element, on_size, throttled};
 use crate::widgets::button::IconButton;
 use crate::widgets::common::focus_soon;
 
@@ -190,6 +190,14 @@ pub fn LiveChart(
             Arc::new((points, now.get_untracked()))
         })
     });
+    // A zoom that stays at the newest second would run away from a chart that stands still.
+    if let Some(cursor) = cursor {
+        Effect::new(move |_| {
+            if paused.get() {
+                cursor.follow.set(false);
+            }
+        });
+    }
     // The series as the geometry takes them: none of their points is copied.
     let with_lines = move |held: Option<Held>, f: &mut dyn FnMut(&[LiveLine<'_>])| {
         series.with_value(|all| {
@@ -335,6 +343,7 @@ pub fn LiveChart(
         // A finger that lifts leaves the values it read.
         if let Some(cursor) = cursor.filter(|_| ev.pointer_type() == "mouse") {
             cursor.at.set(None);
+            cursor.hovered.set(false);
         }
     };
     let wheel = move |ev: web_sys::WheelEvent| {
@@ -433,12 +442,13 @@ pub fn LiveChart(
     let close = cursor.map(|cursor| {
         let stays = Memo::new(move |_| cursor.at.get().is_some() && !cursor.hovered.get());
         let put_away = move |ev: web_sys::MouseEvent| {
-            // By a key the focus is on the button that goes away: the chart takes it.
-            let keys = ev
+            // The focus is on the button that goes away (a key, a screen reader's tap): the
+            // chart takes it.
+            let focused = ev
                 .current_target()
                 .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
-                .is_some_and(|button| button.matches(":focus-visible").unwrap_or(false));
-            if let Some(figure) = figure.get_untracked().filter(|_| keys) {
+                .is_some_and(|button| active_element().as_ref() == Some(&button));
+            if let Some(figure) = figure.get_untracked().filter(|_| focused) {
                 focus_soon(figure.unchecked_into());
             }
             cursor.at.set(None);

@@ -10,7 +10,9 @@
 //!
 //! **What never overlaps.** The labels of the marks. Lying, they stand in rows above and below
 //! the drawing, chosen for the narrowest width the drawing can have, so a wider one only moves
-//! them apart. Standing, they are spread down the side for the lowest height it can have.
+//! them apart. Standing, they are spread down the side for the lowest height it can have (240 px),
+//! and that has an end: from about 17 labels on one line, or 9 on two, they are squeezed until they
+//! cover each other (twice as many at 480 px). The screen reader's sentence keeps every name.
 
 use crate::chart::{coord, text_px};
 use crate::format;
@@ -134,8 +136,11 @@ impl AxisMark {
 /// The narrowest width in px the lying drawing has when it follows its box (narrower boxes show
 /// it standing; aba-theme.css switches at 500 px).
 pub const ROOM_FOLLOWING: f64 = 460.0;
-/// The narrowest width of a drawing that was set to lie: a small phone.
-pub const ROOM_LYING: f64 = 260.0;
+/// The narrowest width of a drawing that was set to lie: the narrowest figure (240 px) less the
+/// 10 px at each side.
+pub const ROOM_LYING: f64 = 220.0;
+/// The narrowest figure (aba-theme.css: `min-width`).
+const NARROWEST: f64 = 240.0;
 /// The lowest height of the standing drawing (the stylesheet's `min-height`).
 const ROOM_STANDING: f64 = 240.0;
 /// The height of one row of labels, in px.
@@ -710,7 +715,7 @@ pub fn standing(lang: Lang, outlines: &[Outline], marks: &[AxisMark]) -> Standin
     // The room for a label beside the drawing on the narrowest box: the ruler, the drawing at
     // its default height and the leader take the rest.
     let ratio = frame.thickness() / frame.length();
-    let room = (ROOM_LYING - 56.0 - 480.0 * ratio - 24.0).max(72.0);
+    let room = (NARROWEST - 56.0 - 480.0 * ratio - 24.0).max(46.0);
     let named: Vec<&&AxisMark> = sorted
         .iter()
         .filter(|m| !m.label.trim().is_empty())

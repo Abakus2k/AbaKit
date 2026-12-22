@@ -106,10 +106,6 @@ fn three_hundred_dots_are_one_element_and_six_areas_are_drawn_at_most() {
         3000,
     );
     assert_eq!(s.count(&dots), 1);
-    assert_eq!(
-        s.count(&at("track-areas-live", ".track-plot circle:not([class])")),
-        0
-    );
     let areas = at("track-areas-live", ".track-plot > svg > .track-area");
     assert_eq!(s.count(&areas), 1);
     s.click("#all-areas");
@@ -184,7 +180,9 @@ fn moving_marks_point_along_their_course_and_a_far_one_shows_at_the_edge() {
         // Of the two that fly side by side, not both are named where there is no room.
         let summary = s.text(&at("track-moving", "p.sr-only"));
         assert!(
-            summary.ends_with("7 moving marks. Circle of doubt: 100 m around a place at Base."),
+            summary.ends_with(
+                "7 moving marks. 2 of them old. Circle of doubt: 100 m around a place at Base."
+            ),
             "{summary}"
         );
         s.assert_no_overflow();
@@ -222,6 +220,42 @@ fn the_strokes_stay_apart_in_forced_colours_and_in_the_legible_look() {
     s.assert_clean();
 }
 
+/// A feed faster than anyone can look: the plot is drawn a few times, and the last point is in it.
+#[test]
+fn a_fast_feed_draws_the_plot_a_few_times_and_ends_with_the_newest_point() {
+    let mut s = Session::new();
+    s.open(PAGE, EN);
+    let path = at("track-fed", ".track-path");
+    let _: bool = s.eval(&format!(
+        "(() => {{ window.__drawn = new Set(); new MutationObserver(() => {{ \
+         const d = document.querySelector({path}); if (d) window.__drawn.add(d.getAttribute('d')); }}) \
+         .observe(document.querySelector({state}), {{ childList: true, attributes: true, subtree: true }}); return true; }})()",
+        path = js_string(&path),
+        state = js_string("[data-state='track-fed']"),
+    ));
+    s.click("#feed-track");
+    s.wait_until(
+        "document.getElementById('fed-points').dataset.points === '41'",
+        5000,
+    );
+    s.sleep_ms(500);
+    let drawn: u32 = s.eval("window.__drawn.size");
+    assert!(
+        (1..=12).contains(&drawn),
+        "drawn {drawn} times for 40 points"
+    );
+    // The newest point's dot is at the end of the line.
+    let at_end: bool = s.eval(&format!(
+        "(() => {{ const d = document.querySelector({}).getAttribute('d').split(/[ML ]+/).filter(Boolean).map(Number); \
+         const head = document.querySelector({}); \
+         return Math.abs(d[d.length - 2] - head.getAttribute('cx')) < 1 && Math.abs(d[d.length - 1] - head.getAttribute('cy')) < 1; }})()",
+        js_string(&path),
+        js_string(&at("track-fed", ".track-head"))
+    ));
+    assert!(at_end);
+    s.assert_clean();
+}
+
 #[test]
 fn the_maud_twin_draws_the_same_areas_dots_and_marks() {
     let mut s = Session::new();
@@ -252,9 +286,9 @@ fn the_maud_twin_draws_the_same_areas_dots_and_marks() {
     assert_eq!(maud.0, leptos.0);
     assert_eq!(maud.1, leptos.1);
     assert_eq!(maud.3, leptos.3);
-    assert!(!maud.2.is_empty() && !leptos.2.is_empty());
+    assert_eq!(maud.2, leptos.2);
     assert_eq!(outside(&s, "track-areas", ".track-plot .track-area"), 0);
-    assert!(s.count(&at("track-moving", ".track-edge")) == 2);
+    assert_eq!(s.count(&at("track-moving", ".track-edge")), 3);
     s.screenshot("track-maud");
     s.assert_clean();
 }

@@ -207,6 +207,52 @@ fn a_finger_puts_the_cursor_away() {
     s.assert_clean();
 }
 
+/// A second the app sets has its close button also after a mouse was there, and the focus goes to
+/// the chart when the button that has it goes away.
+#[test]
+fn a_cursor_the_app_sets_after_a_hover_can_be_put_away_by_a_key() {
+    let mut s = Session::new();
+    s.open(PAGE, View::desktop().lang("en"));
+    let plot = at("unlike", "figure:nth-of-type(1) .chart-plot");
+    let close = at("unlike", "figure:nth-of-type(1) .chart-at-close");
+    let cursor = "document.querySelector('[data-state=unlike] [data-cursor]').dataset.cursor";
+    let (x, y) = s.middle(&plot);
+    s.move_mouse(x, y);
+    s.wait_until(&format!("{cursor} !== ''"), 3000);
+    s.move_mouse(2.0, 2.0);
+    s.wait_until(&format!("{cursor} === ''"), 3000);
+    s.click("#read-fifty");
+    s.wait_for(&close, 3000);
+    s.focus(&close);
+    s.press("Enter");
+    s.wait_until(&format!("{cursor} === ''"), 3000);
+    s.wait_until("document.activeElement.tagName === 'FIGURE'", 3000);
+    s.assert_clean();
+}
+
+#[test]
+fn pausing_a_chart_ends_the_following_of_the_newest_second() {
+    let mut s = Session::new();
+    s.open(PAGE, EN);
+    let live = zoom_button("follow", "Stay at the newest");
+    s.click(&zoom_button("follow", "Zoom in"));
+    s.sleep_ms(200);
+    s.click(&live);
+    assert_eq!(s.attr(&live, "aria-pressed").as_deref(), Some("true"));
+    s.click(&at("follow", ".chart-head .icon-btn"));
+    s.wait_for(&at("follow", ".chart-paused"), 3000);
+    s.sleep_ms(300);
+    assert_eq!(s.attr(&live, "aria-pressed").as_deref(), Some("false"));
+    let still = range(&s, "follow");
+    s.sleep_ms(2200);
+    assert_eq!(range(&s, "follow"), still, "the part shown stands");
+    let d = s
+        .attr(&at("follow", ".chart-path"), "d")
+        .unwrap_or_default();
+    assert!(d.len() > 20, "the line is gone: '{d}'");
+    s.assert_clean();
+}
+
 #[test]
 fn a_finger_that_scrolls_the_page_leaves_no_cursor() {
     let mut s = Session::new();

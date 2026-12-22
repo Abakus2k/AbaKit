@@ -79,6 +79,7 @@ crate::strings! {
         dots_other: "{n} dots.", "{n} Punkte.";
         moving_one: "{n} moving mark.", "{n} bewegtes Zeichen.";
         moving_other: "{n} moving marks.", "{n} bewegte Zeichen.";
+        moving_old: "{n} of them old.", "{n} davon veraltet.";
         /// A plot that is moved (a map, a chart's zoom): the button that shows everything again,
         /// and what the keys do.
         show_all: "Show everything", "Alles zeigen";

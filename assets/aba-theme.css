@@ -6909,7 +6909,9 @@ html:has(.strip.sticky) {
   color: var(--ok-text);
 }
 
-.timeline-step.done::before {
+/* The line runs on behind a step that happened, also behind one that is a problem. */
+.timeline-step.done::before,
+.timeline-step.problem::before {
   border-left-color: var(--ok);
 }
 
@@ -6987,7 +6989,8 @@ html:has(.strip.sticky) {
     border-left: 0;
   }
 
-  .timeline-step.done:not(:last-child)::before {
+  .timeline-step.done:not(:last-child)::before,
+  .timeline-step.problem:not(:last-child)::before {
     border-top-color: var(--ok);
   }
 
@@ -7586,6 +7589,10 @@ html:has(.strip.sticky) {
   stroke-width: 1.5;
 }
 
+.track-edge.head {
+  fill: var(--series-1);
+}
+
 .track-edge.position {
   fill: var(--series-1);
 }
@@ -7861,7 +7868,8 @@ html:has(.strip.sticky) {
    words under the dial in a box higher than wide and beside it in a wide one. */
 .pointer.fill {
   container-type: size;
-  align-content: center;
+  /* What is higher than the box runs out at its end, never past its top. */
+  align-content: safe center;
   height: 100%;
   min-height: 16rem;
   margin: 0;
@@ -7943,7 +7951,10 @@ html:has(.strip.sticky) {
   container-type: inline-size;
 }
 
-.sideview.standing {
+/* One that follows its box may stand, so it takes the box's height too; in a box without a height
+   it stays as high as what it holds. */
+.sideview.standing,
+.sideview.auto {
   height: 100%;
 }
 
@@ -8126,11 +8137,13 @@ html:has(.strip.sticky) {
 
   .sideview-ink,
   .sideview text,
-  .sideview .sideview-ruler text {
+  .sideview .sideview-ruler text,
+  .legible .sideview text {
     fill: CanvasText;
   }
 
-  .sideview-leader {
+  .sideview-leader,
+  .legible .sideview-leader {
     stroke: CanvasText;
   }
 }

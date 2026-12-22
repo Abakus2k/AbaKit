@@ -148,7 +148,9 @@ pub enum AreaShape {
     Polygon(Vec<(f64, f64)>),
 }
 
-/// How an area's outline is drawn; the three are told apart without colour.
+/// How an area's outline is drawn; the three are told apart without colour. There are up to six
+/// areas and the plot does not name them: give each area its own stroke, or its own stroke and
+/// [`TrackArea::old`], where the key has to say which is which.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum AreaStroke {
     /// Thick and unbroken.
@@ -337,17 +339,19 @@ impl MarkerGeom {
     }
 }
 
-/// The arrow at the plot's edge toward a marker outside the picture.
+/// The arrow at the plot's edge toward a marker, or the track's newest point, outside the
+/// picture.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EdgeGeom {
     pub x: f64,
     pub y: f64,
     /// Which way the arrow points, in degrees clockwise from up.
     pub toward: f64,
-    pub kind: MarkerKind,
+    /// The marker's kind; none for the arrow toward the track's newest point.
+    pub kind: Option<MarkerKind>,
     pub old: bool,
-    /// The marker's name and its distance from the origin, or the distance alone; none where
-    /// neither has room.
+    /// The marker's name and its distance from the origin, or the distance alone (always so for
+    /// the newest point); none where neither has room.
     pub label: Option<PlotLabel>,
 }
 
@@ -357,7 +361,10 @@ impl EdgeGeom {
 
     /// The classes of its `path`.
     pub fn class(&self) -> String {
-        mark_class("track-edge", self.kind, self.old)
+        match self.kind {
+            Some(kind) => mark_class("track-edge", kind, self.old),
+            None => "track-edge head".to_string(),
+        }
     }
 
     pub fn transform(&self) -> String {
@@ -682,6 +689,51 @@ enum Side {
     Bottom,
 }
 
+/// Two arrows whose places are nearer than this along both axes would lie on one another.
+const EDGE_APART: f64 = 16.0;
+
+/// The stretch of an edge an arrow may stand on: clear of the north arrow, the zoom buttons
+/// (`buttons` px high) and the scale bar.
+fn stretch(side: Side, size: f64, buttons: f64) -> (f64, f64) {
+    match side {
+        Side::Right => (44.0 + EDGE_IN, size - buttons - EDGE_IN),
+        Side::Left => (EDGE_IN, size - 30.0 - EDGE_IN),
+        Side::Top => (EDGE_IN, size - 34.0 - EDGE_IN),
+        Side::Bottom => (size * 0.42 + EDGE_IN, size - 54.0 - EDGE_IN),
+    }
+}
+
+/// The place (`x`, `y`) of an arrow on the edge `side`, moved along the edge to the nearest free
+/// one where one of `others` stands there already.
+fn apart(
+    (x, y): (f64, f64),
+    side: Side,
+    size: f64,
+    buttons: f64,
+    others: &[EdgeGeom],
+) -> (f64, f64) {
+    let (lo, hi) = stretch(side, size, buttons);
+    let upright = matches!(side, Side::Left | Side::Right);
+    (0..=20)
+        .flat_map(|k| [-k, k])
+        .filter_map(|k| {
+            let by = f64::from(k) * EDGE_APART;
+            let along = if upright { y } else { x } + by;
+            (k == 0 || (lo..=hi).contains(&along)).then_some(if upright {
+                (x, along)
+            } else {
+                (along, y)
+            })
+        })
+        .find(|(x, y)| {
+            !others
+                .iter()
+                .any(|e| (e.x - x).abs() < EDGE_APART && (e.y - y).abs() < EDGE_APART)
+        })
+        // More arrows than the edge holds: where it would stand.
+        .unwrap_or((x, y))
+}
+
 /// Where the arrow toward the point (`x`, `y`) outside the plot stands, and which way it points:
 /// on the inner edge toward it, clear of the north arrow, the zoom buttons (`buttons` px high)
 /// and the scale bar.
@@ -703,11 +755,10 @@ fn at_edge(x: f64, y: f64, size: f64, buttons: f64) -> Option<(f64, f64, Side, f
     } else {
         Side::Top
     };
+    let (lo, hi) = stretch(side, size, buttons);
     match side {
-        Side::Right => py = held(py, 44.0 + EDGE_IN, size - buttons - EDGE_IN),
-        Side::Left => py = held(py, EDGE_IN, size - 30.0 - EDGE_IN),
-        Side::Top => px = held(px, EDGE_IN, size - 34.0 - EDGE_IN),
-        Side::Bottom => px = held(px, size * 0.42 + EDGE_IN, size - 54.0 - EDGE_IN),
+        Side::Left | Side::Right => py = held(py, lo, hi),
+        Side::Top | Side::Bottom => px = held(px, lo, hi),
     }
     Some((px, py, side, bearing_of(dx, -dy)))
 }
@@ -922,16 +973,35 @@ pub fn track(spec: &TrackSpec<'_>) -> TrackGeom {
             });
             shown.push(marker);
         } else if let Some((x, y, side, toward)) = at_edge(x, y, size, buttons) {
+            let (x, y) = apart((x, y), side, size, buttons, &geom.edges);
             taken.push([x - 8.0, y - 8.0, x + 8.0, y + 8.0]);
             geom.edges.push(EdgeGeom {
                 x,
                 y,
                 toward,
-                kind: marker.kind,
+                kind: Some(marker.kind),
                 old: marker.old,
                 label: None,
             });
             beyond.push((marker, side));
+        }
+    }
+    // The track's newest point, when a moved or zoomed plot does not show it.
+    let mut newest: Option<(usize, Side, f64)> = None;
+    if let Some(at) = head.filter(|at| !inside(place(*at))) {
+        let (x, y) = place(at);
+        if let Some((x, y, side, toward)) = at_edge(x, y, size, buttons) {
+            let (x, y) = apart((x, y), side, size, buttons, &geom.edges);
+            taken.push([x - 8.0, y - 8.0, x + 8.0, y + 8.0]);
+            newest = Some((geom.edges.len(), side, at.0.hypot(at.1)));
+            geom.edges.push(EdgeGeom {
+                x,
+                y,
+                toward,
+                kind: None,
+                old: false,
+                label: None,
+            });
         }
     }
     // The order the names are given in: the fixed markers as the app listed them, the moving ones
@@ -982,6 +1052,11 @@ pub fn track(spec: &TrackSpec<'_>) -> TrackGeom {
         let named = format!("{} {far}", marker.label);
         geom.edges[i].label = free(&inward(x, y, side, &named, size), &named, size, &mut taken)
             .or_else(|| free(&inward(x, y, side, &far, size), &far, size, &mut taken));
+    }
+    if let Some((i, side, away)) = newest {
+        let (x, y) = (geom.edges[i].x, geom.edges[i].y);
+        let far = distance_text(lang, away);
+        geom.edges[i].label = free(&inward(x, y, side, &far, size), &far, size, &mut taken);
     }
 
     // The rings that cross the picture, each named where it is free, first in the north.
@@ -1068,6 +1143,10 @@ pub fn track(spec: &TrackSpec<'_>) -> TrackGeom {
     }
     if !moving.is_empty() {
         parts.push(plural(moving.len() as i64, t.moving_one, t.moving_other));
+        let old = moving.iter().filter(|m| m.old).count();
+        if old > 0 {
+            parts.push(fill(t.moving_old, &[("n", &old.to_string())]));
+        }
     }
     if let Some(doubt) = doubt {
         parts.push(fill(
@@ -1444,6 +1523,59 @@ mod tests {
     }
 
     #[test]
+    fn arrows_toward_one_corner_stand_beside_one_another() {
+        let points = [(0.0, 0.0), (30.0, 30.0)];
+        // Five far to the south east: each would be held to the same place above the buttons.
+        let markers: Vec<TrackMarker> = (0..5)
+            .map(|i| moving(10_000.0, -6000.0 - 1000.0 * f64::from(i), "A").outside_fit())
+            .collect();
+        let geom = track(&TrackSpec {
+            map: Some(&TileLayer::new(
+                "/t/{z}/{x}/{y}.png",
+                crate::tiles::GeoPoint::new(50.0, 10.0),
+                "made up",
+            )),
+            ..spec(&points, &markers)
+        });
+        assert_eq!(geom.edges.len(), 5);
+        for (i, a) in geom.edges.iter().enumerate() {
+            for b in &geom.edges[i + 1..] {
+                assert!(
+                    (a.x - b.x).abs() >= 15.0 || (a.y - b.y).abs() >= 15.0,
+                    "{:?} on {:?}",
+                    (a.x, a.y),
+                    (b.x, b.y)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_newest_point_outside_a_moved_plot_has_an_arrow_with_its_distance() {
+        let points = [(0.0, 0.0), (400.0, 0.0)];
+        let geom = track(&TrackSpec {
+            map: Some(&TileLayer::new(
+                "/t/{z}/{x}/{y}.png",
+                crate::tiles::GeoPoint::new(50.0, 10.0),
+                "made up",
+            )),
+            view: Some(TrackView {
+                east: 0.0,
+                north: 0.0,
+                span: 100.0,
+            }),
+            ..spec(&points, &[])
+        });
+        assert_eq!(geom.edges.len(), 1);
+        let edge = &geom.edges[0];
+        assert_eq!(edge.class(), "track-edge head");
+        assert!((edge.toward - 90.0).abs() < 1.0, "{}", edge.toward);
+        assert_eq!(edge.label.as_ref().map(|l| l.text.as_str()), Some("400 m"));
+        // In the fitted picture there is none.
+        assert!(track(&spec(&points, &[])).edges.is_empty());
+    }
+
+    #[test]
     fn a_moving_mark_points_along_its_course_and_has_a_plain_shape_without_one() {
         let markers = [
             moving(50.0, 0.0, "East").course(-90.0),
@@ -1460,7 +1592,7 @@ mod tests {
         }
         assert_ne!(MOVING_PLAIN, MarkerKind::Target.path());
         assert_eq!(geom.markers[2].class(), "track-marker moving old");
-        assert_eq!(geom.summary, "3 moving marks.");
+        assert_eq!(geom.summary, "3 moving marks. 1 of them old.");
         // A fixed marker does not turn.
         let fixed = [TrackMarker::new(MarkerKind::Target, 5.0, 5.0, "Goal").course(40.0)];
         let geom = track(&spec(&[], &fixed));
@@ -1561,7 +1693,7 @@ mod tests {
         assert_eq!(text(north), "North 4.2 km");
         assert_eq!(text(east), "East 5.0 km");
         assert!(
-            geom.summary.ends_with("3 moving marks."),
+            geom.summary.ends_with("3 moving marks. 1 of them old."),
             "{}",
             geom.summary
         );
@@ -1594,14 +1726,18 @@ mod tests {
                 }
             }
         }
-        // Many in one direction: one name has room, or two, never one over another.
+        // Many in one direction: the arrows stand beside one another, and no name is over another.
         let many: Vec<TrackMarker> = (0..8)
             .map(|k| moving(9000.0 + f64::from(k), 0.0, &format!("Craft {k}")).outside_fit())
             .collect();
         let geom = track(&spec(&[], &many));
         assert_eq!(geom.edges.len(), 8);
         let boxes = name_boxes(&geom);
-        assert!(!boxes.is_empty() && boxes.len() < 8, "{}", boxes.len());
+        assert!(!boxes.is_empty() && boxes.len() <= 8, "{}", boxes.len());
+        for (i, a) in geom.edges.iter().enumerate() {
+            let apart = |b: &EdgeGeom| (a.x - b.x).abs() >= 15.0 || (a.y - b.y).abs() >= 15.0;
+            assert!(geom.edges[i + 1..].iter().all(apart), "{:?}", geom.edges);
+        }
         for (i, a) in boxes.iter().enumerate() {
             assert!(boxes[i + 1..].iter().all(|b| !meet(*a, *b)), "{boxes:?}");
         }

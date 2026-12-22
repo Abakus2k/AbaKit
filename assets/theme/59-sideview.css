@@ -12,7 +12,10 @@
   container-type: inline-size;
 }
 
-.sideview.standing {
+/* One that follows its box may stand, so it takes the box's height too; in a box without a height
+   it stays as high as what it holds. */
+.sideview.standing,
+.sideview.auto {
   height: 100%;
 }
 
@@ -195,11 +198,13 @@
 
   .sideview-ink,
   .sideview text,
-  .sideview .sideview-ruler text {
+  .sideview .sideview-ruler text,
+  .legible .sideview text {
     fill: CanvasText;
   }
 
-  .sideview-leader {
+  .sideview-leader,
+  .legible .sideview-leader {
     stroke: CanvasText;
   }
 }

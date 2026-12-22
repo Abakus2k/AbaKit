@@ -100,6 +100,9 @@ fn unlike() -> impl IntoView {
             <p data-cursor=move || {
                 cursor.at.get().map(|at| format!("{at:.1}")).unwrap_or_default()
             }>"Text under the charts."</p>
+            <button type="button" class="btn" id="read-fifty" on:click=move |_| cursor.at.set(Some(50.0))>
+                "Read second 50"
+            </button>
         },
     )
 }
