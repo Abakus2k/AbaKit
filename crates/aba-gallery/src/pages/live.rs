@@ -27,6 +27,13 @@ pub fn pages(area: Area) -> Vec<PageDef> {
                 frame: Frame::Gallery,
                 view: gauge,
             },
+            PageDef {
+                slug: "status-lights",
+                title: "Status lights",
+                about: "0.10.0: named lamps with their state and the time since it changed, alone and in a panel with one voice.",
+                frame: Frame::Gallery,
+                view: status_lights,
+            },
         ],
         _ => Vec::new(),
     }
@@ -185,6 +192,51 @@ fn gauge() -> AnyView {
                         shape=GaugeShape::Arc
                     />
                 </Readouts>
+            },
+        )}
+    }
+    .into_any()
+}
+
+// ---- status lights ----------------------------------------------------------------------------
+
+fn status_lights() -> AnyView {
+    let pump = RwSignal::new(LampState::Ok);
+    let heater = RwSignal::new(LampState::Off);
+    let hour_ago = leptos::web_sys::js_sys::Date::now() - 3_900_000.0;
+    let set =
+        move |lamp: RwSignal<LampState>, state: LampState| Callback::new(move |()| lamp.set(state));
+    view! {
+        {state(
+            "lamps",
+            view! {
+                <Annunciator label="Systems">
+                    <StatusLight label="Heater" state=LampState::Off />
+                    <StatusLight label="Radio link" state=LampState::Ok state_text="Connected" changed_at=hour_ago />
+                    <StatusLight label="Battery" state=LampState::Caution changed_at=hour_ago />
+                    <StatusLight label="Pump" state=LampState::Warning changed_at=hour_ago />
+                    <StatusLight label="Camera" state=LampState::Unknown />
+                    <StatusLight
+                        label="A lamp with a name that takes more than one line"
+                        state=LampState::Ok
+                        changed_at=hour_ago
+                    />
+                </Annunciator>
+            },
+        )}
+        {state("lamp-alone", view! { <StatusLight label="Radio link" state=LampState::Ok /> })}
+        {state(
+            "lamps-live",
+            view! {
+                <Annunciator label="Changing systems">
+                    <StatusLight label="Pump" state=pump />
+                    <StatusLight label="Heater" state=heater />
+                </Annunciator>
+                <div class="btn-row">
+                    <Button id="pump-ok" label="Pump OK" on_click=set(pump, LampState::Ok) />
+                    <Button id="pump-warning" label="Pump warning" on_click=set(pump, LampState::Warning) />
+                    <Button id="heater-caution" label="Heater caution" on_click=set(heater, LampState::Caution) />
+                </div>
             },
         )}
     }

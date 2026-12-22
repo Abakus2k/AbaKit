@@ -10,6 +10,12 @@ crate::strings! {
         warning: "Warning", "Warnung";
         stale: "Stale", "Veraltet";
         no_data: "No data", "Keine Daten";
+        /// The states of a lamp (`aba_core::live::LampState`), beside caution and warning.
+        off: "Off", "Aus";
+        ok: "OK", "OK";
+        unknown: "Unknown", "Unbekannt";
+        /// How long a lamp has been in its state.
+        for_time: "for {time}", "seit {time}";
         /// The words a screen reader reads for the trend's arrow.
         rising: "rising", "steigend";
         falling: "falling", "fallend";

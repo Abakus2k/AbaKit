@@ -5,7 +5,8 @@
 use super::*;
 
 use aba_kit::ui::{
-    Direction, Gauge, GaugeShape, GaugeZone, LiveState, Readout, ReadoutSize, readouts,
+    Annunciator, Direction, Gauge, GaugeShape, GaugeZone, LampState, LiveState, Readout,
+    ReadoutSize, StatusLight, readouts,
 };
 
 /// Every fixture this file compares, as `<folder>/<name>`.
@@ -13,6 +14,7 @@ pub(super) const TESTED: &[&str] = &[
     "live/gauge",
     "live/gauge-arc",
     "live/gauge-no-data",
+    "live/lamps",
     "live/readout",
     "live/readout-full",
     "live/readout-stale",
@@ -115,5 +117,27 @@ fn a_gauge_without_a_value_is_no_meter() {
         Gauge::new(EN, "Level", None, 0.0, 1.5)
             .state(LiveState::Warning)
             .render(),
+    );
+}
+
+// ---- lamps ------------------------------------------------------------------------------------
+
+#[test]
+fn a_panel_of_lamps_in_every_state() {
+    check(
+        "live/lamps",
+        Annunciator::new(
+            "Systems",
+            [
+                StatusLight::new(EN, "Heater", LampState::Off),
+                StatusLight::new(EN, "Radio link", LampState::Ok)
+                    .state_text("Connected")
+                    .age(12),
+                StatusLight::new(EN, "Battery", LampState::Caution).age(72),
+                StatusLight::new(EN, "Pump", LampState::Warning).age(-5),
+                StatusLight::new(EN, "Camera", LampState::Unknown),
+            ],
+        )
+        .render(),
     );
 }

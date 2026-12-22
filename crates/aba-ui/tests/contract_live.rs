@@ -23,6 +23,7 @@ const TESTED: &[&str] = &[
     "live/gauge",
     "live/gauge-arc",
     "live/gauge-no-data",
+    "live/lamps",
     "live/readout",
     "live/readout-full",
     "live/readout-stale",
@@ -171,4 +172,46 @@ fn a_value_beyond_the_range_stays_at_the_end_and_the_number_says_it() {
     assert!(html.contains(r#"aria-valuenow="80""#), "{html}");
     assert!(html.contains("1.234,5, Warnung"), "{html}");
     assert!(html.contains(r#"x="100%""#), "{html}");
+}
+
+// ---- lamps ------------------------------------------------------------------------------------
+
+#[test]
+fn a_panel_of_lamps_in_every_state() {
+    // The host's clock stands at 0, so a change 12 s before it is 12 s old.
+    check("live/lamps", || {
+        view! {
+            <Annunciator label="Systems" announce=false>
+                <StatusLight label="Heater" state=LampState::Off />
+                <StatusLight
+                    label="Radio link"
+                    state=LampState::Ok
+                    state_text="Connected"
+                    changed_at=-12_000.0
+                />
+                <StatusLight label="Battery" state=LampState::Caution changed_at=-72_900.0 />
+                <StatusLight label="Pump" state=LampState::Warning changed_at=5_000.0 />
+                <StatusLight label="Camera" state=LampState::Unknown />
+            </Annunciator>
+        }
+    });
+}
+
+#[test]
+fn a_panel_has_one_voice_and_a_lamp_alone_none() {
+    let panel = render(Lang::German, || {
+        view! {
+            <Annunciator label="Systeme">
+                <StatusLight label="Pumpe" state=LampState::Warning changed_at=-4_000_000.0 />
+                <StatusLight label="Kamera" state=LampState::Unknown />
+            </Annunciator>
+        }
+    });
+    assert_eq!(panel.matches(r#"role="status""#).count(), 1, "{panel}");
+    assert!(panel.contains("seit 1 h 06 min") && panel.contains("Unbekannt"));
+    let alone = render(
+        Lang::German,
+        || view! { <StatusLight label="Pumpe" state=LampState::Ok /> },
+    );
+    assert!(!alone.contains("status"), "{alone}");
 }

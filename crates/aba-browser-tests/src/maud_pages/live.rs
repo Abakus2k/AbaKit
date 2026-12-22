@@ -3,7 +3,8 @@
 //! compare what they draw.
 
 use aba_kit::ui::{
-    Direction, Gauge, GaugeShape, GaugeZone, LiveState, Readout, ReadoutSize, readouts,
+    Annunciator, Direction, Gauge, GaugeShape, GaugeZone, LampState, LiveState, Readout,
+    ReadoutSize, StatusLight, readouts,
 };
 use maud::{Markup, html};
 
@@ -59,5 +60,14 @@ fn live_page(ctx: &Ctx) -> Markup {
         }))
         (state("gauge-bars", gauges(ctx, GaugeShape::Bar, ("Beyond the range", 92.5))))
         (state("gauge-arcs", gauges(ctx, GaugeShape::Arc, ("At the start", 0.0))))
+        (state("lamps", html! {
+            (Annunciator::new("Systems", [
+                StatusLight::new(lang, "Heater", LampState::Off),
+                StatusLight::new(lang, "Radio link", LampState::Ok).state_text("Connected").age(3900),
+                StatusLight::new(lang, "Battery", LampState::Caution).age(3900),
+                StatusLight::new(lang, "Pump", LampState::Warning).age(3900),
+                StatusLight::new(lang, "Camera", LampState::Unknown),
+            ]))
+        }))
     }
 }

@@ -77,6 +77,66 @@ impl LiveState {
     }
 }
 
+/// The state of a named lamp.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum LampState {
+    /// Not switched on; nothing is wrong.
+    #[default]
+    Off,
+    Ok,
+    /// Worth a look.
+    Caution,
+    /// Needs action.
+    Warning,
+    /// Nothing is known about it (no answer, too old).
+    Unknown,
+}
+
+impl LampState {
+    /// Every state, in the order of the enum.
+    pub const ALL: [LampState; 5] = [
+        LampState::Off,
+        LampState::Ok,
+        LampState::Caution,
+        LampState::Warning,
+        LampState::Unknown,
+    ];
+
+    /// The class of the state beside `.lamp`.
+    pub const fn class(self) -> &'static str {
+        match self {
+            LampState::Off => "off",
+            LampState::Ok => "ok",
+            LampState::Caution => "caution",
+            LampState::Warning => "warning",
+            LampState::Unknown => "unknown",
+        }
+    }
+
+    /// The drawing in the light: another one per state.
+    pub const fn icon(self) -> Icon {
+        match self {
+            LampState::Off => Icon::Minus,
+            LampState::Ok => Icon::Check,
+            LampState::Caution => Icon::Warning,
+            LampState::Warning => Icon::WarningOctagon,
+            LampState::Unknown => Icon::CloudOff,
+        }
+    }
+
+    /// The word of the state in `lang`.
+    pub fn word(self, lang: Lang) -> &'static str {
+        let t = texts(lang).live;
+        match self {
+            LampState::Off => t.off,
+            LampState::Ok => t.ok,
+            LampState::Caution => t.caution,
+            LampState::Warning => t.warning,
+            LampState::Unknown => t.unknown,
+        }
+    }
+}
+
 /// `value` if it is a number a page can show (finite).
 pub fn known(value: Option<f64>) -> Option<f64> {
     value.filter(|v| v.is_finite())
@@ -117,6 +177,18 @@ mod tests {
             .filter_map(LiveState::icon)
             .collect();
         assert_eq!(icons.len(), 4, "two states share a drawing");
+    }
+
+    #[test]
+    fn every_lamp_state_has_a_class_a_drawing_and_a_word_of_its_own() {
+        let states = LampState::ALL;
+        let classes: std::collections::HashSet<_> = states.iter().map(|s| s.class()).collect();
+        let icons: std::collections::HashSet<_> = states.iter().map(|s| s.icon()).collect();
+        assert_eq!((classes.len(), icons.len()), (5, 5));
+        for lang in [Lang::English, Lang::German] {
+            let words: std::collections::HashSet<_> = states.iter().map(|s| s.word(lang)).collect();
+            assert_eq!(words.len(), 5, "{lang:?}");
+        }
     }
 
     #[test]

@@ -7,7 +7,7 @@ const EN: View = View::phone().lang("en");
 const PALETTES: [&str; 5] = ["aba", "ember", "ocean", "plum", "contrast"];
 
 /// The Leptos pages of this file.
-const PAGES: [&str; 2] = ["/data/readout", "/data/gauge"];
+const PAGES: [&str; 3] = ["/data/readout", "/data/gauge", "/data/status-lights"];
 
 fn at(name: &str, rest: &str) -> String {
     format!("[data-state='{name}'] {rest}")
@@ -270,4 +270,64 @@ fn a_gauge_reads_as_a_meter_with_its_value() {
         js_string(&self::at("gauge-bars", ".gauge"))
     ));
     assert_eq!(heights, [8.0, 12.0, 12.0, 16.0, 16.0]);
+}
+
+// ---- status lights ----------------------------------------------------------------------------
+
+#[test]
+fn a_panel_says_the_changes_of_a_second_together_and_a_lamp_counts_its_time() {
+    let mut s = Session::new();
+    s.open("/data/status-lights", EN);
+    let region = at("lamps-live", "[role=status]");
+    let pump = at("lamps-live", ".lamp");
+    let says = |s: &Session, text: &str| {
+        s.wait_until(
+            &format!(
+                "document.querySelector({}).textContent.trim() === {}",
+                js_string(&region),
+                js_string(text)
+            ),
+            4000,
+        );
+    };
+    assert_eq!(s.text(&region), "");
+    assert!(!s.exists(&at("lamps-live", ".lamp-age")), "no change yet");
+    // Two changes at once are one sentence.
+    s.click("#pump-warning");
+    s.click("#heater-caution");
+    assert!(
+        s.attr(&pump, "class")
+            .unwrap_or_default()
+            .contains("warning")
+    );
+    says(&s, "Pump: Warning. Heater: Caution");
+    // The time since the change counts on.
+    s.wait_until(
+        &format!(
+            "/^for [2-9] s$/.test(document.querySelector({}).textContent)",
+            js_string(&at("lamps-live", ".lamp-age"))
+        ),
+        5000,
+    );
+    // Back within the second: nothing is said, and the last sentence goes in the end.
+    s.click("#pump-ok");
+    s.click("#pump-warning");
+    s.sleep_ms(1300);
+    assert_eq!(s.text(&region), "Pump: Warning. Heater: Caution");
+    s.wait_until(
+        &format!(
+            "document.querySelector({}).textContent.trim() === ''",
+            js_string(&region)
+        ),
+        9000,
+    );
+    // The same change later is said again.
+    s.click("#pump-ok");
+    says(&s, "Pump: OK");
+    let panel = s.ax_of(&at("lamps-live", ".lamps"));
+    assert_eq!(
+        (panel.role.as_str(), panel.name.as_str()),
+        ("group", "Changing systems")
+    );
+    s.assert_clean();
 }

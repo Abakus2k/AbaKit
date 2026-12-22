@@ -21,6 +21,10 @@ What a page that shows live values needs. Everything is additive.
   (`GaugeZone::normal`, `caution`, `warning`, told apart by their thickness as well as by colour)
   and a marker, as a horizontal bar or a half circle (`GaugeShape::Arc`); the number and the zone's
   state stand beside it, and the drawing is a `role=meter`. Fixtures `live/gauge*`.
+- `StatusLight` and `Annunciator` (aba-ui and maud): named lamps (`LampState`: off, OK, caution,
+  warning, unknown) with a drawing and a word per state and the time since the last change, alone
+  or in a panel. The panel tells a screen reader the changes of a second in one sentence. Fixture
+  `live/lamps`.
 - `aba_core::live` (the states, their words and icons), `aba_core::gauge` (the geometry) and the icon `Icon::WarningOctagon`.
 
 ## 0.9.0 (2026-12-20)
