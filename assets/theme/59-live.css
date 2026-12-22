@@ -799,7 +799,8 @@ html:has(.strip.sticky) {
   margin: 0 0 12px;
 }
 
-.hold:has(> .big) {
+.hold:has(> .big),
+.hold:has(> .huge) {
   display: grid;
 }
 
@@ -823,6 +824,50 @@ html:has(.strip.sticky) {
 .hold-btn.holding .hold-bar {
   transform: scaleX(1);
   transition: transform var(--hold-time, 1s) linear;
+}
+
+/* The hold was let go for a moment: the bar waits at the part that is held (`--hold-part`, set by the
+   widget) and goes on from there. */
+.hold-btn.holding.hold-gap .hold-bar {
+  transform: scaleX(var(--hold-part, 0));
+  transition: none;
+}
+
+/* Only busy: off, but it keeps the focus, where `disabled` would drop it. */
+.hold-btn[aria-disabled="true"] {
+  opacity: 0.55;
+}
+
+/* The label and what stands in its place during the hold, one on the other: the button is as wide as
+   the longer one, so nothing moves under the finger. */
+.hold-says {
+  display: grid;
+  justify-items: center;
+}
+
+.hold-label,
+.hold-keep {
+  grid-area: 1 / 1;
+}
+
+.hold-keep,
+.hold-btn.holding .hold-label {
+  visibility: hidden;
+}
+
+.hold-btn.holding .hold-keep {
+  visibility: visible;
+}
+
+/* The second line: what the button does. */
+.hold-detail {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.huge .hold-detail {
+  font-size: 1rem;
 }
 
 .hold-hint {

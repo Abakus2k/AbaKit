@@ -26,6 +26,8 @@ crate::strings! {
         planned: "planned {time}", "geplant {time}";
         /// Under a button that acts after it was held ("1.5 s").
         hold_for: "Hold for {time}", "{time} gedrückt halten";
+        /// The same for a button that a key holds from anywhere on the page.
+        hold_or_key: "Hold for {time}, here or with the key {key}", "{time} gedrückt halten, hier oder mit der Taste {key}";
         /// The question when such a button was clicked without a press (a screen reader's click).
         hold_question: "Do you want to do this now?", "Jetzt ausführen?";
         /// The picture viewer: its buttons, and what it shows without a picture.

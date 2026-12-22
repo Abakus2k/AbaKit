@@ -1,7 +1,8 @@
 //! Buttons: a button, an icon-only button and a link that looks like a button.
 //!
 //! Markup: docs/markup-contract.md, section 2 (Button, IconButton, LinkButton). The classes are
-//! `.btn` with a kind (`primary`, `danger`, `ghost`, `danger-text`) and a size (`big`), and
+//! `.btn` with a kind (`primary`, `danger`, `ghost`, `danger-text`, `practice`) and a size (`big`,
+//! `huge`), and
 //! `.icon-btn`, all in `assets/theme/30-blocks.css`.
 //!
 //! - [`Button`]: the label in a `span`, an optional icon before it. While `busy` it is disabled,
@@ -51,6 +52,10 @@ pub enum ButtonKind {
     Ghost,
     /// No border or fill, in the danger colour.
     DangerText,
+    /// A rehearsal (0.11.0): the same steps as the real action, and nothing happens. Stripes at both
+    /// ends and a dashed edge, so it is told from the danger button without colour too. The area
+    /// around it takes the class `practice-area`.
+    Practice,
 }
 
 impl ButtonKind {
@@ -62,6 +67,7 @@ impl ButtonKind {
             ButtonKind::Danger => "danger",
             ButtonKind::Ghost => "ghost",
             ButtonKind::DangerText => "danger-text",
+            ButtonKind::Practice => "practice",
         }
     }
 }
@@ -74,6 +80,9 @@ pub enum ButtonSize {
     Normal,
     /// 52 px high and as wide as its container: the one action of a form.
     Big,
+    /// At least 72 px high and as wide as its container (0.11.0): the one urgent action of a screen,
+    /// read and hit from arm's length. The container gives the width.
+    Huge,
 }
 
 impl ButtonSize {
@@ -82,6 +91,7 @@ impl ButtonSize {
         match self {
             ButtonSize::Normal => "",
             ButtonSize::Big => "big",
+            ButtonSize::Huge => "huge",
         }
     }
 }

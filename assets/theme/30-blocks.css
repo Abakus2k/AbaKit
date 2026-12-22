@@ -102,10 +102,48 @@
   color: var(--danger);
 }
 
+/* A rehearsal of an action (0.11.0): stripes at both ends and a dashed edge, on a plate that keeps the
+   words readable. The pattern and the edge tell it from the danger button and from one that is off;
+   the colour only helps. */
+.btn.practice {
+  padding-inline: 28px;
+  border: 2px dashed var(--text);
+  background:
+    linear-gradient(var(--surface), var(--surface)) center / calc(100% - 36px) 100% no-repeat
+      padding-box,
+    repeating-linear-gradient(135deg, var(--control-border) 0 5px, var(--surface) 5px 10px)
+      padding-box;
+}
+
+.btn.practice:hover {
+  border-color: var(--primary);
+}
+
 .btn.big {
   min-height: 52px;
   width: 100%;
   font-size: 1.05rem;
+}
+
+/* 72 px high and more, as wide as its container (0.11.0): read and hit from arm's length. */
+.btn.huge {
+  min-height: 72px;
+  width: 100%;
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+
+/* The area around a rehearsal, a bar or a panel of the app's (0.11.0): the look of `.btn.practice` as a
+   frame, plain inside. */
+.practice-area {
+  padding: 16px;
+  border: 2px dashed var(--text);
+  border-radius: 10px;
+  background:
+    linear-gradient(var(--surface), var(--surface)) center / calc(100% - 16px) calc(100% - 16px)
+      no-repeat padding-box,
+    repeating-linear-gradient(135deg, var(--control-border) 0 5px, var(--surface) 5px 10px)
+      padding-box;
 }
 
 /* A button whose face is the app's own content (a thumbnail): a little room around it, the face
@@ -362,6 +400,28 @@
   .btn[aria-pressed="true"],
   .btn.danger {
     border-width: 3px;
+  }
+
+  /* A gradient is dropped here unless the element keeps its own colours: the system's, then. */
+  .btn.practice,
+  .practice-area {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background-color: Canvas;
+    color: CanvasText;
+    background-image:
+      linear-gradient(Canvas, Canvas),
+      repeating-linear-gradient(135deg, CanvasText 0 5px, Canvas 5px 10px);
+  }
+
+  .practice-area > * {
+    forced-color-adjust: auto;
+  }
+
+  .btn.practice:disabled,
+  .btn.practice[aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
   }
 
   .btn.primary {

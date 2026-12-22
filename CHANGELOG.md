@@ -56,6 +56,35 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   `aba_core::sideview`, fixtures `sideview/*`, docs/markup-contract.md section 5j. New texts:
   six keys in `texts::live` (`side_*`).
 - **Breaking** (only for code that builds `aba_core::texts::live::Live` by hand): the six new keys.
+- **Breaking:** `ButtonKind` (aba-ui and maud) has a sixth case, `Practice`, and `ButtonSize` a third, `Huge`: a `match`
+  without a `_` arm needs them.
+- **Breaking:** a `HoldButton` that is only `busy` is `aria-disabled`, no longer `disabled`, so it keeps the focus.
+- `HoldButton` tells the page about every try: `on_start` when a hold begins, `on_release` (with the time
+  held) when it ended without acting. After every start comes exactly one `on_hold` or one
+  `on_release`, whatever ends it, also when the button is taken out of the page; where the button
+  asks with its sheet, the sheet belongs to the hold.
+- `HoldButton hold_key="KeyE"`: a key, named by its place on the keyboard, holds the button wherever
+  the focus is (not in a text entry, not while a sheet is open, not with Ctrl, Alt or Meta). The hint
+  names it (`hold_key_label` for another name) and `aria-keyshortcuts` says it.
+- `HoldButton gap_ms=200`: letting go for a moment pauses the hold instead of ending it.
+- `HoldButton`: `detail` (a second line that names the effect), `holding_label` (stands in the place of
+  the label during the hold; the button keeps its size) and `sheet_text` (what the sheet says for a
+  click without a press). Fixtures `press/hold-button-huge` and `hold-button-busy`.
+- `ButtonSize::Huge` (`.btn.huge`; maud `Button::huge`): at least 72 px high, as wide as its container.
+- `ButtonKind::Practice` (`.btn.practice`; maud `Button::practice`): the look of a rehearsal, stripes and
+  a dashed edge, told from the danger button without colour too. The class `practice-area` is the same
+  look for a bar or a panel around it. Fixture `buttons/button-practice`.
+- `use_keys_reach()`: a signal that is false while no key reaches the page (the window lacks the focus,
+  or a sheet is open). `flows::keys::is_text_entry` says whether the keys of an element are typing.
+- Fixed: `HoldButton` acted inside a disabled `fieldset`, after a yes in its sheet although it had been
+  switched off meanwhile, after a scroll or a change of the page had moved it from under a pointer that
+  did not move, and after the first of two mouse buttons was let go. A tab in the background, a second
+  finger and a label that changes end the hold now.
+- Fixed: a held Enter or Space no longer presses what has the focus after the `HoldButton` acted and went.
+- Fixed: a `Sheet` that is taken out of the page in the moment it opens or closes no longer panics.
+- Fixed: an Escape that ends a hold runs no shortcut of the page.
+- Fixed: `KeyboardShortcuts` were dead while the focus was on a checkbox, a radio or a slider. Those keep only
+  the keys they use: the arrows, and Space where the keyboard brought the focus.
 
 ## 0.10.0 (2026-12-22)
 

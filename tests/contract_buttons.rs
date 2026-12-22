@@ -174,11 +174,20 @@ fn every_button_fixture_is_compared() {
             "buttons/button-expanded-open",
             "buttons/button-face",
             "buttons/button-face-named",
+            "buttons/button-practice",
             "buttons/file-picker",
             "buttons/file-picker-busy",
             "buttons/file-picker-camera",
             "buttons/icon-button-menu",
             "buttons/icon-link-button",
         ],
+    );
+}
+
+#[test]
+fn a_rehearsal_in_the_largest_size() {
+    check(
+        "buttons/button-practice",
+        Button::new("Practice").practice().huge().render(),
     );
 }

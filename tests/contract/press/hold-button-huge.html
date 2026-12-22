@@ -1,0 +1,6 @@
+<!-- press/hold-button-huge: HoldButton with a second line and a text while it is held (0.11.0), in the largest size, held by a key from anywhere: the name is the label (`aria-label`), the second line describes it before the hint does. Both labels are in the button; the stylesheet shows one. -->
+<div class="hold">
+  <button class="btn practice huge hold-btn long-press" type="button" aria-label="Open the gate" aria-describedby="{{detail}} {{hint}}" aria-keyshortcuts="E"><span><span class="hold-says"><span class="hold-label">Open the gate</span><span class="hold-keep">Keep holding</span></span><span id="{{detail}}" class="hold-detail">Nothing happens</span></span><span class="hold-bar" aria-hidden="true"></span></button>
+  <span id="{{hint}}" class="hold-hint">Hold for 0.6 s, here or with the key E</span>
+  <dialog class="sheet" aria-labelledby="{{title}}" aria-describedby="{{text}}">{{*}}</div></dialog>
+</div>

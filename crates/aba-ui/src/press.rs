@@ -17,7 +17,7 @@ use leptos::leptos_dom::helpers::TimeoutHandle;
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
-use crate::util::{after, after_cancellable, now_ms};
+use crate::util::{after, after_cancellable, is_off, now_ms};
 
 /// How long a finger rests before it is a long press, in milliseconds: as long as Android's.
 pub(crate) const LONG_PRESS_MS: f64 = 500.0;
@@ -51,11 +51,6 @@ fn rests(from: (f64, f64), to: (f64, f64)) -> bool {
 /// The button an event is handled on.
 fn button_of(ev: &web_sys::Event) -> Option<web_sys::Element> {
     ev.current_target()?.dyn_into().ok()
-}
-
-/// Whether the button takes no press now.
-fn is_off(button: Option<&web_sys::Element>) -> bool {
-    button.is_some_and(|b| b.matches(":disabled").unwrap_or(false))
 }
 
 /// Whether a key press asks for the context menu.
@@ -119,14 +114,14 @@ impl LongPress {
             return;
         }
         let button = button_of(ev);
-        if is_off(button.as_ref()) {
+        if button.as_ref().is_some_and(is_off) {
             return;
         }
         p.down
             .set_value(Some((f64::from(ev.client_x()), f64::from(ev.client_y()))));
         p.timer.set_value(after_cancellable(LONG_PRESS_MS, move || {
             // It may have become busy meanwhile.
-            if is_off(button.as_ref()) {
+            if button.as_ref().is_some_and(is_off) {
                 self.end();
             } else if p.down.try_get_value().flatten().is_some() {
                 p.swallow.set_value(true);
@@ -167,7 +162,7 @@ impl LongPress {
         p.swallow.set_value(false);
         if asks_for_menu(&ev.key(), ev.shift_key()) {
             ev.prevent_default();
-            if !ev.repeat() && !is_off(button_of(ev).as_ref()) {
+            if !ev.repeat() && !button_of(ev).as_ref().is_some_and(is_off) {
                 self.act();
             }
         }
@@ -176,7 +171,9 @@ impl LongPress {
     pub(crate) fn context_menu(self, ev: &web_sys::MouseEvent) {
         let Some(p) = self.0 else { return };
         ev.prevent_default();
-        if is_off(button_of(ev).as_ref()) || now_ms() - p.ran_at.get_value() < SAME_PRESS_MS {
+        if button_of(ev).as_ref().is_some_and(is_off)
+            || now_ms() - p.ran_at.get_value() < SAME_PRESS_MS
+        {
             return;
         }
         if p.down.get_value().is_some() {

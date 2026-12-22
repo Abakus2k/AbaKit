@@ -11,6 +11,8 @@ const TESTED: &[&str] = &[
     "pictures/picture-viewer-one",
     "press/button-long-press",
     "press/hold-button",
+    "press/hold-button-busy",
+    "press/hold-button-huge",
     "press/icon-button-long-press",
 ];
 
@@ -64,12 +66,11 @@ fn a_hold_button_at_rest() {
 }
 
 #[test]
-fn a_busy_hold_button_is_off() {
-    let html = check("", || {
+fn a_busy_hold_button_is_off_and_can_keep_the_focus() {
+    let html = check("press/hold-button-busy", || {
         view! { <HoldButton label="Start" busy=true on_hold=|()| {} /> }
     });
-    assert!(html.contains("disabled") && html.contains(r#"aria-busy="true""#));
-    assert!(html.contains("Hold for 1 s"), "{html}");
+    assert!(!html.contains(" disabled"), "{html}");
 }
 
 fn dam() -> Vec<Picture> {
@@ -110,4 +111,31 @@ fn an_index_past_the_end_shows_the_last_picture() {
         html.contains("2 of 2") && html.contains("/img/b.jpg"),
         "{html}"
     );
+}
+
+#[test]
+fn a_large_hold_button_with_a_key_a_second_line_and_a_text_while_it_is_held() {
+    check("press/hold-button-huge", || {
+        view! {
+            <HoldButton
+                label="Open the gate"
+                detail="Nothing happens"
+                holding_label="Keep holding"
+                kind=ButtonKind::Practice
+                size=ButtonSize::Huge
+                hold_ms=600
+                hold_key="KeyE"
+                on_hold=|()| {}
+            />
+        }
+    });
+}
+
+#[test]
+fn the_key_of_a_hold_button_has_the_name_the_app_gives_it() {
+    let html = check("", || {
+        view! { <HoldButton label="Zoom" hold_key="KeyY" hold_key_label="Z" on_hold=|()| {} /> }
+    });
+    assert!(html.contains(r#"aria-keyshortcuts="Z""#), "{html}");
+    assert!(html.contains("with the key Z"), "{html}");
 }

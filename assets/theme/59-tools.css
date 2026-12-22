@@ -535,6 +535,14 @@
   border-bottom-width: 12px;
 }
 
+.legible .hold-detail {
+  font-size: 1.125rem;
+}
+
+.legible :is(.btn.practice, .practice-area) {
+  border-width: 4px;
+}
+
 .legible .check-item {
   border-width: 2px;
 }

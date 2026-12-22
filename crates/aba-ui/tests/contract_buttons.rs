@@ -36,6 +36,7 @@ const TESTED: &[&str] = &[
     "buttons/button-expanded-open",
     "buttons/button-face",
     "buttons/button-face-named",
+    "buttons/button-practice",
     "buttons/file-picker",
     "buttons/file-picker-busy",
     "buttons/file-picker-camera",
@@ -488,4 +489,11 @@ fn a_menu_is_the_menu_button_pattern_and_nothing_inline() {
     assert!(html.contains(r#"role="menu""#), "{html}");
     // A disabled item is a disabled button (no focus, no click).
     assert_eq!(html.matches(" disabled").count(), 1, "{html}");
+}
+
+#[test]
+fn a_rehearsal_in_the_largest_size() {
+    check("buttons/button-practice", || {
+        view! { <Button label="Practice" kind=ButtonKind::Practice size=ButtonSize::Huge /> }
+    });
 }

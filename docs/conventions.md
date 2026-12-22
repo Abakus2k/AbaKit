@@ -130,6 +130,11 @@ its partial, its fixtures, its gallery page and its browser tests.
   fill, a swatch) gets
   an `@media (forced-colors: active)` rule in its partial (`70-themes.css` holds the ones that
   cut across areas); aba-kit's theme test lists them.
+- A rehearsal of an action that matters (a dry run: the same steps, and nothing happens) wears
+  `ButtonKind::Practice` on its buttons and the class `practice-area` on the bar or panel around them
+  (0.11.0): stripes and a dashed edge, never the danger colour, so neither is taken for the other in
+  sunlight or without colour. The app's own words say it too ("Practice: ..."). Nothing else takes
+  this look.
 
 ### Tips: `title`, `Tooltip`, `FactList` and a row's tone (0.8.0)
 

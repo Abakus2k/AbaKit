@@ -1,0 +1,6 @@
+<!-- press/hold-button-busy: a HoldButton whose action runs (0.11.0): `aria-disabled`, not `disabled`, so it keeps the focus. -->
+<div class="hold">
+  <button class="btn hold-btn long-press" type="button" aria-disabled="true" aria-busy="true" aria-describedby="{{hint}}"><span class="spinner small" aria-hidden="true"></span><span>Start</span><span class="hold-bar" aria-hidden="true"></span></button>
+  <span id="{{hint}}" class="hold-hint">Hold for 1 s</span>
+  <dialog class="sheet" aria-labelledby="{{title}}" aria-describedby="{{text}}">{{*}}</div></dialog>
+</div>

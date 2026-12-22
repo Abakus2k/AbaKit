@@ -37,6 +37,9 @@ pub enum ButtonKind {
     Ghost,
     /// Red text, no fill: a delete that must not shout.
     DangerText,
+    /// A rehearsal of an action, where nothing happens (0.11.0): stripes at both ends and a dashed
+    /// edge. The area around it takes the class `practice-area`.
+    Practice,
 }
 
 impl ButtonKind {
@@ -48,6 +51,7 @@ impl ButtonKind {
             ButtonKind::Danger => Some("danger"),
             ButtonKind::Ghost => Some("ghost"),
             ButtonKind::DangerText => Some("danger-text"),
+            ButtonKind::Practice => Some("practice"),
         }
     }
 }
@@ -91,6 +95,7 @@ pub struct Button {
     label: String,
     kind: ButtonKind,
     big: bool,
+    huge: bool,
     icon: Option<Icon>,
     href: Option<String>,
     download: Option<String>,
@@ -114,6 +119,7 @@ impl Button {
             label: label.into(),
             kind: ButtonKind::Default,
             big: false,
+            huge: false,
             icon: None,
             href: None,
             download: None,
@@ -241,9 +247,20 @@ impl Button {
         self.kind(ButtonKind::DangerText)
     }
 
+    /// A rehearsal of an action ([`ButtonKind::Practice`], 0.11.0).
+    pub fn practice(self) -> Button {
+        self.kind(ButtonKind::Practice)
+    }
+
     /// The large size (`.btn.big`).
     pub fn big(mut self) -> Button {
         self.big = true;
+        self
+    }
+
+    /// The largest size (`.btn.huge`, 0.11.0): at least 72 px high and as wide as its container.
+    pub fn huge(mut self) -> Button {
+        self.huge = true;
         self
     }
 
@@ -297,7 +314,8 @@ impl Render for Button {
             "btn",
             &[
                 self.kind.class(),
-                self.big.then_some("big"),
+                (self.big && !self.huge).then_some("big"),
+                self.huge.then_some("huge"),
                 self.face.is_some().then_some("face"),
                 self.class.as_deref(),
             ],

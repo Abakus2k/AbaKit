@@ -166,6 +166,66 @@ pub(crate) fn now_ms() -> f64 {
     }
 }
 
+/// Milliseconds since the page was loaded (`performance.now()`), for measuring how long something
+/// took: unlike [`now_ms`] it never jumps when the computer's clock is set. 0 on the host.
+pub(crate) fn monotonic_ms() -> f64 {
+    if !in_browser() {
+        return 0.0;
+    }
+    web_sys::window()
+        .and_then(|w| w.performance())
+        .map_or_else(now_ms, |p| p.now())
+}
+
+/// Whether a button takes no press now: `disabled`, in a disabled `fieldset` (pointers reach such a
+/// button all the same), or `aria-disabled` (busy, and it keeps the focus).
+pub(crate) fn is_off(button: &web_sys::Element) -> bool {
+    button
+        .matches(":disabled, [aria-disabled='true']")
+        .unwrap_or(false)
+}
+
+/// A listener on the window that hears an event before every element does.
+type Capture = Closure<dyn FnMut(web_sys::Event)>;
+
+thread_local! {
+    /// The capture listeners of mounted views, by id (as `SIZE_WATCHES`).
+    static CAPTURES: RefCell<HashMap<String, (&'static str, Capture)>> = RefCell::new(HashMap::new());
+}
+
+/// Listens to `event` on the window in the capture phase, so before the page's elements and its
+/// other listeners, and also to events that do not bubble (`scroll`). For the page's whole life.
+pub(crate) fn capture_for_good(event: &'static str, f: impl FnMut(web_sys::Event) + 'static) {
+    if let Some(w) = web_sys::window().filter(|_| in_browser()) {
+        let f = Capture::new(f);
+        let _ =
+            w.add_event_listener_with_callback_and_bool(event, f.as_ref().unchecked_ref(), true);
+        f.forget();
+    }
+}
+
+/// [`capture_for_good`], until the calling view goes.
+pub(crate) fn capture(event: &'static str, f: impl FnMut(web_sys::Event) + 'static) {
+    let Some(w) = web_sys::window().filter(|_| in_browser()) else {
+        return;
+    };
+    let f = Capture::new(f);
+    let _ = w.add_event_listener_with_callback_and_bool(event, f.as_ref().unchecked_ref(), true);
+    let id = uid("capture");
+    CAPTURES.with_borrow_mut(|m| m.insert(id.clone(), (event, f)));
+    on_cleanup(move || {
+        if let Some((event, f)) = CAPTURES.with_borrow_mut(|m| m.remove(&id))
+            && let Some(w) = web_sys::window()
+        {
+            let _ = w.remove_event_listener_with_callback_and_bool(
+                event,
+                f.as_ref().unchecked_ref(),
+                true,
+            );
+        }
+    });
+}
+
 /// The page's document, in a browser.
 pub(crate) fn document_of_page() -> Option<web_sys::Document> {
     if !in_browser() {

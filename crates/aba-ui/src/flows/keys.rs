@@ -1,8 +1,9 @@
 //! Keyboard shortcuts for a screen, and the line that names them.
 //!
 //! The rules come from the app that had them first and hold for every app:
-//! - a key never fires while the focus is in a text field, a text area, a select or an editable
-//!   element (its keys are typing), never with Ctrl, Alt or Meta held (Ctrl+F stays the
+//! - a key never fires while the focus is in a text entry (a field that takes text, a text area, a
+//!   select, an editable element: its keys are typing; a checkbox, a radio and a slider keep only
+//!   the keys they use themselves, 0.11.0), never with Ctrl, Alt or Meta held (Ctrl+F stays the
 //!   browser's find), never while a sheet (a modal `dialog`) is open, never on a held-down key's
 //!   repeats;
 //! - Enter on a button, link or summary that the keyboard reached (Tab) is that control's own
@@ -19,13 +20,15 @@
 //! Markup: docs/markup-contract.md, section 3 (KeyboardShortcuts / KeyHint; fixtures
 //! `flows/shortcuts`, `flows/key-hint`).
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
+use wasm_bindgen::closure::Closure;
 
 use crate::lang::{Texts, use_lang};
-use crate::util::in_browser;
+use crate::util::{active_element, capture_for_good, document_of_page, in_browser};
 
 /// The keys a shortcut answers to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,7 +70,8 @@ impl Keys {
 pub enum Focus {
     /// The page, or a button that was clicked.
     Page,
-    /// A text field, a text area, a select or an editable element: its keys are typing.
+    /// A text entry: its keys are typing. Also a checkbox, a radio or a slider for a key it uses
+    /// itself (Space, the arrows).
     Field,
     /// A button, link or summary the keyboard reached.
     Control,
@@ -176,13 +180,48 @@ pub fn decode(
         .find_map(|(i, keys)| matches(*keys, pressed, focus).map(|arg| (i, arg)))
 }
 
-/// Elements whose keys are typing, not commands.
+/// Elements whose keys are typing, not commands. An `input` counts whatever its type is; where the
+/// type is known, [`is_text_entry`] is the better question.
 pub fn is_field(tag: &str, editable: bool) -> bool {
+    is_text_entry(tag, "text", editable)
+}
+
+/// Whether the keys of a focused element are typing (0.11.0): a text area, a select, an editable
+/// element, or an `input` that takes text (also a number, a date or a time). A checkbox, a radio, a
+/// slider, a colour, a file and a button take none.
+pub fn is_text_entry(tag: &str, input_type: &str, editable: bool) -> bool {
     editable
-        || matches!(
-            tag.to_ascii_uppercase().as_str(),
-            "INPUT" | "TEXTAREA" | "SELECT"
-        )
+        || match tag.to_ascii_uppercase().as_str() {
+            "TEXTAREA" | "SELECT" => true,
+            "INPUT" => !matches!(
+                input_type.to_ascii_lowercase().as_str(),
+                "checkbox"
+                    | "radio"
+                    | "range"
+                    | "button"
+                    | "submit"
+                    | "reset"
+                    | "image"
+                    | "file"
+                    | "color"
+                    | "hidden"
+            ),
+            _ => false,
+        }
+}
+
+/// Whether a focused `input` without text uses `key` itself: the arrows of a slider and of a radio
+/// group always, and the Space that ticks a box while the keyboard brought the focus there (after a
+/// click the Space is the page's, as on a button).
+fn input_uses(input_type: &str, key: &str, by_keyboard: bool) -> bool {
+    let arrow = matches!(key, "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown");
+    match input_type {
+        "range" => arrow || matches!(key, "Home" | "End" | "PageUp" | "PageDown"),
+        "radio" => arrow || (by_keyboard && is_space(key)),
+        "checkbox" => by_keyboard && is_space(key),
+        "file" | "color" => by_keyboard && (is_space(key) || key == "Enter"),
+        _ => false,
+    }
 }
 
 /// Controls whose Enter has an action of its own.
@@ -210,30 +249,212 @@ thread_local! {
     static KEY_FOCUS: Cell<bool> = const { Cell::new(false) };
 }
 
+/// The type of an `input` (`""` for another element).
+fn input_type(el: &web_sys::Element) -> String {
+    el.dyn_ref::<web_sys::HtmlInputElement>()
+        .map(|input| input.type_())
+        .unwrap_or_default()
+}
+
+/// Whether the key went to a text entry ([`is_text_entry`]): the focus is where a person types.
+pub(crate) fn typing(ev: &web_sys::Event) -> bool {
+    let Some(el) = ev
+        .target()
+        .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+    else {
+        return false;
+    };
+    let editable = el
+        .dyn_ref::<web_sys::HtmlElement>()
+        .is_some_and(|h| h.is_content_editable());
+    is_text_entry(&el.tag_name(), &input_type(&el), editable)
+}
+
 fn focus_of(ev: &web_sys::KeyboardEvent) -> Focus {
+    if typing(ev) {
+        return Focus::Field;
+    }
     let Some(el) = ev
         .target()
         .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
     else {
         return Focus::Page;
     };
-    let editable = el
-        .dyn_ref::<web_sys::HtmlElement>()
-        .is_some_and(|h| h.is_content_editable());
-    if is_field(&el.tag_name(), editable) {
+    let by_keyboard = KEY_FOCUS.with(Cell::get);
+    if input_uses(&input_type(&el), &ev.key(), by_keyboard) {
+        // The key is the input's, as a letter is a text field's.
         Focus::Field
-    } else if is_control(&el.tag_name()) && KEY_FOCUS.with(Cell::get) {
+    } else if is_control(&el.tag_name()) && by_keyboard {
         Focus::Control
     } else {
         Focus::Page
     }
 }
 
-fn sheet_open() -> bool {
+/// Whether a sheet (a modal `dialog`) is open.
+pub(crate) fn sheet_open() -> bool {
     web_sys::window()
         .and_then(|w| w.document())
         .and_then(|d| d.query_selector("dialog[open]").ok().flatten())
         .is_some()
+}
+
+/// A key by its place on the keyboard (`KeyboardEvent.code`), and by what it types where a
+/// keyboard gives no place.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct HeldKey {
+    code: String,
+    key: String,
+}
+
+impl HeldKey {
+    pub(crate) fn of(ev: &web_sys::KeyboardEvent) -> HeldKey {
+        HeldKey {
+            code: ev.code(),
+            key: ev.key(),
+        }
+    }
+
+    pub(crate) fn is(&self, other: &HeldKey) -> bool {
+        if self.code.is_empty() || other.code.is_empty() {
+            self.key == other.key
+        } else {
+            self.code == other.code
+        }
+    }
+}
+
+thread_local! {
+    /// The keys that are down and did something already, each with whether the page may see them.
+    static SPENT: RefCell<Vec<(HeldKey, bool)>> = const { RefCell::new(Vec::new()) };
+    static SPENT_WATCHED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Watches for the keys of [`spend`], once per page. Called before the first key can go down.
+pub(crate) fn watch_spent_keys() {
+    if !in_browser() || SPENT_WATCHED.with(|w| w.replace(true)) {
+        return;
+    }
+    capture_for_good("keydown", |ev| {
+        let Ok(ev) = ev.dyn_into::<web_sys::KeyboardEvent>() else {
+            return;
+        };
+        let key = HeldKey::of(&ev);
+        if !ev.repeat() {
+            // A new press: its last `keyup` was lost (the window had no focus).
+            SPENT.with_borrow_mut(|all| all.retain(|(k, _)| !k.is(&key)));
+            return;
+        }
+        let spent = SPENT.with_borrow(|all| all.iter().find(|(k, _)| k.is(&key)).map(|s| s.1));
+        if let Some(hidden) = spent {
+            ev.prevent_default();
+            if hidden {
+                ev.stop_immediate_propagation();
+            }
+        }
+    });
+    capture_for_good("keyup", |ev| {
+        let Ok(ev) = ev.dyn_into::<web_sys::KeyboardEvent>() else {
+            return;
+        };
+        let key = HeldKey::of(&ev);
+        let was = SPENT.with_borrow_mut(|all| {
+            let at = all.iter().position(|(k, _)| k.is(&key))?;
+            Some(all.remove(at).1)
+        });
+        if let Some(hidden) = was {
+            // A Space presses the focused button when it goes up.
+            ev.prevent_default();
+            if hidden {
+                ev.stop_immediate_propagation();
+            }
+        }
+    });
+}
+
+/// The key that just went down is used up: until it goes up, its repeats press nothing, whatever
+/// has the focus by then and whether the view that used it is still there. `hidden`: nothing on
+/// the page gets to see it any more either.
+pub(crate) fn spend(ev: &web_sys::KeyboardEvent, hidden: bool) {
+    ev.prevent_default();
+    if hidden {
+        ev.stop_immediate_propagation();
+    }
+    let key = HeldKey::of(ev);
+    SPENT.with_borrow_mut(|all| {
+        all.retain(|(k, _)| !k.is(&key));
+        all.push((key, hidden));
+    });
+}
+
+thread_local! {
+    /// Whether the page's keys reach it, once somebody asked ([`use_keys_reach`]).
+    static REACH: RefCell<Option<ArcRwSignal<bool>>> = const { RefCell::new(None) };
+}
+
+/// Whether a key pressed now reaches the page's own keys (0.11.0): false while the window lacks the
+/// focus (another program, the address bar, a frame inside the page) and while a sheet is open. For
+/// a page whose keys matter: "Click here, or the key does nothing". A text field that has the focus
+/// is not counted, as the person sees where they type. True on the host.
+///
+/// ```ignore
+/// let reach = use_keys_reach();
+/// view! { <Show when=move || !reach.get()><p>"The key E does not work now: click here."</p></Show> }
+/// ```
+pub fn use_keys_reach() -> Signal<bool> {
+    if !in_browser() {
+        return Signal::stored(true);
+    }
+    let known = REACH.with_borrow(Clone::clone);
+    let reach = known.unwrap_or_else(|| {
+        let reach = watch_reach();
+        REACH.with_borrow_mut(|r| *r = Some(reach.clone()));
+        reach
+    });
+    Signal::derive(move || reach.get())
+}
+
+/// The listeners behind [`use_keys_reach`], for the page's whole life.
+fn watch_reach() -> ArcRwSignal<bool> {
+    let document = document_of_page();
+    let focused = Rc::new(Cell::new(document.as_ref().is_some_and(|d| {
+        let in_frame = active_element().is_some_and(|el| el.tag_name() == "IFRAME");
+        d.has_focus().unwrap_or(true) && !in_frame
+    })));
+    let reach = ArcRwSignal::new(focused.get() && !sheet_open());
+    let look = {
+        let (reach, focused) = (reach.clone(), focused.clone());
+        move || {
+            let now = focused.get() && !sheet_open();
+            if reach.get_untracked() != now {
+                reach.set(now);
+            }
+        }
+    };
+    for (event, on) in [("focus", true), ("blur", false)] {
+        let (look, focused) = (look.clone(), focused.clone());
+        // Neither bubbles: only the window's own arrive here.
+        let _ = window_event_listener_untyped(event, move |_| {
+            focused.set(on);
+            look();
+        });
+    }
+    // A dialog says nothing when it opens, so its `open` attribute is watched; `child_list` for one
+    // that is taken out of the page while it is open.
+    let changed = Closure::<dyn FnMut()>::new(look);
+    if let Ok(observer) = web_sys::MutationObserver::new(changed.as_ref().unchecked_ref())
+        && let Some(document) = document
+    {
+        let what = web_sys::MutationObserverInit::new();
+        what.set_attributes(true);
+        what.set_attribute_filter(&js_sys::Array::of1(&"open".into()));
+        what.set_child_list(true);
+        what.set_subtree(true);
+        let _ = observer.observe_with_options(&document, &what);
+        // The browser keeps an observer as long as what it observes.
+    }
+    changed.forget();
+    reach
 }
 
 /// The page-wide listeners, once per page and before any screen's: how the focus arrived, and
@@ -501,6 +722,42 @@ mod tests {
         assert!(is_field("DIV", true));
         assert!(!is_field("BUTTON", false));
         assert!(!is_field("BODY", false));
+    }
+
+    #[test]
+    fn only_what_takes_text_is_a_text_entry() {
+        for text in [
+            "text", "search", "password", "number", "date", "time", "nonsense",
+        ] {
+            assert!(is_text_entry("INPUT", text, false), "{text}");
+        }
+        for other in [
+            "checkbox", "radio", "range", "button", "submit", "file", "color",
+        ] {
+            assert!(!is_text_entry("input", other, false), "{other}");
+        }
+        assert!(is_text_entry("select", "", false) && is_text_entry("TEXTAREA", "", false));
+        assert!(is_text_entry("P", "", true) && !is_text_entry("BUTTON", "", false));
+    }
+
+    /// Space ticks a box the keyboard reached, the arrows move a slider: those keys stay theirs.
+    #[test]
+    fn an_input_without_text_keeps_the_keys_it_uses() {
+        assert!(input_uses("checkbox", " ", true) && !input_uses("checkbox", " ", false));
+        assert!(input_uses("radio", "ArrowDown", false) && input_uses("range", "Home", false));
+        assert!(!input_uses("checkbox", "1", true) && !input_uses("radio", "Enter", true));
+        assert!(!input_uses("range", "e", true) && !input_uses("", " ", true));
+    }
+
+    #[test]
+    fn a_key_is_known_by_its_place() {
+        let key = |code: &str, key: &str| HeldKey {
+            code: code.into(),
+            key: key.into(),
+        };
+        assert!(key("KeyE", "e").is(&key("KeyE", "E")), "Shift");
+        assert!(!key("KeyY", "z").is(&key("KeyZ", "z")), "another place");
+        assert!(key("", "Enter").is(&key("Enter", "Enter")), "no place");
     }
 
     #[test]

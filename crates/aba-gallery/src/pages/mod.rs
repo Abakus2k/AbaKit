@@ -45,6 +45,8 @@ pub mod v0110_charts;
 pub mod v0110_track;
 // Since 0.11.0 `v0110_sideview.rs` shows a thing drawn to scale from the side.
 pub mod v0110_sideview;
+// Since 0.11.0 `v0110_hold.rs` shows what the held button tells, its key, its gap and its sizes.
+pub mod v0110_hold;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,6 +129,7 @@ impl Area {
         pages.extend(v0110_charts::pages(self));
         pages.extend(v0110_track::pages(self));
         pages.extend(v0110_sideview::pages(self));
+        pages.extend(v0110_hold::pages(self));
         pages
     }
 }
