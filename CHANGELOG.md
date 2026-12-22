@@ -5,9 +5,17 @@ Each release is a tag (`vX.Y.Z`) that is never moved. An app moves to a new one 
 client), then its own tests. From 0.3.0 the repo holds two crates with one version and one tag:
 aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
-## 0.10.0 (unreleased)
+## 0.10.0 (2026-12-22)
 
-What a page that shows live values needs. Everything is additive.
+What a page that shows live values needs: big numbers, gauges, lamps, live charts, a plan view on a
+map, a timeline, held buttons, pictures, sensors, sounds, a log and a check list. No markup of an
+earlier widget changed. Moving an app: docs/adopt-v0.10.md.
+
+**Breaking** (only for code that names every case):
+
+- `aba_core::Icon` has five more variants (below; `Icon::ALL` holds 98), so a `match` over it without a
+  `_` arm needs them; `aba_core::Texts` has two more public fields, `live` and `tools`, and
+  `aba_core::texts::AREAS` ten entries.
 
 ### Added
 
@@ -56,7 +64,8 @@ What a page that shows live values needs. Everything is additive.
   `press/hold-button`.
 - `on_long_press` on `Button` and `IconButton` (aba-ui): a resting finger, a right click, the menu
   key or Shift+F10 opens more than the click does; no text selection, no browser menu, no stray
-  click. Fixtures `press/*-long-press`. Without the prop their markup is unchanged.
+  click. A disabled or busy button runs nothing. Fixtures `press/*-long-press`. Without the prop
+  their markup is unchanged.
 - `PictureViewer` (aba-ui): pictures (`Picture`) one at a time with arrows, keys, a swipe and a
   counter; a tap opens a full screen with pinch and double-tap zoom, panning, the wheel, keys and
   buttons, closed by Escape, its button and the back gesture. For a page without a script
@@ -70,15 +79,16 @@ What a page that shows live values needs. Everything is additive.
   `maud/track-map`. Without `map` the markup is unchanged.
 - `ChartCursor` and `ChartZoomBar` (aba-ui): `LiveChart`s with the same `cursor` share one cursor and one
   zoom, and each writes its values at that second over its plot; by pointer, finger, pinch and
-  keys. A quarter of an hour of points stays smooth with it (measured, docs/charts.md). Fixture
-  `tools/chart-cursor`.
+  keys. The seconds they share are the ones the charts hold now: old points may go in front, a chart
+  may leave, and a zoom into seconds that nobody has any more ends. A quarter of an hour of points
+  stays smooth with it (measured, docs/charts.md). Fixture `tools/chart-cursor`.
 - `Scrubber` (aba-ui): a slider over a stretch of time with named marks, its time as text, buttons from
   mark to mark and, with `range`, a selected part. The geometry is `aba_core::scrub`. Fixtures
   `tools/scrubber*`.
 - `use_device_position` and `use_device_heading` (aba-ui): the device's own position and compass
   heading with their accuracy, as signals with a state each (`AccessState`: not asked, asking,
-  granted, refused, unavailable, not secure), and `AccessButton`, the press that asks and what
-  became of it. Fixture `tools/access`.
+  granted, refused, unavailable, not secure) and whether they listen (`access.on`), and
+  `AccessButton`, the press that asks or stops and what became of it. Fixture `tools/access`.
 - `QrCode` (aba-ui and maud): a text as a QR code in SVG with its quiet zone, dark on light in every
   theme and large enough to scan, a caption, and the text beside it with a button that copies it
   (`copy_text`). `aba_core::qr` (feature `qr`) uses the crate `qrcode`. Fixtures `tools/qr-code*`,
@@ -87,8 +97,9 @@ What a page that shows live values needs. Everything is additive.
   switch, a volume and a test button, which is also the press a browser asks for; without a
   network. Fixture `tools/sound`.
 - `KeepAwake`, `use_keep_awake` and `FullScreenButton` (aba-ui): the screen stays on while a view is open,
-  and the page or a part of it fills the screen; each says when the browser refuses. Fixtures
-  `tools/keep-awake`, `tools/full-screen`.
+  and the page or a part of it fills the screen; each says when the browser refuses. A part without
+  a ground of its own takes the page's, and scrolls. Fixtures `tools/keep-awake`,
+  `tools/full-screen`.
 - `LogTail` with `LogBuffer` (aba-ui; maud: the lines): the last lines of a log in type of one width, the
   newest at the bottom, following until somebody scrolls up, with a pause that counts, a filter
   and a highest number of lines. Fixtures `tools/log*`, `maud/log`.

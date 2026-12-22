@@ -1,4 +1,4 @@
-# AbaKit conventions (0.4.0 to 0.5.3)
+# AbaKit conventions (0.4.0 to 0.10.0)
 
 The rule book for every widget, flow and maud twin in AbaKit. Goal: every
 widget and repeating workflow the apps need lives here, modular and tested; apps own no widget
