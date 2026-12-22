@@ -1048,9 +1048,10 @@ const PAGES: [&str; 17] = [
 /// looked at.
 #[test]
 fn every_page_in_every_palette_and_scheme() {
-    let mut s = Session::new();
     for palette in ["aba", "ember", "ocean", "plum", "contrast"] {
         for dark in [false, true] {
+            // One browser per look: a tab stays under 50 loads.
+            let mut s = Session::new();
             let view = {
                 let view = View::phone().palette(palette);
                 if dark { view.dark() } else { view.light() }
