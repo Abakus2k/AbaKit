@@ -66,6 +66,39 @@ fn a_readout_that_fills_its_box_is_read_from_across_the_room() {
     assert!(digits > 82.0, "{digits}");
 }
 
+#[test]
+fn a_readout_that_fills_shows_its_number_in_every_box_and_both_twins() {
+    let mut s = Session::new();
+    for view in [View::small_phone(), View::phone(), View::desktop()] {
+        for page in ["/data/readout", "/maud/live"] {
+            // The maud one stands in a box without a height of its own.
+            if page.starts_with("/maud") {
+                s.open_page(page, view.lang("en"));
+            } else {
+                s.open(page, view.lang("en"));
+            }
+            let sizes: Vec<(f64, f64)> = s.eval(
+                "[...document.querySelectorAll('.readout.fill .live-digits')].map(e => { \
+                 const r = e.getBoundingClientRect(); return [r.width, r.height]; })",
+            );
+            assert!(!sizes.is_empty(), "{page}");
+            assert!(
+                sizes.iter().all(|(w, h)| *w > 20.0 && *h > 20.0),
+                "{page} at {}: {sizes:?}",
+                view.width
+            );
+            for part in [".live-digits", ".live-unit", ".live-trend"] {
+                let out = sticks_out(&s, &format!(".readout.fill {part}"), ".readout");
+                assert!(
+                    out.iter().all(|px| *px < 0.5),
+                    "{part} of {page} at {}: {out:?}",
+                    view.width
+                );
+            }
+        }
+    }
+}
+
 /// The distinct tops and lefts of the strip's values.
 fn grid(s: &Session) -> (usize, usize) {
     let edges = |edge: &str| {
@@ -86,17 +119,18 @@ fn the_strip_takes_two_lines_on_a_phone_and_one_on_a_wide_screen() {
         s.eval("document.querySelector('.shell-strip').getBoundingClientRect().height");
     assert!(height < 120.0, "{height}");
     // Four digits, a sign and a unit beside a control stay readable, also on the smallest phone,
-    // where eight values take a third line instead of getting smaller.
+    // where eight values take a third line instead of getting smaller. (10 px on Windows; a wider
+    // font makes the control wider and the numbers a little smaller.)
     let smallest = |s: &Session| -> f64 {
         s.eval(
             "Math.min(...[...document.querySelectorAll('.strip .live-number')]\
              .map(e => parseFloat(getComputedStyle(e).fontSize)))",
         )
     };
-    assert!(smallest(&s) >= 10.0, "{}", smallest(&s));
+    assert!(smallest(&s) >= 9.5, "{}", smallest(&s));
     s.open(STRIP, View::small_phone().lang("en"));
     assert_eq!(grid(&s), (3, 3));
-    assert!(smallest(&s) >= 10.0, "{}", smallest(&s));
+    assert!(smallest(&s) >= 9.5, "{}", smallest(&s));
     s.open(STRIP, View::desktop().lang("en"));
     assert_eq!(grid(&s), (1, 8));
     // The control is a finger wide and high.

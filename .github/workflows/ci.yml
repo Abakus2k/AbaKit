@@ -180,7 +180,7 @@ jobs:
         run: |
           export ABA_CHROME="$(command -v google-chrome || command -v google-chrome-stable)"
           "$ABA_CHROME" --version
-          cargo test -p aba-browser-tests --locked
+          cargo test -p aba-browser-tests --locked --no-fail-fast
         env:
           ABA_GALLERY_DIST: ${{ github.workspace }}/crates/aba-gallery/dist
 

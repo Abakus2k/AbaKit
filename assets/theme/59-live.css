@@ -151,7 +151,9 @@
 }
 
 /* As large as the box allows: the readout is the measure (cqb is a hundredth of its height), and
-   the label, the number, the extremes and the state share its height. */
+   the label, the number, the extremes and the state share its height. Where the box has no height of
+   its own the readout is 10 rem high, but cqb is 0 there: the number's least size is the one that
+   fits those 10 rem. */
 .readout.fill {
   container-type: size;
   display: flex;
@@ -167,7 +169,9 @@
 }
 
 .readout.fill .live-value {
-  --live-font: 50cqb;
+  --live-font: max(4rem, 50cqb);
+  /* All on one line: the two gaps count too. */
+  --live-fit: min(var(--live-font), calc((100cqi - 14px) / (var(--live-n) * 0.62)));
   flex: none;
   margin-block: auto;
   flex-wrap: nowrap;
@@ -176,7 +180,7 @@
 }
 
 .readout.fill:has(> .live-range) .live-value {
-  --live-font: 40cqb;
+  --live-font: max(3.25rem, 40cqb);
 }
 
 .readout.fill .live-range {
