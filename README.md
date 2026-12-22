@@ -881,7 +881,7 @@ a plain text field.
 |---|---|---|
 | `Readout`, `Readouts` | `label`, `value` (none: no data) or `text`, (`unit`, `digits` 1, `widest`, `trend: Direction`, `lowest`, `highest`, `state: LiveState`, `state_text`, `size: ReadoutSize`, `note`, `announce`) | `Readout::new(lang, label, value)`, `readouts` |
 | `StatusStrip` | `label`, children (four to eight `Readout`s with `size=ReadoutSize::Compact`), (`end`: a control); the app frame shows one above every page with `AppFrame strip=..` | `StatusStrip::new(label, values)` (`.end(control)`, `.sticky()`) |
-| `LiveChart` | `title`, `series: Vec<LiveSeries>` (`LiveSeries::new(label, points)`, `.slot(..)`, `.dash(..)`; the points a signal of `(seconds, value)`), (`unit`, `digits` 1, `window` in seconds, `now`, `gap` 2 s, `marks: Vec<LiveMark>`, `limits: Vec<LiveLimit>`, `height` 200, `paused`, `pause_button` true) | `LiveChart::new(title, &LiveSpec, &[LiveLine])` |
+| `LiveChart` | `title`, `series: Vec<LiveSeries>` (`LiveSeries::new(label, points)`, `.slot(..)`, `.dash(..)`, `.end_label(false)`; the points a signal of `(seconds, value)`; `Dash` is at the crate's root), (`floor`: the y axis never goes below it, `unit`, `digits` 1, `window` in seconds, `now`, `gap` 2 s, `marks: Vec<LiveMark>`, `limits: Vec<LiveLimit>`, `height` 200, `paused`, `pause_button` true) | `LiveChart::new(title, &LiveSpec, &[LiveLine])` |
 | `GroundTrack` | `label`, (`track`: metres east and north of the origin, `markers: Vec<TrackMarker>`, `doubt: Doubt`, `rings`, `origin`, `known` true) | `GroundTrack::new(lang, label, &track)`: no zoom |
 | `BearingPointer` | `label`, (`from`, `bearing`, `heading`, `distance` in metres, `unit` and `digits` of its own, `arrive_within`, `position_known` true, `announce`) | `BearingPointer::new(lang, label, bearing)` |
 | `Gauge` | `label`, `value`, `min`, `max`, (`zones: Vec<GaugeZone>`, `unit`, `digits`, `shape: GaugeShape` Bar or Arc, `state`, `state_text`, `announce`) | `Gauge::new(lang, label, value, min, max)` |
@@ -898,7 +898,9 @@ a plain text field.
   read from 3 m. `note` is a short word on where the value comes from ("est.", "max", "derived").
 - `LiveChart` draws at most five times a second however often the points come, and a quarter of an
   hour at ten points a second stays smooth (docs/charts.md). It moves by itself, so it has a pause
-  button; leave that out only where the page has another way to stop it.
+  button; leave that out only where the page has another way to stop it. A series that ended earlier
+  than the newest second has no value at the right edge; paused, the chart keeps a copy of what it
+  shows, so the app may go on dropping old points.
 - The angles of `BearingPointer` are degrees clockwise from north; `aba_core::bearing` has
   `bearing_of(east, north)`, the compass words and the turn between two directions.
 - Every state is a word and an icon beside its colour. The app decides what is stale: it gives
@@ -911,7 +913,7 @@ a plain text field.
 | Widget | Props | maud twin |
 |---|---|---|
 | `GroundTrack` with `map: TileLayer` | `TileLayer::new("/tiles/{z}/{x}/{y}.png", GeoPoint::new(lat, lon) of the origin, credit)`, `.credit_href(..)`, `.levels(first, last)`; `GeoPoint::metres_from(origin)` turns a position into the track's metres | `.map(TileLayer)`: it does not move |
-| `LiveChart` with `cursor`, `ChartZoomBar` | `ChartCursor::new()`, handed to each chart and to the bar; `.at` and `.range` are signals of the app's to read and set | none (a script) |
+| `LiveChart` with `cursor`, `ChartZoomBar` | `ChartCursor::new()`, handed to each chart and to the bar (`follow`: a sixth button, "stay at the newest"); `.at`, `.range` and `.follow` are signals of the app's to read and set | none (a script) |
 | `Scrubber` | `label`, `bind: Bind<f64>` in seconds, `to`, (`from`, `step` 1, `marks: Vec<LiveMark>`, `range: Bind<Option<(f64, f64)>>`, `format`, `disabled`) | none (a script) |
 | `use_device_position`, `use_device_heading`, `AccessButton` | `DevicePosition { access, fix }` (`DeviceFix`: `lat`, `lon`, `accuracy`, `altitude`, `speed`, `at_ms`), `DeviceHeading { access, heading, accuracy }`; the button: `label`, `access`, (`detail`) | none |
 | `QrCode`, `copy_text` | `label`, `text`, (`caption`, `least` 192 px, `show_text` true) | `QrCode::new(lang, label, text)`, `.caption(..)`, `.least(..)`, `.hide_text()`: no copy button |

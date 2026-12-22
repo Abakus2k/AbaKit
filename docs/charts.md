@@ -203,7 +203,18 @@ are the Leptos twin's only.
 
 - The time axis has the round steps of a clock. With a `window` it starts full length and fills
   from the left, then moves. The y axis fits what is in view and every limit, never a mark.
-- Two points farther apart than `gap`, or a value that is not finite, leave a hole.
+- Two points farther apart than `gap`, or a value that is not finite, leave a hole. A part of the
+  time that begins or ends between two joined points is drawn to its edges.
+- The right edge reads as "now": a series whose last value is older than `gap` before the newest
+  second has no value beside the plot (0.11.0). Its dot, its line and the cursor's read-out keep it.
+  `LiveSeries::end_label(false)`, or `LiveSpec::no_end_label` (the series' indexes) in the maud
+  twin, switches the value beside the plot off for a series that goes on.
+- A step of the y axis that only a sliver of the values reaches into (under a quarter of it) is
+  left out below: values from -1 to 990 get the ticks 0 to 1000 and an axis that starts at -1.
+  `floor` (`LiveSpec::floor`) keeps the axis at or above a value: what is below it is drawn along
+  the lower edge and still written as it is.
+- In high contrast (forced colours) every series is one colour, so a series in slot 2 and up
+  without a dash of its own gets one of its slot's, also in the legend and the read-out.
 - A path has at most four points (the first, the lowest, the highest, the last) for each of 500
   pieces of the window, so no peak is lost and the cost does not grow with the points.
 - It draws at most every 200 ms, and changes its summary for a screen reader at most every 2 s; there
@@ -226,13 +237,23 @@ zoomed. A LiveChart with `cursor=..` has more markup, one without it is unchange
   `span.chart-at-row.s-N (svg.chart-swatch + span.chart-at-name + span.chart-at-value)`. It is there
   all the time, with the newest values while nobody points, so a cursor moves nothing. A series has
   the value of its nearest point; in a hole, and beyond its ends, it is a dash.
+- While the cursor stays after a finger, a key or the app set it (not while a mouse hovers),
+  `p.chart-at` ends with `button.icon-btn.chart-at-close`, which puts it away. It lies over the
+  row's end, so nothing moves. A finger that scrolls the page leaves no cursor.
 - `div.chart-plot.points` takes the pointer; while a second is pointed at, `svg.chart-over` holds a
   `line.chart-cursor` and a dot per value, in every chart of the cursor.
 - A mouse reads while it is over the plot. A finger reads by a touch or sideways, and what it read
   stays; up and down scroll the page. Two fingers and the wheel with Control zoom, around the point
   they are at. Keys on the figure: left and right (with Shift ten times as far), Home, End, Page
   Up and Page Down for an earlier and a later part, plus, minus, 0 for everything, Escape for no
-  cursor. `ChartZoomBar` has buttons for the zoom.
+  cursor. `ChartZoomBar` has buttons for the zoom. Where a chart has nothing in the part shown
+  (another one goes on longer), the arrows walk that part.
+- A zoom starts from what the charts show (their windows, not their whole past) and keeps the
+  newest second in view while that was shown; around the cursor once one is set. Out from windowed
+  charts goes as far as the whole past.
+- `ChartZoomBar follow=true` adds "stay at the newest": the zoomed part keeps its length and moves
+  on (`ChartCursor::follow`, `follow_newest`). Moving to an earlier part switches it off.
+- After a zoom by key or button a screen reader is told the seconds shown.
 - A zoomed chart keeps its seconds while points come; its y axis fits what is in view.
 
 Measured on 2026-12-22 (`v0100_map.rs`, `a_chart_that_grows_stays_smooth_with_a_cursor_on_it`, the page and

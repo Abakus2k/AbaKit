@@ -5,6 +5,29 @@ Each release is a tag (`vX.Y.Z`) that is never moved. An app moves to a new one 
 client), then its own tests. From 0.3.0 the repo holds two crates with one version and one tag:
 aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
+## Unreleased
+
+- **Breaking:** `chart::LiveSpec` has two new fields, `floor` and `no_end_label` (a `LiveSpec`
+  written with `..LiveSpec::new(lang)` needs no change).
+- **Breaking:** a `LiveChart` (aba-ui and maud) writes no value beside the plot for a series whose
+  last value is older than `gap` before the newest second, since that edge reads as "now".
+  `LiveSeries::end_label(false)` switches it off for any series.
+- `LiveChart`: `floor`, a value the y axis never goes below; a sliver below a tick takes no whole
+  step any more (values from -1 to 990 got an axis down to -250 or -500); the names of limits that
+  lie close together are kept apart. `aba_ui::Dash` is exported.
+- Charts: in high contrast a series in slot 2 and up without a dash of its own gets one, in the
+  line chart too.
+- Fixed: a key on a focused chart whose data ended before the zoomed part stopped the whole app.
+- Fixed: a paused chart emptied itself once the app had dropped the old points; a zoomed chart
+  stopped short of its right edge, or drew nothing between two points.
+- **Breaking:** `ChartZoomBar` has a `span.sr-only[role=status]` that says what a press shows.
+  `ChartZoomBar follow=true` adds a button that keeps a zoomed part at the newest second
+  (`ChartCursor::follow`).
+- **Breaking** (behaviour): a zoom starts from what the charts show (their windows) and keeps the
+  newest second in view; "Zoom out" works on windowed charts.
+- `LiveChart` with a cursor: a button in the read-out puts the cursor away, and a finger that
+  scrolls the page leaves none.
+
 ## 0.10.0 (2026-12-22)
 
 What a page that shows live values needs: big numbers, gauges, lamps, live charts, a plan view on a
