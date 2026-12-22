@@ -247,6 +247,8 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 - **Breaking** (markup): a maud `Table` without rows has the row the Leptos one has ("Nothing to
   show", `.lang(..)`, `.empty(..)`) instead of an empty body, in German unless `.lang(..)` is set.
 - **Breaking** (markup): an empty maud `PictureStrip` says "No pictures".
+- Fixed: closing a `Sheet`, an `EditorFrame` or a menu put a page that had been scrolled behind it
+  back to where it was when it opened.
 - Fixed: the icon of an info `Notice` took the accent colour, not the info colour.
 - The chart's Values table (aba-ui) is a `DataTable`.
 

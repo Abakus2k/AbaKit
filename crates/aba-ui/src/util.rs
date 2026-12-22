@@ -196,7 +196,7 @@ thread_local! {
 /// Listens to `event` on the window in the capture phase, so before the page's elements and its
 /// other listeners, and also to events that do not bubble (`scroll`). For the page's whole life.
 pub(crate) fn capture_for_good(event: &'static str, f: impl FnMut(web_sys::Event) + 'static) {
-    if let Some(w) = web_sys::window().filter(|_| in_browser()) {
+    if let Some(w) = in_browser().then(web_sys::window).flatten() {
         let f = Capture::new(f);
         let _ =
             w.add_event_listener_with_callback_and_bool(event, f.as_ref().unchecked_ref(), true);
@@ -206,7 +206,8 @@ pub(crate) fn capture_for_good(event: &'static str, f: impl FnMut(web_sys::Event
 
 /// [`capture_for_good`], until the calling view goes.
 pub(crate) fn capture(event: &'static str, f: impl FnMut(web_sys::Event) + 'static) {
-    let Some(w) = web_sys::window().filter(|_| in_browser()) else {
+    // Asked in this order: off the browser there is no window to ask for.
+    let Some(w) = in_browser().then(web_sys::window).flatten() else {
         return;
     };
     let f = Capture::new(f);

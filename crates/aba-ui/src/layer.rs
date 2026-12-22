@@ -8,6 +8,9 @@
 //! form with unsaved changes), and [`close_then`] closes a layer and runs a navigation once the
 //! browser has taken its step back.
 //!
+//! While a layer is open the page's history entry leaves the scrolling alone (0.11.0), so the step
+//! back does not move a page that was scrolled behind the layer.
+//!
 //! The router of the app sees these entries as popstate events on an unchanged URL; an app whose
 //! own popstate code must ignore them asks [`is_layer_state`].
 
@@ -35,6 +38,8 @@ struct LayerStack {
     dead: BTreeSet<u64>,
     /// The listener that skips dead entries is installed.
     listening: bool,
+    /// The page's history entry was told to leave the scrolling alone.
+    scroll_held: bool,
 }
 
 thread_local! {
@@ -207,6 +212,7 @@ fn back_closes_with(open: RwSignal<bool>, guard: Option<BackGuard>) {
                 l.last
             });
             if let Some(h) = &history {
+                hold_scroll();
                 let _ = h.push_state_with_url(&layer_state(new_id), "", None);
             }
             id.set_value(new_id);
@@ -247,6 +253,7 @@ fn back_closes_with(open: RwSignal<bool>, guard: Option<BackGuard>) {
             rules::OnPop::Keep => {
                 // Its entry is gone: put it back, so the next step back reaches this layer again.
                 if let Ok(h) = window().history() {
+                    hold_scroll();
                     let _ = h.push_state_with_url(&layer_state(mine), "", None);
                 }
             }
@@ -258,11 +265,42 @@ fn back_closes_with(open: RwSignal<bool>, guard: Option<BackGuard>) {
         listener.remove();
         let mine = id.get_value();
         if mine != 0 {
-            LAYERS.with_borrow_mut(|l| {
+            let last = LAYERS.with_borrow_mut(|l| {
                 l.open.remove(&mine);
+                l.open.is_empty()
             });
+            if last {
+                give_scroll_back();
+            }
         }
     });
+}
+
+/// Sets `history.scrollRestoration` to `to` when it is `from`; whether it was.
+fn swap_restoration(from: &str, to: &str) -> bool {
+    let Ok(history) = window().history() else {
+        return false;
+    };
+    let key = wasm_bindgen::JsValue::from_str("scrollRestoration");
+    let is = js_sys::Reflect::get(&history, &key).ok();
+    is.and_then(|v| v.as_string()).as_deref() == Some(from)
+        && js_sys::Reflect::set(&history, &key, &to.into()).unwrap_or(false)
+}
+
+/// The page scrolls on behind a sheet or beside a menu, and the step back over the layer's entry
+/// would put it where it was when the layer opened. So before an entry goes on top of the page's,
+/// the page's is told to leave the scrolling alone.
+fn hold_scroll() {
+    if swap_restoration("auto", "manual") {
+        LAYERS.with_borrow_mut(|l| l.scroll_held = true);
+    }
+}
+
+/// Back on a page's own entry, or the last layer gone another way: the browser scrolls again.
+fn give_scroll_back() {
+    if LAYERS.with_borrow_mut(|l| std::mem::take(&mut l.scroll_held)) {
+        swap_restoration("manual", "auto");
+    }
 }
 
 /// Once per page: a step back onto the entry of a layer that closed out of order goes on by
@@ -274,6 +312,9 @@ fn install_skip_listener() {
     }
     let handle = window_event_listener(leptos::ev::popstate, |ev| {
         let current = layer_of_state(&ev.state());
+        if current == 0 {
+            give_scroll_back();
+        }
         let skip = current != 0 && LAYERS.with_borrow_mut(|l| l.dead.remove(&current));
         if skip && let Ok(h) = window().history() {
             let _ = h.back();

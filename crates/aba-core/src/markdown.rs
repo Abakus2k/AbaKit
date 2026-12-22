@@ -294,8 +294,8 @@ pub fn to_html_with_address(
 /// ids of its headings are `md-<id_prefix>-next-time`, those of its footnotes
 /// `md-<id_prefix>-fn-1`, and its own links to them follow. Ids are unique within one block only,
 /// so give each block of a list or a chat a prefix of its own (a message's number). Letters,
-/// digits, `-` and `_` of the prefix are kept, a space becomes `-`; an empty prefix is none. It
-/// matters only with [`MarkdownOptions::heading_ids`] or [`MarkdownOptions::footnotes`].
+/// digits, `-` and `_` of the prefix are kept, every run of other characters becomes one `-`
+/// between them; an empty prefix is none. It matters only with [`MarkdownOptions::heading_ids`] or [`MarkdownOptions::footnotes`].
 ///
 /// ```
 /// use aba_core::markdown::{MarkdownOptions, to_html_with_ids};
@@ -591,17 +591,15 @@ fn with_row_headers(html: &str) -> String {
     out.replace(&format!("{ROW_HEAD_END}</td>"), "</th>")
 }
 
-/// The part of an id an app's prefix adds: its letters, digits, `-` and `_`, every other character
-/// as `-` (so `1.11` and `11.1` stay apart), and a `-` after them; nothing for an empty prefix.
+/// The part of an id an app's prefix adds: its letters, digits, `-` and `_`, every run of other
+/// characters as one `-` between them (so `1.11` and `11.1` stay apart), and a `-` after them;
+/// nothing for a prefix without a character to keep.
 fn id_part(prefix: &str) -> String {
-    let mut part: String = prefix
-        .trim()
-        .chars()
-        .map(|c| match c {
-            c if c.is_alphanumeric() || c == '-' || c == '_' => c,
-            _ => '-',
-        })
-        .collect();
+    let mut part = prefix
+        .split(|c: char| !(c.is_alphanumeric() || c == '-' || c == '_'))
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join("-");
     if !part.is_empty() {
         part.push('-');
     }

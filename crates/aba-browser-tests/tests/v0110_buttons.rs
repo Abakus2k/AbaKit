@@ -680,9 +680,21 @@ fn a_press_outside_an_open_menu_lands_where_it_leads() {
     // Tall enough that the list opens below its trigger, clear of what is above.
     s.open(MENU, EN.height(1400));
     let here = address(&s);
+    // A press whose click comes at once, as a tap-to-click or a slow phone gives it: the press,
+    // the turns of the page's own work, then the release, with no time for the history between.
+    let quick_press = |s: &Session, selector: &str| {
+        let _: bool = s.eval(&format!(
+            "(() => {{ const t = document.querySelector({}); \
+             const at = type => t.dispatchEvent(new PointerEvent(type, {{ bubbles: true, isPrimary: true }})); \
+             at('pointerdown'); let turns = 0; \
+             const next = () => {{ if (++turns < 40) queueMicrotask(next); else {{ at('pointerup'); t.click(); }} }}; \
+             queueMicrotask(next); return true; }})()",
+            js_string(selector)
+        ));
+    };
     // A button that opens a sheet, which is a layer of the history of its own.
     open_menu(&s, ALL);
-    s.click("#outside-sheet");
+    quick_press(&s, "#outside-sheet");
     wait_closed(&s, ALL);
     s.sleep_ms(700);
     assert!(s.exists("dialog[open]"), "the sheet stays open");
@@ -692,10 +704,17 @@ fn a_press_outside_an_open_menu_lands_where_it_leads() {
     assert_eq!(address(&s), here);
     // A link of the router.
     open_menu(&s, ALL);
-    s.click("#outside-link");
+    quick_press(&s, "#outside-link");
     s.sleep_ms(700);
     let there = address(&s);
     assert!(there.starts_with("/widgets/buttons-v0110"), "{there}");
+    // And a real click, with the mouse, on a control outside.
+    s.open(MENU, EN.height(1400));
+    open_menu(&s, ALL);
+    s.click("#outside-sheet");
+    wait_closed(&s, ALL);
+    s.sleep_ms(700);
+    assert!(s.exists("dialog[open]"), "the sheet stays open");
     s.assert_clean();
 }
 
@@ -722,6 +741,33 @@ fn a_choice_is_not_lost_when_the_items_are_made_again_on_its_way() {
     open_menu(&s, ALL);
     choose_and_rebuild(&s, "All buttons");
     s.wait_until("location.pathname === '/widgets/buttons-v0110'", 3000);
+    s.assert_clean();
+}
+
+#[test]
+fn closing_a_sheet_leaves_the_page_where_it_was_scrolled() {
+    let mut s = Session::new();
+    s.open(MENU, EN.height(400));
+    let at_y = |s: &Session| -> f64 { s.eval("scrollY") };
+    let mode = "history.scrollRestoration";
+    for close in ["escape", "back"] {
+        let _: bool = s.eval("(scrollTo(0, 0), true)");
+        script_click(&s, "#outside-sheet");
+        s.wait_until("!!document.querySelector('dialog[open]')", 3000);
+        s.sleep_ms(200);
+        let _: bool = s.eval("(scrollBy(0, 250), true)");
+        s.sleep_ms(200);
+        let before = at_y(&s);
+        assert!(before > 0.0, "the page scrolls behind the sheet");
+        match close {
+            "escape" => s.press("Escape"),
+            _ => back(&s),
+        }
+        s.wait_until("!document.querySelector('dialog[open]')", 3000);
+        s.sleep_ms(400);
+        assert_eq!(at_y(&s), before, "{close}");
+        assert_eq!(s.eval::<String>(mode), "auto", "{close}");
+    }
     s.assert_clean();
 }
 

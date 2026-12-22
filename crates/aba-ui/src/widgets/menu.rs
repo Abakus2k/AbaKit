@@ -16,6 +16,9 @@
 //! - an open menu is a layer of the history (0.11.0): the phone's back closes it and stays on
 //!   the page. So that a choice may navigate or open a sheet, its callback runs once the menu's
 //!   history step is taken back, a moment after the click; see [`MenuItem::at_once`];
+//! - 0.11.0: the click of a press outside an open menu is held back until that step is taken and
+//!   then given again to the same element, so a link or a button that opens a sheet lands where
+//!   it should;
 //! - 0.11.0: an item may be a link ([`MenuItem::link`], `a[role=menuitem]`, Enter and Space
 //!   follow it) and may be one choice of several ([`MenuItem::checked`], `menuitemradio`);
 //! - the menu opens below the trigger, flips above it when there is no room below, and is moved
@@ -67,20 +70,9 @@ use crate::icon::{Icon, icon as draw};
 use crate::lang::text_or;
 use crate::layer::{back_closes, close_then};
 use crate::util::{
-    active_element, after, capture, document_of_page, element_by_id, focus_id, in_browser, is_off,
+    active_element, after, capture, document_of_page, element_by_id, focus_id, is_off,
     root_element, roving_target, uid,
 };
-
-/// Sets `history.scrollRestoration` to `to` when it is `from`; whether it was.
-fn swap_restoration(from: &str, to: &str) -> bool {
-    let Ok(history) = window().history() else {
-        return false;
-    };
-    let key = wasm_bindgen::JsValue::from_str("scrollRestoration");
-    let is = js_sys::Reflect::get(&history, &key).ok();
-    is.and_then(|v| v.as_string()).as_deref() == Some(from)
-        && js_sys::Reflect::set(&history, &key, &to.into()).unwrap_or(false)
-}
 
 /// The room the menu keeps to the edge of the viewport.
 const MARGIN: f64 = 8.0;
@@ -569,35 +561,15 @@ pub fn MenuAnchor(
 
     // The phone's back closes the menu and stays on the page.
     back_closes(menu.layer);
-    // The page scrolls on beside an open menu, and the step back would put it where it was when
-    // the menu opened. So the page's history entry is told to leave the scrolling alone until
-    // that step (`true`: this menu told it).
-    let kept = StoredValue::new(false);
     Effect::new(move |_| {
         let open = menu.open.get();
         if menu.layer.get_untracked() != open {
             if !open && menu.held.get_value() != 0 {
                 return;
             }
-            if open && swap_restoration("auto", "manual") {
-                kept.set_value(true);
-            }
             menu.layer.set(open);
         }
     });
-    let give_back = move || {
-        if kept.try_update_value(std::mem::take) == Some(true) {
-            swap_restoration("manual", "auto");
-        }
-    };
-    // Not on the host, which has no window to listen at.
-    if in_browser() {
-        let on_step = window_event_listener(ev::popstate, move |_| give_back());
-        on_cleanup(move || {
-            on_step.remove();
-            give_back();
-        });
-    }
     Effect::new(move |was_up: Option<bool>| {
         let up = menu.layer.get();
         if was_up == Some(true) && !up && menu.open.get_untracked() {

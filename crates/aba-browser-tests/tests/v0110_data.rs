@@ -483,13 +483,16 @@ fn a_day_list_passes_the_focus_on_when_rows_and_days_go() {
 fn a_focused_link_is_not_left_under_the_row_header_column() {
     let mut s = Session::new();
     s.open(MARKDOWN, View::small_phone().lang("en"));
-    // A link in the first of the columns that scroll, then the table scrolled to its end.
+    // A link in the first of the columns that scroll, then the table scrolled until the link is
+    // inside the frame but behind the sticky column.
     let under: bool = s.eval(
         "(() => { const t = document.querySelector('[data-state=md-rules] table'); \
          const a = document.createElement('a'); a.href = '#x'; a.id = 'far'; a.textContent = 'x'; \
-         t.querySelector('tbody td').replaceChildren(a); t.scrollLeft = t.scrollWidth; \
+         t.querySelector('tbody td').replaceChildren(a); \
+         t.scrollLeft = a.getBoundingClientRect().left - t.getBoundingClientRect().left - 8; \
          const head = t.querySelector('tbody th').getBoundingClientRect(); \
-         return a.getBoundingClientRect().left < head.right; })()",
+         const at = a.getBoundingClientRect(); \
+         return at.left >= t.getBoundingClientRect().left && at.right < head.right; })()",
     );
     assert!(under, "the link starts under the sticky column");
     s.focus("#far");
