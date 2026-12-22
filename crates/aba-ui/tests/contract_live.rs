@@ -1,0 +1,111 @@
+//! The markup contract of the live displays of 0.10.0 (docs/markup-contract.md, section 5h):
+//! each state is rendered on the host (Leptos' `ssr`) and compared with its fixture in
+//! tests/contract/live/, which the maud twin matches too (tests/contract_live.rs of aba-kit).
+//! What moves (ten values a second, the announcements) is tested in the browser
+//! (crates/aba-browser-tests/tests/v0100_live.rs).
+
+use aba_ui::*;
+use leptos::prelude::*;
+
+fn render<V: IntoView + 'static>(lang: Lang, build: impl FnOnce() -> V) -> String {
+    let html = in_lang(lang, || build().to_html());
+    aba_contract::assert_csp_clean(&html);
+    aba_contract::assert_styled(&html, aba_kit::theme::CSS, &[]);
+    html
+}
+
+fn check<V: IntoView + 'static>(name: &str, build: impl FnOnce() -> V) {
+    aba_contract::assert_fixture(name, &render(Lang::English, build));
+}
+
+/// Every fixture of tests/contract/live/ this file compares.
+const TESTED: &[&str] = &[
+    "live/readout",
+    "live/readout-full",
+    "live/readout-stale",
+    "live/readouts",
+];
+
+#[test]
+fn every_live_fixture_is_compared() {
+    aba_contract::assert_every_fixture_tested("live", TESTED);
+}
+
+#[test]
+fn a_readout_is_a_named_group_with_a_number_and_its_unit() {
+    check("live/readout", || {
+        view! { <Readout label="Altitude" value=123.45 unit="m" widest=-1000.0 /> }
+    });
+}
+
+#[test]
+fn a_big_readout_with_everything() {
+    check("live/readout-full", || {
+        view! {
+            <Readout
+                label="Altitude"
+                value=1234.4
+                unit="m"
+                digits=0
+                state=LiveState::Caution
+                trend=Direction::Up
+                lowest=-5.0
+                highest=1300.0
+                size=ReadoutSize::Big
+            />
+        }
+    });
+}
+
+#[test]
+fn a_stale_readout_says_the_apps_word() {
+    check("live/readout-stale", || {
+        view! {
+            <Readout
+                label="Speed"
+                value=12.0
+                unit="m/s"
+                state=LiveState::Stale
+                state_text="Stale, 12 s"
+            />
+        }
+    });
+}
+
+#[test]
+fn a_grid_of_readouts_with_a_warning_no_value_and_a_text() {
+    check("live/readouts", || {
+        view! {
+            <Readouts>
+                <Readout label="Battery" value=3.1 unit="V" state=LiveState::Warning />
+                <Readout label="Pressure" />
+                <Readout label="Mode" text="Standby" />
+            </Readouts>
+        }
+    });
+}
+
+#[test]
+fn a_number_that_is_not_finite_is_no_data_and_german_is_german() {
+    let html = render(Lang::German, || {
+        view! { <Readout label="Druck" value=f64::NAN state=LiveState::Warning trend=Direction::Flat /> }
+    });
+    assert!(html.contains("readout no-data") && html.contains("Keine Daten"));
+    assert!(html.contains("gleichbleibend"), "{html}");
+    let number = render(Lang::German, || {
+        view! { <Readout label="Druck" value=1234.5 highest=2000.0 /> }
+    });
+    assert!(number.contains("1.234,5") && number.contains("Max. 2.000,0"));
+}
+
+#[test]
+fn only_an_announcing_readout_has_a_live_region_and_it_starts_empty() {
+    let quiet = render(Lang::English, || view! { <Readout label="A" value=1.0 /> });
+    assert!(!quiet.contains(r#"role="status""#) && !quiet.contains("aria-live"));
+    let told = render(Lang::English, || {
+        view! { <Readout label="A" value=1.0 state=LiveState::Warning announce=true /> }
+    });
+    let region = told.split(r#"role="status""#).nth(1).expect("a region");
+    let text = region.split("</span>").next().unwrap_or_default();
+    assert!(!text.contains("Warning"), "{told}");
+}

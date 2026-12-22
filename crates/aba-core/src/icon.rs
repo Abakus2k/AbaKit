@@ -12,7 +12,8 @@
 //! dots vertical (more-horizontal, more-vertical); the outline of sound file is Feather's file and
 //! the turn of refresh with a check is Feather's rotate-cw, made smaller. Of the 0.6.0 icons, trophy (Feather's
 //! award), volume off (volume-x), skip forward, timer (watch), lock, download and gear (settings)
-//! follow Feather too; flame, scale and gem are drawn in the same style. The others were drawn
+//! follow Feather too, and so does the octagon with an exclamation mark of 0.10.0 (Feather's
+//! alert-octagon); flame, scale and gem are drawn in the same style. The others were drawn
 //! for the apps this set came from, in the same style (24 px grid, a 2 px stroke with round caps
 //! and joins, no fill). The names say what is drawn; [`Icon::Back`] is the long chevron of a
 //! "back" link (kept under its 0.3 name), [`Icon::ChevronLeft`] the short one of a pager.
@@ -209,13 +210,16 @@ pub enum Icon {
     /// A loudspeaker crossed out (0.6.0): sound off (Feather's volume-x).
     VolumeOff,
     Warning,
+    /// An octagon with an exclamation mark (0.10.0): the stronger sign beside [`Icon::Warning`]
+    /// (Feather's alert-octagon).
+    WarningOctagon,
     /// An ear of wheat (0.8.0): grain.
     Wheat,
 }
 
 impl Icon {
     /// Every icon, in the order of the enum.
-    pub const ALL: [Icon; 93] = [
+    pub const ALL: [Icon; 94] = [
         Icon::Apple,
         Icon::ArrowDown,
         Icon::ArrowDownToLines,
@@ -308,6 +312,7 @@ impl Icon {
         Icon::Utensils,
         Icon::VolumeOff,
         Icon::Warning,
+        Icon::WarningOctagon,
         Icon::Wheat,
     ];
 
@@ -699,6 +704,12 @@ impl Icon {
             Icon::Warning => &[
                 "M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01",
             ],
+            // Feather's alert-octagon.
+            Icon::WarningOctagon => &[
+                "M7.86 2h8.28L22 7.86v8.28L16.14 22H7.86L2 16.14V7.86z",
+                "M12 8v4",
+                "M12 16h.01",
+            ],
             // Lucide's wheat.
             Icon::Wheat => &[
                 "M2 22L16 8",
@@ -816,7 +827,8 @@ mod tests {
             Icon::Utensils => 89,
             Icon::VolumeOff => 90,
             Icon::Warning => 91,
-            Icon::Wheat => 92,
+            Icon::WarningOctagon => 92,
+            Icon::Wheat => 93,
         }
     }
 
@@ -1005,7 +1017,7 @@ mod tests {
         }
         let distinct: std::collections::HashSet<Icon> = NEW_IN_0_8.into_iter().collect();
         assert_eq!(distinct.len(), NEW_IN_0_8.len(), "an icon listed twice");
-        assert_eq!(Icon::ALL.len(), 70 + NEW_IN_0_8.len());
+        assert_eq!(Icon::ALL.len(), 70 + NEW_IN_0_8.len() + 1);
     }
 
     #[test]

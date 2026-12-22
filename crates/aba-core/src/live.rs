@@ -1,0 +1,150 @@
+//! What the live-display widgets of both twins share (0.10.0): the state of a value that changes
+//! while it is read, its word and its icon, and how the value itself is written.
+//!
+//! A state is never colour alone: each one has a word ([`LiveState::word`]) and a drawing of its
+//! own ([`LiveState::icon`]), and the stylesheet adds an edge.
+
+use crate::format;
+use crate::icon::Icon;
+use crate::lang::Lang;
+use crate::texts::texts;
+
+/// The state of a shown value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum LiveState {
+    /// Everything as it should be: no word, no icon.
+    #[default]
+    Normal,
+    /// Worth a look.
+    Caution,
+    /// Needs action.
+    Warning,
+    /// The value is the last one known and too old to trust.
+    Stale,
+    /// There is no value.
+    NoData,
+}
+
+impl LiveState {
+    /// Every state, in the order of the enum.
+    pub const ALL: [LiveState; 5] = [
+        LiveState::Normal,
+        LiveState::Caution,
+        LiveState::Warning,
+        LiveState::Stale,
+        LiveState::NoData,
+    ];
+
+    /// The class of the state on the widget's block; none for the normal one.
+    pub const fn class(self) -> Option<&'static str> {
+        match self {
+            LiveState::Normal => None,
+            LiveState::Caution => Some("caution"),
+            LiveState::Warning => Some("warning"),
+            LiveState::Stale => Some("stale"),
+            LiveState::NoData => Some("no-data"),
+        }
+    }
+
+    /// The icon beside the word; none for the normal state.
+    pub const fn icon(self) -> Option<Icon> {
+        match self {
+            LiveState::Normal => None,
+            LiveState::Caution => Some(Icon::Warning),
+            LiveState::Warning => Some(Icon::WarningOctagon),
+            LiveState::Stale => Some(Icon::Clock),
+            LiveState::NoData => Some(Icon::CloudOff),
+        }
+    }
+
+    /// The word of the state in `lang` ("Caution"). The normal state has one too, for a screen
+    /// reader that hears a value return to it.
+    pub fn word(self, lang: Lang) -> &'static str {
+        let t = texts(lang).live;
+        match self {
+            LiveState::Normal => t.normal,
+            LiveState::Caution => t.caution,
+            LiveState::Warning => t.warning,
+            LiveState::Stale => t.stale,
+            LiveState::NoData => t.no_data,
+        }
+    }
+
+    /// The state that is shown: the app's own, unless there is nothing to show (`has_value`
+    /// false), which is always [`LiveState::NoData`].
+    pub const fn shown(self, has_value: bool) -> LiveState {
+        if has_value { self } else { LiveState::NoData }
+    }
+}
+
+/// `value` if it is a number a page can show (finite).
+pub fn known(value: Option<f64>) -> Option<f64> {
+    value.filter(|v| v.is_finite())
+}
+
+/// A live value as text: [`format::number`] with `digits` decimals, an en dash without a value.
+pub fn value_text(lang: Lang, value: Option<f64>, digits: u8) -> String {
+    format::number(lang, value.unwrap_or(f64::NAN), digits)
+}
+
+/// The text a value's place is as wide as: the longer of the `widest` value the app expects and
+/// the text shown now, so a digit more or less moves nothing beside it.
+pub fn size_text(lang: Lang, widest: Option<f64>, digits: u8, shown: &str) -> String {
+    let reserved = known(widest).map(|w| value_text(lang, Some(w), digits));
+    match reserved {
+        Some(reserved) if reserved.chars().count() >= shown.chars().count() => reserved,
+        _ => shown.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_state_but_the_normal_one_has_a_class_an_icon_and_a_word_of_its_own() {
+        let mut seen = std::collections::HashSet::new();
+        for state in LiveState::ALL {
+            let normal = state == LiveState::Normal;
+            assert_eq!(state.class().is_none(), normal, "{state:?}");
+            assert_eq!(state.icon().is_none(), normal, "{state:?}");
+            for lang in [Lang::English, Lang::German] {
+                assert!(seen.insert((lang, state.word(lang))), "{state:?} {lang:?}");
+            }
+        }
+        let icons: std::collections::HashSet<Icon> = LiveState::ALL
+            .into_iter()
+            .filter_map(LiveState::icon)
+            .collect();
+        assert_eq!(icons.len(), 4, "two states share a drawing");
+    }
+
+    #[test]
+    fn a_value_that_is_missing_is_no_data_whatever_the_app_says() {
+        assert_eq!(LiveState::Warning.shown(true), LiveState::Warning);
+        assert_eq!(LiveState::Normal.shown(false), LiveState::NoData);
+        assert_eq!(LiveState::Stale.shown(false), LiveState::NoData);
+        assert_eq!(known(Some(f64::NAN)), None);
+        assert_eq!(known(Some(f64::INFINITY)), None);
+        assert_eq!(known(Some(-1.5)), Some(-1.5));
+    }
+
+    #[test]
+    fn a_value_is_written_in_the_language_and_a_missing_one_is_a_dash() {
+        assert_eq!(value_text(Lang::English, Some(1234.56), 1), "1,234.6");
+        assert_eq!(
+            value_text(Lang::German, Some(-1234.5), 1),
+            "\u{2212}1.234,5"
+        );
+        assert_eq!(value_text(Lang::German, None, 1), "\u{2013}");
+    }
+
+    #[test]
+    fn the_place_is_as_wide_as_the_widest_value_or_the_longer_text() {
+        let en = Lang::English;
+        assert_eq!(size_text(en, Some(-1000.0), 1, "5.0"), "\u{2212}1,000.0");
+        assert_eq!(size_text(en, None, 1, "5.0"), "5.0");
+        assert_eq!(size_text(en, Some(10.0), 1, "12,345.0"), "12,345.0");
+        assert_eq!(size_text(en, Some(f64::NAN), 1, "5.0"), "5.0");
+    }
+}

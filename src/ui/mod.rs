@@ -32,6 +32,7 @@
 //! | [`Tooltip`] ([`TipPlace`]), [`FactList`] ([`Fact`]) | `tooltip` | `Tooltip`, `FactList` (0.8.0) | `widgets/tooltip*`, `widgets/fact-list*` |
 //! | [`ActionMenu`] ([`MenuItem`]) | `menu` | `ActionMenu` (0.9.0; a native `details`, no script) | `maud/action-menu*` |
 //! | [`ScrollMore`], [`Pager`] | `browse` | `ScrollMore`, the pager of `Sheet` (0.9.0; links, with `/aba/aba-more.js` and `/aba/aba-pager.js` as the progressive script) | `widgets/scroll-more*`, `maud/scroll-more*`, `maud/pager*` |
+//! | [`Readout`] ([`ReadoutSize`], [`LiveState`]), [`readouts`] | `live` | `Readout`, `Readouts` (0.10.0; the value it was rendered with) | `live/readout*` |
 //!
 //! What a maud page cannot have (it needs a script): sheets (a maud `Sheet` is not built; a page that
 //! steps through items uses [`Pager`]) and confirm sheets, tabs, the stepper,
@@ -64,6 +65,7 @@
 //! | `tooltip` (0.8.0) | choice |
 //! | `avatar`, `cover` (0.9.0) | blocks |
 //! | `browse` (0.9.0) | choice |
+//! | `live` (0.10.0) | live displays |
 //! | `icon`, `theme_picker`, `util`, this file | shared |
 
 mod avatar;
@@ -79,6 +81,7 @@ mod dock;
 mod feedback;
 mod field;
 mod icon;
+mod live;
 mod markdown;
 mod menu;
 mod notice;
@@ -113,6 +116,7 @@ pub use dock::*;
 pub use feedback::*;
 pub use field::*;
 pub use icon::icon;
+pub use live::*;
 pub use markdown::*;
 pub use menu::*;
 pub use notice::*;

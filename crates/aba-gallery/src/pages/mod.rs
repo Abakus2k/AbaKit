@@ -33,6 +33,8 @@ pub mod v090_tiles;
 // Since 0.9.0 `v090_fields.rs` shows the colour field, the text field that cancels on Escape, the
 // radio group with a control beside each option and the editor whose Save can be held.
 pub mod v090_fields;
+// Since 0.10.0 `live.rs` shows the live displays, some of them with a feed of ten values a second.
+pub mod live;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -109,6 +111,7 @@ impl Area {
         pages.extend(menu::pages(self));
         pages.extend(v090_tiles::pages(self));
         pages.extend(v090_fields::pages(self));
+        pages.extend(live::pages(self));
         pages
     }
 }

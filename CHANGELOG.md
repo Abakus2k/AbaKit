@@ -5,6 +5,20 @@ Each release is a tag (`vX.Y.Z`) that is never moved. An app moves to a new one 
 client), then its own tests. From 0.3.0 the repo holds two crates with one version and one tag:
 aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
+## 0.10.0 (unreleased)
+
+What a page that shows live values needs. Everything is additive.
+
+### Added
+
+- `Readout` and `Readouts` (aba-ui and maud): one big live number with its label, unit, trend
+  (`Direction`), lowest and highest value and a state (`LiveState`: normal, caution, warning,
+  stale, no data) that is a word and an icon beside the colour. The digits are tabular and the
+  number's place is as wide as the widest value, so ten values a second move nothing; a screen
+  reader is told nothing when the value changes, and with `announce` once when the state changed
+  for a second. Fixtures `live/readout*`; docs/markup-contract.md section 5h.
+- `aba_core::live` (the states, their words and icons) and the icon `Icon::WarningOctagon`.
+
 ## 0.9.0 (2026-12-20)
 
 The release of the apps' 27 requests: an action menu, buttons that say they open something, an

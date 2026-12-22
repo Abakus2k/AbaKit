@@ -15,6 +15,7 @@
 //! | `charts.rs` | the charts: summary, "no values", day and month labels (0.6.0) |
 //! | `data.rs` | the data widgets: Stat, FilterBar, MonthStepper, RangePresets, DayGroups (0.6.0) |
 //! | `value.rs` | the value widgets: Delta, MoneyText (0.6.0) |
+//! | `live.rs` | the live displays: states, trend, extremes (0.10.0) |
 //!
 //! Declare a key in its area's table with [`strings!`](crate::strings):
 //! `key: "English", "Deutsch";`. Placeholders are `{name}` ([`fill`](crate::fill)); counts are
@@ -24,6 +25,7 @@ pub mod charts;
 pub mod data;
 pub mod existing;
 pub mod flows;
+pub mod live;
 pub mod maud;
 pub mod themes;
 pub mod value;
@@ -42,6 +44,7 @@ pub struct Texts {
     pub charts: &'static charts::Charts,
     pub data: &'static data::Data,
     pub value: &'static value::Value,
+    pub live: &'static live::Live,
 }
 
 /// The English tables.
@@ -54,6 +57,7 @@ pub static EN: Texts = Texts {
     charts: &charts::EN,
     data: &data::EN,
     value: &value::EN,
+    live: &live::EN,
 };
 
 /// The German tables.
@@ -66,6 +70,7 @@ pub static DE: Texts = Texts {
     charts: &charts::DE,
     data: &data::DE,
     value: &value::DE,
+    live: &live::DE,
 };
 
 /// The tables of `lang`.
@@ -78,7 +83,7 @@ pub fn texts(lang: Lang) -> &'static Texts {
 
 /// Every area's entries, for the completeness test (and for an app's own test that wants to
 /// list every built-in text).
-pub const AREAS: [(&str, crate::lang::Entries); 8] = [
+pub const AREAS: [(&str, crate::lang::Entries); 9] = [
     ("existing", existing::ENTRIES),
     ("widgets", widgets::ENTRIES),
     ("flows", flows::ENTRIES),
@@ -87,6 +92,7 @@ pub const AREAS: [(&str, crate::lang::Entries); 8] = [
     ("charts", charts::ENTRIES),
     ("data", data::ENTRIES),
     ("value", value::ENTRIES),
+    ("live", live::ENTRIES),
 ];
 
 #[cfg(test)]

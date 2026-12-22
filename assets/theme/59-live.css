@@ -1,0 +1,155 @@
+/* Owner: live displays. Readout, Gauge, StatusLight and Annunciator, EventTimeline (0.10.0);
+   tokens only. A state is a word and an icon first; the colour and the edge repeat it. Nothing
+   here is animated: a value that changes ten times a second is its own movement. */
+
+/* The parts the readout and the gauge share: the label, the number with its unit and trend, the
+   lowest and highest value, the state's line. */
+
+.live-label {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* The number is never broken; a unit that has no room beside it goes below. */
+.live-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+/* The digits and the widest text lie in the same place: the hidden text keeps the width, the
+   digits stand at its end, so the last digit stays where it is when one is added in front. */
+.live-number {
+  display: inline-grid;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.live-size,
+.live-digits {
+  grid-area: 1 / 1;
+  text-align: end;
+}
+
+.live-size {
+  visibility: hidden;
+}
+
+.live-unit {
+  font-size: 0.5em;
+  font-weight: 600;
+}
+
+.live-trend {
+  display: inline-flex;
+  align-self: center;
+}
+
+.live-range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin: 0;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+/* As high when it is empty: a state that comes moves nothing. */
+.live-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 1.5rem;
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.live-state .icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* Readout: a card with one number. */
+
+.readouts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.readout {
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.readouts > .readout {
+  margin: 0;
+}
+
+.readout.big .live-value {
+  font-size: clamp(2.75rem, 12vw, 5rem);
+}
+
+.readout.caution {
+  border-color: var(--warn-text);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.readout.warning {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
+/* Old or missing: the dashed edge and the quiet number, on top of the word. */
+.readout.stale,
+.readout.no-data {
+  border-style: dashed;
+  border-color: var(--control-border);
+}
+
+.readout.stale .live-value,
+.readout.no-data .live-value {
+  color: var(--muted);
+}
+
+/* Forced colours: the fills go, so the edge says how strong the state is. */
+@media (forced-colors: active) {
+  .readout {
+    border-color: CanvasText;
+  }
+
+  .readout.caution {
+    border-width: 4px;
+  }
+
+  .readout.warning {
+    border-width: 4px;
+    border-style: double;
+    border-color: Highlight;
+  }
+
+  .readout.stale,
+  .readout.no-data {
+    border-color: GrayText;
+  }
+}

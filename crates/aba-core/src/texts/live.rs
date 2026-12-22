@@ -1,0 +1,31 @@
+//! The texts of the live displays (0.10.0): the words of a value's state, its trend and its
+//! extremes. Add a key per text (`key: "English", "Deutsch";`).
+
+crate::strings! {
+    /// The texts of the live displays.
+    Live {
+        /// The states of a shown value (`aba_core::live::LiveState`).
+        normal: "Normal", "Normal";
+        caution: "Caution", "Vorsicht";
+        warning: "Warning", "Warnung";
+        stale: "Stale", "Veraltet";
+        no_data: "No data", "Keine Daten";
+        /// The words a screen reader reads for the trend's arrow.
+        rising: "rising", "steigend";
+        falling: "falling", "fallend";
+        steady: "steady", "gleichbleibend";
+        /// The lowest and the highest value seen, under the number.
+        lowest: "Min {value}", "Min. {value}";
+        highest: "Max {value}", "Max. {value}";
+        /// What is said when a state changes: the value's name and the word.
+        changed: "{name}: {state}", "{name}: {state}";
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn complete() {
+        crate::check_entries("live", super::ENTRIES);
+    }
+}

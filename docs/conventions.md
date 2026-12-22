@@ -193,6 +193,7 @@ fails a test on any CSP violation of the page.
   | `55-blocks.css` | new widgets | disclosure, notice, card head, rows, tiles, avatar and image, the table (split out of `50-widgets.css` in 0.5.0, rules unchanged) |
   | `57-data.css` | data widgets | stat, delta, money, filter bar, month stepper, range presets, day groups, the compact density (0.6.0) |
   | `58-charts.css` | charts | the chart family on `aba_core::chart` (0.6.0, docs/charts.md) |
+  | `59-live.css` | live displays | readout, and the parts the live displays share (0.10.0) |
   | `60-flows.css` | flows | the flows |
   | `65-markdown.css` | flows | the Markdown block `.md` (split out of `60-flows.css` in 0.5.0, rules unchanged) |
   | `70-themes.css` | themes | theme picker and swatches, the theme preview, cross-cutting forced-colors rules |

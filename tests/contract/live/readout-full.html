@@ -1,0 +1,11 @@
+<!-- live/readout-full: Readout, big, in caution, with a trend (an arrow with its word for a screen reader) and the extremes; the state is an icon and a word. Twin (0.10.0). -->
+<div class="readout big caution" role="group" aria-labelledby="{{id}}">
+  <p class="live-label" id="{{id}}">Altitude</p>
+  <p class="live-value">
+    <span class="live-number"><span class="live-size" aria-hidden="true">1,234</span><span class="live-digits">1,234</span></span>
+    <span class="live-unit">m</span>
+    <span class="live-trend"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span class="sr-only">rising</span></span>
+  </p>
+  <p class="live-range"><span>Min −5</span><span>Max 1,300</span></p>
+  <p class="live-state"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span>Caution</span></p>
+</div>

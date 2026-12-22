@@ -1,4 +1,4 @@
-# The markup contract (0.5.0, 0.5.2, 0.5.3, 0.6.0, 0.7.0, 0.8.0, 0.9.0)
+# The markup contract (0.5.0, 0.5.2, 0.5.3, 0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0)
 
 What each widget, flow and maud twin renders: elements, classes, ARIA and data attributes for its
 main states. The fixtures in `tests/contract/<area>/<name>.html` are the exact form (each starts
@@ -269,6 +269,21 @@ beside a radio option presses nothing but itself and the card chooses nothing bu
 a held Save does nothing on a press, on Enter in a field and on a click, and `ask_leave` asks the
 bar's question first and runs its callback after Discard.
 
+## 5h. Added in 0.10.0: live displays
+
+The fixtures are in `tests/contract/live/`; aba-ui's `tests/contract_live.rs` and aba-kit's
+`tests/contract_live.rs` compare each with its twin. A maud page shows the values it was rendered
+with. The states are `aba_core::live::LiveState`: normal (no class), `caution`, `warning`,
+`stale`, `no-data`; each but the normal one has a word and an icon.
+
+| Piece | Fixtures | Notes |
+|---|---|---|
+| Readout, Readouts | `live/readout`, `readout-full`, `readout-stale`, `readouts` | `div.readout[.big][.STATE][role=group][aria-labelledby] > p.live-label + p.live-value + p.live-range? + p.live-state`; `p.live-value > span.live-number > (span.live-size[aria-hidden] + span.live-digits)`, then `span.live-unit?` and `span.live-trend?` (an arrow and its word, `.sr-only`). `.live-size` holds the widest text, hidden, in the same grid place as the digits: it keeps the width. `p.live-state` is empty and as high in the normal state. A missing value or one that is not finite is a dash and `no-data` whatever state is given. Leptos `announce` adds `span.sr-only[role=status]` at the end, empty until a state changed for a second |
+
+Behaviour (browser tests, `v0100_live.rs`): over thirty values at ten a second no piece of a readout
+moves or changes its size and no live region changes; a state that lasts less than a second is not
+said, one that lasts is said once.
+
 ## 6. Which fixture each maud twin matches
 
 | Twin | Fixtures |
@@ -299,4 +314,5 @@ bar's question first and runs its callback after Discard.
 | end-of-list link, pager (0.9.0) | `maud/scroll-more`, `maud/scroll-more-busy`, `maud/pager`, `maud/pager-first` (and the Leptos `widgets/scroll-more`, `widgets/scroll-more-busy`) |
 | colour field, hidden text label, radio option with a control | `fields/field-color`, `fields/field-color-automatic`, `fields/field-color-plain`, `fields/field-text-hidden-label`, `fields/radio-group-trailing` |
 | ThemePicker form | `themes/theme-picker` |
+| readout, readouts (0.10.0) | `live/readout`, `live/readout-full`, `live/readout-stale`, `live/readouts` |
 
