@@ -890,10 +890,14 @@ a plain text field.
 | `HoldButton` | `label`, `on_hold`, (`hold_ms` 1000, `confirm`: the effect a second step names, `kind`, `size`, `icon`, `disabled`, `busy`, `back_closes`) | none (a script) |
 | `Button`, `IconButton` with `on_long_press` | a resting finger, a right click, the menu key and Shift+F10; with `use_menu` its `menu.open()`, or a sheet's `open.set(true)` | none (a script) |
 | `PictureViewer` | `label`, `pictures: Vec<Picture>` (`Picture::new(src, alt)`, `.caption(..)`, `.full(src)`), (`index: Bind<usize>`) | `PictureStrip::new(lang, label, pictures)`: a row to scroll |
+| `SideView` (0.11.0) | `label`, `outlines: Vec<Outline>` (`Outline::outside(points)`, `::inside`, `::highlighted`, `.open()`; points `(along, across)` in metres), `marks: Vec<AxisMark>` (`AxisMark::new(at, label, AxisMarkKind::Circle\|Quartered\|Diamond\|Triangle)`), (`standing`: without it the box decides, `description`) | `SideView::new(lang, label).outline(..).mark(..)`, (`.standing(..)`, `.description(..)`) |
 
 - A value may change ten times a second: nothing beside it moves, and a screen reader hears only a
   change of the state that lasted a second, and only with `announce` (a panel of lamps announces
   unless told not to).
+- `SideView` draws to one scale: zero is the tip (left when lying, at the top when standing), a
+  positive `across` is up, or right when standing. Lying it fills the width of its box, standing the
+  height (480 px where the box has none of its own).
 - `ReadoutSize::Fill` takes the height and the width of its box, so give the box a height; 260 px is
   read from 3 m. `note` is a short word on where the value comes from ("est.", "max", "derived").
 - `LiveChart` draws at most five times a second however often the points come, and a quarter of an

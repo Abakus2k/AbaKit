@@ -39,6 +39,7 @@
 //! | `qr` | [`QrCode`](qr::QrCode) (0.10.0) |
 //! | `legible` | [`LegibilitySwitch`](legible::LegibilitySwitch), [`provide_legibility`](legible::provide_legibility) (0.10.0) |
 //! | `strip` | [`StatusStrip`](strip::StatusStrip) (0.10.0) |
+//! | `sideview` | [`SideView`](sideview::SideView), a thing drawn to scale from the side (0.11.0) |
 //! | `menu` | [`ActionMenu`](menu::ActionMenu), [`use_menu`](menu::use_menu), [`MenuAnchor`](menu::MenuAnchor), [`MenuList`](menu::MenuList), [`MenuItem`](menu::MenuItem) (0.9.0) |
 //! | `more` | [`ScrollMore`](more::ScrollMore) (0.8.0) |
 //! | `tooltip` | [`Tooltip`](tooltip::Tooltip), [`FactList`](tooltip::FactList) and [`Fact`](tooltip::Fact) (0.8.0) |
@@ -79,6 +80,7 @@ pub mod radio;
 pub mod rating;
 pub mod screen;
 pub mod scrubber;
+pub mod sideview;
 pub mod slider;
 pub mod sound;
 pub mod strip;

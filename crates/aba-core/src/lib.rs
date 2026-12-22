@@ -15,6 +15,7 @@
 //! | [`chart`] | the chart geometry both chart twins share: scales, ticks, paths, line and bar layouts (0.6.0) |
 //! | [`gauge`] | the geometry of the gauge: zones, marker, bar and arc (0.10.0) |
 //! | [`picture`] | one picture of a series (0.10.0) |
+//! | [`sideview`] | the geometry of a thing drawn to scale from the side: outlines, marks, labels, ruler (0.11.0) |
 //! | [`scrub`] | the marks and the selected part along a slider over a time (0.10.0) |
 //! | [`timeline`] | the steps of an expected sequence and where it stands (0.10.0) |
 //! | [`live`] | the states of a live value, their words and icons (0.10.0) |
@@ -47,6 +48,7 @@ pub mod picture;
 #[cfg(feature = "qr")]
 pub mod qr;
 pub mod scrub;
+pub mod sideview;
 pub mod texts;
 pub mod theme;
 pub mod tiles;

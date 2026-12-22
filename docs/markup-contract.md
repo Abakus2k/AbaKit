@@ -323,6 +323,17 @@ Behaviour (browser tests, `v0100_map.rs` and `v0100_tools.rs`): a sensor is aske
 two sound cues never overlap; a log that somebody scrolled up stays where it is; a pointer on one
 chart reads all that share its cursor and nothing moves.
 
+## 5j. 0.11.0: a thing drawn to scale from the side
+
+The fixtures are in `tests/contract/sideview/`; aba-ui's `tests/contract_sideview.rs` and aba-kit's
+`tests/contract_maud/sideview.rs` compare each with its twin. The geometry, the places of the labels
+and the sentence are `aba_core::sideview`; both twins write attributes and percentages only, so the
+maud one needs no script. The CSS is `assets/theme/59-sideview.css`.
+
+| Piece | Fixtures | Notes |
+|---|---|---|
+| SideView | `sideview/sideview`, `sideview-lying`, `sideview-standing`, `sideview-empty` | `figure.sideview.auto\|lying\|standing > figcaption.live-label + div.sideview-draw.lying[aria-hidden]? + div.sideview-draw.standing[aria-hidden]? + p.sr-only`. `auto` (no direction given) holds both drawings and the stylesheet shows the standing one where the figure is narrower than 500 px. Lying: `svg.sideview-flags?` (the labels above) `+ div.sideview-plot (svg.sideview-shape[viewBox] > path.sideview-line.outside\|inside\|highlighted[.closed], and over it svg.sideview-over: line.sideview-leader, svg.sideview-mark[x][y] > path.sideview-ring + path.sideview-ink?) + svg.sideview-flags?` (below) `+ svg.sideview-ruler`. Standing: `div.sideview-stand > svg.sideview-ruler + div.sideview-plot + svg.sideview-flags`. The viewBox has one unit for both directions. `p.sr-only` is the sentence: the title, the length, each mark's place from the tip and the distance between neighbours. Without anything to draw, `p.sideview-empty.muted` takes the drawings' place |
+
 ## 6. Which fixture each maud twin matches
 
 | Twin | Fixtures |
@@ -358,6 +369,7 @@ chart reads all that share its cursor and nothing moves.
 | event timeline (0.10.0) | `live/timeline` |
 | status light, annunciator (0.10.0) | `live/lamps` |
 | gauge (0.10.0) | `live/gauge`, `live/gauge-arc`, `live/gauge-no-data` |
+| side view (0.11.0) | `sideview/sideview`, `sideview/sideview-lying`, `sideview/sideview-standing`, `sideview/sideview-empty` |
 | status strip (0.10.0) | `live/strip` |
 | live chart, ground track, bearing pointer (0.10.0) | `live/chart`, `live/chart-empty`; `live/track`, `live/track-origin`, `live/track-none`; `live/pointer`, `live/pointer-arrived`, `live/pointer-no-target`, `live/pointer-no-position` |
 | readout, readouts (0.10.0) | `live/readout`, `live/readout-fill`, `live/readout-full`, `live/readout-stale`, `live/readouts` |

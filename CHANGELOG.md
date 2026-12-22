@@ -46,6 +46,16 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   doubles from one second to a minute, and at once when the browser is online again (aba-ui).
 - Fixed: a finger that was down on a map while the origin got lost stayed "down" once the plot came
   back, so the next finger zoomed it (aba-ui).
+- `SideView` (aba-ui and maud): a long thing drawn to scale from the side. Closed shapes and lines
+  in metres, each of one kind (outside, inside, highlighted: told apart by the line, not by colour),
+  one scale in both directions, and a ruler with round steps. Named marks at places along the axis,
+  each with a shape (`AxisMarkKind`) and a label that covers no other one. Zero is the tip: left
+  when the thing lies, at the top when it stands; without `standing` it stands where its box is
+  narrower than 500 px. A screen reader is told the places and the distances between neighbouring
+  marks, and the app's `description`. Thicker lines in the legible look, no script. New:
+  `aba_core::sideview`, fixtures `sideview/*`, docs/markup-contract.md section 5j. New texts:
+  six keys in `texts::live` (`side_*`).
+- **Breaking** (only for code that builds `aba_core::texts::live::Live` by hand): the six new keys.
 
 ## 0.10.0 (2026-12-22)
 

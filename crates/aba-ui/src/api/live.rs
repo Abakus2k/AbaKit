@@ -6,6 +6,7 @@ pub use crate::widgets::lamp::{Annunciator, LampState, StatusLight};
 pub use crate::widgets::live::{LiveState, Readout, ReadoutSize, Readouts};
 pub use crate::widgets::pictures::{Picture, PictureViewer};
 pub use crate::widgets::pointer::{BearingPointer, PointerState};
+pub use crate::widgets::sideview::{AxisMark, AxisMarkKind, Outline, OutlineKind, SideView};
 pub use crate::widgets::strip::StatusStrip;
 pub use crate::widgets::timeline::{EventTimeline, StepState, TimelineStep, relative_time};
 pub use crate::widgets::track::{

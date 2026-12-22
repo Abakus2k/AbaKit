@@ -88,6 +88,13 @@ crate::strings! {
         highest: "Max {value}", "Max. {value}";
         /// What is said when a state changes: the value's name and the word.
         changed: "{name}: {state}", "{name}: {state}";
+        /// The sentence that stands for a side view (`aba_core::sideview`).
+        side_of: "Side view: {title}.", "Seitenansicht: {title}.";
+        side_length: "{length} long.", "{length} lang.";
+        side_from_tip: "Places are measured from the tip.", "Die Stellen zählen ab der Spitze.";
+        side_mark: "{name} at {place}.", "{name} bei {place}.";
+        side_between: "{a} to {b}: {distance}.", "{a} bis {b}: {distance}.";
+        side_empty: "No drawing", "Keine Zeichnung";
     }
 }
 

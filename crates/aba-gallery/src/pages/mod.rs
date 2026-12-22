@@ -43,6 +43,8 @@ pub mod tools;
 pub mod v0110_charts;
 // Since 0.11.0 `v0110_track.rs` shows the ground track's areas, dots and moving marks.
 pub mod v0110_track;
+// Since 0.11.0 `v0110_sideview.rs` shows a thing drawn to scale from the side.
+pub mod v0110_sideview;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,6 +126,7 @@ impl Area {
         pages.extend(tools::pages(self));
         pages.extend(v0110_charts::pages(self));
         pages.extend(v0110_track::pages(self));
+        pages.extend(v0110_sideview::pages(self));
         pages
     }
 }

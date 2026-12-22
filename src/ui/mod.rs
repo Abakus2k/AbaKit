@@ -43,6 +43,7 @@
 //! | [`Gauge`] ([`GaugeZone`], [`GaugeShape`]) | `gauge` | `Gauge` (0.10.0) | `live/gauge*` |
 //! | [`StatusLight`] ([`LampState`]), [`Annunciator`] | `lamp` | `StatusLight`, `Annunciator` (0.10.0; the time does not count on) | `live/lamps` |
 //! | [`EventTimeline`] ([`TimelineStep`], [`StepState`]) | `timeline` | `EventTimeline` (0.10.0; at the `now` it was rendered with) | `live/timeline*` |
+//! | [`SideView`] ([`Outline`], [`AxisMark`]) | `sideview` | `SideView` (0.11.0) | `sideview/*` |
 //! | [`PictureStrip`] ([`Picture`]) | `pictures` | `PictureViewer` is the one with a script (arrows, zoom, full screen); this is a row to scroll (0.10.0) | `maud/picture-strip` |
 //!
 //! What a maud page cannot have (it needs a script): sheets (a maud `Sheet` is not built; a page that
@@ -77,7 +78,7 @@
 //! | `tooltip` (0.8.0) | choice |
 //! | `avatar`, `cover` (0.9.0) | blocks |
 //! | `browse` (0.9.0) | choice |
-//! | `live`, `gauge`, `lamp`, `timeline`, `pictures`, `pointer`, `track`, `tools` (0.10.0) | live displays |
+//! | `live`, `gauge`, `lamp`, `timeline`, `pictures`, `pointer`, `track`, `tools` (0.10.0), `sideview` (0.11.0) | live displays |
 //! | `icon`, `theme_picker`, `util`, this file | shared |
 
 mod avatar;
@@ -103,6 +104,7 @@ mod pictures;
 mod pointer;
 mod progress;
 mod settings;
+mod sideview;
 mod table;
 mod theme_picker;
 mod timeline;
@@ -145,6 +147,7 @@ pub use pictures::*;
 pub use pointer::*;
 pub use progress::*;
 pub use settings::*;
+pub use sideview::*;
 pub use table::*;
 pub use theme_picker::{THEME_PATH, theme_picker};
 pub use timeline::*;

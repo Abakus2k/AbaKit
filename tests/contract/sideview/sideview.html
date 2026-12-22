@@ -1,0 +1,159 @@
+<!-- sideview/sideview: SideView that follows its box: both drawings (the stylesheet shows one). Lying: marks on the axis, their labels beside leader lines above and below, a ruler from the tip. Standing: the tip at the top, the labels to the right. The drawings are hidden from a screen reader, which reads the last line. Twin (0.11.0). -->
+<figure class="auto sideview" aria-labelledby="{{id}}">
+  <figcaption class="live-label" id="{{id}}">
+    Tube
+  </figcaption>
+  <div aria-hidden="true" class="lying sideview-draw">
+    <svg class="sideview-flags" focusable="false" height="24" width="100%">
+      <line class="sideview-leader" x1="77.5%" x2="77.5%" y1="3" y2="24">
+      </line>
+      <text dx="4" text-anchor="start" x="77.5%" y="14">
+        Pressure point
+      </text>
+    </svg>
+    <div class="sideview-plot">
+      <svg class="sideview-shape" focusable="false" viewbox="0 0 1000 85">
+        <path class="closed outside sideview-line" d="M0 60L100 35L1000 35L1000 85L100 85Z">
+        </path>
+        <path class="outside sideview-line" d="M900 35L1000 0">
+        </path>
+        <path class="closed inside sideview-line" d="M250 45L500 45L500 75L250 75Z">
+        </path>
+        <path class="closed highlighted sideview-line" d="M750 40L900 40L900 80L750 80Z">
+        </path>
+      </svg>
+      <svg class="sideview-over" focusable="false" height="100%" width="100%">
+        <line class="sideview-leader" x1="77.5%" x2="77.5%" y1="0" y2="70.59%">
+        </line>
+        <line class="sideview-leader" x1="60%" x2="60%" y1="70.59%" y2="100%">
+        </line>
+        <svg class="sideview-mark" x="60%" y="70.59%">
+          <path class="sideview-ring" d="M-7 0A7 7 0 1 0 7 0A7 7 0 1 0-7 0Z">
+          </path>
+          <path class="sideview-ink" d="M0 0V-7A7 7 0 0 1 7 0ZM0 0V7A7 7 0 0 1-7 0Z">
+          </path>
+        </svg>
+        <svg class="sideview-mark" x="77.5%" y="70.59%">
+          <path class="sideview-ring" d="M-7 0A7 7 0 1 0 7 0A7 7 0 1 0-7 0Z">
+          </path>
+          <path class="sideview-ink" d="M-2.5 0A2.5 2.5 0 1 0 2.5 0A2.5 2.5 0 1 0-2.5 0Z">
+          </path>
+        </svg>
+      </svg>
+    </div>
+    <svg class="sideview-flags" focusable="false" height="24" width="100%">
+      <line class="sideview-leader" x1="60%" x2="60%" y1="0" y2="21">
+      </line>
+      <text dx="4" text-anchor="start" x="60%" y="18">
+        Balance point
+      </text>
+    </svg>
+    <svg class="sideview-ruler" focusable="false" height="24" width="100%">
+      <line class="sideview-leader" x1="0%" x2="100%" y1="5" y2="5">
+      </line>
+      <line class="sideview-leader" x1="0%" x2="0%" y1="2" y2="8">
+      </line>
+      <text text-anchor="start" x="0%" y="21">
+        0.0
+      </text>
+      <line class="sideview-leader" x1="25%" x2="25%" y1="2" y2="8">
+      </line>
+      <text text-anchor="middle" x="25%" y="21">
+        0.5
+      </text>
+      <line class="sideview-leader" x1="50%" x2="50%" y1="2" y2="8">
+      </line>
+      <text text-anchor="middle" x="50%" y="21">
+        1.0
+      </text>
+      <line class="sideview-leader" x1="75%" x2="75%" y1="2" y2="8">
+      </line>
+      <text text-anchor="middle" x="75%" y="21">
+        1.5
+      </text>
+      <line class="sideview-leader" x1="100%" x2="100%" y1="2" y2="8">
+      </line>
+      <text text-anchor="end" x="100%" y="21">
+        2.0 m
+      </text>
+    </svg>
+  </div>
+  <div aria-hidden="true" class="sideview-draw standing">
+    <div class="sideview-stand">
+      <svg class="sideview-ruler" focusable="false" height="100%" width="56">
+        <line class="sideview-leader" x1="51" x2="51" y1="0%" y2="100%">
+        </line>
+        <line class="sideview-leader" x1="48" x2="54" y1="0%" y2="0%">
+        </line>
+        <text dy="0.35em" text-anchor="end" x="45" y="0%">
+          0.0
+        </text>
+        <line class="sideview-leader" x1="48" x2="54" y1="25%" y2="25%">
+        </line>
+        <text dy="0.35em" text-anchor="end" x="45" y="25%">
+          0.5
+        </text>
+        <line class="sideview-leader" x1="48" x2="54" y1="50%" y2="50%">
+        </line>
+        <text dy="0.35em" text-anchor="end" x="45" y="50%">
+          1.0
+        </text>
+        <line class="sideview-leader" x1="48" x2="54" y1="75%" y2="75%">
+        </line>
+        <text dy="0.35em" text-anchor="end" x="45" y="75%">
+          1.5
+        </text>
+        <line class="sideview-leader" x1="48" x2="54" y1="100%" y2="100%">
+        </line>
+        <text dy="0.35em" text-anchor="end" x="45" y="100%">
+          2.0 m
+        </text>
+      </svg>
+      <div class="sideview-plot">
+        <svg class="sideview-shape" focusable="false" viewbox="0 0 85 1000">
+          <path class="closed outside sideview-line" d="M25 0L50 100L50 1000L0 1000L0 100Z">
+          </path>
+          <path class="outside sideview-line" d="M50 900L85 1000">
+          </path>
+          <path class="closed inside sideview-line" d="M40 250L40 500L10 500L10 250Z">
+          </path>
+          <path class="closed highlighted sideview-line" d="M45 750L45 900L5 900L5 750Z">
+          </path>
+        </svg>
+        <svg class="sideview-over" focusable="false" height="100%" width="100%">
+          <line class="sideview-leader" x1="29.41%" x2="100%" y1="60%" y2="60%">
+          </line>
+          <line class="sideview-leader" x1="29.41%" x2="100%" y1="77.5%" y2="77.5%">
+          </line>
+          <svg class="sideview-mark" x="29.41%" y="60%">
+            <path class="sideview-ring" d="M-7 0A7 7 0 1 0 7 0A7 7 0 1 0-7 0Z">
+            </path>
+            <path class="sideview-ink" d="M0 0V-7A7 7 0 0 1 7 0ZM0 0V7A7 7 0 0 1-7 0Z">
+            </path>
+          </svg>
+          <svg class="sideview-mark" x="29.41%" y="77.5%">
+            <path class="sideview-ring" d="M-7 0A7 7 0 1 0 7 0A7 7 0 1 0-7 0Z">
+            </path>
+            <path class="sideview-ink" d="M-2.5 0A2.5 2.5 0 1 0 2.5 0A2.5 2.5 0 1 0-2.5 0Z">
+            </path>
+          </svg>
+        </svg>
+      </div>
+      <svg class="sideview-flags" focusable="false" height="100%" width="100%">
+        <line class="sideview-leader" x1="0" x2="14" y1="60%" y2="60%">
+        </line>
+        <text dy="0.35em" x="18" y="60%">
+          Balance point
+        </text>
+        <line class="sideview-leader" x1="0" x2="14" y1="77.5%" y2="77.5%">
+        </line>
+        <text dy="0.35em" x="18" y="77.5%">
+          Pressure point
+        </text>
+      </svg>
+    </div>
+  </div>
+  <p class="sr-only">
+    Side view: Tube. 2 m long. Places are measured from the tip. Balance point at 1.2 m. Pressure point at 1.55 m. Balance point to Pressure point: 35 cm. The pressure point is behind the balance point.
+  </p>
+</figure>

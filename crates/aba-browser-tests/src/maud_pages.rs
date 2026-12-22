@@ -15,6 +15,7 @@
 //! | Page | Twins |
 //! |---|---|
 //! | `/maud/toast` | the CSS-only flash toast |
+//! | `/maud/side-view` | the 0.11.0 side view |
 //! | `/maud/feedback` | spinner, error box, notice, empty state |
 //! | `/maud/messages` | the message pages |
 //! | `/maud/progress` | progress bar, meter |
@@ -256,6 +257,7 @@ mod live;
 mod live_charts;
 mod tools;
 // The 0.11.0 ground track: areas, dots, moving marks.
+mod v0110_sideview;
 mod v0110_track;
 
 /// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
@@ -279,6 +281,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(live_charts::PAGES)
         .chain(tools::PAGES)
         .chain(v0110_track::PAGES)
+        .chain(v0110_sideview::PAGES)
 }
 
 /// The routes of the maud gallery (absolute paths, merged into the test server).

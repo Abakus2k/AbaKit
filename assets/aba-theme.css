@@ -7676,6 +7676,212 @@ html:has(.strip.sticky) {
   }
 }
 
+/* Owner: live displays. The side view of a long thing drawn to scale (0.11.0). */
+
+/* It decides by its own width whether it lies or stands, so its width comes from its place, not
+   from its content. */
+.sideview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  min-width: min(100%, 240px);
+  margin: 0;
+  container-type: inline-size;
+}
+
+.sideview.standing {
+  height: 100%;
+}
+
+.sideview-empty {
+  margin: 0;
+}
+
+.sideview.auto > .sideview-draw.standing {
+  display: none;
+}
+
+@container (max-width: 499px) {
+  .sideview.auto > .sideview-draw.lying {
+    display: none;
+  }
+
+  .sideview.auto > .sideview-draw.standing {
+    display: block;
+  }
+}
+
+/* Room at the sides for a mark at an end. */
+.sideview-draw.lying {
+  padding: 0 10px;
+}
+
+/* As high as its box, 480 px where the box has no height of its own. */
+.sideview-draw.standing {
+  flex: 1 1 480px;
+  min-height: 240px;
+  padding: 8px 0;
+  container-type: size;
+}
+
+.sideview-plot {
+  position: relative;
+}
+
+.sideview-shape,
+.sideview-flags,
+.sideview-ruler {
+  display: block;
+  overflow: visible;
+}
+
+.sideview-draw.lying > .sideview-plot > .sideview-shape {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.sideview-over {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* The drawing is at most a quarter as wide as high, so this leaves the labels half the box. */
+.sideview-stand {
+  display: flex;
+  height: min(100cqh, 200cqw);
+}
+
+.sideview-draw.standing .sideview-ruler,
+.sideview-draw.standing .sideview-plot {
+  flex: none;
+}
+
+.sideview-draw.standing .sideview-shape {
+  width: auto;
+  height: min(100cqh, 200cqw);
+}
+
+.sideview-draw.standing .sideview-flags {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* One line per kind, told apart by its width and its dashes. */
+.sideview-line {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.sideview-line.outside.closed {
+  fill: var(--surface-2);
+}
+
+.sideview-line.inside {
+  stroke-width: 1.25px;
+  stroke-dasharray: 5 3;
+}
+
+.sideview-line.highlighted {
+  stroke: var(--primary);
+  stroke-width: 3px;
+}
+
+.sideview-line.highlighted.closed {
+  fill: var(--primary-soft);
+}
+
+.sideview-mark {
+  overflow: visible;
+}
+
+.sideview-ring {
+  fill: var(--surface);
+  stroke: var(--text);
+  stroke-width: 2px;
+}
+
+.sideview-ink {
+  fill: var(--text);
+}
+
+.sideview-leader {
+  stroke: var(--muted);
+  stroke-width: 1px;
+}
+
+.sideview text {
+  fill: var(--text);
+  font-size: 12px;
+  font-family: inherit;
+}
+
+.sideview .sideview-ruler text {
+  fill: var(--muted);
+}
+
+.legible .sideview-line {
+  stroke-width: 3px;
+}
+
+.legible .sideview-line.inside {
+  stroke-width: 2.5px;
+}
+
+.legible .sideview-line.highlighted {
+  stroke-width: 5px;
+}
+
+.legible .sideview-ring {
+  stroke-width: 3px;
+}
+
+.legible .sideview-leader {
+  stroke: var(--text);
+  stroke-width: 2px;
+}
+
+.legible .sideview text {
+  fill: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+@media (forced-colors: active) {
+  .sideview-line,
+  .sideview-line.highlighted {
+    stroke: CanvasText;
+  }
+
+  .sideview-line.outside.closed,
+  .sideview-line.highlighted.closed {
+    fill: none;
+  }
+
+  .sideview-ring {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .sideview-ink,
+  .sideview text,
+  .sideview .sideview-ruler text {
+    fill: CanvasText;
+  }
+
+  .sideview-leader {
+    stroke: CanvasText;
+  }
+}
+
 /* Owner: the tools around live values. The shared chart cursor, Scrubber, AccessButton, KeepAwake,
    FullScreenButton, SoundControls, LogTail, CheckList, QrCode, and the high legibility mode
    (0.10.0); tokens only, but for the QR code's own black and white, which its SVG carries. */
