@@ -39,7 +39,14 @@ repeats in the apps (settings, export and import, delete everything, confirm in 
 unsaved-changes guard, loading and errors, message pages, ...) lives here, in aba-ui and as a maud
 twin, tested in the gallery and in headless Chrome, so a UI bug fixed here is fixed in every app.
 [docs/adopt-v0.4.md](docs/adopt-v0.4.md) moves an app onto the kit in one
-change, [docs/adopt-v0.6.md](docs/adopt-v0.6.md) onto the 0.6.0 charts and data widgets [docs/adopt-v0.7.md](docs/adopt-v0.7.md) onto the 0.7.0 widgets and the pwa module, [docs/adopt-v0.8.md](docs/adopt-v0.8.md) onto the 0.8.0 tips, facts and browse widgets [docs/adopt-v0.9.md](docs/adopt-v0.9.md) onto the 0.9.0 widgets and [docs/adopt-v0.10.md](docs/adopt-v0.10.md) onto the 0.10.0 live displays and tools ([docs/kit-requests.md](docs/kit-requests.md) says how an app asks for a kit change); [docs/conventions.md](docs/conventions.md) is the rule book for a widget,
+change, [docs/adopt-v0.6.md](docs/adopt-v0.6.md) onto the 0.6.0 charts and data widgets,
+[docs/adopt-v0.7.md](docs/adopt-v0.7.md) onto the 0.7.0 widgets and the pwa module,
+[docs/adopt-v0.8.md](docs/adopt-v0.8.md) onto the 0.8.0 tips, facts and browse widgets,
+[docs/adopt-v0.9.md](docs/adopt-v0.9.md) onto the 0.9.0 widgets,
+[docs/adopt-v0.10.md](docs/adopt-v0.10.md) onto the 0.10.0 live displays and tools and
+[docs/adopt-v0.11.md](docs/adopt-v0.11.md) onto 0.11.0, with what each of its Breaking lines means
+([docs/kit-requests.md](docs/kit-requests.md) says how an app asks for a kit change);
+[docs/conventions.md](docs/conventions.md) is the rule book for a widget,
 [docs/markup-contract.md](docs/markup-contract.md) its markup, [docs/themes.md](docs/themes.md)
 the theme system.
 
@@ -59,7 +66,7 @@ check) are under Feather's MIT licence; its copyright line and permission notice
 
 ```toml
 [dependencies]
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.10.0" }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.11.0" }
 ```
 
 A Leptos client takes `aba-ui` from the same tag in its own crate (see
@@ -90,7 +97,7 @@ names no feature gets everything, as before. A server that keeps no database, ab
 for musl without a C toolchain (a gate, a static site's server), leaves it out:
 
 ```toml
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.10.0", default-features = false }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.11.0", default-features = false }
 ```
 
 What stays is pure Rust: identity (the id rule, `AbaUser`), http (security headers, the CSRF
@@ -883,8 +890,9 @@ Since 0.11.0:
 - `IconButton badge` counts in the corner and says the count in the button's name; `description`
   is a second sentence (tooltip and accessible description). `LinkButton` takes children as its face.
 - `ScrollMore failed`: pass it. Without it a load that fails is asked for again without end.
-- `ActionMenu` closes on the phone's back and when the focus leaves; `MenuItem::link`, `::checked`
-  and `::at_once`. A click outside an open menu is given again once its history step is taken. A plain item's callback runs after the menu's history step, so it may navigate or
+- `ActionMenu` closes on the phone's back and when the focus leaves; `MenuItem::link(label, href)`,
+  `.checked(on)` and `.at_once()`. A click outside an open menu is given again once its history step
+  is taken. A plain item's callback runs after the menu's history step, so it may navigate or
   open a sheet; one that needs the click itself (clipboard, share, file chooser) is `.at_once()`.
 
 ## Live values, lamps, timelines, held buttons and pictures (0.10.0)
@@ -1083,7 +1091,7 @@ tag and serves `/aba/` (`theme::router()`, under "theme" above):
 
 ```toml
 [dependencies]
-aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.10.0" }
+aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.11.0" }
 leptos = { version = "0.8.23", features = ["csr"] }
 ```
 
@@ -1326,7 +1334,14 @@ without export in `v053.rs`; those of 0.6.0 in `v060_charts.rs`, `v060_data.rs`,
 and `v060_nav.rs` (hover, tap and keys on the charts, no overflow at 320, 390 and 1280 px, a picked
 and a dropped file, the More tab); those of 0.7.0 in `v070_rows.rs`, `v070_sheets.rs`,
 `v070_buttons.rs`, `v070_shown.rs`, `v070_dock.rs`, `v070_frames.rs`, `number_input.rs` and
-`pwa_worker.rs`; those of 0.8.0 in `v080_tips.rs`, `v080_charts.rs` and `v080_browse.rs` (tips by hover, focus and tap in both twins, the pager's keys and swipes, ScrollMore's asks). Those of 0.9.0: `v090_maud.rs` (the maud chips with icons, the end-of-list link and the pager with their two scripts), `v090_buttons.rs` (aria-expanded and aria-haspopup, the icon link, the file picker) and `v090_menu.rs` (the action menu in both twins: keys, focus, flip, a sheet, contrast) and `v090_fields.rs` (the colour field, Escape in a text field inside a sheet, a control beside a radio option, a held Save, the paged sheet's opening focus). Those of 0.10.0: `v0100_live.rs` (readouts, gauges, lamps, the timeline, held buttons, long presses, pictures), `v0100_live_charts.rs` (the live chart, the ground track, the pointer), `v0100_strip.rs` (the status strip in the frame), `v0100_map.rs` (the map, the shared cursor, the scrubber) and `v0100_tools.rs` (the log, the check list, the QR code, sensors, sounds, the screen, high legibility; what a real device gives is a stub). A page load that never finishes fails after 30 s with its address
+`pwa_worker.rs`; those of 0.8.0 in `v080_tips.rs`, `v080_charts.rs` and `v080_browse.rs` (tips by hover, focus and tap in both twins, the pager's keys and swipes, ScrollMore's asks). Those of 0.9.0: `v090_maud.rs` (the maud chips with icons, the end-of-list link and the pager with their two scripts), `v090_buttons.rs` (aria-expanded and aria-haspopup, the icon link, the file picker) and `v090_menu.rs` (the action menu in both twins: keys, focus, flip, a sheet, contrast) and `v090_fields.rs` (the colour field, Escape in a text field inside a sheet, a control beside a radio option, a held Save, the paged sheet's opening focus). Those of 0.10.0: `v0100_live.rs` (readouts, gauges, lamps, the timeline, held buttons, long presses, pictures), `v0100_live_charts.rs` (the live chart, the ground track, the pointer), `v0100_strip.rs` (the status strip in the frame), `v0100_map.rs` (the map, the shared cursor, the scrubber) and `v0100_tools.rs` (the log, the check list, the QR code, sensors, sounds, the screen, high legibility; what a real device gives is a stub).
+Those of 0.11.0: `v0110_hold.rs` (every way a held button ends, its key, its gap, the shortcuts),
+`v0110_live.rs` (the problem step, the large pointer, the big notice), `v0110_charts.rs`,
+`v0110_track.rs`, `v0110_sideview.rs`, `v0110_pictures.rs` (the strip and the full screen),
+`v0110_buttons.rs` (the badge, busy buttons and the focus, the menu, a failed load),
+`v0110_rows.rs`, `v0110_data.rs` (rows that keep their record, Markdown tables),
+`v0110_forced_colors.rs` (the live drawings in high contrast) and `v0110_harness.rs`. A page load
+that never finishes fails after 30 s with its address
 instead of hanging the run. The helpers are
 in docs/conventions.md, section 10. Since 0.5.1 a click lands only on the element it names: one
 that something else covers (a phone's fixed tab bar) is scrolled to the middle of the window first,

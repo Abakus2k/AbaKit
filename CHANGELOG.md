@@ -7,16 +7,191 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
 ## Unreleased
 
+## 0.11.0 (2026-12-23)
+
+What pages with live values, pictures and tables asked for next: a held button that tells the page
+about every try and can be held by a key, a side view drawn to scale, named areas and moving marks
+on the ground track, a problem step in the timeline, a picture strip and a full screen the app
+opens, a count on an icon button, rows, tiles and figures that are one target with content of the
+app's own, tables whose rows keep their element, and the fixes of a review of the widgets that were
+there. Many small changes of behaviour and markup: read the three Breaking lists.
+Moving an app: docs/adopt-v0.11.md.
+
+**Breaking**, only for code that names every case of an enum or builds these types field by field:
+
+- `aba_core::Icon` has three more variants, `Sun`, `SunBright` and `Moon` (`Icon::ALL` holds 101).
+- `aba_core::timeline::StepState` has one more variant, `Problem` (`StepState::ALL` holds 6).
+- `ButtonKind` (aba-ui and maud) has a sixth case, `Practice`, and `ButtonSize` a third, `Huge`.
+- `MarkerKind` has a variant `Moving`; `TrackMarker` has the fields `course`, `old` and `outside_fit`
+  (build one with `TrackMarker::new`). In `aba_core::track`, `TrackSpec` has `areas` and `dots`,
+  `TrackGeom` has `areas`, `dots` and `edges`, `MarkerGeom::label` is an `Option` and it has
+  `course` and `old`.
+- `chart::LiveSpec` has two new fields, `floor` and `no_end_label` (a `LiveSpec` written with
+  `..LiveSpec::new(lang)` needs no change).
+- `Picture` has two new fields, `size` and `file_name`, with the builders `.size(width, height)` and
+  `.file_name(name)`.
+- The tables of texts have new public fields. `texts::live::Live`: `problem`, `hold_or_key`,
+  `save_picture`, seven for the ground track (`area`, `old_note`, `dots_one`, `dots_other`,
+  `moving_one`, `moving_other`, `moving_old`) and six for the side view (`side_of`, `side_length`,
+  `side_from_tip`, `side_mark`, `side_between`, `side_empty`). `texts::tools::Tools`:
+  `follow_newest` and `cursor_close`. `texts::Widgets`: `badge_waiting` and `load_more_failed`.
+
+**Breaking**, the markup of a widget that was there:
+
+- A `Button` that is only `busy` is no longer `disabled`: it says `aria-disabled` and `aria-busy`,
+  takes no press, sends no form and keeps the keyboard focus. The same for `HoldButton`, and for the
+  input of `FileButton` and `FileDrop`. A test that asks `.disabled` of a busy button must ask
+  `aria-busy`.
+- A whole-row `a.row-main` or `button.row-main` with a value (or an end icon with a label) has
+  `aria-describedby` to its `span.row-value`, which gets an `id`, so a screen reader hears the
+  value with the row (aba-ui and maud).
+- An `external` `LinkButton` says "(opens in a new tab)" in its accessible name.
+- A maud `Button::href(..).disabled()` was a live link; it is a `span` that says it is a link and
+  `aria-disabled` now.
+- A link button with a face of its own (also an existing maud `Button::href(..).label_markup(..)`)
+  is running text that wraps: its `span` is a block, no longer a centred row with a gap. A face of
+  a picture and a text gives itself that layout.
+- A maud `ProgressBar` with a value and no `text` shows its percentage, and a maud `Meter` without
+  one its number, as aba-ui's do (`.hide_value()` shows none), in German unless `.lang(..)` is set.
+- A `Meter` without a value text (both twins) writes its number as the language does with at most
+  two decimals (`0,3`, not `0.30000000000000004`) and says it as `aria-valuetext`.
+- A maud `Table` without rows has the row the Leptos one has ("Nothing to show", `.lang(..)`,
+  `.empty(..)`) instead of an empty body, in German unless `.lang(..)` is set. An empty maud
+  `PictureStrip` says "No pictures".
+- An `EventTimeline` with `announce` has two `span.sr-only[role=status]`, no longer one.
+- `ChartZoomBar` has a `span.sr-only[role=status]` that says what a press shows. The read-out
+  `p.chart-at` of a `LiveChart` with a cursor can end with `button.chart-at-close`, which puts the
+  cursor away.
+- Inside the open full screen of a `PictureViewer` the zoom buttons at their limit are
+  `aria-disabled`, and a picture with a larger version has the small one and a spinner under it
+  while the large one loads.
+
+**Breaking**, the behaviour of a widget that was there:
+
+- A `LiveChart` (aba-ui and maud) writes no value beside the plot for a series whose last value is
+  older than `gap` before the newest second, since that edge reads as "now".
+  `LiveSeries::end_label(false)` switches it off for any series. With a `gap` that joins everything
+  (`f64::MAX`) no series counts as ended: give a finite one.
+- A zoom of a `ChartCursor` starts from what the charts show (their windows) and keeps the newest
+  second in view; "Zoom out" works on windowed charts. A finger that scrolls the page leaves no
+  cursor.
+- A `GroundTrack` that is zoomed or moved draws an arrow at its edge toward a marker that left the
+  picture, with its name and distance; before, the marker was gone. The track's newest point gets
+  such an arrow too, with its distance. Arrows toward one corner stand beside one another.
+- An `EventTimeline` with `announce` says the step that became current or overdue (also a second
+  one behind the first) and the last one when it is done.
+- A `HoldButton` whose `label` changes while it is held (or while its sheet asks) ends the hold
+  without acting. A label that carries a live value can no longer be held to the end: what is to be
+  read during the hold goes into `holding_label`.
+- A `MenuItem`'s callback runs after the menu's history step is taken back, a moment after the
+  click, so it may navigate or open a sheet. An item that needs the click itself (clipboard,
+  share, a file chooser, a new window) says `.at_once()`. A click outside an open `ActionMenu` is
+  given again, to the same element, once that step is taken, so a link or a button that opens a
+  sheet lands where it should.
+- A `PictureViewer` steps at a swipe of 70 px at any speed or a flick of 35 px within a quarter
+  second (before: 60 px within 600 ms). The open full screen stays on the picture it shows when the
+  list changes (it was the place), and the first Escape on a zoomed picture only undoes the zoom.
+
+### Added: held buttons, timelines, notices
+
+- `HoldButton` tells the page about every try: `on_start` when a hold begins, `on_release` (with the time
+  held) when it ended without acting. After every start comes exactly one `on_hold` or one
+  `on_release`, whatever ends it, also when the button is taken out of the page; where the button
+  asks with its sheet, the sheet belongs to the hold.
+- `HoldButton hold_key="KeyE"`: a key, named by its place on the keyboard, holds the button wherever
+  the focus is (not in a text entry, not while a sheet is open, not with Ctrl, Alt or Meta). The hint
+  names it (`hold_key_label` for another name) and `aria-keyshortcuts` says it.
+- `HoldButton gap_ms=200`: letting go for a moment pauses the hold instead of ending it.
+- `HoldButton`: `detail` (a second line that names the effect), `holding_label` (stands in the place of
+  the label during the hold; the button keeps its size) and `sheet_text` (what the sheet says for a
+  click without a press). Fixtures `press/hold-button-huge` and `hold-button-busy`.
+- `ButtonSize::Huge` (`.btn.huge`; maud `Button::huge`): at least 72 px high, as wide as its container.
+- `ButtonKind::Practice` (`.btn.practice`; maud `Button::practice`): the look of a rehearsal, stripes and
+  a dashed edge, told from the danger button without colour too. The class `practice-area` is the same
+  look for a bar or a panel around it. Fixture `widgets/button-practice`.
+- `use_keys_reach()`: a signal that is false while no key reaches the page (the window lacks the focus,
+  or a sheet is open). `flows::keys::is_text_entry` says whether the keys of an element are typing.
+- A problem step of `EventTimeline` (aba-ui and maud): `TimelineStep::problem()`
+  (`StepState::Problem`) for something that happened and is bad. A square filled mark with its own
+  sign (the octagon) and the word "Problem" ("Störung") in the danger colour, told apart without
+  colour too. It is never the current step and does not make an open step before it "skipped". With
+  `announce` the Leptos one has a second region that says each new problem with its time. Fixture
+  `live/timeline-problem`; docs/markup-contract.md section 5h.
+- `Notice` `size=NoticeSize::Big` (maud `.size(..)`): one urgent prompt read at arm's length, larger
+  text and icon and a thicker edge, larger still in the legible look. The same kinds and roles.
+  Fixture `widgets/notice-big`.
+- `Icon::Sun`, `Icon::SunBright` (a sun with a solid disc and long rays: bright sunlight) and `Icon::Moon`,
+  for a switch of the look.
+
+### Added: live drawings
+
+- `SideView` (aba-ui and maud): a long thing drawn to scale from the side. Closed shapes and lines
+  in metres, each of one kind (outside, inside, highlighted: told apart by the line, not by colour),
+  one scale in both directions, and a ruler with round steps. Named marks at places along the axis,
+  each with a shape (`AxisMarkKind`) and a label that covers no other one (standing there is an end:
+  from about 17 names of one line at 240 px height they are squeezed together). Zero is the tip: left
+  when the thing lies, at the top when it stands; without `standing` it stands where its box is
+  narrower than 500 px. A screen reader is told the places and the distances between neighbouring
+  marks, and the app's `description`. Thicker lines in the legible look, no script. New:
+  `aba_core::sideview`, fixtures `sideview/*`, docs/markup-contract.md section 5j.
+- `GroundTrack` (aba-ui and maud): `areas` (`TrackArea`: an `AreaShape::Ellipse` or `Polygon` in
+  metres, a label, an `AreaStroke` `Strong`, `Thin` or `Dashed`, and `old`), up to six, with a key
+  under the plot; `dots`, up to 300, drawn as one path; maud `.area(..)` and `.dots(..)`. Both
+  count for the fitted picture. Fixtures `live/track-areas`. Give each area its own `AreaStroke` (or
+  its own stroke and `old`) where the key has to say which is which: the plot does not name them.
+- `MarkerKind::Moving`: an arrow head along `.course(degrees)`, a hexagon without one. Its name is
+  left out where it would cover another one's, the farther mark first. `TrackMarker::old(true)`
+  dims a marker, `.outside_fit()` keeps it from shrinking the picture. The plot's text for a screen
+  reader names the areas and counts the dots, the moving marks and how many of those are old.
+  Fixtures `live/track-moving`.
+- `BearingPointer` `size` (`ReadoutSize`, aba-ui and maud): `Big` grows with its width, `Fill` takes
+  the height and the width of its box. The words are as large as their widest piece allows and
+  never run out; the dial goes above them where there is no room beside it. `Normal` (and
+  `Compact`) look as before. Fixtures `live/pointer-big`, `pointer-fill`.
+- `LiveChart`: `floor`, a value the y axis never goes below. `ChartZoomBar follow=true` adds a button
+  that keeps a zoomed part at the newest second (`ChartCursor::follow`); pausing a chart of that
+  cursor switches it off. `aba_ui::Dash` is exported.
+
+### Added: pictures
+
+- `PictureViewer strip=true` (aba-ui): a row the browser itself scrolls and snaps, so a swipe moves
+  with the finger. One element per place, so the row keeps its place while pictures are added at its
+  end and when one picture's source changes; `index` is two-way; each picture in its own shape up to
+  a largest height; dots up to five pictures, a counter above that; arrows over the edges for a
+  mouse; the arrow keys step and each picture opens the full screen. New props `save` (a save link
+  on the full screen), `max_zoom` and `footer`. Fixture `pictures/picture-strip`.
+- `FullScreenPictures` (aba-ui): the full screen on its own, opened by the app (`open`, `label`,
+  `pictures`, `index`, `save`, `max_zoom`, `footer`: the app's own content under the shown picture,
+  built anew for each picture). A finger that goes down over the picture at rest closes it, and the
+  neighbours of the shown picture are loaded ahead. A removed picture gives way to its neighbour,
+  added ones do not move the reader, an emptied list closes it and the focus goes back to what
+  opened it. Toasts of the app show on it.
+- `ImagePicker`: `fit` (`PreviewFit::Cover` as before, `Contain` shows the whole picture) and
+  `aspect` (the preview's shape, `"2 / 3"`). Fixture `flows/image-picker-contain`.
+- `CoverTiles shape=CoverShape::Portrait` (maud `cover_tiles_shaped`): covers of 2:3 that show the
+  whole picture. Fixture `widgets/cover-tile-portrait`.
+
+### Added: buttons and menus
+
+- `IconButton` (aba-ui and maud): a count `badge` in the upper corner (nothing at 0, "99+" above
+  99) whose words are part of the accessible name ("Make a picture, 3 waiting"; `badge_label` with
+  `{n}` for your own words) and a `description`, a second sentence that is its accessible
+  description and tooltip. The maud one also takes `pressed` and `class`.
+- `IconButton` and `FilePicker` take `busy`.
+- `LinkButton` takes its face as children (markup such as an index); `label` is then the accessible
+  name.
+- `ActionMenu`: the phone's back closes it and stays on the page, and the focus leaving it closes
+  it. `MenuItem::link`, `.checked(on)` (`menuitemradio`; maud `aria-current`) and `.at_once()`.
+- `ScrollMore`: `failed`; while it is true nothing is asked for by itself, the button offers "Try
+  again", and a screen reader hears that it did not work.
+
+### Added: rows, tiles, figures and tables
+
 - `Row` takes `body` (maud `Row::body`): a block of the app's own between the title and the second
   line (`div.row-body`), inside the whole-row link or button, so two progress bars under a title
   are part of one target. Fixture `widgets/row-body`.
-- **Breaking** (markup): a whole-row `a.row-main` or `button.row-main` with a value (or an end
-  icon with a label) has `aria-describedby` to its `span.row-value`, which gets an `id`, so a
-  screen reader hears the value with the row (aba-ui and maud).
 - `Disclosure` takes `summary_line` (maud `Disclosure::line`): a line under the title, inside the
   summary and outside the heading, shown closed and open (`span.disclosure-line`).
-- Fixed: an app that closed a `Disclosure` through `bind` while the focus was inside it dropped
-  the focus to the page; the summary gets it now.
 - `Stat` takes `href` or `on_click` and the maud `Stat::href`: the whole tile is a link
   (`a.stat`) or a button (`button.stat`), at least 44 px high, with a focus ring.
 - `Tile` takes `heading`, `label_view`, `badges` and children (maud `.heading(..)`,
@@ -26,231 +201,92 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   of swatches (a chart series slot or a tone; solid, dashed or outline) and their texts, outside a
   chart (`ul.color-key`).
 - `FieldPair` (maud `field_pair`): two fields side by side, stacked on a phone (`div.field-pair`).
-- Tests: the drawings of 0.10.0 and 0.11.0 are checked in forced colours (`v0110_forced_colors.rs`).
-  The button fixtures moved from `tests/contract/buttons/` to `tests/contract/widgets/`.
-- Browser-test harness (`aba-browser-tests`): `Session::app(dist)` serves an app's own build with
-  its files winning over the server's routes, so its own `/sw.js`, `/manifest.webmanifest` and
-  `/aba/pwa.js` are served (`server::Precedence`, `server::start_with`, `router_with`);
-  `Session::new` is as before. See docs/testing-an-app.md.
-- Fixed (harness): two test programs started side by side both ran trunk into the one gallery
-  `dist`, and a source saved while it built left a stale one. The build now takes a file lock and
-  notes what it saw, and each program serves a copy of its own.
-- Docs: testing-an-app.md, how an app tests a view rendered to HTML (its own `ssr`
-  dev-dependency) and its build in Chrome. `Checkbox` without a label or children has no
-  accessible name (said in the README).
-- **Breaking:** `chart::LiveSpec` has two new fields, `floor` and `no_end_label` (a `LiveSpec`
-  written with `..LiveSpec::new(lang)` needs no change).
-- **Breaking:** a `LiveChart` (aba-ui and maud) writes no value beside the plot for a series whose
-  last value is older than `gap` before the newest second, since that edge reads as "now".
-  `LiveSeries::end_label(false)` switches it off for any series.
-- `LiveChart`: `floor`, a value the y axis never goes below; a sliver below a tick takes no whole
-  step any more (values from -1 to 990 got an axis down to -250 or -500); the names of limits that
-  lie close together are kept apart. `aba_ui::Dash` is exported.
-- Charts: in high contrast a series in slot 2 and up without a dash of its own gets one, in the
-  line chart too.
-- Fixed: a key on a focused chart whose data ended before the zoomed part stopped the whole app.
-- Fixed: a paused chart emptied itself once the app had dropped the old points; a zoomed chart
-  stopped short of its right edge, or drew nothing between two points.
-- **Breaking:** `ChartZoomBar` has a `span.sr-only[role=status]` that says what a press shows.
-  `ChartZoomBar follow=true` adds a button that keeps a zoomed part at the newest second
-  (`ChartCursor::follow`); pausing a chart of that cursor switches it off.
-- **Breaking** (behaviour): a zoom starts from what the charts show (their windows) and keeps the
-  newest second in view; "Zoom out" works on windowed charts.
-- **Breaking** (markup): the read-out `p.chart-at` of a `LiveChart` with a cursor can end with
-  `button.chart-at-close`, which puts the cursor away; a finger that scrolls the page leaves no
-  cursor.
-- **Breaking** (only for code that builds `aba_core::texts::tools::Tools` by hand): two new keys,
-  `follow_newest` and `cursor_close`.
-- **Breaking** (only code that names every case or builds these types field by field):
-  `MarkerKind` has a variant `Moving`; `TrackMarker` has the fields `course`, `old` and
-  `outside_fit` (build one with `TrackMarker::new`). In `aba_core::track`, `TrackSpec` has `areas`
-  and `dots`, `TrackGeom` has `areas`, `dots` and `edges`, `MarkerGeom::label` is an `Option` and it
-  has `course` and `old`.
-- **Breaking** (only for code that builds `aba_core::texts::live::Live` by hand): seven new keys
-  for the ground track, `area`, `old_note`, `dots_one`, `dots_other`, `moving_one`,
-  `moving_other` and `moving_old`.
-- **Breaking** (behaviour): a `GroundTrack` that is zoomed or moved draws an arrow at its edge
-  toward a marker that left the picture, with its name and distance; before, the marker was gone.
-  The track's newest point gets such an arrow too, with its distance. Arrows toward one corner
-  stand beside one another.
-- `GroundTrack` (aba-ui) draws new points of the track at most five times a second.
-- `GroundTrack` (aba-ui and maud): `areas` (`TrackArea`: an `AreaShape::Ellipse` or `Polygon` in
-  metres, a label, an `AreaStroke` `Strong`, `Thin` or `Dashed`, and `old`), up to six, with a key
-  under the plot; `dots`, up to 300, drawn as one path; maud `.area(..)` and `.dots(..)`. Both
-  count for the fitted picture. Fixtures `live/track-areas`.
-- `MarkerKind::Moving`: an arrow head along `.course(degrees)`, a hexagon without one. Its name is
-  left out where it would cover another one's, the farther mark first. `TrackMarker::old(true)`
-  dims a marker, `.outside_fit()` keeps it from shrinking the picture. The plot's text for a screen
-  reader names the areas and counts the dots, the moving marks and how many of those are old.
-  Fixtures `live/track-moving`. Give each area its own `AreaStroke` (or its own stroke and `old`)
-  where the key has to say which is which: the plot does not name them.
-- Fixed: a map tile that failed to load was never asked for again. It is now, after a wait that
-  doubles from one second to a minute, and at once when the browser is online again (aba-ui).
-- Fixed: a finger that was down on a map while the origin got lost stayed "down" once the plot came
-  back, so the next finger zoomed it (aba-ui).
-- `SideView` (aba-ui and maud): a long thing drawn to scale from the side. Closed shapes and lines
-  in metres, each of one kind (outside, inside, highlighted: told apart by the line, not by colour),
-  one scale in both directions, and a ruler with round steps. Named marks at places along the axis,
-  each with a shape (`AxisMarkKind`) and a label that covers no other one (standing there is an end:
-  from about 17 names of one line at 240 px height they are squeezed together). Zero is the tip: left
-  when the thing lies, at the top when it stands; without `standing` it stands where its box is
-  narrower than 500 px. A screen reader is told the places and the distances between neighbouring
-  marks, and the app's `description`. Thicker lines in the legible look, no script. New:
-  `aba_core::sideview`, fixtures `sideview/*`, docs/markup-contract.md section 5j. New texts:
-  six keys in `texts::live` (`side_*`).
-- **Breaking** (only for code that builds `aba_core::texts::live::Live` by hand): the six new keys
-  of `SideView`, and `hold_or_key` of `HoldButton`.
-- **Breaking:** `ButtonKind` (aba-ui and maud) has a sixth case, `Practice`, and `ButtonSize` a third, `Huge`: a `match`
-  without a `_` arm needs them.
-- **Breaking:** a `HoldButton` that is only `busy` is `aria-disabled`, no longer `disabled`, so it keeps the focus.
-- `HoldButton` tells the page about every try: `on_start` when a hold begins, `on_release` (with the time
-  held) when it ended without acting. After every start comes exactly one `on_hold` or one
-  `on_release`, whatever ends it, also when the button is taken out of the page; where the button
-  asks with its sheet, the sheet belongs to the hold.
-- `HoldButton hold_key="KeyE"`: a key, named by its place on the keyboard, holds the button wherever
-  the focus is (not in a text entry, not while a sheet is open, not with Ctrl, Alt or Meta). The hint
-  names it (`hold_key_label` for another name) and `aria-keyshortcuts` says it.
-- `HoldButton gap_ms=200`: letting go for a moment pauses the hold instead of ending it.
-- **Breaking** (behaviour): a `HoldButton` whose `label` changes while it is held (or while its
-  sheet asks) ends the hold without acting. A label that carries a live value can no longer be held
-  to the end: what is to be read during the hold goes into `holding_label`.
-- `HoldButton`: `detail` (a second line that names the effect), `holding_label` (stands in the place of
-  the label during the hold; the button keeps its size) and `sheet_text` (what the sheet says for a
-  click without a press). Fixtures `press/hold-button-huge` and `hold-button-busy`.
-- `ButtonSize::Huge` (`.btn.huge`; maud `Button::huge`): at least 72 px high, as wide as its container.
-- `ButtonKind::Practice` (`.btn.practice`; maud `Button::practice`): the look of a rehearsal, stripes and
-  a dashed edge, told from the danger button without colour too. The class `practice-area` is the same
-  look for a bar or a panel around it. Fixture `buttons/button-practice`.
-- `use_keys_reach()`: a signal that is false while no key reaches the page (the window lacks the focus,
-  or a sheet is open). `flows::keys::is_text_entry` says whether the keys of an element are typing.
-- Fixed: `HoldButton` acted inside a disabled `fieldset`, after a yes in its sheet although it had been
-  switched off meanwhile, after a scroll or a change of the page had moved it from under a pointer that
-  did not move, and after the first of two mouse buttons was let go. A tab in the background and a
-  second finger end the hold now, and so does a sheet that opens over the button. A button hidden by
-  `visibility` takes no `hold_key`.
-- Fixed: a held Enter or Space no longer presses what has the focus after the `HoldButton` acted and went.
-- Fixed: a `Sheet` that is taken out of the page in the moment it opens or closes no longer panics.
-- Fixed: an Escape that ends a hold runs no shortcut of the page; one Escape ends every button that
-  is held.
-- Fixed: `KeyboardShortcuts` were dead while the focus was on a checkbox, a radio or a slider. Those keep only
-  the keys they use: the arrows, and Space where the keyboard brought the focus. An `input` of type
-  `button`, `submit`, `reset` or `image` keeps its Enter, as a button does.
-- **Breaking** (only code that names every case): `aba_core::timeline::StepState` has one more
-  variant, `Problem` (`StepState::ALL` holds 6), and `aba_core::Icon` three more, `Sun`,
-  `SunBright` and `Moon` (`Icon::ALL` holds 101), so a `match` over either without a `_` arm
-  needs them; the live texts have one more public field, `problem`.
-- A problem step of `EventTimeline` (aba-ui and maud): `TimelineStep::problem()`
-  (`StepState::Problem`) for something that happened and is bad. A square filled mark with its own
-  sign (the octagon) and the word "Problem" ("Störung") in the danger colour, told apart without
-  colour too. It is never the current step and does not make an open step before it "skipped". With
-  `announce` the Leptos one has a second region that says each new problem with its time. Fixture
-  `live/timeline-problem`; docs/markup-contract.md section 5h.
-- **Breaking** (behaviour and markup): an `EventTimeline` with `announce` says the step that became
-  current or overdue (also a second one behind the first) and the last one when it is done; it has
-  two `span.sr-only[role=status]`, no longer one.
-- `Icon::Sun`, `Icon::SunBright` (a sun with a solid disc and long rays: bright sunlight) and `Icon::Moon`,
-  for a switch of the look.
-- `BearingPointer` `size` (`ReadoutSize`, aba-ui and maud): `Big` grows with its width, `Fill` takes
-  the height and the width of its box. The words are as large as their widest piece allows and
-  never run out; the dial goes above them where there is no room beside it. `Normal` (and
-  `Compact`) look as before. Fixtures `live/pointer-big`, `pointer-fill`.
-- `Notice` `size=NoticeSize::Big` (maud `.size(..)`): one urgent prompt read at arm's length, larger
-  text and icon and a thicker edge, larger still in the legible look. The same kinds and roles.
-  Fixture `widgets/notice-big`.
-- `PictureViewer strip=true` (aba-ui): a row the browser itself scrolls and snaps, so a swipe moves
-  with the finger. One element per place, so the row keeps its place while pictures are added at its
-  end and when one picture's source changes; `index` is two-way; each picture in its own shape up to
-  a largest height; dots up to five pictures, a counter above that; arrows over the edges for a
-  mouse; the arrow keys step and each picture opens the full screen. New props `save` (a save link
-  on the full screen), `max_zoom` and `footer`. Fixture `pictures/picture-strip`.
-- `FullScreenPictures` (aba-ui): the full screen on its own, opened by the app (`open`, `label`,
-  `pictures`, `index`, `save`, `max_zoom`, `footer`: the app's own content under the shown picture).
-  A finger that goes down over the picture at rest closes it, and the neighbours of the shown
-  picture are loaded ahead.
-  A removed picture gives way to its neighbour, added ones do not move the reader, an emptied list
-  closes it and the focus goes back to what opened it. Toasts of the app show on it.
-- **Breaking** (only code that builds a `Picture` field by field): two new fields, `size` and
-  `file_name`, with the builders `.size(width, height)` and `.file_name(name)`.
-- **Breaking** (only for code that builds `aba_core::texts::live::Live` by hand): a new key,
-  `save_picture`.
-- **Breaking** (behaviour): a `PictureViewer` steps at a swipe of 70 px at any speed or a flick of
-  35 px within a quarter second (before: 60 px within 600 ms). The open full screen stays on the
-  picture it shows when the list changes (it was the place), and the first Escape on a zoomed
-  picture only undoes the zoom.
-- **Breaking** (markup): inside the open full screen the zoom buttons at their limit are
-  `aria-disabled`, and a picture with a larger version has the small one and a spinner under it
-  while the large one loads.
-- Fixed: the finger left over from a pinch dragged or swiped the picture; a zoomed picture could
-  lie outside its frame after the window turned or was resized; after a touch swipe the next Enter
-  or screen-reader activation did nothing; a picture that did not load left an empty screen; the
-  focus landed on "Zoom out" when the full screen opened.
-- `ImagePicker`: `fit` (`PreviewFit::Cover` as before, `Contain` shows the whole picture) and
-  `aspect` (the preview's shape, `"2 / 3"`). Fixture `flows/image-picker-contain`.
-- Fixed: a slow earlier read of an `ImagePicker` could overwrite a later pick or bring back a removed
-  picture, and a read that ended after the view was closed panicked.
-- `CoverTiles shape=CoverShape::Portrait` (maud `cover_tiles_shaped`): covers of 2:3 that show the
-  whole picture. Fixture `widgets/cover-tile-portrait`.
-- `IconButton` (aba-ui and maud): a count `badge` in the upper corner (nothing at 0, "99+" above
-  99) whose words are part of the accessible name ("Make a picture, 3 waiting"; `badge_label` with
-  `{n}` for your own words) and a `description`, a second sentence that is its accessible
-  description and tooltip. The maud one also takes `pressed` and `class`.
-- **Breaking:** `texts::Widgets` has two new fields, `badge_waiting` and `load_more_failed`.
-- `LinkButton` takes its face as children (markup such as an index); `label` is then the accessible
-  name.
-- **Breaking** (look): a link button with a face of its own (also an existing maud
-  `Button::href(..).label_markup(..)`) is running text that wraps: its `span` is a block, no longer
-  a centred row with a gap. A face of a picture and a text gives itself that layout.
-- **Breaking** (markup): an `external` `LinkButton` says "(opens in a new tab)" in its accessible
-  name.
-- **Breaking** (markup and behaviour): a `Button` that is only `busy` is no longer `disabled`: it
-  says `aria-disabled` and `aria-busy`, takes no press, sends no form and keeps the keyboard focus.
-  The same for `FileButton` and `FileDrop` (their input). A test that asks `.disabled` of a busy
-  button must ask `aria-busy`. `IconButton` and `FilePicker` take `busy`.
-- Fixed: a `FileDrop` or `FileButton` whose view closed while a file was read stopped the app.
-- `ScrollMore`: `failed`; while it is true nothing is asked for by itself and the button offers
-  "Try again", and a screen reader hears that it did not work. Fixed with it, for a list that passes it: a failed load was asked for again at once,
-  without end.
-- **Breaking** (markup), a fix: a maud `Button::href(..).disabled()` was a live link; it is a
-  `span` that says it is a link and `aria-disabled` now.
-- `ActionMenu`: the phone's back closes it and stays on the page, and the focus leaving it closes
-  it (a menu whose items are all disabled stayed open). `MenuItem::link`, `MenuItem::checked`
-  (`menuitemradio`; maud `aria-current`) and `MenuItem::at_once`.
-- **Breaking** (behaviour): a `MenuItem`'s callback runs after the menu's history step is taken
-  back, a moment after the click, so it may navigate or open a sheet. An item that needs the click
-  itself (clipboard, share, a file chooser, a new window) says `.at_once()`.
-- **Breaking** (behaviour): a click outside an open `ActionMenu` is given again, to the same
-  element, once the menu's history step is taken, so a link or a button that opens a sheet lands
-  where it should.
 - `DataTable` has a `key` (`Callback<R, String>`): each row stays in the document under it through
   a sort, an insert and a live update, and its cells are changed in place, so a focused button, a
   typed text or an open fold stays with its record; and an `id` for its caption. Without a `key`
   nothing changes. `version` (`Callback<R, String>`) draws a row's cells again only when that
   text changes, so an open menu or an armed confirm in another row stays. A removed row passes
-  its focus to the same control of the row that takes its place (`DayGroupList` too).
-- `DayGroupList` keeps a day's group under its date, and has a `key` for its rows (keyed by day
-  and row), and takes a `version` as `DataTable` does.
-- Markdown tables: the table is the containing block of what is positioned in its cells, so a
-  screen reader hint in a far cell no longer makes a phone's page wider. `row_headers` (aba-ui and
-  maud, `MarkdownOptions::row_headers`) makes the first cell of each body row a `th[scope=row]`
-  and gives that column, its head included, a readable width; it stays in view while the other
-  columns scroll.
+  its focus to the same control of the row that takes its place.
+- `DayGroupList` keeps a day's group under its date, and takes a `key` for its rows (keyed by day
+  and row) and a `version` as `DataTable` does.
+- Markdown tables: `row_headers` (aba-ui and maud, `MarkdownOptions::row_headers`) makes the first
+  cell of each body row a `th[scope=row]` and gives that column, its head included, a readable
+  width; it stays in view while the other columns scroll.
 - Markdown: `id_prefix` (aba-ui and maud; `aba_core::markdown::to_html_with_ids`) keeps one
   block's heading and footnote ids apart from another's (`md-<prefix>-fn-1`).
 - `ProgressBar` and `Meter`: `label_view` (maud `label_markup`) for a label with markup; the plain
-  label stays the name. Both twins' `hide_value` and value texts agree.
-- **Breaking** (markup): a maud `ProgressBar` with a value and no `text` shows its percentage, and a
-  maud `Meter` without one its number, as aba-ui's do (`.hide_value()` shows none), in German
-  unless `.lang(..)` is set. A `Meter`
-  without a value text (both twins) writes its number as the language does with at most two
-  decimals (`0,3`, not `0.30000000000000004`) and says it as `aria-valuetext`. A value or range
-  that is no number does no harm any more. New: `aba_core::meter`.
-- **Breaking** (markup): a maud `Table` without rows has the row the Leptos one has ("Nothing to
-  show", `.lang(..)`, `.empty(..)`) instead of an empty body, in German unless `.lang(..)` is set.
-- **Breaking** (markup): an empty maud `PictureStrip` says "No pictures".
-- Fixed: closing a `Sheet`, an `EditorFrame` or a menu put a page that had been scrolled behind it
-  back to where it was when it opened.
-- Fixed: the icon of an info `Notice` took the accent colour, not the info colour.
+  label stays the name. Both twins' `hide_value` and value texts agree (`aba_core::meter`).
+
+### Changed
+
+- `LiveChart`: a sliver below a tick takes no whole step any more (values from -1 to 990 got an axis
+  down to -250 or -500); the names of limits that lie close together are kept apart.
+- Charts: in high contrast a series in slot 2 and up without a dash of its own gets one, in the
+  line chart too.
+- `GroundTrack` (aba-ui) draws new points of the track at most five times a second.
 - The chart's Values table (aba-ui) is a `DataTable`.
+- aba-ui uses three more features of web-sys (`MutationObserver`, `MutationObserverInit`,
+  `Performance`); no new dependency.
+
+### Fixed
+
+- `HoldButton` acted inside a disabled `fieldset`, after a yes in its sheet although it had been
+  switched off meanwhile, after a scroll or a change of the page had moved it from under a pointer that
+  did not move, and after the first of two mouse buttons was let go. A tab in the background and a
+  second finger end the hold now, and so does a sheet that opens over the button. A button hidden by
+  `visibility` takes no `hold_key`.
+- A held Enter or Space no longer presses what has the focus after the `HoldButton` acted and went.
+- An Escape that ends a hold runs no shortcut of the page; one Escape ends every button that is held.
+- `KeyboardShortcuts` were dead while the focus was on a checkbox, a radio or a slider. Those keep only
+  the keys they use: the arrows, and Space where the keyboard brought the focus. An `input` of type
+  `button`, `submit`, `reset` or `image` keeps its Enter, as a button does.
+- A `Sheet` that is taken out of the page in the moment it opens or closes no longer panics.
+- Closing a `Sheet`, an `EditorFrame` or a menu put a page that had been scrolled behind it back to
+  where it was when it opened.
+- A key on a focused chart whose data ended before the zoomed part stopped the whole app.
+- A paused chart emptied itself once the app had dropped the old points; a zoomed chart stopped
+  short of its right edge, or drew nothing between two points.
+- A map tile that failed to load was never asked for again. It is now, after a wait that doubles from
+  one second to a minute, and at once when the browser is online again (aba-ui).
+- A finger that was down on a map while the origin got lost stayed "down" once the plot came back,
+  so the next finger zoomed it (aba-ui).
+- Pictures: the finger left over from a pinch dragged or swiped the picture; a zoomed picture could
+  lie outside its frame after the window turned or was resized; after a touch swipe the next Enter
+  or screen-reader activation did nothing; a picture that did not load left an empty screen; the
+  focus landed on "Zoom out" when the full screen opened.
+- A slow earlier read of an `ImagePicker` could overwrite a later pick or bring back a removed
+  picture, and a read that ended after the view was closed panicked. A `FileDrop` or `FileButton`
+  whose view closed while a file was read stopped the app too.
+- `ScrollMore` asked for a failed load again at once, without end; it no longer does for a list that
+  passes `failed`.
+- An `ActionMenu` whose items are all disabled stayed open.
+- An app that closed a `Disclosure` through `bind` while the focus was inside it dropped the focus to
+  the page; the summary gets it now.
+- A Markdown table is the containing block of what is positioned in its cells, so a screen reader
+  hint in a far cell no longer makes a phone's page wider.
+- A `ProgressBar` or `Meter` takes no harm from a value or a range that is no number.
+- The icon of an info `Notice` took the accent colour, not the info colour.
+
+### Tests and docs
+
+- Browser-test harness (`aba-browser-tests`): `Session::app(dist)` serves an app's own build with
+  its files before every route of the test server, so the app's own `/sw.js`,
+  `/manifest.webmanifest` and `/aba/pwa.js` are served (`server::Precedence`,
+  `server::start_with`, `router_with`); `Session::new` is as before. See docs/testing-an-app.md.
+- Fixed (harness): two test programs started side by side both ran trunk into the one gallery
+  `dist`, and a source saved while it built left a stale one. The build now takes a file lock and
+  notes what it saw, and each program serves a copy of its own.
+- Browser tests `v0110_hold.rs`, `v0110_live.rs`, `v0110_charts.rs`, `v0110_track.rs`,
+  `v0110_sideview.rs`, `v0110_pictures.rs`, `v0110_buttons.rs`, `v0110_rows.rs`, `v0110_data.rs`,
+  `v0110_harness.rs` and `v0110_forced_colors.rs` (the drawings of 0.10.0 and 0.11.0 in high
+  contrast). The fixtures of `tests/contract/buttons` moved to `tests/contract/widgets`.
+- CI keeps the dependencies' builds with `Swatinem/rust-cache` and builds the gallery optimised for
+  the browser tests, with the debug assertions and the overflow checks left in.
+- docs/testing-an-app.md (new): how an app tests a view rendered to HTML (its own `ssr`
+  dev-dependency) and its build in Chrome. `Checkbox` without a label or children has no
+  accessible name (said in the README). docs/adopt-v0.11.md, docs/charts.md,
+  docs/conventions.md (the look of a rehearsal), docs/markup-contract.md (sections 5h and 5j to 5l),
+  README.
 
 ## 0.10.0 (2026-12-22)
 

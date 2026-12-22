@@ -13,6 +13,7 @@
 //! | [`contrast`] | the contrast ratio of two colours |
 //! | [`bearing`] | directions, compass words and distances on the ground (0.10.0) |
 //! | [`chart`] | the chart geometry both chart twins share: scales, ticks, paths, line and bar layouts (0.6.0) |
+//! | [`count`] | the count on an icon button: what the badge shows and how the name says it (0.11.0) |
 //! | [`gauge`] | the geometry of the gauge: zones, marker, bar and arc (0.10.0) |
 //! | [`key`] | a colour key outside a chart: swatch colours and shapes (0.11.0) |
 //! | [`picture`] | one picture of a series (0.10.0) |

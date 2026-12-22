@@ -9,7 +9,7 @@
 //! | `disclosure` | [`Disclosure`](disclosure::Disclosure) |
 //! | `empty` | [`EmptyState`](empty::EmptyState) |
 //! | `notice` | [`Notice`](notice::Notice) |
-//! | `card` | [`CardHead`](card::CardHead), [`RowList`](card::RowList) and [`Row`](card::Row), [`Tiles`](card::Tiles) and [`Tile`](card::Tile) |
+//! | `card` | [`CardHead`](card::CardHead), [`RowList`](card::RowList) and [`Row`](card::Row), [`Tiles`](card::Tiles) and [`Tile`](card::Tile), [`FieldPair`](card::FieldPair) (0.11.0) |
 //! | `cover` | [`CoverTiles`](cover::CoverTiles) and [`CoverTile`](cover::CoverTile) (a card with a cover), [`KeyValueList`](cover::KeyValueList) (0.9.0) |
 //! | `avatar` | [`Avatar`](avatar::Avatar), [`ImageWithFallback`](avatar::ImageWithFallback) |
 //! | `slider` | [`Slider`](slider::Slider) |
@@ -17,7 +17,7 @@
 //! | `rating` | [`StarRating`](rating::StarRating), [`Heart`](rating::Heart) |
 //! | `badge` | [`Badge`](badge::Badge), [`Badges`](badge::Badges) |
 //! | `table` | [`DataTable`](table::DataTable) and [`Column`](table::Column) |
-//! | `data` | Stat, Stats, FilterBar, MonthStepper, RangePresets (0.6.0) |
+//! | `data` | Stat, Stats, FilterBar, MonthStepper, RangePresets (0.6.0), [`ColorKey`](data::ColorKey) (0.11.0) |
 //! | `value` | Delta, MoneyText (0.6.0) |
 //! | `filedrop` | [`FileDrop`](filedrop::FileDrop), [`FileButton`](filedrop::FileButton) and `PickedFile` (0.6.0) |
 //! | `daygroup` | DayGroupList (0.6.0) |
