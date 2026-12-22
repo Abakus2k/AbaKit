@@ -25,6 +25,10 @@ What a page that shows live values needs. Everything is additive.
   warning, unknown) with a drawing and a word per state and the time since the last change, alone
   or in a panel. The panel tells a screen reader the changes of a second in one sentence. Fixture
   `live/lamps`.
+- `EventTimeline` (aba-ui and maud): expected steps in their order (`TimelineStep`), each done,
+  current, overdue, skipped or waiting, with the time it happened or is planned for around a zero
+  time (`T−0:10`, `T+1:05`; `aba_core::format::relative_time`). Upright in a narrow place, along
+  the line in a wide one. The rules are `aba_core::timeline`. Fixture `live/timeline`.
 - `aba_core::live` (the states, their words and icons), `aba_core::gauge` (the geometry) and the icon `Icon::WarningOctagon`.
 
 ## 0.9.0 (2026-12-20)

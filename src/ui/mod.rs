@@ -35,6 +35,7 @@
 //! | [`Readout`] ([`ReadoutSize`], [`LiveState`]), [`readouts`] | `live` | `Readout`, `Readouts` (0.10.0; the value it was rendered with) | `live/readout*` |
 //! | [`Gauge`] ([`GaugeZone`], [`GaugeShape`]) | `gauge` | `Gauge` (0.10.0) | `live/gauge*` |
 //! | [`StatusLight`] ([`LampState`]), [`Annunciator`] | `lamp` | `StatusLight`, `Annunciator` (0.10.0; the time does not count on) | `live/lamps` |
+//! | [`EventTimeline`] ([`TimelineStep`], [`StepState`]) | `timeline` | `EventTimeline` (0.10.0; at the `now` it was rendered with) | `live/timeline*` |
 //!
 //! What a maud page cannot have (it needs a script): sheets (a maud `Sheet` is not built; a page that
 //! steps through items uses [`Pager`]) and confirm sheets, tabs, the stepper,
@@ -67,7 +68,7 @@
 //! | `tooltip` (0.8.0) | choice |
 //! | `avatar`, `cover` (0.9.0) | blocks |
 //! | `browse` (0.9.0) | choice |
-//! | `live`, `gauge`, `lamp` (0.10.0) | live displays |
+//! | `live`, `gauge`, `lamp`, `timeline` (0.10.0) | live displays |
 //! | `icon`, `theme_picker`, `util`, this file | shared |
 
 mod avatar;
@@ -93,6 +94,7 @@ mod progress;
 mod settings;
 mod table;
 mod theme_picker;
+mod timeline;
 mod toast;
 mod tooltip;
 mod util;
@@ -130,6 +132,7 @@ pub use progress::*;
 pub use settings::*;
 pub use table::*;
 pub use theme_picker::{THEME_PATH, theme_picker};
+pub use timeline::*;
 pub use toast::*;
 pub use tooltip::*;
 pub use util::uid;

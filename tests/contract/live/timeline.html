@@ -1,0 +1,10 @@
+<!-- live/timeline: EventTimeline in every state: done at the planned time, skipped (a later step is done), done late (with the plan beside it), overdue (the first open step: aria-current), waiting. Twin (0.10.0). -->
+<div class="timeline">
+  <ol class="timeline-steps" aria-label="Test run">
+    <li class="timeline-step done"><span class="timeline-mark" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></span><span class="timeline-name">Valves open</span><span class="timeline-time">T−0:10</span><span class="timeline-state">Done</span></li>
+    <li class="timeline-step skipped"><span class="timeline-mark" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></span><span class="timeline-name">Preheat</span><span class="timeline-time">T−0:05</span><span class="timeline-state">Skipped</span></li>
+    <li class="timeline-step done"><span class="timeline-mark" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></span><span class="timeline-name">Start</span><span class="timeline-time">T+0:02</span><span class="timeline-plan">planned T+0:00</span><span class="timeline-state">Done</span></li>
+    <li class="timeline-step overdue" aria-current="step"><span class="timeline-mark" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></span><span class="timeline-name">Full power</span><span class="timeline-time">T+0:12</span><span class="timeline-state">Overdue</span></li>
+    <li class="timeline-step waiting"><span class="timeline-mark" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg></span><span class="timeline-name">Cut-off</span><span class="timeline-time">T+1:05</span><span class="timeline-state">Waiting</span></li>
+  </ol>
+</div>

@@ -34,6 +34,13 @@ pub fn pages(area: Area) -> Vec<PageDef> {
                 frame: Frame::Gallery,
                 view: status_lights,
             },
+            PageDef {
+                slug: "timeline",
+                title: "Timeline",
+                about: "0.10.0: expected steps with their states and their times around a zero time; upright in a narrow place, along the line in a wide one.",
+                frame: Frame::Gallery,
+                view: timeline,
+            },
         ],
         _ => Vec::new(),
     }
@@ -236,6 +243,80 @@ fn status_lights() -> AnyView {
                     <Button id="pump-ok" label="Pump OK" on_click=set(pump, LampState::Ok) />
                     <Button id="pump-warning" label="Pump warning" on_click=set(pump, LampState::Warning) />
                     <Button id="heater-caution" label="Heater caution" on_click=set(heater, LampState::Caution) />
+                </div>
+            },
+        )}
+    }
+    .into_any()
+}
+
+// ---- timeline ---------------------------------------------------------------------------------
+
+/// An invented run: five steps, the second one left out and the third one late.
+fn run() -> Vec<TimelineStep> {
+    vec![
+        TimelineStep::new("Valves open").at(-10.0).done(-10.0),
+        TimelineStep::new("Preheat").at(-5.0),
+        TimelineStep::new("Start").at(0.0).done(2.2),
+        TimelineStep::new("Full power").at(12.0),
+        TimelineStep::new("Cut-off").at(65.0),
+    ]
+}
+
+fn timeline() -> AnyView {
+    // The clock of the live one: it stands at 3 s until a button moves it, then runs ten times a
+    // second from there.
+    let started = RwSignal::new(None::<u32>);
+    let tick = ticks();
+    let now = Signal::derive(move || {
+        let tick = tick.get();
+        started
+            .get()
+            .map_or(3.0, |at| 11.0 + f64::from(tick - at) / 10.0)
+    });
+    let full = RwSignal::new(None::<f64>);
+    let steps = Signal::derive(move || {
+        let mut steps = run();
+        if let Some(at) = full.get() {
+            steps[3] = TimelineStep::new("Full power").at(12.0).done(at);
+        }
+        steps
+    });
+    let many: Vec<_> = (0..9)
+        .map(|n| {
+            TimelineStep::new(format!("Step {n} with a name of some length"))
+                .at(f64::from(n) * 90.0)
+        })
+        .collect();
+    view! {
+        {state("timeline", view! { <EventTimeline label="Test run" steps=run() now=20.0 /> })}
+        {state(
+            "timeline-long",
+            view! { <EventTimeline label="Many steps" steps=many now=100.0 digits=1 /> },
+        )}
+        {state(
+            "timeline-narrow",
+            view! {
+                <div style:max-width="340px">
+                    <EventTimeline label="In a narrow place" steps=run() now=5.0 />
+                </div>
+            },
+        )}
+        {state(
+            "timeline-live",
+            view! {
+                <EventTimeline label="Running" steps=steps now=now grace=0.5 announce=true />
+                <div class="btn-row">
+                    <Button
+                        id="run-clock"
+                        label="Run the clock"
+                        on_click=Callback::new(move |()| started.set(Some(tick.get_untracked())))
+                    />
+                    <Button
+                        id="full-power"
+                        label="Full power reached"
+                        on_click=Callback::new(move |()| full.set(Some(now.get_untracked())))
+                    />
                 </div>
             },
         )}

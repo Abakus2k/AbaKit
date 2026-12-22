@@ -24,6 +24,7 @@ const TESTED: &[&str] = &[
     "live/gauge-arc",
     "live/gauge-no-data",
     "live/lamps",
+    "live/timeline",
     "live/readout",
     "live/readout-full",
     "live/readout-stale",
@@ -214,4 +215,42 @@ fn a_panel_has_one_voice_and_a_lamp_alone_none() {
         || view! { <StatusLight label="Pumpe" state=LampState::Ok /> },
     );
     assert!(!alone.contains("status"), "{alone}");
+}
+
+// ---- timeline ---------------------------------------------------------------------------------
+
+fn run() -> Vec<TimelineStep> {
+    vec![
+        TimelineStep::new("Valves open").at(-10.0).done(-10.0),
+        TimelineStep::new("Preheat").at(-5.0),
+        TimelineStep::new("Start").at(0.0).done(2.2),
+        TimelineStep::new("Full power").at(12.0),
+        TimelineStep::new("Cut-off").at(65.0),
+    ]
+}
+
+#[test]
+fn a_timeline_with_a_step_in_every_state() {
+    check("live/timeline", || {
+        view! { <EventTimeline label="Test run" steps=run() now=20.0 /> }
+    });
+}
+
+#[test]
+fn a_timeline_in_german_with_its_own_zero_time_and_one_voice() {
+    let html = render(Lang::German, || {
+        view! {
+            <EventTimeline label="Lauf" steps=run() now=12.5 grace=1.0 digits=1 zero="H" announce=true />
+        }
+    });
+    assert!(
+        html.contains("H+0:02,2") && html.contains("geplant H+0:00,0"),
+        "{html}"
+    );
+    assert!(
+        html.contains("Aktuell") && !html.contains("Überfällig"),
+        "{html}"
+    );
+    assert_eq!(html.matches(r#"role="status""#).count(), 1);
+    assert_eq!(html.matches("aria-current").count(), 1);
 }

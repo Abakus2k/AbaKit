@@ -16,6 +16,14 @@ crate::strings! {
         unknown: "Unknown", "Unbekannt";
         /// How long a lamp has been in its state.
         for_time: "for {time}", "seit {time}";
+        /// The states of a timeline's step (`aba_core::timeline::StepState`).
+        waiting: "Waiting", "Wartet";
+        current: "Current", "Aktuell";
+        done: "Done", "Erledigt";
+        overdue: "Overdue", "Überfällig";
+        skipped: "Skipped", "Übersprungen";
+        /// Beside a step that happened at another time than planned.
+        planned: "planned {time}", "geplant {time}";
         /// The words a screen reader reads for the trend's arrow.
         rising: "rising", "steigend";
         falling: "falling", "fallend";

@@ -24,6 +24,7 @@
 //! | `dock` | FloatingButton, Dock (0.7.0) |
 //! | `gauge` | [`Gauge`](gauge::Gauge) (0.10.0) |
 //! | `lamp` | [`StatusLight`](lamp::StatusLight), [`Annunciator`](lamp::Annunciator) (0.10.0) |
+//! | `timeline` | [`EventTimeline`](timeline::EventTimeline) (0.10.0) |
 //! | `live` | [`Readout`](live::Readout), [`Readouts`](live::Readouts) (0.10.0) |
 //! | `menu` | [`ActionMenu`](menu::ActionMenu), [`use_menu`](menu::use_menu), [`MenuAnchor`](menu::MenuAnchor), [`MenuList`](menu::MenuList), [`MenuItem`](menu::MenuItem) (0.9.0) |
 //! | `more` | [`ScrollMore`](more::ScrollMore) (0.8.0) |
@@ -57,5 +58,6 @@ pub mod radio;
 pub mod rating;
 pub mod slider;
 pub mod table;
+pub mod timeline;
 pub mod tooltip;
 pub mod value;

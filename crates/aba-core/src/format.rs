@@ -493,6 +493,31 @@ pub fn clock(secs: i64) -> String {
     }
 }
 
+/// A time before or after a zero time, as a clock with the zero time's name in front: `T\u{2212}0:10`,
+/// `T+1:05`, with `digits` decimals of the seconds (`T+0:02.4`). The zero time itself is `T+0:00`.
+pub fn relative_time(lang: Lang, zero: &str, secs: f64, digits: u8) -> String {
+    let digits = digits.min(3);
+    let scale = 10_u64.pow(u32::from(digits));
+    let secs = if secs.is_finite() { secs } else { 0.0 };
+    // Rounded first, so 59.96 is a whole minute and not `0:60`.
+    let units = (secs.abs() * scale as f64).round() as u64;
+    let sign = if secs < 0.0 && units > 0 {
+        '\u{2212}'
+    } else {
+        '+'
+    };
+    let time = clock((units / scale) as i64);
+    if digits == 0 {
+        return format!("{zero}{sign}{time}");
+    }
+    let point = separators(lang).1;
+    let rest = units % scale;
+    format!(
+        "{zero}{sign}{time}{point}{rest:0width$}",
+        width = usize::from(digits)
+    )
+}
+
 // ---- a change (Delta) ---------------------------------------------------------------------
 
 /// A change as the value widget Delta shows it.
@@ -908,6 +933,18 @@ mod tests {
             delta_text(EN, DeltaValue::Pct(-0.04), Better::Higher, 2).direction,
             Direction::Down
         );
+    }
+
+    #[test]
+    fn a_time_around_a_zero_time_has_a_sign_and_whole_minutes() {
+        assert_eq!(relative_time(EN, "T", -10.0, 0), "T\u{2212}0:10");
+        assert_eq!(relative_time(EN, "T", 65.4, 0), "T+1:05");
+        assert_eq!(relative_time(EN, "T", 0.0, 0), "T+0:00");
+        assert_eq!(relative_time(EN, "T", -0.2, 0), "T+0:00", "no minus zero");
+        assert_eq!(relative_time(EN, "T", 59.96, 1), "T+1:00.0");
+        assert_eq!(relative_time(DE, "H", -2.45, 2), "H\u{2212}0:02,45");
+        assert_eq!(relative_time(EN, "T", 3725.0, 0), "T+1:02:05");
+        assert_eq!(relative_time(EN, "T", f64::NAN, 0), "T+0:00");
     }
 
     #[test]

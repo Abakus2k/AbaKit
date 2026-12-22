@@ -4,4 +4,5 @@ pub use crate::widgets::gauge::{Gauge, GaugeShape, GaugeZone, ZoneLevel};
 pub use crate::widgets::lamp::{Annunciator, LampState, StatusLight};
 pub use crate::widgets::live::{LiveState, Readout, ReadoutSize, Readouts};
 // The way a `Readout`'s trend goes.
+pub use crate::widgets::timeline::{EventTimeline, StepState, TimelineStep, relative_time};
 pub use aba_core::format::Direction;

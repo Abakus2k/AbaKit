@@ -388,6 +388,175 @@
   border-color: var(--control-border);
 }
 
+/* EventTimeline: the marks of the steps on a line. Upright, name and state on the left and the
+   times on the right; from 700 px of its own width along the line, in as many rows as it needs. */
+
+.timeline {
+  position: relative;
+  container-type: inline-size;
+  margin: 0 0 12px;
+}
+
+.timeline-steps {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-content: start;
+  gap: 0 10px;
+  min-width: 0;
+  padding: 4px 0 14px;
+  color: var(--text);
+  line-height: 1.35;
+}
+
+.timeline-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 36px;
+  bottom: -4px;
+  left: 15px;
+  border-left: 2px solid var(--border);
+}
+
+.timeline-mark {
+  display: inline-flex;
+  grid-row: 1 / span 2;
+  grid-column: 1;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--control-border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.timeline-mark .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.timeline-name {
+  grid-row: 1;
+  grid-column: 2;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.timeline-state {
+  grid-row: 2;
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.timeline-time {
+  grid-row: 1;
+  grid-column: 3;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-plan {
+  grid-row: 2;
+  grid-column: 3;
+  text-align: right;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-step.done .timeline-mark {
+  border-color: var(--ok);
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.timeline-step.done::before {
+  border-left-color: var(--ok);
+}
+
+.timeline-step.current .timeline-mark {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.timeline-step.current .timeline-state {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.timeline-step.overdue .timeline-mark {
+  border-color: var(--warn-text);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.timeline-step.overdue .timeline-state {
+  color: var(--warn-text);
+  font-weight: 700;
+}
+
+.timeline-step.waiting .timeline-name {
+  font-weight: 500;
+}
+
+.timeline-step.skipped .timeline-mark {
+  border-style: dashed;
+}
+
+.timeline-step.skipped .timeline-name {
+  color: var(--muted);
+}
+
+@container (min-width: 700px) {
+  .timeline-steps {
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: 16px 0;
+  }
+
+  .timeline-step {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 12px 0 0;
+  }
+
+  .timeline-step:not(:last-child)::before {
+    top: 15px;
+    right: 0;
+    bottom: auto;
+    left: 32px;
+    border-top: 2px solid var(--border);
+    border-left: 0;
+  }
+
+  .timeline-step.done:not(:last-child)::before {
+    border-top-color: var(--ok);
+  }
+
+  .timeline-mark,
+  .timeline-name,
+  .timeline-time,
+  .timeline-plan,
+  .timeline-state {
+    grid-row: auto;
+    grid-column: 1;
+    text-align: left;
+  }
+
+  .timeline-name {
+    margin-top: 6px;
+  }
+}
+
 /* Forced colours: the fills go, so the edge says how strong the state is. */
 @media (forced-colors: active) {
   .readout,
@@ -396,8 +565,15 @@
   }
 
   .lamp,
-  .lamp-light {
+  .lamp-light,
+  .timeline-mark {
     border-color: CanvasText;
+  }
+
+  .timeline-step.current .timeline-mark,
+  .timeline-step.overdue .timeline-mark {
+    border-width: 4px;
+    border-color: Highlight;
   }
 
   .lamp.warning {

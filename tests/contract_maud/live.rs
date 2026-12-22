@@ -5,8 +5,8 @@
 use super::*;
 
 use aba_kit::ui::{
-    Annunciator, Direction, Gauge, GaugeShape, GaugeZone, LampState, LiveState, Readout,
-    ReadoutSize, StatusLight, readouts,
+    Annunciator, Direction, EventTimeline, Gauge, GaugeShape, GaugeZone, LampState, LiveState,
+    Readout, ReadoutSize, StatusLight, TimelineStep, readouts,
 };
 
 /// Every fixture this file compares, as `<folder>/<name>`.
@@ -15,6 +15,7 @@ pub(super) const TESTED: &[&str] = &[
     "live/gauge-arc",
     "live/gauge-no-data",
     "live/lamps",
+    "live/timeline",
     "live/readout",
     "live/readout-full",
     "live/readout-stale",
@@ -139,5 +140,22 @@ fn a_panel_of_lamps_in_every_state() {
             ],
         )
         .render(),
+    );
+}
+
+// ---- timeline ---------------------------------------------------------------------------------
+
+#[test]
+fn a_timeline_with_a_step_in_every_state() {
+    let steps = [
+        TimelineStep::new("Valves open").at(-10.0).done(-10.0),
+        TimelineStep::new("Preheat").at(-5.0),
+        TimelineStep::new("Start").at(0.0).done(2.2),
+        TimelineStep::new("Full power").at(12.0),
+        TimelineStep::new("Cut-off").at(65.0),
+    ];
+    check(
+        "live/timeline",
+        EventTimeline::new(EN, "Test run", steps).now(20.0).render(),
     );
 }

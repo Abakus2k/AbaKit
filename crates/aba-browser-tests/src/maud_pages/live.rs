@@ -3,8 +3,8 @@
 //! compare what they draw.
 
 use aba_kit::ui::{
-    Annunciator, Direction, Gauge, GaugeShape, GaugeZone, LampState, LiveState, Readout,
-    ReadoutSize, StatusLight, readouts,
+    Annunciator, Direction, EventTimeline, Gauge, GaugeShape, GaugeZone, LampState, LiveState,
+    Readout, ReadoutSize, StatusLight, TimelineStep, readouts,
 };
 use maud::{Markup, html};
 
@@ -68,6 +68,15 @@ fn live_page(ctx: &Ctx) -> Markup {
                 StatusLight::new(lang, "Pump", LampState::Warning).age(3900),
                 StatusLight::new(lang, "Camera", LampState::Unknown),
             ]))
+        }))
+        (state("timeline", html! {
+            (EventTimeline::new(lang, "Test run", [
+                TimelineStep::new("Valves open").at(-10.0).done(-10.0),
+                TimelineStep::new("Preheat").at(-5.0),
+                TimelineStep::new("Start").at(0.0).done(2.2),
+                TimelineStep::new("Full power").at(12.0),
+                TimelineStep::new("Cut-off").at(65.0),
+            ]).now(20.0))
         }))
     }
 }

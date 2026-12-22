@@ -7,7 +7,12 @@ const EN: View = View::phone().lang("en");
 const PALETTES: [&str; 5] = ["aba", "ember", "ocean", "plum", "contrast"];
 
 /// The Leptos pages of this file.
-const PAGES: [&str; 3] = ["/data/readout", "/data/gauge", "/data/status-lights"];
+const PAGES: [&str; 4] = [
+    "/data/readout",
+    "/data/gauge",
+    "/data/status-lights",
+    "/data/timeline",
+];
 
 fn at(name: &str, rest: &str) -> String {
     format!("[data-state='{name}'] {rest}")
@@ -63,6 +68,7 @@ fn the_twins_draw_the_same_blocks() {
     let blocks = [
         ("/data/readout", "readout-states", ".readout"),
         ("/data/gauge", "gauge-bars", ".gauge"),
+        ("/data/timeline", "timeline", ".timeline-step"),
     ];
     for (page, state, block) in blocks {
         s.open(page, View::desktop().lang("en"));
@@ -329,5 +335,69 @@ fn a_panel_says_the_changes_of_a_second_together_and_a_lamp_counts_its_time() {
         (panel.role.as_str(), panel.name.as_str()),
         ("group", "Changing systems")
     );
+    s.assert_clean();
+}
+
+// ---- timeline ---------------------------------------------------------------------------------
+
+/// How the marks of a timeline stand: the distinct left edges and the distinct tops.
+fn marks(s: &Session, state: &str) -> (usize, usize) {
+    let edges = |edge: &str| {
+        s.eval::<usize>(&format!(
+            "new Set([...document.querySelectorAll({})].map(e => \
+             Math.round(e.getBoundingClientRect().{edge}))).size",
+            js_string(&at(state, ".timeline-mark"))
+        ))
+    };
+    (edges("left"), edges("top"))
+}
+
+#[test]
+fn a_timeline_is_upright_in_a_narrow_place_and_along_the_line_in_a_wide_one() {
+    let mut s = Session::new();
+    for view in [View::small_phone(), View::phone()] {
+        s.open("/data/timeline", view.lang("en"));
+        assert_eq!(marks(&s, "timeline"), (1, 5), "upright on a phone");
+    }
+    s.open("/data/timeline", View::desktop().lang("en"));
+    assert_eq!(marks(&s, "timeline"), (5, 1), "along the line");
+    assert_eq!(marks(&s, "timeline-narrow"), (1, 5), "its own place counts");
+    let (_, rows) = marks(&s, "timeline-long");
+    assert!(rows >= 2, "nine steps wrap");
+    s.assert_clean();
+}
+
+#[test]
+fn a_running_timeline_changes_only_with_a_step_and_says_it_once() {
+    let mut s = Session::new();
+    s.open("/data/timeline", EN);
+    let list = at("timeline-live", ".timeline-steps");
+    let region = at("timeline-live", "[role=status]");
+    let step = at("timeline-live", "[aria-current=step]");
+    let boxes = at("timeline-live", ".timeline-step");
+    let ax = s.ax_of(&list);
+    assert_eq!((ax.role.as_str(), ax.name.as_str()), ("list", "Running"));
+    // Ten values of `now` a second, and nothing moves or speaks.
+    let (layouts, said) = watch(&s, &boxes, 1200);
+    assert_eq!((layouts, said), (1, 0), "a quiet clock");
+    assert!(s.text(&step).contains("Current"));
+    s.click("#run-clock");
+    s.wait_until(
+        &format!(
+            "document.querySelector({}).textContent.trim() === 'Full power: Overdue'",
+            js_string(&region)
+        ),
+        6000,
+    );
+    assert!(s.text(&step).contains("Overdue"));
+    s.click("#full-power");
+    s.wait_until(
+        &format!(
+            "document.querySelector({}).textContent.trim() === 'Cut-off: Current'",
+            js_string(&region)
+        ),
+        4000,
+    );
+    assert!(s.text(&step).contains("Cut-off"));
     s.assert_clean();
 }
