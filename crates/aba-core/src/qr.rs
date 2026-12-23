@@ -30,6 +30,14 @@ impl QrGeom {
     }
 }
 
+/// The side in px of a code drawn at a fixed size (`QrCode`'s `size`): the px the drawn square with
+/// its empty edge takes, whatever the text. None for no size, and for one that is zero, negative,
+/// less than one px or not a number: the code then takes its size from the text.
+pub fn fixed_px(size: Option<f64>) -> Option<f64> {
+    size.filter(|px| px.is_finite() && *px >= 1.0)
+        .map(f64::round)
+}
+
 /// The code of `text`, a seventh of which may be unreadable; none for an empty text and for one
 /// that is too long (about 2,300 bytes).
 pub fn qr(text: &str) -> Option<QrGeom> {
@@ -94,6 +102,16 @@ mod tests {
         let long = qr(&"a".repeat(500)).expect("a code");
         assert!(long.px(160.0) >= long.side as f64 * 4.0);
         assert_eq!(short.px(f64::NAN), 116.0);
+    }
+
+    #[test]
+    fn a_fixed_size_is_a_whole_number_of_px_or_none() {
+        assert_eq!(fixed_px(Some(224.0)), Some(224.0));
+        assert_eq!(fixed_px(Some(223.6)), Some(224.0));
+        for bad in [0.0, -5.0, 0.4, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(fixed_px(Some(bad)), None, "{bad}");
+        }
+        assert_eq!(fixed_px(None), None);
     }
 
     #[test]

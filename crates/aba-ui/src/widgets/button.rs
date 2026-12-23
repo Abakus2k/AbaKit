@@ -34,10 +34,20 @@
 //!
 //! 0.11.0: `IconButton` takes `busy`, a count `badge` (with `badge_label`, its words in the name)
 //! and a `description`; `LinkButton` takes its face as children.
+//!
+//! A [`Button`] with `widest_of` keeps the room of the widest of the words it can say ("Copy",
+//! "Copied"), so it moves nothing when its word changes: the label's `span` is the kept place of a
+//! [`Badge`](super::badge::Badge) with the same prop. The busy spinner takes the icon's place; a
+//! button without an icon would grow by it, so with `widest_of` the spinner stands in the middle of
+//! the word's place and the word is see-through (it still names the button). An icon that comes and
+//! goes changes the width, so give every state its own icon. A word that is not in the list and is
+//! wider is shown whole: an action is never cut. A face of the app's own (children) keeps no room.
 
 use aba_core::count::{badge_text, counted_name};
+use aba_core::kept::kept_words;
 use leptos::prelude::*;
 
+use super::badge::kept_sizes;
 use super::common::class_attr;
 use crate::form::focus_when_mounted;
 use crate::icon::{Icon, icon as draw};
@@ -166,6 +176,8 @@ fn button_name(face: bool, name: Option<String>, text: &str) -> Option<String> {
 /// <Button label="Squat" pressed=is_squat on_click=pick_squat>
 ///     <img src="/squat.png" alt="" />
 /// </Button>
+/// // A label that changes, and nothing around it moves:
+/// <Button label=copy_or_copied widest_of=vec!["Copy".into(), "Copied".into()] on_click=copy />
 /// ```
 #[component]
 pub fn Button(
@@ -226,19 +238,29 @@ pub fn Button(
     /// (always written as `aria-label`) and `pressed` marks the chosen face.
     #[prop(optional)]
     children: Option<Children>,
+    /// Every word the `label` can be: the button is as wide and high as the widest, the present
+    /// word centred. Empty and blank words are skipped; without a word the button is drawn as it is
+    /// without the prop. With children as the face it does nothing.
+    #[prop(optional, into)]
+    widest_of: Signal<Vec<String>>,
 ) -> impl IntoView {
     let node = NodeRef::<leptos::html::Button>::new();
     let long = LongPress::new(on_long_press);
     focus_when_mounted!(autofocus, node);
+    let face = children.map(|children| children());
+    let has_face = face.is_some();
+    let words = Memo::new(move |_| kept_words(widest_of.get()));
+    let keeps = Memo::new(move |_| !has_face && words.with(|words| !words.is_empty()));
+    // Without an icon the spinner would widen the button: it stands in the word's place then.
+    let spins_in_word = Memo::new(move |_| keeps.get() && busy.get() && icon.get().is_none());
+    let spinner = || view! { <span class="spinner small" aria-hidden="true"></span> };
     let lead = move || {
         if busy.get() {
-            Some(view! { <span class="spinner small" aria-hidden="true"></span> }.into_any())
+            (!spins_in_word.get()).then(|| spinner().into_any())
         } else {
             icon.get().map(|which| draw(which).into_any())
         }
     };
-    let face = children.map(|children| children());
-    let has_face = face.is_some();
     let classes = if has_face {
         format!("{} face", btn_classes(kind, size))
     } else {
@@ -247,7 +269,22 @@ pub fn Button(
     let classes = long.class(&classes);
     let inside = match face {
         Some(face) => view! { <span>{face}</span> }.into_any(),
-        None => view! { <span>{move || label.get()}</span> }.into_any(),
+        None => (move || {
+            if keeps.get() {
+                view! {
+                    <span class=move || {
+                        if spins_in_word.get() { "kept kept-busy" } else { "kept" }
+                    }>
+                        {kept_sizes(words)}<span class="kept-now">{move || label.get()}</span>
+                        {move || spins_in_word.get().then(spinner)}
+                    </span>
+                }
+                .into_any()
+            } else {
+                view! { <span>{move || label.get()}</span> }.into_any()
+            }
+        })
+        .into_any(),
     };
     view! {
         <button

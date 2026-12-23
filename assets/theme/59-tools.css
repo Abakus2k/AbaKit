@@ -442,6 +442,33 @@
   color: var(--muted);
 }
 
+/* A code of a fixed size (QrCode's size) keeps its square without a code: a dashed frame as large
+   as the code would be, with the message over it and not beside it. */
+.qr-square {
+  position: relative;
+  flex: none;
+  max-width: 100%;
+}
+
+.qr-blank {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 2px dashed var(--control-border);
+  border-radius: 4px;
+}
+
+.qr-square > .qr-none {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 8px;
+  text-align: center;
+}
+
 /* The high legibility mode: `legible` on <html> or on any element around the widgets. The drawings
    are drawn larger as a whole (`zoom`), so their texts and lines grow and nothing meets; the small
    type is a normal size; every state's edge is thick and of its own kind, beside its word. */

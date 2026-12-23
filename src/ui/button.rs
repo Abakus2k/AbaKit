@@ -22,9 +22,11 @@
 //! a count [`IconButton::badge`] and a [`IconButton::description`].
 
 use aba_core::count::{badge_text, counted_name};
+use aba_core::kept::kept_words;
 use aba_core::{Icon, Lang, texts};
 use maud::{Markup, Render, html};
 
+use super::badge::kept_sizes;
 use super::icon::icon;
 use super::util::class_list;
 
@@ -115,6 +117,7 @@ pub struct Button {
     expanded: Option<bool>,
     haspopup: Option<Haspopup>,
     face: Option<Markup>,
+    widest_of: Vec<String>,
 }
 
 impl Button {
@@ -139,7 +142,27 @@ impl Button {
             expanded: None,
             haspopup: None,
             face: None,
+            widest_of: Vec::new(),
         }
+    }
+
+    /// Every word the label can be, so a page drawn again keeps the button's size: it is as wide
+    /// and high as the widest, the present word centred, as aba-ui's `widest_of`. Empty and blank
+    /// words are skipped; without a word, on a link (`href`) and with a face of its own
+    /// ([`Button::label_markup`]) the button is drawn as without this call. A server page has no
+    /// busy spinner.
+    ///
+    /// ```
+    /// use aba_kit::ui::Button;
+    /// use maud::Render;
+    ///
+    /// let copy = Button::new("Copy").widest_of(["Copy", "Copied"]).render().into_string();
+    /// assert!(copy.contains(r#"<span class="kept-size" aria-hidden="true">Copied</span>"#));
+    /// assert!(copy.contains(r#"<span class="kept-now">Copy</span>"#));
+    /// ```
+    pub fn widest_of(mut self, words: impl IntoIterator<Item = impl Into<String>>) -> Button {
+        self.widest_of = kept_words(words);
+        self
     }
 
     /// The focus is on this button when the page loads (`autofocus`, 0.7.0; one per page). A
@@ -339,6 +362,10 @@ impl Render for Button {
             @if let Some(which) = self.icon { (icon(which)) }
             @if let Some(face) = &self.face {
                 span { (face) }
+            } @else if self.href.is_none() && !self.widest_of.is_empty() {
+                span class="kept" {
+                    (kept_sizes(&self.widest_of)) span class="kept-now" { (self.label) }
+                }
             } @else {
                 span { (self.label) }
             }

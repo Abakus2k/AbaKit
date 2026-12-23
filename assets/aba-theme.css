@@ -1593,6 +1593,39 @@ html[data-density="compact"] body {
   border-top-color: transparent;
 }
 
+/* It is 16 px and takes the place of a 20 px icon: the margin keeps the button, and what stands
+   beside it, where it was. */
+.btn > .spinner.small {
+  margin-inline: 2px;
+}
+
+/* A badge or a button that keeps the room of its widest word (widest_of): the words it can say lie
+   hidden in one grid place, the present one on them, centred, so a new word moves nothing. The
+   hidden ones wrap where the shown one would. */
+.btn > .kept,
+.badge > .kept {
+  display: inline-grid;
+  justify-items: center;
+  align-items: center;
+  text-align: center;
+}
+
+.btn > .kept > *,
+.badge > .kept > * {
+  grid-area: 1 / 1;
+}
+
+.btn > .kept > .kept-size,
+.badge > .kept > .kept-size {
+  visibility: hidden;
+}
+
+/* A busy button without an icon: the spinner stands in the middle of the word's place, and the
+   word, see-through, still names the button. */
+.btn > .kept-busy > .kept-now {
+  opacity: 0;
+}
+
 /* A link's face of its own (markup with indices, a thumbnail) is running text, not a row of
    parts: a row would set an index apart from its symbol. It wraps, with room above and below. */
 a.btn.face {
@@ -9444,6 +9477,33 @@ html:has(.strip.sticky) {
 .qr-none {
   margin: 0;
   color: var(--muted);
+}
+
+/* A code of a fixed size (QrCode's size) keeps its square without a code: a dashed frame as large
+   as the code would be, with the message over it and not beside it. */
+.qr-square {
+  position: relative;
+  flex: none;
+  max-width: 100%;
+}
+
+.qr-blank {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 2px dashed var(--control-border);
+  border-radius: 4px;
+}
+
+.qr-square > .qr-none {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 8px;
+  text-align: center;
 }
 
 /* The high legibility mode: `legible` on <html> or on any element around the widgets. The drawings

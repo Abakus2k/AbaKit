@@ -3,9 +3,12 @@
 //! Markup: docs/markup-contract.md, section 5i, and the fixtures `tools/qr-code*`, which the maud
 //! twin matches but for the copy button. The code is dark on light in every theme: many scanners
 //! read no light code on a dark ground.
+//!
+//! With `size` the drawing is that square whatever the text (the modules scale), and an empty or
+//! too long text keeps the square: a dashed frame with the message over it.
 
 use aba_core::fill;
-use aba_core::qr::qr;
+use aba_core::qr::{fixed_px, qr};
 use leptos::prelude::*;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
@@ -52,6 +55,13 @@ pub fn QrCode(
     /// place that is narrower makes it smaller.
     #[prop(default = 192.0)]
     least: f64,
+    /// The side of the drawn square with its empty edge, in px: it is exactly that, whatever the
+    /// text, and the modules scale; it wins over `least`. A narrower place makes it smaller, still
+    /// square. An empty or too long text keeps the square. Zero, a negative number and one that is
+    /// not a number are as no size. Do not make it too small for the text: under about 3 px a
+    /// module many cameras fail, and a text of 40 bytes has 37 modules with its edge.
+    #[prop(optional)]
+    size: Option<f64>,
     /// The text beside the code, with a button that copies it. Leave it out for a text nobody
     /// should read, such as a Wi-Fi password.
     #[prop(default = true)]
@@ -71,9 +81,20 @@ pub fn QrCode(
             });
         });
     };
+    let size = fixed_px(size);
+    // What stands in the picture's place when there is none: why, or nothing for an empty text.
+    let none = move || {
+        view! {
+            <p class="qr-none">
+                {move || {
+                    if text.with(String::is_empty) { "" } else { texts().tools.qr_too_long }
+                }}
+            </p>
+        }
+    };
     let picture = move || match code.get() {
         Some(code) => {
-            let px = code.px(least).to_string();
+            let px = size.unwrap_or_else(|| code.px(least)).to_string();
             let view_box = code.view_box();
             view! {
                 <svg
@@ -91,14 +112,25 @@ pub fn QrCode(
             }
             .into_any()
         }
-        None => view! {
-            <p class="qr-none">
-                {move || {
-                    if text.with(String::is_empty) { "" } else { texts().tools.qr_too_long }
-                }}
-            </p>
-        }
-        .into_any(),
+        None => match size {
+            Some(side) => {
+                let side = side.to_string();
+                view! {
+                    <div class="qr-square">
+                        <svg
+                            class="qr-blank"
+                            viewBox=format!("0 0 {side} {side}")
+                            width=side.clone()
+                            height=side
+                            aria-hidden="true"
+                        ></svg>
+                        {none()}
+                    </div>
+                }
+                .into_any()
+            }
+            None => none().into_any(),
+        },
     };
     view! {
         <figure class=class_attr("qr", class)>
@@ -127,6 +159,10 @@ pub fn QrCode(
                                     )
                                 })
                                 on_click=Callback::new(move |()| act())
+                                widest_of=Signal::derive(move || {
+                                    let t = texts().tools;
+                                    vec![t.copy.to_string(), t.copied.to_string()]
+                                })
                             />
                             <p class="qr-said" role="status">
                                 {move || {

@@ -4,7 +4,14 @@
 //! `warn`, `danger`, `info`), an optional icon before the text; several in `div.badges`. The kind
 //! is never told by colour alone: the word says it, and an icon can too. A `title` (0.5.0) is the
 //! badge's tooltip.
+//!
+//! `widest_of` keeps the room of the widest of the words the badge can say, so a status that changes
+//! moves nothing around it: the words lie hidden under the shown one (`span.kept > span.kept-size*
+//! + span.kept-now`), all in one grid place, the present one centred. A screen reader has only the
+//! present one. A word that is not in the list and is wider is shown whole and takes its room. A
+//! badge's icons all have one size.
 
+use aba_core::kept::kept_words;
 use leptos::prelude::*;
 
 use super::common::class_attr;
@@ -46,6 +53,8 @@ impl BadgeKind {
 /// <Badge kind=BadgeKind::Ok icon=Icon::Check>"Done"</Badge>
 /// <Badge title="Health score from 0 to 100">"72"</Badge>
 /// <Badge breaks=true>{address}</Badge>
+/// // The room of the widest word, whatever it says now:
+/// <Badge kind=kind widest_of=vec!["ok".into(), "caution".into(), "warning".into()]>{word}</Badge>
 /// ```
 #[component]
 pub fn Badge(
@@ -63,6 +72,12 @@ pub fn Badge(
     /// so the default keeps its words whole.
     #[prop(optional)]
     breaks: bool,
+    /// Every word the badge can say: it is as wide and high as the widest, the present word
+    /// centred. Empty and blank words are skipped; without a word the badge is drawn as it is
+    /// without the prop. Whether it keeps room is decided when the badge is made (its children are
+    /// built once); the words follow the signal, so a language switch resizes it.
+    #[prop(optional, into)]
+    widest_of: Signal<Vec<String>>,
 ) -> impl IntoView {
     let mut own = match kind.class() {
         "" => "badge".to_string(),
@@ -71,7 +86,30 @@ pub fn Badge(
     if breaks {
         own.push_str(" breaks");
     }
-    view! { <span class=class_attr(own, class) title=move || title.get()>{icon.map(draw)} {children()}</span> }
+    let words = Memo::new(move |_| kept_words(widest_of.get()));
+    let text = if words.with_untracked(Vec::is_empty) {
+        children()
+    } else {
+        view! {
+            <span class="kept">
+                {kept_sizes(words)}<span class="kept-now">{children()}</span>
+            </span>
+        }
+        .into_any()
+    };
+    view! { <span class=class_attr(own, class) title=move || title.get()>{icon.map(draw)} {text}</span> }
+}
+
+/// The hidden words that keep the room of a [`Badge`] and a `Button` with `widest_of`: each in a
+/// `span.kept-size` of the kept place, out of the accessibility tree.
+pub(crate) fn kept_sizes(words: Memo<Vec<String>>) -> impl IntoView {
+    move || {
+        words
+            .get()
+            .into_iter()
+            .map(|word| view! { <span class="kept-size" aria-hidden="true">{word}</span> })
+            .collect_view()
+    }
 }
 
 /// Several badges in a row that wraps.

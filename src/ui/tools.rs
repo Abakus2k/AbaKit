@@ -2,7 +2,7 @@
 //! lines of a log and a check list that posts its ticks.
 
 use aba_core::checklist::{Press, left, press};
-use aba_core::qr::qr;
+use aba_core::qr::{fixed_px, qr};
 use aba_core::{Icon, Lang, fill, plural, texts};
 use maud::{Markup, Render, html};
 
@@ -26,6 +26,7 @@ pub struct QrCode {
     text: String,
     caption: Option<String>,
     least: f64,
+    size: Option<f64>,
     show_text: bool,
     class: Option<String>,
 }
@@ -40,6 +41,7 @@ impl QrCode {
             text: text.into(),
             caption: None,
             least: 192.0,
+            size: None,
             show_text: true,
             class: None,
         }
@@ -54,6 +56,16 @@ impl QrCode {
     /// The least size in px (192 without this); a long text takes more.
     pub fn least(mut self, px: f64) -> QrCode {
         self.least = px;
+        self
+    }
+
+    /// The side of the drawn square with its empty edge, in px: it is exactly that, whatever the
+    /// text, and the modules scale; it wins over [`QrCode::least`]. A narrower place makes it
+    /// smaller, still square. An empty or too long text keeps the square. Zero, a negative number
+    /// and one that is not a number are as no size. Do not make it too small for the text: under
+    /// about 3 px a module many cameras fail, and a text of 40 bytes has 37 modules with its edge.
+    pub fn size(mut self, px: f64) -> QrCode {
+        self.size = Some(px);
         self
     }
 
@@ -74,17 +86,25 @@ impl Render for QrCode {
     fn render(&self) -> Markup {
         let t = texts(self.lang).tools;
         let code = qr(&self.text);
+        let size = fixed_px(self.size);
+        let none = html! { p class="qr-none" { @if !self.text.is_empty() { (t.qr_too_long) } } };
         html! {
             figure class=(class_list("qr", &[self.class.as_deref()])) {
                 @if let Some(code) = &code {
-                    svg class="qr-code" viewBox=(code.view_box()) width=(code.px(self.least))
-                        height=(code.px(self.least)) role="img"
+                    @let px = size.unwrap_or_else(|| code.px(self.least));
+                    svg class="qr-code" viewBox=(code.view_box()) width=(px) height=(px) role="img"
                         aria-label=(fill(t.qr_code, &[("label", &self.label)])) shape-rendering="crispEdges" {
                         rect width="100%" height="100%" fill="#fff" {}
                         path d=(code.path) fill="#000" {}
                     }
+                } @else if let Some(side) = size {
+                    div class="qr-square" {
+                        svg class="qr-blank" viewBox=(format!("0 0 {side} {side}")) width=(side)
+                            height=(side) aria-hidden="true" {}
+                        (none)
+                    }
                 } @else {
-                    p class="qr-none" { @if !self.text.is_empty() { (t.qr_too_long) } }
+                    (none)
                 }
                 @if let Some(caption) = &self.caption {
                     figcaption class="qr-caption" { (caption) }

@@ -13,6 +13,8 @@ pub(super) const TESTED: &[&str] = &[
     "maud/qr-code",
     "maud/track-map",
     "tools/qr-code",
+    "tools/qr-code-size",
+    "tools/qr-code-size-empty",
     "tools/qr-code-too-long",
 ];
 
@@ -48,6 +50,30 @@ fn a_qr_code_with_and_without_its_text() {
             .hide_text()
             .render(),
     );
+}
+
+#[test]
+fn a_qr_code_at_a_fixed_size_keeps_its_square() {
+    check(
+        "tools/qr-code-size",
+        QrCode::new(EN, "This page", "https://example.org/a")
+            .size(224.0)
+            .hide_text()
+            .render(),
+    );
+    check(
+        "tools/qr-code-size-empty",
+        QrCode::new(EN, "This page", "")
+            .size(224.0)
+            .hide_text()
+            .render(),
+    );
+    // A size that is none is as no size.
+    let plain = QrCode::new(EN, "This page", "A").render().into_string();
+    for bad in [0.0, -5.0, f64::NAN, f64::INFINITY] {
+        let sized = QrCode::new(EN, "This page", "A").size(bad).render();
+        assert_eq!(sized.into_string(), plain, "{bad}");
+    }
 }
 
 #[test]

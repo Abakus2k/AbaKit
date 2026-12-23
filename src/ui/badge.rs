@@ -3,6 +3,7 @@
 //! unchanged, and the builder [`Badge`] (0.5.0) adds a tooltip (`title`) and a layout class.
 
 use aba_core::Icon;
+use aba_core::kept::kept_words;
 use maud::{Markup, Render, html};
 
 use super::icon::icon;
@@ -70,6 +71,7 @@ pub struct Badge {
     title: Option<String>,
     class: Option<String>,
     breaks: bool,
+    widest_of: Vec<String>,
 }
 
 impl Badge {
@@ -82,6 +84,7 @@ impl Badge {
             title: None,
             class: None,
             breaks: false,
+            widest_of: Vec::new(),
         }
     }
 
@@ -121,6 +124,23 @@ impl Badge {
         self.breaks = true;
         self
     }
+
+    /// Every word the badge can say: it is as wide and high as the widest, the present word
+    /// centred, as aba-ui's `widest_of`. Empty and blank words are skipped; without a word the
+    /// badge is drawn as without this call.
+    ///
+    /// ```
+    /// use aba_kit::ui::Badge;
+    /// use maud::Render;
+    ///
+    /// let state = Badge::new("ok").widest_of(["ok", "caution"]).render().into_string();
+    /// assert!(state.contains(r#"<span class="kept-size" aria-hidden="true">caution</span>"#));
+    /// assert!(state.contains(r#"<span class="kept-now">ok</span>"#));
+    /// ```
+    pub fn widest_of(mut self, words: impl IntoIterator<Item = impl Into<String>>) -> Badge {
+        self.widest_of = kept_words(words);
+        self
+    }
 }
 
 impl Render for Badge {
@@ -132,9 +152,22 @@ impl Render for Badge {
             ))
                 title=[self.title.as_deref()] {
                 @if let Some(which) = self.icon { (icon(which)) " " }
-                (self.text)
+                @if self.widest_of.is_empty() {
+                    (self.text)
+                } @else {
+                    span class="kept" {
+                        (kept_sizes(&self.widest_of)) span class="kept-now" { (self.text) }
+                    }
+                }
             }
         }
+    }
+}
+
+/// The hidden words of a kept place (`widest_of`) of a badge or a button.
+pub(crate) fn kept_sizes(words: &[String]) -> Markup {
+    html! {
+        @for word in words { span class="kept-size" aria-hidden="true" { (word) } }
     }
 }
 

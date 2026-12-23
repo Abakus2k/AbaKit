@@ -71,6 +71,8 @@ pub mod v0120_press;
 pub mod v0120_fill;
 // Since 0.12.0 `v0120_fixed.rs` shows tables with widths and the lights for an answer.
 pub mod v0120_fixed;
+// `v0120_words.rs` shows the badge and the button that keep their size, and the fixed QR code.
+pub mod v0120_words;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -164,6 +166,7 @@ impl Area {
         pages.extend(v0120_press::pages(self));
         pages.extend(v0120_fill::pages(self));
         pages.extend(v0120_fixed::pages(self));
+        pages.extend(v0120_words::pages(self));
         pages
     }
 }

@@ -84,6 +84,9 @@ mod v0110_data;
 // 0.12.0: the notice over everything.
 #[path = "contract_widgets/v0120_over.rs"]
 mod v0120_over;
+// The badge and the button that keep the room of their widest word.
+#[path = "contract_widgets/v0120_words.rs"]
+mod v0120_words;
 
 #[test]
 fn every_data_fixture_is_compared() {
@@ -1062,6 +1065,7 @@ fn every_fixture_is_compared() {
         .chain(v0120_over::TESTED)
         .chain(TESTED_FILES)
         .chain(buttons::TESTED)
+        .chain(v0120_words::TESTED)
         .copied()
         .collect();
     aba_contract::assert_every_fixture_tested("widgets", &tested);

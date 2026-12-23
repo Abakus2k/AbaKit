@@ -29,6 +29,8 @@ const TESTED: &[&str] = &[
     "tools/log-empty",
     "tools/qr-code",
     "tools/qr-code-copy",
+    "tools/qr-code-size",
+    "tools/qr-code-size-empty",
     "tools/qr-code-too-long",
     "tools/scrubber",
     "tools/scrubber-plain",
@@ -284,4 +286,45 @@ fn a_text_that_is_too_long_says_so() {
     check("tools/qr-code-too-long", || {
         view! { <QrCode label="This page" text="x".repeat(4000) show_text=false /> }
     });
+}
+
+#[test]
+fn a_qr_code_at_a_fixed_size_is_that_square() {
+    check("tools/qr-code-size", || {
+        view! {
+            <QrCode label="This page" text="https://example.org/a" size=224.0 show_text=false />
+        }
+    });
+}
+
+#[test]
+fn without_a_code_a_sized_qr_code_keeps_its_square() {
+    check("tools/qr-code-size-empty", || {
+        view! { <QrCode label="This page" text="" size=224.0 show_text=false /> }
+    });
+    let long = render(Lang::English, || {
+        view! { <QrCode label="This page" text="x".repeat(4000) size=224.0 show_text=false /> }
+    });
+    assert!(long.contains("class=\"qr-blank\""), "{long}");
+    assert!(
+        long.contains("This text is too long for a QR code."),
+        "{long}"
+    );
+}
+
+#[test]
+fn a_size_that_is_none_is_as_no_size() {
+    let plain = render(Lang::English, || {
+        view! { <QrCode label="This page" text="A" show_text=false /> }
+    });
+    for bad in [0.0, -5.0, f64::NAN, f64::INFINITY] {
+        let sized = render(Lang::English, move || {
+            view! { <QrCode label="This page" text="A" size=bad show_text=false /> }
+        });
+        assert_eq!(
+            aba_contract::norm(&sized),
+            aba_contract::norm(&plain),
+            "{bad}"
+        );
+    }
 }

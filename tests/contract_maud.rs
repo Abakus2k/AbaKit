@@ -82,6 +82,9 @@ mod v0110_data;
 // 0.12.0: the notice over the page.
 #[path = "contract_maud/v0120_over.rs"]
 mod v0120_over;
+// The badge and the button that keep the room of their widest word.
+#[path = "contract_maud/v0120_words.rs"]
+mod v0120_words;
 // 0.7.0: values that show (highlighted chips, a count's words).
 #[path = "contract_maud/shown.rs"]
 mod shown;
@@ -116,6 +119,7 @@ fn all_tested() -> Vec<&'static str> {
         .chain(buttons::TESTED)
         .chain(v0110_data::TESTED)
         .chain(v0120_over::TESTED)
+        .chain(v0120_words::TESTED)
         .copied()
         .collect()
 }
