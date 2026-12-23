@@ -59,6 +59,18 @@ fn drawn(s: &Session, state: &str) -> (String, String) {
     )
 }
 
+/// Waits until the plot is drawn in the size it was measured at. The first picture has the size of the
+/// server's, and what a test reads from it is somewhere else a moment later.
+fn measured(s: &Session, state: &str) {
+    s.wait_until(
+        &format!(
+            "(p => p.clientWidth === p.querySelector('svg').viewBox.baseVal.width)(document.querySelector({}))",
+            js_string(&at(state, ".track-plot"))
+        ),
+        5000,
+    );
+}
+
 fn changed(state: &str, d: &str) -> String {
     format!(
         "document.querySelector({}).getAttribute('d') !== {}",
@@ -95,6 +107,7 @@ fn a_finger_and_the_mouse_move_the_map_and_a_button_puts_it_back() {
     let mut s = Session::new();
     s.open("/data/track-map", EN);
     let plot = at("track-map", ".track-plot");
+    measured(&s, "track-map");
     let (first, scale) = drawn(&s, "track-map");
     s.drag(&at("track-map", ".track-plot > svg"), 60.0, 40.0);
     s.wait_until(&changed("track-map", &first), 3000);
@@ -140,6 +153,7 @@ fn the_keys_move_and_zoom_the_map() {
         ("group", "On a map")
     );
     s.focus(&plot);
+    measured(&s, "track-map");
     let first = drawn(&s, "track-map");
     s.press("ArrowRight");
     s.wait_until(&changed("track-map", &first.0), 3000);

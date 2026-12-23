@@ -254,6 +254,15 @@ fn a_check_list_goes_in_its_order_and_keeps_the_times() {
         ),
         3000,
     );
+    // The focus goes to Cancel a moment after the question shows, and may scroll the page for it: a
+    // press aimed before that lands on what stands there now.
+    s.wait_until(
+        &format!(
+            "document.activeElement.matches({})",
+            js_string(&at("check-list", ".confirm-inline .btn:not(.danger)"))
+        ),
+        3000,
+    );
     assert_eq!(s.text(&left), "All 4 done");
     s.click(&at("check-list", ".confirm-inline .btn.danger"));
     s.wait_until(&says(&left, "4 of 4 left"), 3000);
