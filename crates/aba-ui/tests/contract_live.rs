@@ -45,6 +45,12 @@ const TESTED: &[&str] = &[
     "live/pointer-arrived",
     "live/pointer-no-target",
     "live/pointer-no-position",
+    // 0.12.0: a readout that is pressed, and room for words and units.
+    "live/readout-link",
+    "live/readout-words",
+    "live/readout-unit-room",
+    "live/readout-press",
+    "live/readout-press-compact",
 ];
 
 #[test]
@@ -583,4 +589,131 @@ fn a_pointer_without_a_target_and_without_a_position() {
     check("live/pointer-no-position", || {
         view! { <BearingPointer label="Landing point" bearing=42.0 position_known=false /> }
     });
+}
+
+// ---- 0.12.0: a readout that is pressed, and room for words and units ----------------------------
+
+#[test]
+fn a_pressable_readout_is_one_button_with_one_name() {
+    check("live/readout-press", || {
+        view! {
+            <Readout
+                label="Altitude"
+                note="est."
+                value=120.0
+                unit="m"
+                widest=-1000.0
+                trend=Direction::Up
+                state=LiveState::Caution
+                on_click=Callback::new(|()| ())
+            />
+        }
+    });
+}
+
+#[test]
+fn a_compact_pressable_readout_has_its_live_region_beside_the_button() {
+    check("live/readout-press-compact", || {
+        view! {
+            <Readout
+                label="Altitude"
+                value=120.0
+                unit="m"
+                size=ReadoutSize::Compact
+                on_click=Callback::new(|()| ())
+                haspopup=Haspopup::Dialog
+                announce=true
+            />
+        }
+    });
+}
+
+#[test]
+fn a_readout_with_an_address_is_one_link() {
+    // What it opens is the button's to say; a link goes somewhere.
+    check("live/readout-link", || {
+        view! {
+            <Readout
+                label="Altitude"
+                value=120.0
+                unit="m"
+                lowest=-5.0
+                highest=130.0
+                href="/altitude"
+                haspopup=Haspopup::Dialog
+            />
+        }
+    });
+}
+
+fn listed(words: &[&str]) -> Vec<String> {
+    words.iter().map(|word| word.to_string()).collect()
+}
+
+#[test]
+fn a_readout_of_words_keeps_the_room_of_every_word() {
+    check("live/readout-words", || {
+        let words = listed(&["connected", "OPEN", " ", "not known"]);
+        view! { <Readout label="Igniter" text="OPEN" widest_of=words /> }
+    });
+}
+
+#[test]
+fn a_readout_without_a_value_keeps_the_room_of_number_words_and_unit() {
+    check("live/readout-unit-room", || {
+        view! {
+            <Readout
+                label="Height"
+                widest=-1000.0
+                widest_of=listed(&["connected"])
+                widest_unit="km/h"
+                size=ReadoutSize::Fill
+            />
+        }
+    });
+}
+
+#[test]
+fn blank_words_and_a_blank_unit_are_as_if_nothing_was_given() {
+    check("live/readout", || {
+        view! {
+            <Readout
+                label="Altitude"
+                value=123.45
+                unit="m"
+                widest=-1000.0
+                widest_of=listed(&["", "  "])
+                widest_unit=" "
+            />
+        }
+    });
+    // NaN is an app's "none", and a number longer than all of it counts.
+    let html = render(Lang::English, || {
+        view! { <Readout label="A" value=1234567.0 widest=f64::NAN widest_of=listed(&["on"]) /> }
+    });
+    assert!(
+        html.contains("1,234,567.0") && html.contains("n-11"),
+        "{html}"
+    );
+    assert!(!html.contains("words"), "a number is never cut: {html}");
+}
+
+#[test]
+fn the_name_of_a_pressable_readout_is_german_and_says_the_apps_word() {
+    let html = render(Lang::German, || {
+        view! {
+            <Readout
+                label="Druck"
+                value=1234.5
+                unit="hPa"
+                state=LiveState::Stale
+                state_text="Veraltet, 12 s"
+                on_click=Callback::new(|()| ())
+            />
+        }
+    });
+    assert!(
+        html.contains(r#"aria-label="Druck, 1.234,5 hPa, Veraltet, 12 s""#),
+        "{html}"
+    );
 }

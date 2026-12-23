@@ -899,7 +899,7 @@ Since 0.11.0:
 
 | Widget | Props | maud twin |
 |---|---|---|
-| `Readout`, `Readouts` | `label`, `value` (none: no data) or `text`, (`unit`, `digits` 1, `widest`, `trend: Direction`, `lowest`, `highest`, `state: LiveState`, `state_text`, `size: ReadoutSize`, `note`, `announce`) | `Readout::new(lang, label, value)`, `readouts` |
+| `Readout`, `Readouts` | `label`, `value` (none: no data) or `text`, (`unit`, `digits` 1, `widest`, `trend: Direction`, `lowest`, `highest`, `state: LiveState`, `state_text`, `size: ReadoutSize`, `note`, `announce`; 0.12.0: `widest_of` the words and `widest_unit` the unit whose room is kept, `on_click` with `haspopup` or `href`: the whole readout is a button or a link) | `Readout::new(lang, label, value)` (`.widest_of(words)`, `.widest_unit(unit)`, `.href(address)`), `readouts` |
 | `StatusStrip` | `label`, children (four to eight `Readout`s with `size=ReadoutSize::Compact`), (`end`: a control); the app frame shows one above every page with `AppFrame strip=..` | `StatusStrip::new(label, values)` (`.end(control)`, `.sticky()`) |
 | `LiveChart` | `title`, `series: Vec<LiveSeries>` (`LiveSeries::new(label, points)`, `.slot(..)`, `.dash(..)`, `.end_label(false)`; the points a signal of `(seconds, value)`; `Dash` is at the crate's root), (`floor`: the y axis never goes below it, `unit`, `digits` 1, `window` in seconds, `now`, `gap` 2 s, `marks: Vec<LiveMark>`, `limits: Vec<LiveLimit>`, `height` 200, `paused`, `pause_button` true) | `LiveChart::new(title, &LiveSpec, &[LiveLine])` |
 | `GroundTrack` | `label`, (`track`: metres east and north of the origin, `markers: Vec<TrackMarker>` (`TrackMarker::new(MarkerKind::Moving, east, north, label).course(135.0).old(true).outside_fit()`), `doubt: Doubt`, `areas: Vec<TrackArea>` (`TrackArea::new(AreaShape::Ellipse { .. } or AreaShape::Polygon(..), label).stroke(AreaStroke::Dashed).old(true)`, six at most, with a key), `dots: Vec<(f64, f64)>` (300 at most, one path), `rings`, `origin`, `known` true) | `GroundTrack::new(lang, label, &track)` (`.marker(..)`, `.area(..)`, `.dots(..)`): no zoom |
@@ -1341,7 +1341,8 @@ Those of 0.11.0: `v0110_hold.rs` (every way a held button ends, its key, its gap
 `v0110_buttons.rs` (the badge, busy buttons and the focus, the menu, a failed load),
 `v0110_rows.rs`, `v0110_data.rs` (rows that keep their record, Markdown tables),
 `v0110_forced_colors.rs` (the live drawings in high contrast) and `v0110_harness.rs`. Those of 0.12.0:
-`v0120_over.rs` (the notice over everything). A page load
+`v0120_over.rs` (the notice over everything) and `v0120_press.rs` (the readout that is pressed,
+the room for words and units). A page load
 that never finishes fails after 30 s with its address
 instead of hanging the run. The helpers are
 in docs/conventions.md, section 10. Since 0.5.1 a click lands only on the element it names: one

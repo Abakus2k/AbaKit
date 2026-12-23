@@ -36,6 +36,7 @@
 //! | `/maud/v0110-pictures` | the 0.11.0 upright covers (src/maud_pages/v0110_pictures.rs) |
 //! | `/maud/v0110-buttons` | the 0.11.0 count badge, link face, disabled link button and menu choices (src/maud_pages/v0110_buttons.rs) |
 //! | `/maud/v090-chips`, `v090-more*`, `v090-pager-1` to `-5` | the 0.9.0 chips with icons, the end-of-list link and the pager (src/maud_pages/v090_maud.rs) |
+//! | `/maud/v0120-press` | the 0.12.0 readouts that are links, in every size and state, and that keep the room of words and units (src/maud_pages/v0120_press.rs) |
 //!
 //! Two more switches belong to the 0.6.0 pages: `?density=compact` writes the data apps' compact
 //! density on `<html>`, and `?script=off` leaves `/aba/aba-chart.js` out of the head.
@@ -280,6 +281,8 @@ mod v0110_buttons;
 mod v0110_data;
 // The 0.12.0 notice over the page.
 mod v0120_over;
+// The 0.12.0 readouts that are links and that keep the room of words and units.
+mod v0120_press;
 
 /// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
@@ -310,6 +313,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(v0110_buttons::PAGES)
         .chain(v0110_data::PAGES)
         .chain(v0120_over::PAGES)
+        .chain(v0120_press::PAGES)
 }
 
 /// The routes of the maud gallery (absolute paths, merged into the test server).

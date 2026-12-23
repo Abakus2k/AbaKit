@@ -65,6 +65,8 @@ pub mod v0110_buttons;
 pub mod v0110_data;
 // Since 0.12.0 `v0120_over.rs` shows the notice over the page, a sheet and the pictures.
 pub mod v0120_over;
+// Since 0.12.0 `v0120_press.rs` shows readouts that are pressed and that keep the room of words.
+pub mod v0120_press;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -155,6 +157,7 @@ impl Area {
         pages.extend(v0110_buttons::pages(self));
         pages.extend(v0110_data::pages(self));
         pages.extend(v0120_over::pages(self));
+        pages.extend(v0120_press::pages(self));
         pages
     }
 }

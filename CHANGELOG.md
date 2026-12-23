@@ -13,6 +13,21 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   gives the focus back when it goes. Its place: `--over-top`, `--over-bottom` and `--over-width` on
   `:root`. The maud twin lies over the page without a script, not over a dialog that a script opened.
   Fixtures `widgets/notice-over`, `maud/notice-over`; stylesheet part `61-over.css`.
+- **A `Readout` can be pressed.** `on_click` makes the whole of it one button (`haspopup` says what it
+  opens), `href` one link (also maud: `.href("/altitude")`); without them its markup is what it was. It
+  has the box and the places of a plain one to the pixel, in all four sizes, and is at least 44 px high
+  with its edge. Its one name is label, value, unit, trend and state ("Altitude, 120.0 m, Caution").
+  A focused button's name stands still while the value changes (a screen reader would say each change);
+  otherwise it follows at most every 2 s. `announce` still says a lasting state, from beside the button.
+  Fixtures `live/readout-press`, `readout-press-compact`, `readout-link`.
+- **A `Readout` keeps the room of words and units.** `widest_of` lists the words that can stand in the
+  number's place (beside `widest`): one size from the start, and a longer text ends in an ellipsis; a
+  number is never cut. `widest_unit` keeps the unit's place, also while there is none. In maud
+  `.widest_of(["OPEN", "connected"])` and `.widest_unit("km/h")`. Fixtures `live/readout-words`,
+  `readout-unit-room`. In `aba_core::live`: `press_name`, `trend_word`, `widest_text`, `room_texts`,
+  `words_room_class`, `room_unit`.
+- Fixed: a state that comes to a compact `Readout` made it 0.4 px higher, and in the high legibility
+  mode and in forced colours a caution or a warning moved a readout's content by the thicker edge.
 
 ## 0.11.0 (2026-12-23)
 

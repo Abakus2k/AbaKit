@@ -40,11 +40,19 @@ pub(super) const TESTED: &[&str] = &[
     "live/pointer-arrived",
     "live/pointer-no-target",
     "live/pointer-no-position",
+    // 0.12.0: a readout that is pressed, and room for words and units.
+    "live/readout-link",
+    "live/readout-words",
+    "live/readout-unit-room",
 ];
+
+/// The fixtures only aba-ui has: a button needs a script (a server's page links).
+const LEPTOS_ONLY: [&str; 2] = ["live/readout-press", "live/readout-press-compact"];
 
 #[test]
 fn every_live_fixture_is_compared() {
-    assert_every_fixture_tested("live", TESTED);
+    let every: Vec<&str> = TESTED.iter().chain(&LEPTOS_ONLY).copied().collect();
+    assert_every_fixture_tested("live", &every);
 }
 
 #[test]
@@ -486,6 +494,58 @@ fn a_pointer_without_a_target_and_without_a_position() {
         "live/pointer-no-position",
         BearingPointer::new(EN, "Landing point", Some(42.0))
             .position_known(false)
+            .render(),
+    );
+}
+
+// ---- 0.12.0: a readout that is a link, and room for words and units ------------------------------
+
+#[test]
+fn a_readout_with_an_address_is_one_link() {
+    check(
+        "live/readout-link",
+        Readout::new(EN, "Altitude", Some(120.0))
+            .unit("m")
+            .lowest(-5.0)
+            .highest(130.0)
+            .href("/altitude")
+            .render(),
+    );
+}
+
+#[test]
+fn a_readout_of_words_keeps_the_room_of_every_word() {
+    check(
+        "live/readout-words",
+        Readout::new(EN, "Igniter", None)
+            .text("OPEN")
+            .widest_of(["connected", "OPEN", " ", "not known"])
+            .render(),
+    );
+}
+
+#[test]
+fn a_readout_without_a_value_keeps_the_room_of_number_words_and_unit() {
+    check(
+        "live/readout-unit-room",
+        Readout::new(EN, "Height", None)
+            .widest(-1000.0)
+            .widest_of(["connected"])
+            .widest_unit("km/h")
+            .size(ReadoutSize::Fill)
+            .render(),
+    );
+}
+
+#[test]
+fn blank_words_and_a_blank_unit_are_as_if_nothing_was_given() {
+    check(
+        "live/readout",
+        Readout::new(EN, "Altitude", Some(123.45))
+            .unit("m")
+            .widest(-1000.0)
+            .widest_of(["", "  "])
+            .widest_unit(" ")
             .render(),
     );
 }

@@ -1,0 +1,12 @@
+<!-- live/readout-press-compact: a compact Readout that opens a dialog and announces its state: the live region is beside the button, never in it. Leptos only (0.12.0). -->
+<div class="readout pressable compact">
+  <button class="readout-press" type="button" aria-label="Altitude, 120.0 m" aria-haspopup="dialog">
+    <span class="live-label">Altitude</span>
+    <span class="live-value n-6">
+      <span class="live-number"><span class="live-size" aria-hidden="true">120.0</span><span class="live-digits">120.0</span></span>
+      <span class="live-unit">m</span>
+    </span>
+    <span class="live-state"></span>
+  </button>
+  <span class="sr-only" role="status"></span>
+</div>

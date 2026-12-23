@@ -2,10 +2,16 @@
 //! `Readouts`, with the same markup (fixtures `live/readout*`). The page shows the value it was
 //! rendered with; a page that wants it to change reloads or replaces the block with a script of
 //! its own.
+//!
+//! 0.12.0: a readout with [`Readout::href`] is one link as a whole, with one name; the words and the
+//! unit whose room it keeps are [`Readout::widest_of`] and [`Readout::widest_unit`].
 
 pub use aba_core::format::Direction;
 pub use aba_core::live::LiveState;
-use aba_core::live::{known, room_class, size_text, value_text};
+use aba_core::live::{
+    known, press_name, room_class, room_texts, room_unit, size_text, trend_word, value_text,
+    words_room_class,
+};
 use aba_core::{Icon, Lang, fill, texts};
 use maud::{Markup, Render, html};
 
@@ -60,27 +66,56 @@ pub(super) fn value_line(
     trend: Option<Direction>,
     beside: f64,
 ) -> Markup {
-    let t = texts(lang).live;
     let room = room_class(size, unit, trend.is_some(), beside);
+    let inside = value_parts(lang, shown, &[size.to_string()], unit, None, trend);
+    line(false, &class_list("live-value", &[Some(&room)]), &inside)
+}
+
+/// A line of a readout: a paragraph, or a `span` inside a link, which holds none.
+fn line(target: bool, class: &str, inside: &Markup) -> Markup {
     html! {
-        p class=(class_list("live-value", &[Some(&room)])) {
-            span class="live-number" {
-                span class="live-size" aria-hidden="true" { (size) }
-                span class="live-digits" { (shown) }
+        @if target {
+            span class=(class) { (inside) }
+        } @else {
+            p class=(class) { (inside) }
+        }
+    }
+}
+
+/// What stands in `.live-value`: the hidden texts that keep the room and the shown one over them,
+/// the unit (in the room of `widest_unit`, when there is one) and the trend.
+fn value_parts(
+    lang: Lang,
+    shown: &str,
+    kept: &[String],
+    unit: Option<&str>,
+    widest_unit: Option<&str>,
+    trend: Option<Direction>,
+) -> Markup {
+    html! {
+        span class="live-number" {
+            @for text in kept {
+                span class="live-size" aria-hidden="true" { (text) }
             }
-            @if let Some(unit) = unit {
-                span class="live-unit" { (unit) }
+            span class="live-digits" { (shown) }
+        }
+        @if let Some(widest) = widest_unit {
+            span class="live-unit kept" {
+                span class="live-size" aria-hidden="true" { (widest) }
+                span class="live-unit-now" { (unit.unwrap_or_default()) }
             }
-            @if let Some(way) = trend {
-                @let (which, word) = match way {
-                    Direction::Up => (Icon::ArrowUp, t.rising),
-                    Direction::Down => (Icon::ArrowDown, t.falling),
-                    Direction::Flat => (Icon::Minus, t.steady),
-                };
-                span class="live-trend" {
-                    (icon(which))
-                    span class="sr-only" { (word) }
-                }
+        } @else if let Some(unit) = unit {
+            span class="live-unit" { (unit) }
+        }
+        @if let Some(way) = trend {
+            @let which = match way {
+                Direction::Up => Icon::ArrowUp,
+                Direction::Down => Icon::ArrowDown,
+                Direction::Flat => Icon::Minus,
+            };
+            span class="live-trend" {
+                (icon(which))
+                span class="sr-only" { (trend_word(lang, way)) }
             }
         }
     }
@@ -88,12 +123,14 @@ pub(super) fn value_line(
 
 /// `p.live-state`: the state's icon and word, empty (and as high) when normal.
 pub(super) fn state_line(lang: Lang, state: LiveState, own: Option<&str>) -> Markup {
+    line(false, "live-state", &state_parts(lang, state, own))
+}
+
+fn state_parts(lang: Lang, state: LiveState, own: Option<&str>) -> Markup {
     html! {
-        p class="live-state" {
-            @if let Some(which) = state.icon() {
-                (icon(which))
-                span { (own.unwrap_or(state.word(lang))) }
-            }
+        @if let Some(which) = state.icon() {
+            (icon(which))
+            span { (own.unwrap_or(state.word(lang))) }
         }
     }
 }
@@ -121,6 +158,9 @@ pub struct Readout {
     unit: Option<String>,
     digits: u8,
     widest: Option<f64>,
+    widest_of: Vec<String>,
+    widest_unit: Option<String>,
+    href: Option<String>,
     state: LiveState,
     state_text: Option<String>,
     trend: Option<Direction>,
@@ -141,6 +181,9 @@ impl Readout {
             unit: None,
             digits: 1,
             widest: None,
+            widest_of: Vec::new(),
+            widest_unit: None,
+            href: None,
             state: LiveState::Normal,
             state_text: None,
             trend: None,
@@ -177,6 +220,27 @@ impl Readout {
     /// The widest value to expect: its place is kept free.
     pub fn widest(mut self, widest: f64) -> Readout {
         self.widest = Some(widest);
+        self
+    }
+
+    /// The words that can stand in the place of the number (0.12.0): it is as wide as the widest of
+    /// them (and of [`Readout::widest`]), and a text wider than all of them ends in an ellipsis. A
+    /// number is never cut.
+    pub fn widest_of(mut self, words: impl IntoIterator<Item = impl Into<String>>) -> Readout {
+        self.widest_of = words.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// The widest unit to expect (0.12.0): its place is kept, also while there is no unit.
+    pub fn widest_unit(mut self, unit: impl Into<String>) -> Readout {
+        self.widest_unit = Some(unit.into());
+        self
+    }
+
+    /// The whole readout is a link to here (0.12.0), named by its label, value, unit, trend and
+    /// state ("Altitude, 120.0 m, Caution"; the lowest and the highest value are not in it).
+    pub fn href(mut self, href: impl Into<String>) -> Readout {
+        self.href = Some(href.into());
         self
     }
 
@@ -231,7 +295,6 @@ impl Render for Readout {
             None => value_text(self.lang, value, self.digits),
         };
         let state = self.state.shown(self.text.is_some() || value.is_some());
-        let size = size_text(self.lang, self.widest, self.digits, &shown);
         let end = |pattern: &str, value: Option<f64>| {
             known(value).map(|v| {
                 let text = value_text(self.lang, Some(v), self.digits);
@@ -240,28 +303,84 @@ impl Render for Readout {
         };
         let ends = [end(t.lowest, self.lowest), end(t.highest, self.highest)];
         let own = self.state_text.as_deref().filter(|s| !s.trim().is_empty());
-        let id = uid("readout");
+        let (class, kept) = self.room(&shown, value);
+        let widest_unit = self
+            .widest_unit
+            .as_deref()
+            .filter(|unit| !unit.trim().is_empty());
+        let unit = self.unit.as_deref();
+        let target = self.href.is_some();
+        let label = html! {
+            (self.label)
+            @if let Some(note) = &self.note {
+                " " span class="live-note" { (note) }
+            }
+        };
+        let lines = html! {
+            (line(target, &class,
+                &value_parts(self.lang, &shown, &kept, unit, widest_unit, self.trend)))
+            @if ends.iter().any(Option::is_some) {
+                (line(target, "live-range", &html! {
+                    @for end in ends.iter().flatten() {
+                        span { (end) }
+                    }
+                }))
+            }
+            (line(target, "live-state", &state_parts(self.lang, state, own)))
+        };
+        let extra = [self.size.class(), state.class(), self.class.as_deref()];
+        let Some(href) = &self.href else {
+            let id = uid("readout");
+            return html! {
+                div class=(class_list("readout", &extra)) role="group" aria-labelledby=(id) {
+                    p class="live-label" id=(id) { (label) }
+                    (lines)
+                }
+            };
+        };
+        let has_value = self.text.is_some() || value.is_some();
+        let word = own.unwrap_or(state.word(self.lang));
+        let name = press_name(
+            self.lang,
+            &self.label,
+            self.note.as_deref(),
+            has_value.then_some(shown.as_str()),
+            unit,
+            self.trend,
+            (state != LiveState::Normal).then_some(word),
+        );
         html! {
-            div class=(class_list("readout", &[self.size.class(), state.class(), self.class.as_deref()]))
-                role="group" aria-labelledby=(id) {
-                p class="live-label" id=(id) {
-                    (self.label)
-                    @if let Some(note) = &self.note {
-                        " " span class="live-note" { (note) }
-                    }
+            div class=(class_list("readout pressable", &extra)) {
+                a class="readout-press" href=(href) aria-label=(name) {
+                    span class="live-label" { (label) }
+                    (lines)
                 }
-                (value_line(self.lang, &shown, &size, self.unit.as_deref(), self.trend,
-                    self.size.beside()))
-                @if ends.iter().any(Option::is_some) {
-                    p class="live-range" {
-                        @for end in ends.iter().flatten() {
-                            span { (end) }
-                        }
-                    }
-                }
-                (state_line(self.lang, state, own))
             }
         }
+    }
+}
+
+impl Readout {
+    /// The class of `.live-value` and the hidden texts that keep its place.
+    fn room(&self, shown: &str, value: Option<f64>) -> (String, Vec<String>) {
+        let unit = room_unit(self.unit.as_deref(), self.widest_unit.as_deref());
+        let (trend, beside) = (self.trend.is_some(), self.size.beside());
+        let words = room_texts(&self.widest_of, None);
+        if words.is_empty() {
+            let size = size_text(self.lang, self.widest, self.digits, shown);
+            let room = room_class(&size, unit, trend, beside);
+            return (class_list("live-value", &[Some(&room)]), vec![size]);
+        }
+        let number = match (&self.text, value) {
+            (None, Some(_)) => Some(size_text(self.lang, self.widest, self.digits, shown)),
+            _ => known(self.widest).map(|w| value_text(self.lang, Some(w), self.digits)),
+        };
+        let room = words_room_class(&words, number.as_deref(), unit, trend, beside);
+        let cut = self.text.is_some().then_some("words");
+        (
+            class_list("live-value", &[cut, Some(&room)]),
+            room_texts(&words, number),
+        )
     }
 }
 

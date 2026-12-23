@@ -1,0 +1,12 @@
+<!-- live/readout-press: Readout with on_click: the whole of it is one button with one name; its parts are spans with the same classes. Leptos only (0.12.0). -->
+<div class="readout pressable caution">
+  <button class="readout-press" type="button" aria-label="Altitude est., 120.0 m, rising, Caution">
+    <span class="live-label">Altitude <span class="live-note">est.</span></span>
+    <span class="live-value n-8">
+      <span class="live-number"><span class="live-size" aria-hidden="true">−1,000.0</span><span class="live-digits">120.0</span></span>
+      <span class="live-unit">m</span>
+      <span class="live-trend"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span class="sr-only">rising</span></span>
+    </span>
+    <span class="live-state"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span>Caution</span></span>
+  </button>
+</div>

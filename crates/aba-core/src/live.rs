@@ -5,7 +5,7 @@
 //! own ([`LiveState::icon`]), and the stylesheet adds an edge.
 
 use crate::chart::text_px;
-use crate::format;
+use crate::format::{self, Direction};
 use crate::icon::Icon;
 use crate::lang::Lang;
 use crate::texts::texts;
@@ -166,14 +166,114 @@ const MOST_ROOM: f64 = 24.0;
 /// `beside` is how large the unit is against the number where the unit and the trend must fit into
 /// the same line (the size that fills its box, the compact one); 0 where the unit may go below.
 pub fn room_class(size: &str, unit: Option<&str>, trend: bool, beside: f64) -> String {
-    let mut px = text_px(size);
-    if beside > 0.0 {
-        px += unit.map_or(0.0, |unit| text_px(unit) * beside + 2.0);
-        px += if trend { 7.0 } else { 0.0 };
+    digits_class(text_px(size) + beside_px(unit, trend, beside))
+}
+
+/// What the unit and the trend take of the line the number stands in.
+fn beside_px(unit: Option<&str>, trend: bool, beside: f64) -> f64 {
+    if beside <= 0.0 {
+        return 0.0;
     }
+    let unit = unit.map_or(0.0, |unit| text_px(unit) * beside + 2.0);
+    unit + if trend { 7.0 } else { 0.0 }
+}
+
+fn digits_class(px: f64) -> String {
     // `text_px` counts 6.2 px a digit; a hair less than a whole digit is no digit.
     let digits = (px / 6.2 - 0.05).ceil().clamp(1.0, MOST_ROOM);
     format!("n-{digits}")
+}
+
+/// How much wider than [`text_px`] says a bold word, and a bold number, can be in a wide system font
+/// (DejaVu Sans, Verdana), against the 0.62 em the stylesheet gives a digit.
+const WORD_ROOM: f64 = 1.2;
+const NUMBER_ROOM: f64 = 1.15;
+
+/// The text of `texts` that is drawn widest, by the width of its letters and not by their number
+/// ("WWW" is wider than "lllll"); blank ones do not count.
+pub fn widest_text<'a>(texts: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
+    texts
+        .into_iter()
+        .filter(|text| !text.trim().is_empty())
+        .max_by(|a, b| text_px(a).total_cmp(&text_px(b)))
+}
+
+/// The hidden texts that keep a value's place (0.12.0): each of `words` that is not blank, then
+/// the widest `number`. Empty when there is nothing to keep it by.
+pub fn room_texts(words: &[String], number: Option<String>) -> Vec<String> {
+    words
+        .iter()
+        .filter(|word| !word.trim().is_empty())
+        .cloned()
+        .chain(number)
+        .collect()
+}
+
+/// [`room_class`] for a place that `words` keep, beside the widest `number` where one can come:
+/// by the wider of the two. The shown word does not count, so no word changes the size.
+pub fn words_room_class(
+    words: &[String],
+    number: Option<&str>,
+    unit: Option<&str>,
+    trend: bool,
+    beside: f64,
+) -> String {
+    let word = widest_text(words.iter().map(String::as_str)).map_or(0.0, text_px) * WORD_ROOM;
+    let number = number.map_or(0.0, text_px) * NUMBER_ROOM;
+    digits_class(word.max(number) + beside_px(unit, trend, beside) * WORD_ROOM)
+}
+
+/// The unit whose room counts: the wider one of the shown `unit` and the `widest` the app names (a
+/// blank one is none).
+pub fn room_unit<'a>(unit: Option<&'a str>, widest: Option<&'a str>) -> Option<&'a str> {
+    match widest_text(widest) {
+        // The first of two equal ones is the app's own, so nothing depends on the shown one.
+        Some(widest) if unit.is_none_or(|unit| text_px(unit) <= text_px(widest)) => Some(widest),
+        _ => unit,
+    }
+}
+
+/// The word of a trend, for a screen reader ("rising").
+pub fn trend_word(lang: Lang, way: Direction) -> &'static str {
+    let t = texts(lang).live;
+    match way {
+        Direction::Up => t.rising,
+        Direction::Down => t.falling,
+        Direction::Flat => t.steady,
+    }
+}
+
+/// The name of a value that can be pressed (0.12.0), what a screen reader says for the whole of
+/// it: "Altitude est., 120.0 m, rising, Caution". It begins with the visible label and its note, as
+/// a person who speaks to the page says it. `value` is the shown text, none while there is no value
+/// (then the unit and the trend say nothing either: "Altitude, No data"); `state` is the shown word
+/// of the state, none for the normal one.
+pub fn press_name(
+    lang: Lang,
+    label: &str,
+    note: Option<&str>,
+    value: Option<&str>,
+    unit: Option<&str>,
+    trend: Option<Direction>,
+    state: Option<&str>,
+) -> String {
+    let joined = |first: &str, second: Option<&str>| {
+        let second = second.unwrap_or_default();
+        format!("{} {}", first.trim(), second.trim())
+            .trim()
+            .to_string()
+    };
+    let parts = [
+        joined(label, note),
+        value.map(|value| joined(value, unit)).unwrap_or_default(),
+        trend
+            .filter(|_| value.is_some())
+            .map(|way| trend_word(lang, way).to_string())
+            .unwrap_or_default(),
+        state.unwrap_or_default().trim().to_string(),
+    ];
+    let said: Vec<String> = parts.into_iter().filter(|part| !part.is_empty()).collect();
+    said.join(", ")
 }
 
 #[cfg(test)]
@@ -188,6 +288,94 @@ mod tests {
         assert_eq!(room_class("123", Some("m/s"), true, 0.0), "n-3");
         assert_eq!(room_class("123", Some("m/s"), true, 0.5), "n-7");
         assert_eq!(room_class(&"8".repeat(90), None, false, 0.0), "n-24");
+    }
+
+    fn words(list: &[&str]) -> Vec<String> {
+        list.iter().map(|word| word.to_string()).collect()
+    }
+
+    #[test]
+    fn the_widest_word_is_the_one_drawn_widest_not_the_one_with_the_most_letters() {
+        assert_eq!(widest_text(["lllll", "WWW", "", "  "]), Some("WWW"));
+        assert_eq!(widest_text(["OPEN", "connected"]), Some("connected"));
+        assert_eq!(widest_text(["", " "]), None);
+        assert_eq!(widest_text([]), None);
+    }
+
+    #[test]
+    fn the_room_of_words_is_theirs_and_never_the_shown_ones() {
+        let list = words(&["OPEN", "", "connected", "  "]);
+        assert_eq!(room_texts(&list, None), ["OPEN", "connected"]);
+        assert_eq!(
+            room_texts(&list, Some("12.0".into())),
+            ["OPEN", "connected", "12.0"]
+        );
+        assert!(room_texts(&words(&["", " "]), None).is_empty());
+        // By the letters: three wide ones need more than five narrow ones.
+        assert_eq!(
+            words_room_class(&words(&["lllll", "WWW"]), None, None, false, 0.0),
+            words_room_class(&words(&["WWW"]), None, None, false, 0.0),
+        );
+        // The wider of the words and the number.
+        let short = words(&["on"]);
+        assert_eq!(words_room_class(&short, None, None, false, 0.0), "n-3");
+        assert_eq!(
+            words_room_class(&short, Some("\u{2212}1,000.0"), None, false, 0.0),
+            "n-9"
+        );
+        // 60 letters are as many digits as the stylesheet knows.
+        let long = words(&[&"m".repeat(60)]);
+        assert_eq!(words_room_class(&long, None, None, false, 0.0), "n-24");
+    }
+
+    #[test]
+    fn the_unit_that_keeps_the_room_is_the_wider_one() {
+        assert_eq!(room_unit(None, Some("km/h")), Some("km/h"));
+        assert_eq!(room_unit(Some("m"), Some("km/h")), Some("km/h"));
+        assert_eq!(
+            room_unit(Some("m/s per s"), Some("km/h")),
+            Some("m/s per s")
+        );
+        assert_eq!(room_unit(Some("m"), None), Some("m"));
+        assert_eq!(room_unit(Some("m"), Some(" ")), Some("m"));
+        assert_eq!(room_unit(None, None), None);
+    }
+
+    #[test]
+    fn the_name_of_a_pressable_value_says_all_of_it_in_both_languages() {
+        let up = Some(Direction::Up);
+        let name = |lang, note, value, state| {
+            press_name(lang, "Altitude", note, value, Some("m"), up, state)
+        };
+        let (en, de) = (Lang::English, Lang::German);
+        assert_eq!(
+            name(en, Some("est."), Some("120.0"), Some("Caution")),
+            "Altitude est., 120.0 m, rising, Caution"
+        );
+        assert_eq!(
+            name(de, None, Some("120,0"), Some("Vorsicht")),
+            "Altitude, 120,0 m, steigend, Vorsicht"
+        );
+        assert_eq!(name(en, None, Some("5.0"), None), "Altitude, 5.0 m, rising");
+        // Without a value its unit and its trend say nothing.
+        assert_eq!(name(en, None, None, Some("No data")), "Altitude, No data");
+        assert_eq!(
+            name(de, None, None, Some("Keine Daten")),
+            "Altitude, Keine Daten"
+        );
+        // Blank parts leave no gap and no comma.
+        assert_eq!(
+            press_name(
+                en,
+                "Mode",
+                Some(" "),
+                Some("OPEN"),
+                Some(""),
+                None,
+                Some(" ")
+            ),
+            "Mode, OPEN"
+        );
     }
 
     #[test]

@@ -17,21 +17,45 @@
 //! With `announce` a change of the *state* is said once ("Altitude: Caution"), after it lasted a
 //! second, so a value that flickers around a limit does not talk without end. Set it on the few
 //! values that matter: twenty readouts that go stale together would all speak.
+//!
+//! **Words and units (0.12.0).** `widest_of` names the words that can stand in the number's place:
+//! its room is theirs from the start, a text wider than all of them ends in an ellipsis, and the
+//! size of the type never changes. `widest_unit` does the same for the unit, also while there is
+//! none. The shown texts then change nothing beside them.
+//!
+//! **Pressing (0.12.0).** With `on_click` or `href` the whole readout is one button or one link
+//! (`.readout-press`), of the same size and with everything in the same place, at least 44 px high.
+//! It has one name: "Altitude est., 120.0 m, rising, Caution" (the lowest and the highest value are
+//! not in it). A screen reader speaks a focused control again when its name changes, so:
+//!
+//! - while it does not have the focus, the name follows the value, at most every 2 s;
+//! - while it has the focus, the name stands still. It is made current as the focus comes and as it
+//!   goes. Someone who wants the new value leaves the button and comes back, or presses it;
+//! - a change of the label or of the language goes through at once;
+//! - a change of the state is said by the live region of `announce`, which stands beside the button
+//!   (inside it, it would be none), and never through the name.
 
 use aba_core::format::Direction;
-use aba_core::live::{known, room_class, size_text, value_text};
+use aba_core::live::{
+    known, press_name, room_class, room_texts, room_unit, size_text, trend_word, value_text,
+    words_room_class,
+};
 use leptos::prelude::*;
 
 pub use aba_core::live::LiveState;
 
+use super::button::Haspopup;
 use super::common::join_class;
 use crate::icon::{Icon, icon as draw};
 use crate::lang::{lang, texts};
-use crate::util::{after, in_browser, uid};
+use crate::util::{after, in_browser, throttled, uid};
 use aba_core::fill;
 
 /// How long a state must last before it is announced.
 pub(super) const SETTLE_MS: u64 = 1000;
+
+/// How often the name of a pressable readout follows its value, at most.
+const NAME_MS: f64 = 2000.0;
 
 /// How large the number of a [`Readout`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -123,7 +147,7 @@ pub(super) fn value_line(
     trend: MaybeProp<Direction>,
     beside: f64,
 ) -> impl IntoView {
-    let room = move || {
+    let class = Signal::derive(move || {
         let room = size.with(|size| {
             unit.with(|unit| {
                 let trend = trend.with(Option::is_some);
@@ -131,48 +155,96 @@ pub(super) fn value_line(
             })
         });
         format!("live-value {room}")
-    };
+    });
+    let kept = Signal::derive(move || vec![size.get()]);
+    let parts = value_parts(shown, kept, unit, Signal::stored(None), trend);
+    line(false, class, parts)
+}
+
+/// A line of a readout: a paragraph, or a `span` inside a button or a link, which hold none.
+fn line(target: bool, class: Signal<String>, inside: impl IntoView + 'static) -> AnyView {
+    if target {
+        view! { <span class=move || class.get()>{inside}</span> }.into_any()
+    } else {
+        view! { <p class=move || class.get()>{inside}</p> }.into_any()
+    }
+}
+
+/// What stands in `.live-value`: the hidden texts that keep the room and the shown one over them,
+/// the unit (in the room of `widest_unit`, when there is one) and the trend.
+fn value_parts(
+    shown: Signal<String>,
+    kept: Signal<Vec<String>>,
+    unit: MaybeProp<String>,
+    widest_unit: Signal<Option<String>>,
+    trend: MaybeProp<Direction>,
+) -> impl IntoView {
     view! {
-        <p class=room>
-            <span class="live-number">
-                <span class="live-size" aria-hidden="true">
-                    {move || size.get()}
-                </span>
-                <span class="live-digits">{move || shown.get()}</span>
-            </span>
-            {move || unit.get().map(|unit| view! { <span class="live-unit">{unit}</span> })}
+        <span class="live-number">
             {move || {
-                trend
-                    .get()
-                    .map(|way| {
-                        let t = texts().live;
-                        let (which, word) = match way {
-                            Direction::Up => (Icon::ArrowUp, t.rising),
-                            Direction::Down => (Icon::ArrowDown, t.falling),
-                            Direction::Flat => (Icon::Minus, t.steady),
-                        };
+                kept.get()
+                    .into_iter()
+                    .map(|text| {
                         view! {
-                            <span class="live-trend">
-                                {draw(which)} <span class="sr-only">{word}</span>
+                            <span class="live-size" aria-hidden="true">
+                                {text}
                             </span>
                         }
                     })
-            }}
-        </p>
+                    .collect_view()
+            }} <span class="live-digits">{move || shown.get()}</span>
+        </span>
+        {move || match widest_unit.get() {
+            Some(widest) => {
+                view! {
+                    <span class="live-unit kept">
+                        <span class="live-size" aria-hidden="true">
+                            {widest}
+                        </span>
+                        <span class="live-unit-now">{move || unit.get()}</span>
+                    </span>
+                }
+                    .into_any()
+            }
+            None => {
+                (move || unit.get().map(|unit| view! { <span class="live-unit">{unit}</span> }))
+                    .into_any()
+            }
+        }}
+        {move || {
+            trend
+                .get()
+                .map(|way| {
+                    let which = match way {
+                        Direction::Up => Icon::ArrowUp,
+                        Direction::Down => Icon::ArrowDown,
+                        Direction::Flat => Icon::Minus,
+                    };
+                    view! {
+                        <span class="live-trend">
+                            {draw(which)} <span class="sr-only">{trend_word(lang(), way)}</span>
+                        </span>
+                    }
+                })
+        }}
     }
 }
 
 /// The state's line: `p.live-state` with an icon and a word, empty (and as high) when normal.
 pub(super) fn state_line(state: Signal<LiveState>, word: Signal<String>) -> impl IntoView {
-    view! {
-        <p class="live-state">
-            {move || {
-                state
-                    .get()
-                    .icon()
-                    .map(|which| view! { {draw(which)} <span>{move || word.get()}</span> })
-            }}
-        </p>
+    line(
+        false,
+        "live-state".to_string().into(),
+        state_parts(state, word),
+    )
+}
+
+fn state_parts(state: Signal<LiveState>, word: Signal<String>) -> impl IntoView {
+    move || {
+        state
+            .get()
+            .icon()
+            .map(|which| view! { {draw(which)} <span>{move || word.get()}</span> })
     }
 }
 
@@ -213,6 +285,79 @@ pub(super) fn kept_size(shown: Signal<String>, widest: Option<f64>, digits: u8) 
     .into()
 }
 
+/// The widest number a place that words keep has to hold too: the widest the app names or the
+/// longest one shown so far (a number is never cut); none while no number was there.
+fn kept_number(
+    number: Signal<Option<String>>,
+    widest: Option<f64>,
+    digits: u8,
+) -> Signal<Option<String>> {
+    Memo::new(move |before: Option<&Option<String>>| {
+        let now = match number.get() {
+            Some(shown) => Some(size_text(lang(), widest, digits, &shown)),
+            None => known(widest).map(|widest| value_text(lang(), Some(widest), digits)),
+        };
+        let long = |text: &Option<String>| text.as_deref().map_or(0, |text| text.chars().count());
+        match before {
+            Some(before) if long(before) > long(&now) => before.clone(),
+            _ => now,
+        }
+    })
+    .into()
+}
+
+/// The name of a pressable readout as its button says it (the rule is in the module's doc).
+#[derive(Clone, Copy)]
+struct Called {
+    /// The name as it would be now.
+    name: Signal<String>,
+    /// The name as it is written.
+    said: RwSignal<String>,
+    focused: StoredValue<bool>,
+}
+
+impl Called {
+    fn new(name: Signal<String>, label: Signal<String>) -> Called {
+        let called = Called {
+            name,
+            said: RwSignal::new(name.get_untracked()),
+            focused: StoredValue::new(false),
+        };
+        if in_browser() {
+            let turn = throttled(NAME_MS, move || name.with(|_| ()));
+            Effect::new(move |_| {
+                turn.track();
+                if called.focused.try_get_value() == Some(false) {
+                    called.refresh();
+                }
+            });
+            let whose = Memo::new(move |_| (lang(), label.get()));
+            Effect::new(move |before: Option<()>| {
+                // Read, not only tracked: a memo nobody reads does not follow its sources.
+                whose.with(|_| ());
+                if before.is_some() {
+                    called.refresh();
+                }
+            });
+        }
+        called
+    }
+
+    fn refresh(self) {
+        if let Some(now) = self.name.try_get_untracked()
+            && self.said.try_with_untracked(|said| *said != now) == Some(true)
+        {
+            self.said.try_set(now);
+        }
+    }
+
+    /// The focus came or went: the name is current at that moment.
+    fn focus(self, on: bool) {
+        self.focused.try_set_value(on);
+        self.refresh();
+    }
+}
+
 /// One big live number with its label, its unit and its state.
 ///
 /// ```ignore
@@ -222,6 +367,15 @@ pub(super) fn kept_size(shown: Signal<String>, widest: Option<f64>, digits: u8) 
 /// <Readout label="Mode" text=mode size=ReadoutSize::Big />
 /// // One value on a screen across the room, computed from others:
 /// <Readout label="Speed" note="derived" value=speed unit="m/s" size=ReadoutSize::Fill />
+/// // A word from a list, which keeps its room from the start (0.12.0):
+/// <Readout label="Valve" text=word widest_of=vec!["OPEN".to_string(), "not known".to_string()] />
+/// // A number or a word, with or without its unit, in one room:
+/// <Readout label="Height" value=height text=word unit=unit
+///     widest=-1000.0 widest_of=words widest_unit="km/h" />
+/// // The whole of it is a button, or a link:
+/// <Readout label="Altitude" value=altitude unit="m" size=ReadoutSize::Compact
+///     on_click=open_details haspopup=Haspopup::Dialog />
+/// <Readout label="Altitude" value=altitude unit="m" href="/altitude" />
 /// ```
 #[component]
 pub fn Readout(
@@ -246,6 +400,14 @@ pub fn Readout(
     /// The widest value to expect (`-1000.0`): its place is kept free from the start.
     #[prop(optional, into)]
     widest: Option<f64>,
+    /// The words that can stand in the place of the number (0.12.0): it is as wide as the widest of
+    /// them (and of `widest`) from the start, and a `text` wider than all of them ends in an
+    /// ellipsis. A number is never cut.
+    #[prop(optional, into)]
+    widest_of: Signal<Vec<String>>,
+    /// The widest unit to expect (0.12.0): its place is kept, also while there is no `unit`.
+    #[prop(optional, into)]
+    widest_unit: MaybeProp<String>,
     #[prop(optional, into)] state: Signal<LiveState>,
     /// The app's word for the state it is in ("Stale, 12 s"); the built-in one without it.
     #[prop(optional, into)]
@@ -263,6 +425,16 @@ pub fn Readout(
     /// Tells a screen reader when the state changes (never when the value does).
     #[prop(optional)]
     announce: bool,
+    /// The whole readout is a button that runs this (0.12.0); with `href` it runs before the
+    /// browser or the router follows the link.
+    #[prop(optional)]
+    on_click: Option<Callback<()>>,
+    /// The whole readout is a link to here (0.12.0).
+    #[prop(optional, into)]
+    href: MaybeProp<String>,
+    /// What the button opens (`aria-haspopup`, 0.12.0); a link has none.
+    #[prop(optional)]
+    haspopup: Option<Haspopup>,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     let shown = Signal::derive(move || {
@@ -273,8 +445,41 @@ pub fn Readout(
         Signal::derive(move || text.with(Option::is_some) || known(value.get()).is_some());
     let state: Signal<LiveState> = Memo::new(move |_| state.get().shown(has_value.get())).into();
     let word = state_word(state, state_text);
-    let kept = kept_size(shown, widest, digits);
-    let label_id = uid("readout");
+    let longest = kept_size(shown, widest, digits);
+    let number = Signal::derive(move || {
+        let number = text.with(Option::is_none) && known(value.get()).is_some();
+        number.then(|| shown.get())
+    });
+    let number = kept_number(number, widest, digits);
+    let words = Memo::new(move |_| widest_of.with(|words| room_texts(words, None)));
+    let kept: Signal<Vec<String>> = Memo::new(move |_| {
+        words.with(|words| match words.is_empty() {
+            true => vec![longest.get()],
+            false => room_texts(words, number.get()),
+        })
+    })
+    .into();
+    let widest_unit: Signal<Option<String>> =
+        Memo::new(move |_| widest_unit.get().filter(|unit| !unit.trim().is_empty())).into();
+    let value_class = Signal::derive(move || {
+        let (shown_unit, widest_unit) = (unit.get(), widest_unit.get());
+        let unit = room_unit(shown_unit.as_deref(), widest_unit.as_deref());
+        let (trend, beside) = (trend.with(Option::is_some), size.beside());
+        words.with(|words| {
+            if words.is_empty() {
+                let room = longest.with(|longest| room_class(longest, unit, trend, beside));
+                return format!("live-value {room}");
+            }
+            let number = number.get();
+            let room = words_room_class(words, number.as_deref(), unit, trend, beside);
+            let cut = if text.with(Option::is_some) {
+                " words"
+            } else {
+                ""
+            };
+            format!("live-value{cut} {room}")
+        })
+    });
     let range = move || {
         let t = texts().live;
         let end = |pattern: &str, value: Option<f64>| {
@@ -284,25 +489,108 @@ pub fn Readout(
             })
         };
         let (low, high) = (end(t.lowest, lowest.get()), end(t.highest, highest.get()));
-        (low.is_some() || high.is_some()).then(|| view! { <p class="live-range">{low} {high}</p> })
+        (low.is_some() || high.is_some()).then(|| view! { {low} {high} })
     };
-    view! {
-        <div
-            class=move || join_class(&live_class("readout", size.class(), state.get()), class.get())
-            role="group"
-            aria-labelledby=label_id.clone()
-        >
-            <p class="live-label" id=label_id.clone()>
-                {move || label.get()}
-                {move || {
-                    note.get().map(|note| view! { " " <span class="live-note">{note}</span> })
-                }}
-            </p>
-            {value_line(shown, kept, unit, trend, size.beside())}
-            {range}
-            {state_line(state, word)}
-            {announce.then(|| announced(label, state))}
-        </div>
+    let label_parts = move || {
+        view! {
+            {move || label.get()}
+            {move || {
+                note.get().map(|note| view! { " " <span class="live-note">{note}</span> })
+            }}
+        }
+    };
+    // Everything under the label.
+    let lines = move |target: bool| {
+        view! {
+            {line(target, value_class, value_parts(shown, kept, unit, widest_unit, trend))}
+            {move || range().map(|ends| line(target, "live-range".to_string().into(), ends))}
+            {line(target, "live-state".to_string().into(), state_parts(state, word))}
+        }
+    };
+    let name: Signal<String> = Memo::new(move |_| {
+        let (note, unit, shown, word) = (note.get(), unit.get(), shown.get(), word.get());
+        press_name(
+            lang(),
+            &label.get(),
+            note.as_deref(),
+            has_value.get().then_some(shown.as_str()),
+            unit.as_deref(),
+            trend.get(),
+            (state.get() != LiveState::Normal).then_some(word.as_str()),
+        )
+    })
+    .into();
+    // Only whether there is a link decides what the readout is, so a changing address keeps the
+    // element and the focus on it.
+    let linked = Memo::new(move |_| href.with(Option::is_some));
+    move || {
+        let link = linked.get();
+        if !link && on_click.is_none() {
+            let label_id = uid("readout");
+            return view! {
+                <div
+                    class=move || {
+                        join_class(&live_class("readout", size.class(), state.get()), class.get())
+                    }
+                    role="group"
+                    aria-labelledby=label_id.clone()
+                >
+                    <p class="live-label" id=label_id.clone()>
+                        {label_parts()}
+                    </p>
+                    {lines(false)}
+                    {announce.then(|| announced(label, state))}
+                </div>
+            }
+            .into_any();
+        }
+        let called = Called::new(name, label);
+        let inside = view! {
+            <span class="live-label">{label_parts()}</span>
+            {lines(true)}
+        };
+        let press = move |_| {
+            if let Some(callback) = on_click {
+                callback.run(());
+            }
+        };
+        let target = if link {
+            view! {
+                <a
+                    class="readout-press"
+                    href=move || href.get()
+                    aria-label=move || called.said.get()
+                    on:click=press
+                    on:focus=move |_| called.focus(true)
+                    on:blur=move |_| called.focus(false)
+                >
+                    {inside}
+                </a>
+            }
+            .into_any()
+        } else {
+            view! {
+                <button
+                    class="readout-press"
+                    type="button"
+                    aria-label=move || called.said.get()
+                    aria-haspopup=haspopup.map(Haspopup::as_str)
+                    on:click=press
+                    on:focus=move |_| called.focus(true)
+                    on:blur=move |_| called.focus(false)
+                >
+                    {inside}
+                </button>
+            }
+            .into_any()
+        };
+        view! {
+            <div class=move || {
+                let block = live_class("readout pressable", size.class(), state.get());
+                join_class(&block, class.get())
+            }>{target} {announce.then(|| announced(label, state))}</div>
+        }
+        .into_any()
     }
 }
 
@@ -343,6 +631,28 @@ mod tests {
             assert_eq!(kept.get_untracked(), "10.0");
             shown.set("2.0".into());
             assert_eq!(kept.get_untracked(), "10.0");
+        });
+    }
+
+    #[test]
+    fn a_number_among_words_keeps_the_widest_there_was_and_none_before_the_first() {
+        Owner::new().with(|| {
+            let number = RwSignal::new(None::<String>);
+            let kept = kept_number(number.into(), None, 1);
+            assert_eq!(kept.get_untracked(), None);
+            number.set(Some("12.0".into()));
+            number.set(None);
+            let named = kept_number(number.into(), Some(-100.0), 1);
+            assert_eq!(named.get_untracked().as_deref(), Some("\u{2212}100,0"));
+            number.set(Some("12,345.0".into()));
+            assert_eq!(named.get_untracked().as_deref(), Some("12,345.0"));
+            number.set(None);
+            assert_eq!(named.get_untracked().as_deref(), Some("12,345.0"));
+            // NaN is an app's "none".
+            assert_eq!(
+                kept_number(number.into(), Some(f64::NAN), 1).get_untracked(),
+                None
+            );
         });
     }
 

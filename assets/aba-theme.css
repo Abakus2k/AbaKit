@@ -6600,6 +6600,8 @@ label.chart-key {
    digits stand at its end, so the last digit stays where it is when one is added in front. */
 .live-number {
   display: inline-grid;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   font-size: var(--live-fit);
   font-variant-numeric: tabular-nums;
   overflow-wrap: normal;
@@ -6612,13 +6614,40 @@ label.chart-key {
   text-align: end;
 }
 
+/* A kept word longer than the whole place keeps no more than the place. */
 .live-size {
+  min-inline-size: 0;
+  overflow-x: clip;
   visibility: hidden;
+}
+
+/* A word in a place that words keep (0.12.0): it begins where the place begins and counts nothing for
+   its width, so one longer than all of them ends in an ellipsis. Cut sideways only: a "g" keeps its
+   tail. */
+.live-value.words .live-digits {
+  inline-size: 0;
+  min-inline-size: 100%;
+  overflow-x: clip;
+  text-align: start;
+  text-overflow: ellipsis;
 }
 
 .live-unit {
   font-size: calc(var(--live-fit) * 0.5);
   font-weight: 600;
+}
+
+/* A unit in the place of the widest one, which stays when there is none. */
+.live-unit.kept {
+  display: inline-grid;
+  flex: none;
+  white-space: nowrap;
+}
+
+.live-unit-now,
+.live-unit > .live-size {
+  grid-area: 1 / 1;
+  text-align: start;
 }
 
 .live-trend {
@@ -6666,10 +6695,14 @@ label.chart-key {
 /* In a flex row of an app's own it takes its share: the number's size follows the width, so the
    width cannot follow the number. */
 .readout {
+  /* The room inside the edge and the edge's width: a pressable readout's button needs both. */
+  --live-y: 10px;
+  --live-x: 12px;
+  --live-edge: 2px;
   flex: 1 1 9.5rem;
   min-width: 0;
   margin: 0 0 12px;
-  padding: 10px 12px;
+  padding: var(--live-y) var(--live-x);
   border: 2px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -6713,7 +6746,7 @@ label.chart-key {
   line-height: 1.05;
 }
 
-.readout.fill:has(> .live-range) .live-value {
+.readout.fill:has(> .live-range, > .readout-press > .live-range) .live-value {
   --live-font: max(3.25rem, 40cqb);
 }
 
@@ -6734,11 +6767,12 @@ label.chart-key {
 /* Two short lines for a strip: the state is its icon beside the label (which gives way) and the
    edge; the word stays for a screen reader. */
 .readout.compact {
+  --live-y: 2px;
+  --live-x: 5px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0 2px;
   margin: 0;
-  padding: 2px 5px;
   border-radius: 8px;
 }
 
@@ -6775,7 +6809,8 @@ label.chart-key {
   position: relative;
   grid-row: 1;
   grid-column: 2;
-  min-height: 0;
+  /* The icon's height, also without one: it is a hair higher than the label's line. */
+  min-height: 16px;
 }
 
 .readout.compact .live-state .icon {
@@ -6814,6 +6849,141 @@ label.chart-key {
 .readout.stale .live-value,
 .readout.no-data .live-value {
   color: var(--muted);
+}
+
+/* A readout that is one button or one link (0.12.0). The block keeps its edge, its ground and its
+   room, and the button lies over that room (the negative margin) and has the same room inside, so
+   its parts stand where a plain readout has them, in every size; a filling one stays the measure of
+   its own height. */
+.readout.pressable {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 44px;
+}
+
+.readout.pressable.fill {
+  min-height: 10rem;
+}
+
+.readout > .readout-press {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  min-width: 0;
+  margin: calc(-1 * var(--live-y)) calc(-1 * var(--live-x));
+  padding: var(--live-y) var(--live-x);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.readout-press > .live-label {
+  display: block;
+}
+
+.readout.fill > .readout-press {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.readout.compact > .readout-press {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 2px;
+}
+
+/* The edge is pressed too: the target is the whole block. */
+.readout-press::after {
+  position: absolute;
+  inset: calc(-1 * var(--live-edge));
+  border-radius: inherit;
+  content: "";
+}
+
+/* The ring stands around the block, outside the edge of its state; over a neighbour's ground, which
+   is painted after it. */
+.readout.pressable:has(> .readout-press:focus-visible) {
+  z-index: 1;
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.readout > .readout-press:focus-visible {
+  outline: none;
+}
+
+/* A state's ground says the state, so there an inner edge shows the pointer. */
+.readout.pressable:hover {
+  background: var(--surface-2);
+}
+
+.readout.pressable.caution:hover {
+  background: var(--warn-bg);
+}
+
+.readout.pressable.warning:hover {
+  background: var(--danger);
+}
+
+.readout.pressable:is(.caution, .warning):hover,
+.readout.pressable:has(> .readout-press:active) {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+/* The legible look has a thicker edge per state (`59-tools.css`): the room inside gives way to it, so
+   a state that comes moves nothing. The compact one has one edge for all. */
+.legible .readout {
+  --live-edge: 3px;
+}
+
+.legible .readout.caution {
+  --live-y: 8px;
+  --live-x: 10px;
+  --live-edge: 5px;
+}
+
+.legible .readout.warning {
+  --live-y: 7px;
+  --live-x: 9px;
+  --live-edge: 6px;
+}
+
+.legible .readout.compact:is(.compact, .caution, .warning) {
+  --live-y: 2px;
+  --live-x: 5px;
+  --live-edge: 2px;
+}
+
+/* In forced colours a caution and a warning have a thicker edge too, and there is no ground and no
+   shadow of ours: the edge shows the pointer. */
+@media (forced-colors: active) {
+  .readout:is(.caution, .warning) {
+    --live-y: 8px;
+    --live-x: 10px;
+    --live-edge: 4px;
+  }
+
+  .readout.compact:is(.caution, .warning) {
+    --live-y: 0px;
+    --live-x: 3px;
+  }
+
+  .readout.pressable:hover {
+    border-color: Highlight;
+  }
+
+  .readout.pressable:has(> .readout-press:focus-visible) {
+    outline-color: Highlight;
+  }
 }
 
 /* StatusStrip: compact values in one row that stay in view, with a control at the end. Below 700 px
