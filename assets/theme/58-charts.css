@@ -935,8 +935,8 @@ label.chart-key {
   display: block;
 }
 
-/* A chart without its head says in the plot's upper corner that it stands still; it takes no
-   room. */
+/* A chart without its head, or one that fills its box, says in the plot's upper corner that it
+   stands still; it takes no room. */
 .chart-plot > .chart-paused {
   position: absolute;
   top: 4px;

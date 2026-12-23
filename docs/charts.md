@@ -236,7 +236,9 @@ the flow, so only the box decides their height (no loop between a drawing and it
 element more, after `svg.chart-x`: `div.chart-least[aria-hidden]` with an empty `svg`, `height` the
 one asked for and `width` that of the last values. It gives the row its natural height where the
 container has none, and may shrink where it has one. The plot's own px (`client_height`) are
-measured, so the legible look's `zoom` changes nothing. In a box too low for all of it the plot
+measured, so the legible look's `zoom` changes nothing. While the chart stands still,
+`span.chart-paused` lies in the upper corner of `div.chart-plot`, also with a head: in the title's row it
+could wrap the title and push the plot down. In a box too low for all of it the plot
 stays 40 px high and the chart runs out at the bottom. The keys of a filled chart need no finger's
 height on a touch screen (they switch nothing). Give the chart a container of its own: something
 else in the same box takes its height from it.

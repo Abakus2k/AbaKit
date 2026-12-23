@@ -96,6 +96,7 @@ Additive but for the three short Breaking lists. Moving an app: docs/adopt-v0.12
 - `LiveChart fill=true` (Leptos): the whole figure, with title, legend, read-out and time axis, is as
   high as its container, and the plot takes what is left. Without a height it is `height` px high as
   before; in a box too low for all of it the plot stays 40 px high and the chart runs out at the bottom.
+  While it stands still "Paused" shows in the plot's upper corner, so a title never wraps for it.
   Fixture `live/chart-fill`.
 - `LiveChart head=false` (maud `.head(false)`): title and legend for screen readers only, no pause
   button; while it stands still "Paused" shows in the plot's upper corner and takes no room. Fixture

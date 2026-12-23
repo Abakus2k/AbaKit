@@ -144,6 +144,7 @@ pub fn LiveChart(
     /// container, and the plot takes what is left (0.12.0). The container is the app's: give the
     /// chart a box of its own with a height. In a box too low for all of it the plot stays 40 px
     /// high and the chart runs out at the bottom. Without a height the plot is `height` px high.
+    /// While it stands still the word "Paused" shows in the plot's upper corner and moves nothing.
     #[prop(optional)]
     fill: bool,
     /// `false`: the title and the legend are for screen readers only and take no room, and there
@@ -716,13 +717,15 @@ pub fn LiveChart(
         }
     });
 
-    // Said in the title's row, and in the plot's upper corner of a chart without a head.
+    // Said in the title's row; in the plot's upper corner, where it takes no room, of a chart without
+    // a head and of one that fills its box: a title that wraps for it would push the plot down.
+    let in_plot = fill || !head;
     let chip = move || {
         paused
             .get()
             .then(|| view! { <span class="chart-paused">{texts().charts.paused}</span> })
     };
-    let still = (!head).then_some(chip);
+    let still = in_plot.then_some(chip);
     // The row's natural height and the width of the last values, for a filling chart.
     let least = fill.then(|| {
         view! {
@@ -744,7 +747,7 @@ pub fn LiveChart(
         >
             <figcaption class=if head { "chart-title chart-head" } else { "chart-title chart-head sr-only" }>
                 <span id=title_id.clone()>{move || title.get()}</span>
-                {head.then_some(chip)}
+                {(!in_plot).then_some(chip)}
                 {button}
             </figcaption>
             <p class="sr-only" id=sum_id.clone()>

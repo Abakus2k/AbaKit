@@ -78,63 +78,88 @@ fn the_page_is_clean_in_every_view() {
 #[test]
 fn a_filled_chart_is_as_high_as_its_box_and_nothing_moves_as_data_come() {
     let mut s = Session::new();
-    let views = [View::new(412), View::small_phone(), View::desktop()];
-    for view in views {
-        s.open(PAGE, view.lang("en"));
-        for legible in [false, true] {
-            for height in [120, 152, 160, 180, 400] {
-                click(&s, "fill-none");
-                set_boxes(&s, height, legible);
-                settle(&s);
-                watch(&s);
-                s.sleep_ms(150);
-                for step in ["fill-one", "fill-fifty", "fill-pause"] {
-                    click(&s, step);
-                    s.sleep_ms(300);
-                }
-                let seen = watched(&s);
-                // The steps did change what the charts show: a last value per line, and stopped.
-                assert_eq!(s.count(".v0120-box .chart-end"), 8);
-                assert_eq!(s.count(".v0120-box .chart-paused"), 4);
-                let told = format!("{height} px, {} wide, legible {legible}", view.width);
-                assert_eq!(seen.len(), 1, "moved at {told}: {seen:#?}");
-                for (figure, plot, drawn, over) in heights(&s) {
-                    assert!(
-                        (figure - f64::from(height)).abs() < 0.6,
-                        "{figure} at {told}"
-                    );
-                    assert!(plot >= 40.0, "{plot} at {told}");
-                    assert!(
-                        (drawn - plot).abs() <= 1.0,
-                        "{drawn} drawn in {plot} at {told}"
-                    );
-                    assert!(over.abs() < 1.0, "{over} at {told}");
-                }
-                // With room for everything, nothing runs out of the figure; without a head also
-                // in the small boxes the fill is for.
-                if (152..=180).contains(&height) {
-                    let out: f64 = js(
-                        &s,
-                        "Math.max(...[...document.querySelectorAll(\"[data-state^='bare-'] .chart\")].map(f => \
-                           f.querySelector('.chart-grid').getBoundingClientRect().bottom - f.getBoundingClientRect().bottom))",
-                    );
-                    assert!(out <= 0.5, "{out} at {told}");
-                }
-                if height == 400 {
-                    let out: f64 = js(
-                        &s,
-                        "Math.max(...[...document.querySelectorAll('.v0120-box > .chart')].map(f => \
-                           f.querySelector('.chart-grid').getBoundingClientRect().bottom - f.getBoundingClientRect().bottom))",
-                    );
-                    assert!(out <= 0.0, "{out} at {told}");
-                }
-                click(&s, "fill-pause");
-            }
-        }
-        s.assert_clean();
-        s.assert_no_overflow();
-        s.screenshot(&format!("fill-{}", view.width));
+    for view in [View::new(412), View::small_phone(), View::desktop()] {
+        fills_its_box(&mut s, view, false);
     }
+}
+
+/// The same in the widest system fonts there are (a Linux desktop's DejaVu Sans; Verdana where that
+/// is not installed): there the title and the word "Paused" need two lines on a small phone.
+#[test]
+fn nothing_moves_in_a_wide_font_either() {
+    let mut s = Session::new();
+    fills_its_box(&mut s, View::small_phone(), true);
+}
+
+/// Every chart of the page is as high as its box, whatever that is, and data that come and a chart
+/// that is stopped move nothing.
+fn fills_its_box(s: &mut Session, view: View, wide_font: bool) {
+    s.open(PAGE, view.lang("en"));
+    if wide_font {
+        let _: bool = js(
+            s,
+            "(() => { const css = new CSSStyleSheet(); \
+                 css.replaceSync('* { font-family: \"DejaVu Sans\", Verdana, sans-serif !important; }'); \
+                 document.adoptedStyleSheets = [...document.adoptedStyleSheets, css]; return true; })()",
+        );
+    }
+    for legible in [false, true] {
+        for height in [120, 152, 160, 180, 400] {
+            click(s, "fill-none");
+            set_boxes(s, height, legible);
+            settle(s);
+            watch(s);
+            s.sleep_ms(150);
+            for step in ["fill-one", "fill-fifty", "fill-pause"] {
+                click(s, step);
+                s.sleep_ms(300);
+            }
+            let seen = watched(s);
+            // The steps did change what the charts show: a last value per line, and stopped.
+            assert_eq!(s.count(".v0120-box .chart-end"), 8);
+            assert_eq!(s.count(".v0120-box .chart-paused"), 4);
+            let told = format!("{height} px, {} wide, legible {legible}", view.width);
+            assert_eq!(seen.len(), 1, "moved at {told}: {seen:#?}");
+            for (figure, plot, drawn, over) in heights(s) {
+                assert!(
+                    (figure - f64::from(height)).abs() < 0.6,
+                    "{figure} at {told}"
+                );
+                assert!(plot >= 40.0, "{plot} at {told}");
+                assert!(
+                    (drawn - plot).abs() <= 1.0,
+                    "{drawn} drawn in {plot} at {told}"
+                );
+                assert!(over.abs() < 1.0, "{over} at {told}");
+            }
+            // With room for everything, nothing runs out of the figure; without a head also
+            // in the small boxes the fill is for.
+            if (152..=180).contains(&height) {
+                let out: f64 = js(
+                    s,
+                    "Math.max(...[...document.querySelectorAll(\"[data-state^='bare-'] .chart\")].map(f => \
+                           f.querySelector('.chart-grid').getBoundingClientRect().bottom - f.getBoundingClientRect().bottom))",
+                );
+                assert!(out <= 0.5, "{out} at {told}");
+            }
+            if height == 400 {
+                let out: f64 = js(
+                    s,
+                    "Math.max(...[...document.querySelectorAll('.v0120-box > .chart')].map(f => \
+                           f.querySelector('.chart-grid').getBoundingClientRect().bottom - f.getBoundingClientRect().bottom))",
+                );
+                assert!(out <= 0.0, "{out} at {told}");
+            }
+            click(s, "fill-pause");
+        }
+    }
+    s.assert_clean();
+    s.assert_no_overflow();
+    s.screenshot(&format!(
+        "fill-{}{}",
+        view.width,
+        if wide_font { "-wide" } else { "" }
+    ));
 }
 
 #[test]
