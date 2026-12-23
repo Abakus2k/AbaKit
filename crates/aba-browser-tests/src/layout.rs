@@ -83,8 +83,10 @@ struct Facts {
 }
 
 /// What the browser adds to the page check, for the size `phone` or desktop.
-fn look(facts: &Facts, phone: bool, seen: &mut Seen) {
-    let at = format!("{} px wide", facts.width);
+fn look(facts: &Facts, view: View, seen: &mut Seen) {
+    // The window's own width: a page that overflows makes a phone's layout viewport wider.
+    let phone = view.width == PHONE.width;
+    let at = format!("{} px wide", view.width);
     seen.applied(Rule::Frame);
     match &facts.nav {
         None => seen.add(
@@ -228,7 +230,7 @@ pub fn problems(session: &mut Session, layout: &Layout, addresses: &[&str]) -> V
             session.url(address)
         };
         let mut seen = Seen::default();
-        for (view, phone) in [(PHONE, true), (DESKTOP, false)] {
+        for view in [PHONE, DESKTOP] {
             session.open_url(&url, view);
             if !wait_for_title(session) {
                 seen.add(
@@ -244,7 +246,7 @@ pub fn problems(session: &mut Session, layout: &Layout, addresses: &[&str]) -> V
             let html: String = session.eval("document.documentElement.outerHTML");
             seen.join(layout.read_page(address, &html));
             let facts: Facts = session.eval(FACTS);
-            look(&facts, phone, &mut seen);
+            look(&facts, view, &mut seen);
         }
         lines.extend(layout.judge(address, &seen));
     }

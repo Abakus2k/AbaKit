@@ -44,6 +44,16 @@ pub fn wanted() -> bool {
     query("demo").as_deref() == Some("layout")
 }
 
+/// The demo's two languages.
+#[derive(Clone, Copy)]
+struct Words(bool);
+
+impl Words {
+    fn of(self, german: &'static str, english: &'static str) -> &'static str {
+        if self.0 { english } else { german }
+    }
+}
+
 /// The demo app: what `main.rs` mounts instead of the gallery.
 #[component]
 pub fn Demo() -> impl IntoView {
@@ -59,17 +69,16 @@ fn DemoFrame() -> impl IntoView {
     let lang = query("lang")
         .and_then(|l| Lang::parse(&l))
         .unwrap_or_default();
-    let path = Signal::from(use_location().pathname);
-    let english = lang == Lang::English;
-    let word = move |de: &'static str, en: &'static str| if english { en } else { de };
+    let path: Signal<String> = use_location().pathname.into();
+    let word = Words(lang == Lang::English);
     let nav = five_places(vec![
-        NavLink::new("/", word("Woche", "Week")).with_icon(Icon::Calendar),
-        NavLink::new("/recipes", word("Rezepte", "Recipes"))
+        NavLink::new("/", word.of("Woche", "Week")).with_icon(Icon::Calendar),
+        NavLink::new("/recipes", word.of("Rezepte", "Recipes"))
             .with_icon(Icon::Book)
             .current_under("/cook"),
-        NavLink::new("/list", word("Einkauf", "List")).with_icon(Icon::Cart),
-        NavLink::new("/pantry", word("Vorrat", "Pantry")).with_icon(Icon::Basket),
-        NavLink::new("/guests", word("Gäste", "Guests")).with_icon(Icon::People),
+        NavLink::new("/list", word.of("Einkauf", "List")).with_icon(Icon::Cart),
+        NavLink::new("/pantry", word.of("Vorrat", "Pantry")).with_icon(Icon::Basket),
+        NavLink::new("/guests", word.of("Gäste", "Guests")).with_icon(Icon::People),
         NavLink::settings(),
     ]);
     let full_screen = Signal::derive(move || path.get().starts_with("/cook"));
@@ -86,73 +95,63 @@ fn DemoFrame() -> impl IntoView {
     }
 }
 
-fn week(
-    word: impl Fn(&'static str, &'static str) -> &'static str + Copy + Send + 'static,
-) -> impl IntoView {
+fn week(word: Words) -> impl IntoView {
     view! {
         <Page>
             <PageHead
-                title=word("Diese Woche", "This week")
-                actions=move || view! { <Button label=word("Planen", "Plan") /> }
+                title=word.of("Diese Woche", "This week")
+                actions=move || view! { <Button label=word.of("Planen", "Plan") /> }
             />
-            <p>{word("Montag: Pfannkuchen.", "Monday: pancakes.")}</p>
+            <p>{word.of("Montag: Pfannkuchen.", "Monday: pancakes.")}</p>
         </Page>
     }
 }
 
-fn recipes(
-    word: impl Fn(&'static str, &'static str) -> &'static str + Copy + Send + 'static,
-) -> impl IntoView {
+fn recipes(word: Words) -> impl IntoView {
     view! {
         <Page>
-            <PageHead title=word("Rezepte", "Recipes") />
+            <PageHead title=word.of("Rezepte", "Recipes") />
             <p>
                 <a class="btn" href="/recipes/7">
-                    {word("Pfannkuchen", "Pancakes")}
+                    {word.of("Pfannkuchen", "Pancakes")}
                 </a>
             </p>
         </Page>
     }
 }
 
-fn recipe(
-    word: impl Fn(&'static str, &'static str) -> &'static str + Copy + Send + 'static,
-) -> impl IntoView {
+fn recipe(word: Words) -> impl IntoView {
     view! {
         <Page>
             <PageHead
-                title=word("Pfannkuchen", "Pancakes")
-                back=(word("Rezepte", "Recipes"), "/recipes")
+                title=word.of("Pfannkuchen", "Pancakes")
+                back=(word.of("Rezepte", "Recipes"), "/recipes")
             />
             <p>
                 <a class="btn" href="/cook/7">
-                    {word("Kochen", "Cook")}
+                    {word.of("Kochen", "Cook")}
                 </a>
             </p>
         </Page>
     }
 }
 
-fn cook(
-    word: impl Fn(&'static str, &'static str) -> &'static str + Copy + Send + 'static,
-) -> impl IntoView {
+fn cook(word: Words) -> impl IntoView {
     view! {
         <Page>
             <PageHead
-                title=word("Schritt 1", "Step 1")
-                back=(word("Rezept", "Recipe"), "/recipes/7")
+                title=word.of("Schritt 1", "Step 1")
+                back=(word.of("Rezept", "Recipe"), "/recipes/7")
             />
-            <p>{word("Mehl und Eier verrühren.", "Stir flour and eggs.")}</p>
+            <p>{word.of("Mehl und Eier verrühren.", "Stir flour and eggs.")}</p>
         </Page>
     }
 }
 
-fn settings(
-    word: impl Fn(&'static str, &'static str) -> &'static str + Copy + Send + 'static,
-) -> impl IntoView {
+fn settings(word: Words) -> impl IntoView {
     view! {
         <Page>
-            <PageHead title=word("Einstellungen", "Settings") />
+            <PageHead title=word.of("Einstellungen", "Settings") />
             <ThemePicker />
         </Page>
     }

@@ -3,9 +3,9 @@
 //! `/recipes/7`, `/settings` and the rest), so a test serves it beside aba-kit's `/aba/` routes on
 //! a server of its own, as an app's running server is checked. `?lang=en` for English.
 
+use aba_kit::Lang;
 use aba_kit::theme::{DenseShell, NavItem, Shell};
 use aba_kit::ui::{Button, Icon, PageHead};
-use aba_kit::Lang;
 use axum::{Router, extract::Query, response::Html, routing::get};
 use maud::{Markup, PreEscaped, html};
 use serde::Deserialize;
