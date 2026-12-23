@@ -7,6 +7,12 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
 ## Unreleased
 
+- **The usage log's receiver:** `aba_kit::uilog` (`Receiver::shared`, `Receiver::local`, `uilog::router`)
+  takes, checks, keeps and shows the lines of the usage log, with a page `/aba/log` in both languages
+  and without a script. `People::One` or `Several` per app (`set_people` while it runs) says whether a
+  device may switch itself on. `aba_kit::ui_name!` is re-exported. An app that does not mount the router
+  has no new route. See docs/ui-log.md. A new dependency of aba-kit (`getrandom`): an app that builds
+  with `--locked` updates its `Cargo.lock`.
 - **The navigation has a settings entry.** `NavLink::settings()` (maud `NavItem::settings(lang)`):
   "Settings" or "Einstellungen" in the language of the frame or the page, the gear and `/settings`. It
   is drawn last wherever it stands in the list, with a line above it in the side navigation, and is the

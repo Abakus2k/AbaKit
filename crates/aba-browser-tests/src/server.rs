@@ -15,6 +15,7 @@
 //! | `/pwa-demo`, `/sw.js`, `/manifest.webmanifest`, `/aba/pwa.js`, `/aba/offline.html` | an app on `aba_kit::pwa` (src/pwa_demo.rs, tests/pwa_worker.rs) |
 //! | `/__harness/slow` | a page sent in two parts 800 ms apart (0.5.1) |
 //! | `/__harness/hyphens` | prose whose hyphenated words break after their hyphens (0.5.1) |
+//! | `/aba/log...`, `/__harness/uilog/...` | the receiver of the usage log for the app `demo` and its switches for tests (src/uilog_demo.rs, 0.13.0) |
 //!
 //! Every answer passes `aba_kit::theme::with_look` (the kit's default look under the person's
 //! `aba_theme` cookie), as an app with maud pages has it.
@@ -262,6 +263,7 @@ pub fn router_with(dist: PathBuf, precedence: Precedence) -> Router {
         .merge(aba_kit::theme::router())
         .merge(maud_pages::router())
         .merge(crate::pwa_demo::router())
+        .merge(crate::uilog_demo::router())
         .route(
             "/__harness/csp-violation",
             get(|| async { Html(CSP_VIOLATION_PAGE) }),

@@ -117,7 +117,7 @@ fn valid_id(id: &str) -> bool {
 
 /// The rule for an app id (the ids the sign-on proxy gives its apps): lower-case letters,
 /// digits and `-`, at most 32 characters.
-fn valid_app_id(id: &str) -> bool {
+pub(crate) fn valid_app_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 32
         && id
@@ -217,6 +217,12 @@ impl Identity {
         };
         let dev_user = get(DEV_USER_ENV);
         Self::new(&trusted_peers, dev_user.as_deref().map(str::trim))
+    }
+
+    /// Whether headers of a request from `peer` count: for a header of the proxy other than the
+    /// three of this module (the usage log's `X-Aba-App`).
+    pub(crate) fn trusts_peer(&self, peer: Option<IpAddr>) -> bool {
+        peer.is_some_and(|ip| self.0.trusted_peers.contains(&ip.to_canonical()))
     }
 
     /// The user of a request from `peer` with `headers`.

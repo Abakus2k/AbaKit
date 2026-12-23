@@ -38,6 +38,7 @@ pub mod layout;
 pub mod maud_pages;
 pub mod pwa_demo;
 pub mod server;
+pub mod uilog_demo;
 
 use std::collections::BTreeMap;
 use std::net::SocketAddr;

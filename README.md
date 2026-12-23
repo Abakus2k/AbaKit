@@ -1019,6 +1019,22 @@ html! {
 - Without the script the page is complete and stands still. A page written to a file works too,
   served by a web server: write `theme::LIVE_JS` beside it as `aba/aba-live.js`.
 
+## The usage log's receiver (0.13.0)
+
+`aba_kit::uilog` takes the lines a page records about what is pressed and what changes, checks each one, keeps them in
+files and gives the person they are about a page `/aba/log` to switch the log on and off, read it, take it along and
+delete it. One receiver for many apps behind the sign-on proxy, or one inside an app on the person's own computer:
+
+```rust
+use aba_kit::uilog::{self, Level, People, Receiver};
+
+let log = Receiver::local(folder, "ledger", Level::Strict, People::One);
+let app = Router::new().merge(uilog::router(log)); // inside the app's guard and header layers, as every route
+```
+
+Only a checked line is ever stored, never a text of a page. Nothing changes in an app that does not mount it. The whole
+thing, the wire format and the rules: [docs/ui-log.md](docs/ui-log.md).
+
 ## The maud twins of the browse widgets (0.9.0)
 
 - `ChoiceChips::check(legend, name)` (or `::radio`) with `.chip(ChoiceChip::new(value, text).icon(Icon))`

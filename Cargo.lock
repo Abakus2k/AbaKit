@@ -54,6 +54,7 @@ dependencies = [
  "anyhow",
  "axum",
  "chrono",
+ "getrandom 0.4.3",
  "http-body-util",
  "maud",
  "percent-encoding",

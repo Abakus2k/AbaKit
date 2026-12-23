@@ -11,6 +11,7 @@
 //! | `sqlite` | the data layer: open and migrate a database, the `sqlite::Db` handle, backup and restore (feature `sqlite`, on by default) |
 //! | [`time`] | instants as UTC RFC 3339 text, calendar days as `YYYY-MM-DD` |
 //! | [`ui`] | the maud twins of aba-ui's widgets: the same markup and classes, server-rendered |
+//! | [`uilog`] | the receiver of the usage log: taking, checking, keeping and showing its lines, and the page `/aba/log` |
 //!
 //! The README shows each piece in an app; `examples/hello.rs` is all of them in one binary.
 //! The rule for this crate: every change is checked against the apps that use it, and a widget
@@ -35,8 +36,9 @@ pub mod telemetry;
 pub mod theme;
 pub mod time;
 pub mod ui;
+pub mod uilog;
 
-pub use aba_core::{Lang, strings};
+pub use aba_core::{Lang, strings, ui_name};
 pub use identity::{AbaUser, Identity};
 pub use language::Language;
 

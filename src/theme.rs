@@ -432,7 +432,7 @@ impl<F: Future> Future for LookScope<F> {
 }
 
 /// The host the browser asked for (`Host`, without anything else in it); empty when unknown.
-fn request_host(headers: &HeaderMap) -> String {
+pub(crate) fn request_host(headers: &HeaderMap) -> String {
     headers
         .get(header::HOST)
         .and_then(|value| value.to_str().ok())
@@ -443,7 +443,7 @@ fn request_host(headers: &HeaderMap) -> String {
 
 /// Whether the browser's page came over https: the proxy's `X-Forwarded-Proto` or `Forwarded`
 /// says so, or the host is under the shared domain (served over https only).
-fn came_over_https(headers: &HeaderMap, host: &str) -> bool {
+pub(crate) fn came_over_https(headers: &HeaderMap, host: &str) -> bool {
     let forwarded_proto = headers
         .get("x-forwarded-proto")
         .and_then(|value| value.to_str().ok())
@@ -462,7 +462,7 @@ fn came_over_https(headers: &HeaderMap, host: &str) -> bool {
 
 /// `back` when it is a path of this app (`/x`, `/x?y=1#z`), else `/`: no other site, no scheme,
 /// no `//host`, nothing a header cannot carry.
-fn safe_back(back: Option<&str>) -> &str {
+pub(crate) fn safe_back(back: Option<&str>) -> &str {
     match back {
         Some(path)
             if path.starts_with('/')
@@ -582,7 +582,7 @@ async fn theme_page(
 
 /// The head of a page whose look the server knows: no boot script, the browser's colour scheme
 /// and bar colour as the look says.
-fn themed_head(look: Look, title: &str) -> Markup {
+pub(crate) fn themed_head(look: Look, title: &str) -> Markup {
     let color_scheme = look.scheme.attribute().unwrap_or("light dark");
     html! {
         meta charset="utf-8";
