@@ -24,6 +24,7 @@ pub fn pages(area: Area) -> Vec<PageDef> {
 
 const BADGES: [&str; 3] = ["ok", "caution", "warning"];
 const COPIES: [&str; 2] = ["Copy", "Copied"];
+const GERMAN: [&str; 2] = ["In die Ablage kopieren", "Kopiert"];
 const RUNS: [&str; 2] = ["Start", "Stop the countdown and close the valve"];
 
 fn words(list: &[&str]) -> Vec<String> {
@@ -45,6 +46,7 @@ fn page() -> AnyView {
         </div>
         {state("words", kept(step, busy))}
         {state("plain", plain(step, busy))}
+        {state("language", language(step))}
         {state("qr", codes())}
         <p id="below">"Below everything"</p>
     }
@@ -119,6 +121,22 @@ fn plain(step: RwSignal<usize>, busy: RwSignal<bool>) -> impl IntoView {
         <div class="btn-row" data-row="outside">
             <Button id="odd" label=odd widest_of=words(&["on", "off"]) />
             <Button label="After the odd one" />
+        </div>
+    }
+}
+
+/// A badge and a button whose words, and the list of them, follow the language of the app's own.
+fn language(step: RwSignal<usize>) -> impl IntoView {
+    let german = RwSignal::new(false);
+    let list = move || if german.get() { &GERMAN } else { &COPIES };
+    let kept = Signal::derive(move || words(list()));
+    let shown = Signal::derive(move || list()[step.get() % 2].to_string());
+    view! {
+        <Button id="language" label="Other language" on_click=Callback::new(move |()| german.update(|g| *g = !*g)) />
+        <div class="btn-row" data-row="language">
+            <Badge widest_of=kept>{move || shown.get()}</Badge>
+            <Button label=shown widest_of=kept />
+            <Button label="After them" />
         </div>
     }
 }

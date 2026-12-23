@@ -29,7 +29,7 @@
 //! ([`Table::one_line`], cut with an ellipsis; a cell that is a plain text carries it as its
 //! `title`).
 
-use aba_core::table::{least_class, width_chars, width_class};
+use aba_core::table::{column_width, least_class, width_chars, width_class};
 use aba_core::{Icon, texts};
 use maud::{Markup, PreEscaped, Render, html};
 
@@ -150,6 +150,11 @@ impl Col {
             one_line: false,
         }
     }
+
+    /// The width the column is drawn with: a sorted one is wide enough for its link.
+    fn width_drawn(&self) -> Option<u8> {
+        column_width(self.width, self.sort.is_some())
+    }
 }
 
 /// A table: a caption, columns and rows of cells.
@@ -252,7 +257,8 @@ impl Table {
     }
 
     /// The column added last has room for `chars` digits beside its padding, whatever is in it
-    /// (aba-ui's `Column::width_chars`): 0 counts as 1, more than 40 as 40. With a width on any
+    /// (aba-ui's `Column::width_chars`): 0 counts as 1, more than 40 as 40, and a column that
+    /// sorts has 4 at least. With a width on any
     /// column the table has a fixed layout, in which the others share the rest. Before the first
     /// column it does nothing.
     ///
@@ -484,7 +490,7 @@ impl Render for Table {
         let role = |name: &'static str| self.stacked.then_some(name);
         let fixed = self.columns.iter().any(|column| column.width.is_some());
         let table_class = if fixed {
-            let least = least_class(self.columns.iter().map(|column| column.width));
+            let least = least_class(self.columns.iter().map(Col::width_drawn));
             format!("table fixed {least}")
         } else {
             "table".to_string()
@@ -501,7 +507,7 @@ impl Render for Table {
                     @if fixed {
                         colgroup {
                             @for column in &self.columns {
-                                col class=[column.width.map(width_class)];
+                                col class=[column.width_drawn().map(width_class)];
                             }
                         }
                     }
@@ -620,6 +626,21 @@ mod tests {
             .render()
             .into_string();
         assert!(html.contains(r#"<a href="/x">x &amp; y</a>"#), "{html}");
+    }
+
+    #[test]
+    fn a_column_that_sorts_is_wide_enough_for_its_link() {
+        let html = Table::new("T")
+            .numeric_sort_column("A", "/a", None)
+            .width_chars(1)
+            .column("B")
+            .width_chars(1)
+            .render()
+            .into_string();
+        assert!(
+            html.contains(r#"<colgroup><col class="ch-4"><col class="ch-1"></colgroup>"#),
+            "{html}"
+        );
     }
 
     #[test]

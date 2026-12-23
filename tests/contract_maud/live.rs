@@ -45,6 +45,7 @@ pub(super) const TESTED: &[&str] = &[
     "live/pointer-no-position",
     // 0.12.0: a readout that is pressed, and room for words and units.
     "live/readout-link",
+    "live/readout-link-state",
     "live/readout-words",
     "live/readout-unit-room",
 ];
@@ -550,6 +551,22 @@ fn a_pointer_without_a_target_and_without_a_position() {
 }
 
 // ---- 0.12.0: a readout that is a link, and room for words and units ------------------------------
+
+#[test]
+fn a_link_readout_has_its_note_trend_and_state_word_in_its_name() {
+    check(
+        "live/readout-link-state",
+        Readout::new(EN, "Altitude", Some(120.0))
+            .note("est.")
+            .unit("m")
+            .widest(-1000.0)
+            .trend(Direction::Up)
+            .state(LiveState::Caution)
+            .state_text("Check it")
+            .href("/altitude")
+            .render(),
+    );
+}
 
 #[test]
 fn a_readout_with_an_address_is_one_link() {

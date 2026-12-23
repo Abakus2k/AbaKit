@@ -16,7 +16,7 @@
 //! | [`Button`], [`IconButton`], [`button_form`] (any [`FormButton`]) | `button` | `Button`, `LinkButton`, `IconButton` | `widgets/button*`, `widgets/link-button*`, `widgets/icon-button`, `maud/button-form*` |
 //! | [`Toast`], [`toasts`], [`toasts_top`] | `toast` | `ToastArea` (CSS only: it hides itself) | `maud/toast-flash`, `maud/toast-flash-error`, `maud/toast-flash-top` |
 //! | [`spinner`], [`ErrorBox`], [`EmptyState`], [`MessagePage`] | `feedback` | `Spinner`, `ErrorBox`, `EmptyState`, `MessagePage` | `existing/spinner`, `existing/error-box`, `maud/error-box-link`, `widgets/empty-state`, `flows/message-*` |
-//! | [`Notice`] | `notice` | `Notice` | `widgets/notice-*` |
+//! | [`Notice`], [`over_layer`] | `notice` | `Notice` | `widgets/notice-*` |
 //! | [`ProgressBar`], [`Meter`] (and [`ProgressTone`]) | `progress` | `ProgressBar`, `Meter` | `widgets/progress*`, `widgets/meter*` |
 //! | [`Badge`], [`badge`] | `badge` | `Badge` | `widgets/badge*` |
 //! | [`Avatar`] ([`AvatarSize`]), [`AvatarStack`] | `avatar` | `Avatar`, `AvatarStack` (0.9.0; no fallback to initials, no colour or crop: they need a script or CSSOM) | `widgets/avatar-*` |

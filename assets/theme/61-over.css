@@ -6,8 +6,8 @@
 
    The layer is the free part of the window and takes no presses; the notices stand at its top, the
    first one highest. --over-top, --over-bottom and --over-width on :root move them (with auto as
-   --over-top they stand at the bottom). A notice higher than the layer scrolls inside itself,
-   several that are higher together scroll the layer. */
+   --over-top they stand at the bottom). One notice that is higher than the layer scrolls inside
+   itself, several that are higher together scroll the layer. Nothing scrolls on into the page. */
 
 .over-layer {
   position: fixed;
@@ -28,6 +28,7 @@
   margin: 0;
   padding: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   border: 0;
   background: none;
   color: inherit;
@@ -47,7 +48,14 @@
   margin: 0;
   overflow-y: auto;
   overflow-wrap: anywhere;
-  overscroll-behavior: contain;
   box-shadow: 0 6px 28px var(--scrim);
   pointer-events: auto;
+}
+
+/* A layer at the bottom is only as high as what is in it, so a percentage says nothing there: a
+   notice alone gives way to the layer's greatest height and scrolls inside itself. A wheel or a
+   finger then moves the notice, not a layer that takes no presses. */
+.notice.over:only-of-type {
+  flex-shrink: 1;
+  min-height: 0;
 }

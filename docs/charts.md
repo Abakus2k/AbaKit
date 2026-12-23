@@ -224,7 +224,9 @@ are the Leptos twin's only.
 - The plot is `height` px high, 40 at least (0.12.0; before, 80). Where two labels of the value axis
   would be under 12 px apart, every other one (or more) is left out and the lowest and the highest
   stay; the gridlines stay. `LiveGeom::y_ticks` has an empty `text` where a label is left out, and
-  neither twin writes it. Under 71 px there are fewer than three rows for the names of marks.
+  neither twin writes it. Under 71 px there are fewer than three rows for the names of marks,
+  and under 45 px none: the lines of the marks stay, without their names (the summary for a screen
+  reader still has them).
 
 **In a box of its own** (0.12.0). `fill=true` (Leptos only: it measures, so it needs a script; the
 maud twin has none) makes the figure as high as its container: `figure.chart.chart-now.fill` is a

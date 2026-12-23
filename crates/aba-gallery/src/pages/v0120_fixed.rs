@@ -175,6 +175,28 @@ fn nine() -> AnyView {
         .into_any()
 }
 
+/// Nine bold digits in a row header and in the foot of columns whose cells may wrap.
+fn bold() -> AnyView {
+    let columns = vec![
+        Column::text("Item", |s: &Sum| s.name.to_string())
+            .row_header()
+            .width_chars(9),
+        Column::text("Amount", |s: &Sum| s.amount.to_string())
+            .numeric()
+            .width_chars(9),
+        // A free column takes what is left, so the two others are as wide as they asked for.
+        Column::text("Note", |s: &Sum| s.note.to_string()).one_line(),
+    ];
+    let sum = |name, amount| Sum {
+        name,
+        amount,
+        note: "",
+    };
+    let rows = vec![sum("888888888", "888888888")];
+    let total = vec![sum("Total", "888888888")];
+    view! { <DataTable caption="Bold digits" columns=columns rows=rows footer=total /> }.into_any()
+}
+
 /// A reference row whose note spans two columns, a long header title in a narrow column, and an
 /// empty table.
 fn edges() -> AnyView {
@@ -223,6 +245,7 @@ fn fixed_columns() -> AnyView {
         {state("fixed-live", view! { <Fed fixed=true /> })}
         {state("free-live", view! { <Fed fixed=false /> })}
         {state("fixed-nine", nine())}
+        {state("fixed-bold", bold())}
         {state("fixed-edges", edges())}
         {state("fixed-stacked", stacked())}
     }
@@ -293,6 +316,38 @@ fn Beside() -> impl IntoView {
     }
 }
 
+/// A big light for states with long words, whose time comes with the first change.
+#[component]
+fn Radio() -> impl IntoView {
+    let up = RwSignal::new(true);
+    let state = Signal::derive(move || {
+        if up.get() {
+            LampState::Ok
+        } else {
+            LampState::Warning
+        }
+    });
+    let word = Signal::derive(move || {
+        Some(
+            if up.get() {
+                "Link is steady"
+            } else {
+                "Not connected"
+            }
+            .to_string(),
+        )
+    });
+    view! {
+        <Annunciator label="Radio" announce=false>
+            <StatusLight label="Radio link" state=state state_text=word size=LampSize::Big />
+        </Annunciator>
+        <button type="button" class="btn next" on:click=move |_| up.update(|u| *u = !*u)>
+            "Another state"
+        </button>
+        <p class="below">"Below the radio."</p>
+    }
+}
+
 /// The three answers as they stand, for the signs.
 #[component]
 fn Signs(size: LampSize) -> impl IntoView {
@@ -310,6 +365,7 @@ fn answer_lights() -> AnyView {
         {state("answers", view! { <Panel size=LampSize::Normal announce=true /> })}
         {state("answers-big", view! { <Panel size=LampSize::Big announce=false /> })}
         {state("answers-beside", view! { <Beside /> })}
+        {state("status-big", view! { <Radio /> })}
         {state("signs", view! { <Signs size=LampSize::Normal /> })}
         {state("signs-big", view! { <Signs size=LampSize::Big /> })}
     }

@@ -254,14 +254,16 @@ fn a_state_that_lasts_is_said_once_beside_the_button_and_not_by_its_name() {
     assert_eq!(s.text(&region), "");
     s.focus(&button);
     count_names(&s, &button);
-    let _: bool = s.eval("(document.querySelector('#to-caution').click(), true)");
     let block = at(
         "press-live",
         ".readout, [data-state='press-live'] .live-number",
     );
+    // The state comes while the watch runs.
+    let _: bool =
+        s.eval("(setTimeout(() => document.querySelector('#to-caution').click(), 400), true)");
     let (layouts, said) = watch(&s, &block, 2500);
     assert_eq!(said, 1, "said once");
-    assert!(layouts <= 2, "the state moved the readout");
+    assert_eq!(layouts, 1, "the state moved the readout");
     assert_eq!(s.text(&region), "Altitude: Caution");
     assert_eq!(names(&s), 0, "the name of the focused button changed");
     blur(&s);
@@ -328,6 +330,14 @@ fn a_pressable_readout_and_a_plain_one_are_the_same_to_the_pixel() {
     let mut s = Session::new();
     for (page, view) in [(PRESS, SMALL), (PRESS, WIDE), (MAUD, SMALL), (MAUD, WIDE)] {
         s.open_page(page, view);
+        if page == MAUD {
+            // A row of a grid stretches both of a pair to one height: not here, so a pressable one
+            // that is higher shows.
+            let _: bool = s.eval(
+                "(() => { const css = new CSSStyleSheet(); css.replaceSync('.readouts { align-items: start; }'); \
+                 document.adoptedStyleSheets = [...document.adoptedStyleSheets, css]; return true; })()",
+            );
+        }
         s.wait_for(&at("press-pairs-fill", ".readout-press"), 9000);
         for look in ["plain", "legible", "forced"] {
             legible(&s, look == "legible");
@@ -570,15 +580,57 @@ fn a_named_word_is_shown_whole_and_a_longer_one_ends_in_an_ellipsis() {
     assert_eq!(text.chars().count(), 60);
     assert!(cut);
     assert_eq!(align, "start");
-    // A number is never cut: it has no ellipsis, and it is smaller instead.
-    let numbers: Vec<bool> = s.eval(&format!(
-        "[...document.querySelectorAll({})].map(e => getComputedStyle(e).textOverflow === 'clip' && e.scrollWidth <= e.clientWidth + 1)",
-        js_string(&at("words-odd", ".live-value:not(.words) .live-digits"))
-    ));
-    assert!(
-        numbers.len() >= 7 && numbers.iter().all(|whole| *whole),
-        "{numbers:?}"
-    );
+    // A number is never cut: it has no ellipsis, it is smaller instead, and none lies under its unit.
+    assert!(s.count(&at("words-odd", ".live-value:not(.words) .live-digits")) >= 7);
+    let under = under_the_unit(&s, &at("words-odd", ".readout"));
+    assert!(under.is_empty(), "{under:?}");
+}
+
+/// The digits of every number of `selector` that lie on its unit.
+fn under_the_unit(s: &Session, selector: &str) -> Vec<String> {
+    s.eval(&format!(
+        "[...document.querySelectorAll({})].filter(r => {{ const u = r.querySelector('.live-unit'); \
+         if (!u) return false; \
+         const d = r.querySelector('.live-digits').getBoundingClientRect(), b = u.getBoundingClientRect(); \
+         return d.right > b.left + 0.5 && d.left < b.right - 0.5 && d.top < b.bottom - 0.5 && b.top < d.bottom - 0.5; }}) \
+         .map(r => r.className + ': ' + r.textContent)",
+        js_string(selector)
+    ))
+}
+
+#[test]
+fn digits_never_lie_under_the_unit_and_a_missing_value_cuts_no_label_anew() {
+    let mut s = Session::new();
+    for view in [SMALL, WIDE] {
+        s.open(WORDS, view);
+        for wide in [false, true] {
+            if wide {
+                wide_font(&s);
+            }
+            let tight = at("words-tight", ".readout");
+            assert_eq!(
+                under_the_unit(&s, &tight),
+                Vec::<String>::new(),
+                "{} wide font {wide}",
+                view.width
+            );
+            // The label of one whose value comes and goes is cut at one place. (Its width only: the
+            // state that moves by design stands above it on this page.)
+            let widths: Vec<f64> = s.eval(&format!(
+                "new Promise(done => {{ const seen = new Set(); const e = document.querySelector({}); \
+                 const end = performance.now() + 700; const read = () => {{ seen.add(e.getBoundingClientRect().width); \
+                 performance.now() < end ? requestAnimationFrame(read) : done([...seen]); }}; read(); }})",
+                js_string(&at("words-tight", ".readout:nth-child(3) .live-label"))
+            ));
+            assert_eq!(
+                widths.len(),
+                1,
+                "{} wide font {wide}: {widths:?}",
+                view.width
+            );
+        }
+        s.assert_clean();
+    }
 }
 
 #[test]

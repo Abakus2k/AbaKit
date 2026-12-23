@@ -110,7 +110,16 @@ fn a_filled_chart_is_as_high_as_its_box_and_nothing_moves_as_data_come() {
                     );
                     assert!(over.abs() < 1.0, "{over} at {told}");
                 }
-                // With room for everything, nothing runs out of the figure.
+                // With room for everything, nothing runs out of the figure; without a head also
+                // in the small boxes the fill is for.
+                if (152..=180).contains(&height) {
+                    let out: f64 = js(
+                        &s,
+                        "Math.max(...[...document.querySelectorAll(\"[data-state^='bare-'] .chart\")].map(f => \
+                           f.querySelector('.chart-grid').getBoundingClientRect().bottom - f.getBoundingClientRect().bottom))",
+                    );
+                    assert!(out <= 0.5, "{out} at {told}");
+                }
                 if height == 400 {
                     let out: f64 = js(
                         &s,

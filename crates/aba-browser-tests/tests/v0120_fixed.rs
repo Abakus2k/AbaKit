@@ -211,6 +211,32 @@ fn nine_digits_fit_a_column_of_nine_also_bold() {
 }
 
 #[test]
+fn nine_bold_digits_stay_on_one_line_also_where_a_cell_may_wrap() {
+    let mut s = Session::new();
+    for view in [PHONE, DESK] {
+        for dense in [false, true] {
+            s.open(TABLES, view);
+            compact(&s, dense);
+            // One line each, though bold digits are wider than the column's own: a wrapped number
+            // makes its row higher and moves what is below.
+            for part in ["tbody th", "tfoot td:nth-child(2)"] {
+                let lines = each::<u32>(
+                    &s,
+                    &at("fixed-bold", part),
+                    "(() => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top))).size; })()",
+                )[0];
+                assert_eq!(
+                    lines, 1,
+                    "{part} takes {lines} lines at {} (compact: {dense})",
+                    view.width
+                );
+                assert_fits(&s, &at("fixed-bold", part));
+            }
+        }
+    }
+}
+
+#[test]
 fn the_free_column_keeps_eight_digits_on_a_phone() {
     let mut s = Session::new();
     for dense in [false, true] {
@@ -306,6 +332,16 @@ fn a_stacked_table_has_no_widths_on_a_phone_and_cuts_its_lines() {
     // The long name of the third row is cut inside its block.
     let name = at("fixed-stacked", "tbody tr:nth-child(3) th");
     assert!(each::<bool>(&s, &name, "e.scrollWidth > e.clientWidth")[0]);
+    // The ring of a button in such a cell is whole: the cell cuts at its own edge, which has room
+    // for the ring and its distance around what is in it.
+    let around: Vec<f64> = each(
+        &s,
+        &at("fixed-stacked", "tbody tr:first-child td:nth-child(2)"),
+        "(() => { const b = document.createElement('button'); b.textContent = 'x'; e.replaceChildren(b); \
+         const c = e.getBoundingClientRect(), r = b.getBoundingClientRect(); \
+         return Math.min(r.left - c.left, r.top - c.top, c.bottom - r.bottom); })()",
+    );
+    assert!(around[0] >= 4.9, "{around:?} px around the button");
     s.assert_no_overflow();
     s.screenshot("fixed-columns-stacked-320");
 }
@@ -385,6 +421,36 @@ fn an_answer_moves_nothing_in_either_size() {
             s.assert_no_overflow();
             s.assert_clean();
             s.screenshot(&format!("answer-lights-{}-{high}", view.width));
+        }
+    }
+}
+
+#[test]
+fn a_big_status_light_keeps_its_time_on_one_line_and_its_height() {
+    let mut s = Session::new();
+    for view in [PHONE, DESK] {
+        for look in ["plain", "legible", "forced"] {
+            s.forced_colors(look == "forced");
+            s.open(LIGHTS, view);
+            legible(&s, look == "legible");
+            let told = format!("{} px, {look}", view.width);
+            watch(
+                &s,
+                &all_of("status-big", &[".lamp", ".lamp-light", ".next", ".below"]),
+            );
+            press(&s, &at("status-big", ".next"));
+            // The time comes and counts.
+            s.sleep_ms(2300);
+            assert_eq!(layouts(&s), 1, "moved at {told}");
+            let [height, line]: [f64; 2] = each(
+                &s,
+                &at("status-big", ".lamp-age"),
+                "[e.getBoundingClientRect().height, parseFloat(getComputedStyle(e).lineHeight)]",
+            )[0];
+            assert!(height <= line + 1.0, "the time takes {height} px at {told}");
+            assert_fits(&s, &at("status-big", ".lamp-age"));
+            s.assert_no_overflow();
+            s.assert_clean();
         }
     }
 }

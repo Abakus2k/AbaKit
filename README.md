@@ -559,7 +559,7 @@ html! {
 |---|---|
 | `spinner(lang)`, `spinner_text(text)` | `Spinner` |
 | `ErrorBox::new(message)` (`.details`, `.retry(lang, href)` as a link, `.retry_as`, `.extra`), `error_box` | `ErrorBox` |
-| `Notice::new(kind, text)` (`.title`, `.actions`, `.announced()`, `.size(NoticeSize::Big)` (0.11.0), `.flash()`: fades and folds away after 3 s, CSS only, `.over()`: over the page, moves nothing, 0.12.0), `NoticeKind` (Info draws the i in a circle) | `Notice` |
+| `Notice::new(kind, text)` (`.title`, `.actions`, `.announced()`, `.size(NoticeSize::Big)` (0.11.0), `.flash()`: fades and folds away after 3 s, CSS only, `.over()`: over the page, moves nothing, 0.12.0; for more than one, `over_layer([a, b])`), `NoticeKind` (Info draws the i in a circle) | `Notice` |
 | `EmptyState::new(title)` (`.text`, `.icon`, `.action`) | `EmptyState` |
 | `MessagePage::new(lang, kind)` (`.title`, `.text`, `.home(href, label)`, `.secondary(href, label)`, `.no_home()`, `.extra(markup)`, `.icon(icon)`), `MessageKind::{NotFound, Fault, NoAccess}` | `MessagePage` |
 | `Toast` and `toasts(..)`, `toasts_top(..)` (the top place, below `--toasts-top`): the flash toast after a form post; it fades by CSS after 6 s (12 s for an error), not while hovered or focused, and stays in the accessibility tree. It comes with the page, so a screen reader reads it in page order instead of announcing it: put the area first in the page's content | `ToastArea` |

@@ -155,6 +155,9 @@ impl Notice {
     /// anew without it: give it a link or a form that does that. It cannot lie over a modal
     /// `<dialog>` that a script opened; the Leptos `Notice` can.
     ///
+    /// A page has one such layer. For more than one notice over the page use [`over_layer`]: two
+    /// of these would each bring a layer of their own and lie exactly on top of each other.
+    ///
     /// ```
     /// use aba_kit::ui::{Notice, NoticeKind};
     /// use maud::Render;
@@ -176,8 +179,9 @@ impl Notice {
     }
 }
 
-impl Render for Notice {
-    fn render(&self) -> Markup {
+impl Notice {
+    /// The notice itself, without the layer of one that lies over the page.
+    fn note(&self) -> Markup {
         let role = (self.announced || self.over).then_some(match self.kind {
             NoticeKind::Error => "alert",
             _ => "status",
@@ -204,10 +208,42 @@ impl Render for Notice {
                 }
             }
         };
+        note
+    }
+}
+
+impl Render for Notice {
+    fn render(&self) -> Markup {
+        let note = self.note();
         if self.over {
             html! { div class="over-layer" { (note) } }
         } else {
             note
+        }
+    }
+}
+
+/// Several notices over the page in one layer, below each other in the order given
+/// (`div.over-layer > div.notice.<kind>.over`, 0.12.0): each is one as [`Notice::over`] makes it,
+/// which need not be called. Nothing without a notice.
+///
+/// ```
+/// use aba_kit::ui::{Notice, NoticeKind, over_layer};
+///
+/// let html = over_layer([
+///     Notice::new(NoticeKind::Error, "Take cover."),
+///     Notice::new(NoticeKind::Ok, "The link is back."),
+/// ])
+/// .into_string();
+/// assert_eq!(html.matches("over-layer").count(), 1);
+/// ```
+pub fn over_layer(notices: impl IntoIterator<Item = Notice>) -> Markup {
+    let notes: Vec<Markup> = notices.into_iter().map(|n| n.over().note()).collect();
+    html! {
+        @if !notes.is_empty() {
+            div class="over-layer" {
+                @for note in &notes { (note) }
+            }
         }
     }
 }

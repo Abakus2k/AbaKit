@@ -5,6 +5,9 @@
 /// The widest a column can be, in digits.
 pub const MOST_CHARS: u8 = 40;
 
+/// The least width of a column that sorts: its header is a button, which wants 44 px.
+pub const SORT_CHARS: u8 = 4;
+
 /// The digits reckoned for a column without a width, in the least width of its table.
 pub const FREE_CHARS: u32 = 8;
 
@@ -17,6 +20,15 @@ const LEAST: (u32, u32, u32) = (16, 200, 8);
 /// A width in digits as the stylesheet has it: 0 counts as 1, more than [`MOST_CHARS`] as that.
 pub fn width_chars(chars: u8) -> u8 {
     chars.clamp(1, MOST_CHARS)
+}
+
+/// The width a column is given: one that sorts has [`SORT_CHARS`] at least, so its button is one
+/// that can be pressed and stays in its column.
+pub fn column_width(width: Option<u8>, sorts: bool) -> Option<u8> {
+    width.map(|chars| {
+        let least = if sorts { SORT_CHARS } else { 1 };
+        width_chars(chars).max(least)
+    })
 }
 
 /// The class of a `col` with a width: `ch-1` to `ch-40`.
@@ -48,6 +60,15 @@ mod tests {
         assert_eq!(width_class(9), "ch-9");
         assert_eq!(width_class(40), "ch-40");
         assert_eq!(width_class(255), "ch-40");
+    }
+
+    #[test]
+    fn a_column_that_sorts_is_wide_enough_for_its_button() {
+        assert_eq!(column_width(Some(1), true), Some(SORT_CHARS));
+        assert_eq!(column_width(Some(9), true), Some(9));
+        assert_eq!(column_width(Some(255), true), Some(MOST_CHARS));
+        assert_eq!(column_width(Some(0), false), Some(1));
+        assert_eq!(column_width(None, true), None);
     }
 
     #[test]

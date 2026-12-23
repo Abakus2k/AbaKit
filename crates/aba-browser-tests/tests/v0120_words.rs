@@ -90,6 +90,32 @@ fn the_page_is_clean_in_every_view() {
 }
 
 #[test]
+fn the_kept_words_follow_another_language() {
+    let mut s = Session::new();
+    s.open(PAGE, View::new(1280).lang("en"));
+    let listed = || -> Vec<String> {
+        s.eval(
+            "[...document.querySelectorAll(\"[data-row=language] .kept-size\")].map(e => e.textContent)",
+        )
+    };
+    assert_eq!(listed(), ["Copy", "Copied", "Copy", "Copied"]);
+    press(&s, "language");
+    s.wait_until(
+        "document.querySelector('[data-row=language] .kept-size').textContent === 'In die Ablage kopieren'",
+        2000,
+    );
+    assert_eq!(listed().len(), 4);
+    // And the new room is kept from the start.
+    watch(&s, &[at("language", "[data-row=language] > *")]);
+    for _ in 0..4 {
+        press(&s, "next");
+        s.sleep_ms(80);
+    }
+    assert_eq!(layouts(&s), [1]);
+    s.assert_clean();
+}
+
+#[test]
 fn a_new_word_and_a_busy_button_move_nothing() {
     let mut s = Session::new();
     for view in [View::small_phone().lang("en"), View::new(1280).lang("en")] {

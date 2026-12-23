@@ -9,7 +9,7 @@
 //!
 //! [`crate::Sheet`] and the full screen of the pictures tell this module when they open and close
 //! ([`modal_opened`], [`modal_closed`]). Every new way to open or to close a modal dialog of the
-//! kit must do the same.
+//! kit must do the same. A close that nobody reported is seen from the dialog's `open` attribute.
 //!
 //! Nothing here runs inside a borrow of the state while it changes the document: moving or
 //! removing an element that has the focus sends its events at once, and they come back in here.
@@ -163,6 +163,8 @@ struct Over {
     speech: Speech,
     /// The control the focus came from when it went into the layer.
     came_from: Option<web_sys::HtmlElement>,
+    /// The button that lost the focus because something went full screen over the layer.
+    dropped: Option<web_sys::HtmlElement>,
     /// The number of the timer that says what waits; none while no timer runs.
     timer: Option<u32>,
     /// Counts the timers and the writes, so an old timer does nothing.
@@ -181,6 +183,7 @@ thread_local! {
             notices: Vec::new(),
             speech: Speech::new(),
             came_from: None,
+            dropped: None,
             timer: None,
             turn: 0,
             next_id: 0,
@@ -210,6 +213,7 @@ pub(crate) fn modal_opened(dialog: &web_sys::HtmlDialogElement) {
         o.dialogs.retain(|d| d != dialog);
         o.dialogs.push(dialog.clone());
     });
+    watch_closing(dialog);
     place(true);
 }
 
@@ -227,6 +231,39 @@ pub(crate) fn modal_closed(dialog: &web_sys::HtmlDialogElement) {
     if known {
         place(false);
     }
+}
+
+/// Watches the `open` attribute of a dialog. The browser takes it away at once when it closes one
+/// (Escape, the back gesture, a form's `method=dialog`), while the `close` event comes a task later,
+/// after a frame may have been drawn, and the widget's own `open` may be false by then, so that it
+/// reports nothing.
+fn watch_closing(dialog: &web_sys::HtmlDialogElement) {
+    thread_local! {
+        static CLOSING: Option<web_sys::MutationObserver> = closing_observer();
+    }
+    CLOSING.with(|observer| {
+        if let Some(observer) = observer {
+            let what = web_sys::MutationObserverInit::new();
+            what.set_attributes(true);
+            what.set_attribute_filter(&js_sys::Array::of1(&"open".into()));
+            // Observing the same element again replaces what was asked before.
+            let _ = observer.observe_with_options(dialog, &what);
+        }
+    });
+}
+
+/// The one observer of the page, for as long as the page lasts.
+fn closing_observer() -> Option<web_sys::MutationObserver> {
+    let changed = Closure::<dyn FnMut()>::new(|| {
+        let shut: Vec<web_sys::HtmlDialogElement> =
+            with(|o| o.dialogs.iter().filter(|d| !d.open()).cloned().collect());
+        for dialog in &shut {
+            modal_closed(dialog);
+        }
+    });
+    let observer = web_sys::MutationObserver::new(changed.as_ref().unchecked_ref()).ok()?;
+    changed.forget();
+    Some(observer)
 }
 
 /// Elements that show no children, so the layer cannot go into them.
@@ -300,18 +337,35 @@ fn place(again: bool) {
         return;
     };
     let root: &web_sys::Element = &layer.root;
-    let there = host.last_element_child().as_ref() == Some(root);
+    // Only something new in the top layer asks for the layer to be the last child. Without one, an
+    // element the app put after it (another portal in `body`) is no reason to move it, which would
+    // take the focus off a button of a notice and say a fresh sentence again.
+    let there = if again {
+        host.last_element_child().as_ref() == Some(root)
+    } else {
+        root.parent_element().as_ref() == Some(&host)
+    };
     if there && !again && is_shown(&layer.root) {
         return;
     }
     // Emptied first: a region that moves with its text would be read again.
     with(|o| o.speech.interrupted(monotonic_ms()));
     layer.hush();
+    // A move takes the focus off a button of a notice; where it came from stays known.
+    let came_from = with(|o| o.came_from.clone());
     if !there {
         let _ = host.append_child(root);
     }
     show(&layer.root);
+    with(|o| o.came_from = came_from);
     say_soon(true);
+}
+
+/// Whether something is full screen that the layer can go into and has not gone into yet.
+fn covered(root: &web_sys::HtmlElement) -> bool {
+    document_of_page()
+        .and_then(|document| full_screen(&document))
+        .is_some_and(|element| !element.contains(Some(root)))
 }
 
 /// Makes the layer with its two live regions, not in the page yet.
@@ -331,8 +385,9 @@ fn build() -> Option<(Layer, Vec<FocusListener>)> {
         ev.related_target()
             .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
     };
-    // Where the focus came from, until it goes on to somewhere else. One without a related
-    // element is the window's own (the person was in another window), so it changes nothing.
+    // Where the focus came from, until it goes on to somewhere else, which includes nothing at all
+    // (a press on a blank part of the page). Without the window's own focus it is the window that
+    // lost it (the person is in another one), and that changes nothing.
     let inside = root.clone();
     let focus_in = FocusListener::new(move |ev: web_sys::FocusEvent| {
         if let Some(from) = related(&ev).filter(|el| !inside.contains(Some(el))) {
@@ -341,7 +396,20 @@ fn build() -> Option<(Layer, Vec<FocusListener>)> {
     });
     let inside = root.clone();
     let focus_out = FocusListener::new(move |ev: web_sys::FocusEvent| {
-        if related(&ev).is_some_and(|el| !inside.contains(Some(&el))) {
+        let left = match related(&ev) {
+            Some(to) => !inside.contains(Some(&to)),
+            // Something went full screen over the notices: the browser may take the focus off
+            // their button before `fullscreenchange` says so, which then gives it back.
+            None if covered(&inside) => {
+                let button = ev
+                    .target()
+                    .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok());
+                with(|o| o.dropped = button);
+                false
+            }
+            None => document_of_page().is_some_and(|d| d.has_focus().unwrap_or(false)),
+        };
+        if left {
             with(|o| o.came_from = None);
         }
     });
@@ -495,6 +563,8 @@ fn watch_full_screen() {
                 .zip(active_element())
                 .filter(|(layer, el)| layer.root.contains(Some(el)))
                 .and_then(|(_, el)| el.dyn_into::<web_sys::HtmlElement>().ok());
+            let dropped = with(|o| o.dropped.take());
+            let held = held.or(dropped);
             place(true);
             if let Some(held) = held {
                 focus_again(&held);

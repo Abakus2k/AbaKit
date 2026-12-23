@@ -37,7 +37,7 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use aba_core::table::{least_class, width_chars, width_class};
+use aba_core::table::{column_width, least_class, width_chars, width_class};
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
@@ -232,7 +232,8 @@ impl<R: 'static> Column<R> {
     }
 
     /// The column has room for `chars` digits beside its padding, whatever is in it (0.12.0):
-    /// 0 counts as 1, more than 40 as 40. With a width on any column the table has a fixed
+    /// 0 counts as 1, more than 40 as 40, and a column that sorts has 4 at least, so its button
+    /// can be pressed. With a width on any column the table has a fixed
     /// layout: the columns with a width keep it, the others share the rest, and a new value
     /// moves no column. A table that is narrower than its columns need scrolls sideways in its
     /// frame. A value that is wider than its column wraps and so makes its row higher; with
@@ -510,7 +511,8 @@ where
 
     let fixed = columns.iter().any(|column| column.width.is_some());
     let table_class = if fixed {
-        let least = least_class(columns.iter().map(|column| column.width));
+        let width_of = |column: &Column<R>| column_width(column.width, column.compare.is_some());
+        let least = least_class(columns.iter().map(width_of));
         format!("table fixed {least}")
     } else {
         "table".to_string()
@@ -518,7 +520,10 @@ where
     let colgroup = fixed.then(|| {
         let cols = columns
             .iter()
-            .map(|column| view! { <col class=column.width.map(width_class) /> })
+            .map(|column| {
+                let width = column_width(column.width, column.compare.is_some());
+                view! { <col class=width.map(width_class) /> }
+            })
             .collect_view();
         view! { <colgroup>{cols}</colgroup> }
     });

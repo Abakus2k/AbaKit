@@ -2,6 +2,9 @@
 //! is `/widgets/notice-over` (`pages/v0120_over.rs`), the maud twin stands on `/maud/v0120-over`.
 
 use aba_browser_tests::{Session, View, js_string};
+use chromiumoxide::cdp::browser_protocol::input::{
+    DispatchMouseEventParams, DispatchMouseEventType,
+};
 
 const PAGE: &str = "/widgets/notice-over";
 const EN: View = View::phone().lang("en");
@@ -630,5 +633,190 @@ fn without_popovers_it_is_still_seen_and_pressed_over_a_sheet() {
     s.press("Escape");
     open_sheets(&s, 0);
     on_top(&s, "body");
+    s.assert_clean();
+}
+
+// ---- found by the review ----------------------------------------------------------------------
+
+/// Turns the wheel down over the middle of what is in the window of the long notice.
+fn wheel(s: &Session) {
+    let (x, y): (f64, f64) = s.eval(
+        "(() => { const r = document.querySelector('.over-layer > .notice.warn').getBoundingClientRect(); \
+         return [r.left + r.width / 2, (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2]; })()",
+    );
+    let event = DispatchMouseEventParams::builder()
+        .r#type(DispatchMouseEventType::MouseWheel)
+        .x(x)
+        .y(y)
+        .delta_x(0.0)
+        .delta_y(400.0)
+        .build()
+        .expect("a wheel event");
+    s.block_on(s.page().execute(event)).expect("turn the wheel");
+    s.sleep_ms(250);
+}
+
+/// The button at the end of the long notice can be pressed where it stands.
+const LONG_END: &str = "(() => { const b = document.getElementById('over-long-close'); \
+    const r = b.getBoundingClientRect(); \
+    return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })()";
+
+#[test]
+fn the_wheel_reaches_the_end_of_a_notice_higher_than_its_room() {
+    let mut s = Session::new();
+    for (bottom, two) in [(false, false), (false, true), (true, false), (true, true)] {
+        s.open(PAGE, View::small_phone().lang("en"));
+        if bottom {
+            s.eval_json("document.documentElement.style.setProperty('--over-top', 'auto')");
+            s.eval_json("document.documentElement.style.setProperty('--over-bottom', '40px')");
+        }
+        page_click(&s, "over-long");
+        if two {
+            page_click(&s, "over-first");
+            s.wait_for(NOTICE, 2000);
+        }
+        s.wait_for(".over-layer > .notice.warn", 2000);
+        let place = format!("at the bottom: {bottom}, two notices: {two}");
+        assert!(!truth(&s, LONG_END), "{place}: the end is in view at once");
+        for _ in 0..8 {
+            if truth(&s, LONG_END) {
+                break;
+            }
+            wheel(&s);
+        }
+        assert!(
+            truth(&s, LONG_END),
+            "{place}: the wheel does not reach the end"
+        );
+        // A notice alone scrolls inside itself, in both places.
+        if !two {
+            let inside: Vec<f64> = s.eval(
+                "(() => { const n = document.querySelector('.over-layer > .notice.warn'); \
+                 const l = document.querySelector('.over-layer'); \
+                 return [n.scrollTop, l.scrollHeight - l.clientHeight]; })()",
+            );
+            assert!(inside[0] > 0.0 && inside[1] <= 0.0, "{place}: {inside:?}");
+        }
+        s.assert_clean();
+    }
+}
+
+#[test]
+fn a_servers_notices_stand_below_each_other_in_one_layer() {
+    let mut s = Session::new();
+    s.open_page("/maud/v0120-over-two", EN);
+    assert_eq!(s.count(LAYER), 1);
+    let below: bool = truth(
+        &s,
+        "(() => { const [a, b] = [...document.querySelectorAll('.over-layer > .notice')]; \
+         const [r, q] = [a, b].map(n => n.getBoundingClientRect()); \
+         const seen = (n, x) => n.contains(document.elementFromPoint(x.left + 9, x.top + 9)); \
+         return r.top === 8 && q.top === r.bottom + 8 && seen(a, r) && seen(b, q); })()",
+    );
+    assert!(below, "one covers the other");
+    s.assert_clean();
+    s.assert_no_overflow();
+}
+
+#[test]
+fn a_sheet_closed_by_the_browser_and_unset_at_once_gives_the_notice_back() {
+    let mut s = Session::new();
+    s.open(PAGE, EN);
+    name_sheets(&s);
+    show(&s);
+    page_click(&s, "over-lower");
+    open_sheets(&s, 1);
+    on_top(&s, "#sheet-lower");
+    // The sheet's `open` is false before the dialog's `close` event comes.
+    let _: bool = s.eval(
+        "(() => { document.getElementById('sheet-lower').close(); \
+         document.getElementById('over-shut').click(); return true; })()",
+    );
+    open_sheets(&s, 0);
+    on_top(&s, "body");
+    press_works(&s);
+    s.assert_clean();
+}
+
+#[test]
+fn something_the_app_adds_to_the_page_does_not_move_the_layer() {
+    let mut s = Session::new();
+    s.open(PAGE, EN);
+    show(&s);
+    s.eval_json("document.body.appendChild(document.createElement('div')).id = 'portal'");
+    s.focus("#over-press");
+    page_click(&s, "over-second");
+    s.wait_for(".over-layer > .notice.ok", 2000);
+    s.sleep_ms(200);
+    assert_eq!(s.focused().id, "over-press");
+    assert!(truth(
+        &s,
+        "document.querySelector('.over-layer').nextElementSibling.id === 'portal'"
+    ));
+    s.assert_clean();
+}
+
+#[test]
+fn a_focus_that_went_to_nothing_is_not_brought_back_later() {
+    let mut s = Session::new();
+    s.open(PAGE, View::desktop().lang("en"));
+    s.focus("#over-words");
+    show(&s);
+    s.click("#over-press");
+    // The focus goes to nothing (as a press on a blank part of the page does), then into the
+    // notice again.
+    s.eval_json("document.activeElement.blur()");
+    s.wait_until("document.activeElement === document.body", 1000);
+    s.click("#over-press");
+    assert_eq!(s.focused().id, "over-press");
+    s.click("#over-close");
+    s.wait_until("!document.querySelector('.over-layer')", 2000);
+    s.sleep_ms(150);
+    assert!(
+        truth(&s, "document.activeElement === document.body"),
+        "the focus jumped to {}",
+        s.focused().id
+    );
+    s.assert_clean();
+}
+
+#[test]
+fn its_buttons_are_the_last_stops_of_the_page() {
+    let mut s = Session::new();
+    s.open(PAGE, EN);
+    show(&s);
+    let _: bool = s.eval(
+        "(() => { const all = [...document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')] \
+         .filter(e => !e.disabled && e.tabIndex >= 0 && !e.closest('.over-layer, dialog:not([open])') \
+           && e.getClientRects().length && getComputedStyle(e).visibility === 'visible'); \
+         all[all.length - 1].focus(); return true; })()",
+    );
+    s.press("Tab");
+    assert_eq!(s.focused().id, "over-press");
+    s.press("Tab");
+    assert_eq!(s.focused().id, "over-close");
+    s.assert_clean();
+}
+
+#[test]
+fn a_changed_text_alone_is_a_new_sentence() {
+    let mut s = Session::new();
+    s.add_init_script(EARS);
+    s.open(PAGE, EN);
+    show(&s);
+    s.sleep_ms(1000);
+    page_click(&s, "over-text");
+    s.sleep_ms(1000);
+    assert_eq!(
+        said(&s),
+        [
+            "alert: Take cover. The gate is falling.",
+            "alert: Take cover. The gate is falling, 1 m left."
+        ]
+    );
+    assert_eq!(
+        s.text(".over-layer .notice-body p:last-child"),
+        "The gate is falling, 1 m left."
+    );
     s.assert_clean();
 }

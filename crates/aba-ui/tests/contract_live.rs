@@ -51,6 +51,7 @@ const TESTED: &[&str] = &[
     "live/pointer-no-position",
     // 0.12.0: a readout that is pressed, and room for words and units.
     "live/readout-link",
+    "live/readout-link-state",
     "live/readout-words",
     "live/readout-unit-room",
     "live/readout-press",
@@ -680,6 +681,25 @@ fn a_pressable_readout_is_one_button_with_one_name() {
                 trend=Direction::Up
                 state=LiveState::Caution
                 on_click=Callback::new(|()| ())
+            />
+        }
+    });
+}
+
+#[test]
+fn a_link_readout_has_its_note_trend_and_state_word_in_its_name() {
+    check("live/readout-link-state", || {
+        view! {
+            <Readout
+                label="Altitude"
+                note="est."
+                value=120.0
+                unit="m"
+                widest=-1000.0
+                trend=Direction::Up
+                state=LiveState::Caution
+                state_text="Check it"
+                href="/altitude"
             />
         }
     });

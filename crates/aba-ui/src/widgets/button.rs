@@ -269,21 +269,28 @@ pub fn Button(
     let classes = long.class(&classes);
     let inside = match face {
         Some(face) => view! { <span>{face}</span> }.into_any(),
-        None => (move || {
-            if keeps.get() {
-                view! {
-                    <span class=move || {
-                        if spins_in_word.get() { "kept kept-busy" } else { "kept" }
-                    }>
-                        {kept_sizes(words)}<span class="kept-now">{move || label.get()}</span>
-                        {move || spins_in_word.get().then(spinner)}
-                    </span>
-                }
-                .into_any()
-            } else {
-                view! { <span>{move || label.get()}</span> }.into_any()
-            }
-        })
+        // The label's span stays in place, whatever is in it: a button that is drawn again (in a
+        // row of a live table) changes this element rather than putting a new one there.
+        None => view! {
+            <span class=move || {
+                keeps
+                    .get()
+                    .then(|| if spins_in_word.get() { "kept kept-busy" } else { "kept" })
+            }>
+                {move || {
+                    if keeps.get() {
+                        view! {
+                            {kept_sizes(words)}
+                            <span class="kept-now">{move || label.get()}</span>
+                            {move || spins_in_word.get().then(spinner)}
+                        }
+                            .into_any()
+                    } else {
+                        (move || label.get()).into_any()
+                    }
+                }}
+            </span>
+        }
         .into_any(),
     };
     view! {

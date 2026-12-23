@@ -45,6 +45,7 @@ fn over() -> AnyView {
     let second = RwSignal::new(false);
     let long = RwSignal::new(false);
     let words = RwSignal::new(0_u32);
+    let calls = RwSignal::new(0_u32);
     let seen = RwSignal::new(0_u32);
     // The sheet that is written first opens over the other one.
     let (upper, lower) = (RwSignal::new(false), RwSignal::new(false));
@@ -52,6 +53,10 @@ fn over() -> AnyView {
     let pictures = RwSignal::new(false);
     let toggle = |on: RwSignal<bool>| Callback::new(move |()| on.update(|v| *v = !*v));
     let set = |on: RwSignal<bool>, to: bool| Callback::new(move |()| on.set(to));
+    let text = move || match calls.get() {
+        0 => "The gate is falling.".to_string(),
+        n => format!("The gate is falling, {n} m left."),
+    };
     let title = move || match words.get() {
         0 => "Take cover".to_string(),
         n => format!("Take cover, call {n}"),
@@ -69,6 +74,12 @@ fn over() -> AnyView {
                         label="Other words"
                         run=Callback::new(move |()| words.update(|n| *n += 1))
                     />
+                    <Act
+                        id="over-text"
+                        label="Another text"
+                        run=Callback::new(move |()| calls.update(|n| *n += 1))
+                    />
+                    <Act id="over-shut" label="Shut the lower sheet" run=set(lower, false) />
                     <Act
                         id="over-blink"
                         label="Set and unset at once"
@@ -91,7 +102,7 @@ fn over() -> AnyView {
                         kind=NoticeKind::Error
                         size=NoticeSize::Big
                         title=Signal::derive(title)
-                        text="The gate is falling."
+                        text=Signal::derive(text)
                         actions=move || {
                             view! {
                                 <Button

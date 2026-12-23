@@ -646,7 +646,7 @@ pub fn live(spec: &LiveSpec, lines: &[LiveLine<'_>]) -> LiveGeom {
     let bucket = window.unwrap_or(x1 - x0) / BUCKETS;
     let x = Linear::new((x0, x1), (0.0, PLOT_W));
 
-    // A low plot keeps room for its lines: fewer rows of labels over it.
+    // A low plot keeps room for its lines: fewer rows of labels over it, under 45 px none.
     let free = height - 2.0 * PLOT_PAD - 16.0;
     let most = ((free / END_GAP).floor().max(0.0) as usize).min(MARK_ROWS);
     let (marks, rows) = place_marks_in(&spec.marks, &x, width, most);

@@ -14,7 +14,8 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   open `Sheet` (also over a second one) and over the pictures' full screen, and moves nothing. It
   takes neither the focus nor a press beside its own box, closes no sheet, is announced once, and
   gives the focus back when it goes. Its place: `--over-top`, `--over-bottom` and `--over-width` on
-  `:root`. The maud twin lies over the page without a script, not over a dialog that a script opened.
+  `:root`. The maud twin lies over the page without a script, not over a dialog that a script opened;
+  several of them go into one layer with `over_layer([..])`.
   Fixtures `widgets/notice-over`, `maud/notice-over`; stylesheet part `61-over.css`.
 - **A `Readout` can be pressed.** `on_click` makes the whole of it one button (`haspopup` says what it
   opens), `href` one link (also maud: `.href("/altitude")`); without them its markup is what it was. It
@@ -31,16 +32,19 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   `words_room_class`, `room_unit`.
 - Fixed: a state that comes to a compact `Readout` made it 0.4 px higher, and in the high legibility
   mode and in forced colours a caution or a warning moved a readout's content by the thicker edge.
+  The same for a `StatusLight`.
 - `DataTable` and the maud `Table` have columns that stand still: `Column::width_chars(n)` (maud
   `.width_chars(n)` for the column added last) gives a column room for n digits, and with a width
   on any column the table has a fixed layout, in which the others share the rest and a frame too
   narrow scrolls. `Column::one_line()` (maud `.one_line()`) keeps a cell on one line, cuts what
   does not fit with an ellipsis and, for a text, puts the whole text into its `title`. The classes
-  are `aba_core::table`. Without the two calls the markup is as before; the cell's side padding
+  are `aba_core::table`. A column that sorts is 4 digits wide at least, so its button can be
+  pressed. Without the two calls the markup is as before; the cell's side padding
   is now the custom property `--cell-x`, with the same values.
 - `AnswerLight` (aba-ui and maud): a light for yes, no or not known, with a tick, a cross and a
   third sign, the app's words or "Yes", "No" and "Not known", and `yes` and `no` saying which
-  state each is. The room of all three words and of the time is kept. In an `Annunciator` it is
+  state each is; a caution and a warning also have a thicker edge. The room of all three words and
+  of the time is kept. In an `Annunciator` it is
   said with the word that shows; a maud panel takes it with `Annunciator::lamp(..)`.
 - `StatusLight` and `AnswerLight` have a size, `LampSize::Big` (maud `.big()`), read from a few
   metres beside large readouts.
@@ -50,7 +54,8 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   shown whole and takes its room. A busy button without an icon spins in the middle of its word,
   which is see-through meanwhile and still names it. Not on `LinkButton` and `IconButton`, and not
   on a button whose face is the app's own content.
-- A busy `Button` with an icon no longer shrinks by 4 px: the spinner keeps the icon's width.
+- A busy `Button` with an icon no longer shrinks by 4 px: the spinner keeps the icon's width. One
+  without an icon and without `widest_of` still grows when it turns busy, by 28 px (it was 24).
 - `QrCode` takes `size` (maud `.size(224.0)`): the drawn square with its quiet edge is exactly that
   many px whatever the text, and an empty or too long text keeps the square, a dashed frame with the
   message over it. A narrower place still makes it smaller, as a square.
@@ -65,7 +70,7 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 - A live chart draws a plot as low as 40 px (it was 80): a `height` under 80 is now drawn as asked.
 - Where the labels of a live chart's value axis would be under 12 px apart, some are left out; the
   lines stay. `LiveGeom::y_ticks` has an empty `text` there. A low plot also has fewer rows for the
-  names of its marks.
+  names of its marks, and one under 45 px has none (the lines stay).
 - **Breaking:** `aba_core::Icon` has one more variant, `Gauge` (a dial with a needle, for a
   dashboard; `Icon::ALL` holds 102).
 

@@ -72,6 +72,14 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: normal;
   white-space: nowrap;
+  /* Never narrower than its digits, or they would lie under the unit; a line that is too long
+     sticks out at the end instead. Only a place that words keep gives way, below. */
+  flex-shrink: 0;
+}
+
+.live-value.words > .live-number,
+.live-number:has(> .live-size ~ .live-size) {
+  flex-shrink: 1;
 }
 
 .live-size,
@@ -275,7 +283,9 @@
   position: relative;
   grid-row: 1;
   grid-column: 2;
-  /* The icon's height, also without one: it is a hair higher than the label's line. */
+  /* The icon's room, also without one: a state that comes (also "no data" for a missing value)
+     cuts the label nowhere else. It is a hair higher than the label's line. */
+  min-width: 16px;
   min-height: 16px;
 }
 

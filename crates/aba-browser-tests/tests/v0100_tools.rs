@@ -483,12 +483,12 @@ fn a_phone_that_asks_first_can_say_no_or_yes() {
 
 // ---- sounds -----------------------------------------------------------------------------------
 
-/// Counts the tones that sound, each with its start and its end in the context's time, and puts a
-/// voice in the place of the device's.
+/// Counts the tones that sound, each with its start and its end in the context's time (the earlier
+/// end when it is stopped at once), and puts a voice in the place of the device's.
 const SOUNDS: &str = "window.__s = { tones: [], said: [], cancelled: 0 }; \
     { const start = OscillatorNode.prototype.start, stop = OscillatorNode.prototype.stop; \
       OscillatorNode.prototype.start = function (t) { this.__from = t; return start.call(this, t); }; \
-      OscillatorNode.prototype.stop = function (t) { if (t !== undefined) __s.tones.push([this.__from, t, this.frequency.value]); return t === undefined ? stop.call(this) : stop.call(this, t); }; } \
+      OscillatorNode.prototype.stop = function (t) { if (t !== undefined) { this.__tone = [this.__from, t, this.frequency.value]; __s.tones.push(this.__tone); } else if (this.__tone) this.__tone[1] = Math.min(this.__tone[1], this.context.currentTime); return t === undefined ? stop.call(this) : stop.call(this, t); }; } \
     const speech = Object.getPrototypeOf(window.speechSynthesis); \
     speech.getVoices = () => window.__voices || []; \
     speech.speak = u => { __s.said.push(u.text); window.__utterance = u; }; \
@@ -506,8 +506,11 @@ fn two_cues_never_sound_at_once() {
         tones.iter().map(|t| t.2).collect::<Vec<_>>(),
         [880.0, 880.0, 440.0]
     );
+    // The next cue waits by the page's clock, the tones run by the audio one, which may be behind:
+    // what is left of a beep is stopped then, so most of it has sounded.
     for pair in tones.windows(2) {
         assert!(pair[0].1 <= pair[1].0, "{tones:?}");
+        assert!(pair[1].0 - pair[0].0 >= 0.1, "{tones:?}");
     }
     s.wait_until(
         "document.querySelector('[data-playing]').dataset.playing === 'false'",

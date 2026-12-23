@@ -5140,15 +5140,16 @@ img.avatar.whole {
   white-space: nowrap;
 }
 
-/* The bold figures of a total and of a row header are wider than a body cell's: a cell on one line
-   gives them the room out of its padding, on the side the text does not start from. */
-.table.fixed tfoot td.one-line,
-.table.fixed th[scope="row"].one-line {
+/* The bold figures of a total and of a row header are wider than a body cell's: such a cell gives
+   them the room out of its padding, on the side the text does not start from, so as many digits as
+   the column has stay on one line, also where the cell may wrap. */
+.table.fixed tfoot td,
+.table.fixed th[scope="row"] {
   padding-inline-end: calc(var(--cell-x) - 1ch);
 }
 
-.table.fixed tfoot td.num.one-line,
-.table.fixed th[scope="row"].num.one-line {
+.table.fixed tfoot td.num,
+.table.fixed th[scope="row"].num {
   padding-inline: calc(var(--cell-x) - 1ch) var(--cell-x);
 }
 
@@ -5259,8 +5260,15 @@ img.avatar.whole {
     display: none;
   }
 
-  .table-wrap.stacked .table.fixed :is(th, td).one-line {
+  .table-wrap.stacked .table.fixed :is(tfoot td, tbody th, tfoot th) {
     padding: 0;
+  }
+
+  /* A cell on one line is cut at its own edge: room inside it, taken back outside, keeps the focus
+     ring of a link or a button in it whole. */
+  .table-wrap.stacked .table :is(tbody, tfoot) tr > :is(th, td).one-line {
+    margin: -5px;
+    padding: 5px;
   }
 
   /* A cell that spans columns takes the whole row of the block. */
@@ -6821,6 +6829,14 @@ label.chart-key {
   font-variant-numeric: tabular-nums;
   overflow-wrap: normal;
   white-space: nowrap;
+  /* Never narrower than its digits, or they would lie under the unit; a line that is too long
+     sticks out at the end instead. Only a place that words keep gives way, below. */
+  flex-shrink: 0;
+}
+
+.live-value.words > .live-number,
+.live-number:has(> .live-size ~ .live-size) {
+  flex-shrink: 1;
 }
 
 .live-size,
@@ -7024,7 +7040,9 @@ label.chart-key {
   position: relative;
   grid-row: 1;
   grid-column: 2;
-  /* The icon's height, also without one: it is a hair higher than the label's line. */
+  /* The icon's room, also without one: a state that comes (also "no data" for a missing value)
+     cuts the label nowhere else. It is a hair higher than the label's line. */
+  min-width: 16px;
   min-height: 16px;
 }
 
@@ -9501,7 +9519,6 @@ html:has(.strip.sticky) {
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
   padding: 8px;
   text-align: center;
 }
@@ -9657,6 +9674,16 @@ html:has(.strip.sticky) {
   border-width: var(--edge);
 }
 
+/* A yes can be the bad answer: a caution and a warning have a thicker edge of their own, so the
+   meaning is not told by colour alone. */
+.lamp.answer.caution {
+  --edge: 3px;
+}
+
+.lamp.answer.warning {
+  --edge: 4px;
+}
+
 .lamp.answer .lamp-light {
   position: absolute;
   inset-block: 0;
@@ -9741,6 +9768,25 @@ html:has(.strip.sticky) {
   font-size: 1rem;
 }
 
+/* The big light for a state: the word and the time have a row each, so a long word takes no room
+   from the time, which stays one line, and its row is there before the first time is. */
+.lamp.big:not(.answer) {
+  grid-template-columns: var(--lamp-light) minmax(0, 1fr);
+  grid-template-rows: auto auto 1.3em;
+}
+
+.lamp.big:not(.answer) .lamp-light {
+  grid-row: 1 / span 3;
+}
+
+.lamp.big:not(.answer) .lamp-age {
+  grid-row: 3;
+  grid-column: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* A panel with a big lamp has wider places. */
 .lamps:has(> .lamp.big) {
   grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
@@ -9762,6 +9808,22 @@ html:has(.strip.sticky) {
 
 .legible .lamp.big .lamp-state {
   font-size: clamp(1.75rem, 7vw, 3rem);
+}
+
+/* The other light has its edges from the looks (`59-tools.css`, `59-live.css`): the room inside gives
+   way to a thicker one, so a state that comes moves nothing. */
+.legible .lamp.caution:not(.answer) {
+  padding: 4px 8px;
+}
+
+.legible .lamp.warning:not(.answer) {
+  padding: 3px 7px;
+}
+
+@media (forced-colors: active) {
+  .lamp.warning:not(.answer) {
+    padding: 4px 8px;
+  }
 }
 
 /* Forced colours: the sign and the edge (solid, dashed, double) tell the answers apart. */
@@ -10351,8 +10413,8 @@ html:has(.fab) {
 
    The layer is the free part of the window and takes no presses; the notices stand at its top, the
    first one highest. --over-top, --over-bottom and --over-width on :root move them (with auto as
-   --over-top they stand at the bottom). A notice higher than the layer scrolls inside itself,
-   several that are higher together scroll the layer. */
+   --over-top they stand at the bottom). One notice that is higher than the layer scrolls inside
+   itself, several that are higher together scroll the layer. Nothing scrolls on into the page. */
 
 .over-layer {
   position: fixed;
@@ -10373,6 +10435,7 @@ html:has(.fab) {
   margin: 0;
   padding: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   border: 0;
   background: none;
   color: inherit;
@@ -10392,9 +10455,16 @@ html:has(.fab) {
   margin: 0;
   overflow-y: auto;
   overflow-wrap: anywhere;
-  overscroll-behavior: contain;
   box-shadow: 0 6px 28px var(--scrim);
   pointer-events: auto;
+}
+
+/* A layer at the bottom is only as high as what is in it, so a percentage says nothing there: a
+   notice alone gives way to the layer's greatest height and scrolls inside itself. A wheel or a
+   finger then moves the notice, not a layer that takes no presses. */
+.notice.over:only-of-type {
+  flex-shrink: 1;
+  min-height: 0;
 }
 
 /* Owner: blocks. The

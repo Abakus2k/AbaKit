@@ -21,6 +21,16 @@
   border-width: var(--edge);
 }
 
+/* A yes can be the bad answer: a caution and a warning have a thicker edge of their own, so the
+   meaning is not told by colour alone. */
+.lamp.answer.caution {
+  --edge: 3px;
+}
+
+.lamp.answer.warning {
+  --edge: 4px;
+}
+
 .lamp.answer .lamp-light {
   position: absolute;
   inset-block: 0;
@@ -105,6 +115,25 @@
   font-size: 1rem;
 }
 
+/* The big light for a state: the word and the time have a row each, so a long word takes no room
+   from the time, which stays one line, and its row is there before the first time is. */
+.lamp.big:not(.answer) {
+  grid-template-columns: var(--lamp-light) minmax(0, 1fr);
+  grid-template-rows: auto auto 1.3em;
+}
+
+.lamp.big:not(.answer) .lamp-light {
+  grid-row: 1 / span 3;
+}
+
+.lamp.big:not(.answer) .lamp-age {
+  grid-row: 3;
+  grid-column: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* A panel with a big lamp has wider places. */
 .lamps:has(> .lamp.big) {
   grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
@@ -126,6 +155,22 @@
 
 .legible .lamp.big .lamp-state {
   font-size: clamp(1.75rem, 7vw, 3rem);
+}
+
+/* The other light has its edges from the looks (`59-tools.css`, `59-live.css`): the room inside gives
+   way to a thicker one, so a state that comes moves nothing. */
+.legible .lamp.caution:not(.answer) {
+  padding: 4px 8px;
+}
+
+.legible .lamp.warning:not(.answer) {
+  padding: 3px 7px;
+}
+
+@media (forced-colors: active) {
+  .lamp.warning:not(.answer) {
+    padding: 4px 8px;
+  }
 }
 
 /* Forced colours: the sign and the edge (solid, dashed, double) tell the answers apart. */

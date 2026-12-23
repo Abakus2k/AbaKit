@@ -1210,15 +1210,16 @@ img.avatar.whole {
   white-space: nowrap;
 }
 
-/* The bold figures of a total and of a row header are wider than a body cell's: a cell on one line
-   gives them the room out of its padding, on the side the text does not start from. */
-.table.fixed tfoot td.one-line,
-.table.fixed th[scope="row"].one-line {
+/* The bold figures of a total and of a row header are wider than a body cell's: such a cell gives
+   them the room out of its padding, on the side the text does not start from, so as many digits as
+   the column has stay on one line, also where the cell may wrap. */
+.table.fixed tfoot td,
+.table.fixed th[scope="row"] {
   padding-inline-end: calc(var(--cell-x) - 1ch);
 }
 
-.table.fixed tfoot td.num.one-line,
-.table.fixed th[scope="row"].num.one-line {
+.table.fixed tfoot td.num,
+.table.fixed th[scope="row"].num {
   padding-inline: calc(var(--cell-x) - 1ch) var(--cell-x);
 }
 
@@ -1329,8 +1330,15 @@ img.avatar.whole {
     display: none;
   }
 
-  .table-wrap.stacked .table.fixed :is(th, td).one-line {
+  .table-wrap.stacked .table.fixed :is(tfoot td, tbody th, tfoot th) {
     padding: 0;
+  }
+
+  /* A cell on one line is cut at its own edge: room inside it, taken back outside, keeps the focus
+     ring of a link or a button in it whole. */
+  .table-wrap.stacked .table :is(tbody, tfoot) tr > :is(th, td).one-line {
+    margin: -5px;
+    padding: 5px;
   }
 
   /* A cell that spans columns takes the whole row of the block. */

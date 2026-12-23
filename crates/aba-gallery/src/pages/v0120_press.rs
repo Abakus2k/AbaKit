@@ -208,6 +208,8 @@ fn pair(size: ReadoutSize, state: LiveState) -> impl IntoView {
             data-pair=""
             style:display="grid"
             style:grid-template-columns="minmax(0, 1fr) minmax(0, 1fr)"
+            // Not stretched to one height: a pressable one that is higher shows.
+            style:align-items="start"
             style:gap="12px"
             style:margin-bottom="12px"
         >
@@ -237,6 +239,29 @@ const WORDS: [&str; 4] = ["OPEN", "connected", "NOT KNOWN", ""];
 
 fn listed(words: &[&str]) -> Vec<String> {
     words.iter().map(|word| word.to_string()).collect()
+}
+
+/// Lines that are too long for their place, and a value that comes and goes beside a long label.
+fn tight(count: RwSignal<u32>) -> impl IntoView {
+    let comes = Signal::derive(move || count.get().is_multiple_of(2).then_some(12.5));
+    view! {
+        <div style:display="grid" style:grid-template-columns="repeat(4, 76px)" style:gap="4px">
+            {[ReadoutSize::Compact, ReadoutSize::Fill]
+                .into_iter()
+                .map(|size| {
+                    view! {
+                        <Readout label="Speed" value=12345.0 unit="km/h" trend=Direction::Up size=size />
+                    }
+                })
+                .collect_view()}
+            <Readout
+                label="A very long label of a value"
+                value=comes
+                unit="m"
+                size=ReadoutSize::Compact
+            />
+        </div>
+    }
 }
 
 /// A readout of `STEPS`; without `kept` as an app wrote it before, which moves.
@@ -338,6 +363,7 @@ fn words() -> AnyView {
                 </Readouts>
             },
         )}
+        {state("words-tight", tight(count))}
         {state(
             "words-odd",
             view! {
