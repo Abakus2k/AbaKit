@@ -572,6 +572,7 @@ html! {
 | `badge(kind, icon, text)` and `Badge::new(text)` (`.kind`, `.icon`, `.title`, `.class`, `.breaks()` 0.5.2, `.widest_of([..])` 0.12.0) | `Badge` |
 | `link_chips(label, [LinkChip::new(text, href).current(..)])`, `check_chips`, `radio_chips` (`ChoiceChip` with `.disabled(..)`, `.class(..)`, `.title(..)`; the legend a text, screen-reader only, or `ChipsLegend::shown(text)`), `RadioGroup::new(legend, name).option(..)` (`.row()`: up to six short choices on one line; `.choice(RadioOption::new(value, title))` with `.hint(..)`, `.spoken(words)`: read in place of the title, `.quiet()`: not filled like an answer when chosen, `.class(..)`, 0.5.2), `stars(lang, value, max)`; since 0.9.0 `ChoiceChips::check(legend, name)` / `::radio` with `.chip(ChoiceChip::new(v, t).icon(Icon))` and `.icons_only()` | `LinkChips`, `CheckChips` (`option_icon`, `icons_only`), `RadioChips`, `RadioGroup`, `Stars` |
 | `ScrollMore::new(lang, next_href)` (`.list(id)`, `.label(..)`, `.busy(..)`, `.margin_px(..)`; `/aba/aba-more.js`), `Pager::new(lang, previous, next)` (`.position(i, n)`, `.labels(..)`, `.label(..)`; `/aba/aba-pager.js`) (0.9.0) | `ScrollMore`, the pager of `Sheet` |
+| `LivePage::new(lang, made_at)` (`.every(secs)`, `.stale_after(secs)`, `.class(..)`), `LivePart::new(key, content)` (`.say(words)`, `.class(..)`; `/aba/aba-live.js`) (0.13.0) | none: a Leptos app has signals |
 | `Table::new(caption).column(..).numeric_column(..).row([..])` (`.row_with_class(class, [..])`, `.footer_row([..])`, `.stacked()`: labelled cells below 700 px; `.width_chars(n)` and `.one_line()` for the column added last, 0.12.0: columns that keep their width, cells cut with an ellipsis; without rows `.empty(..)` or "Nothing to show", `.lang(..)`) | `DataTable` (without sorting) |
 | `Field::text`, `::number` (`.unit`), `::textarea`, `::select` (`.group(label, options)`), `::checkbox`, `::switch`, `::file` (`.accept(types)`, `.multiple()`), `::custom` (`.id`, `.value`, `.checked`, `.help`, `.error`, `.required`, `.native_required()`, `.maxlength(n)` (a number's too since 0.5.2), `.width(NumberWidth)` (a number's, since 0.9.0), `.autofocus()`, `.min`, `.max`, `.inputmode`, `.enterkeyhint`, `.hide_label()`, `.label_markup(markup)`, `.label_aside(markup)`) | `TextField`, `NumberField`, `TextArea`, `Select`, `Checkbox`, `Field` |
 | `markdown(source)` (the rules of 0.4) and `Markdown::new(lang, source)` (`.heading_ids()`, `.external_links()`, `.task_lists()`, `.text_hook(&fn)`, `.footnotes()`, `.drop_html_comments()`, `.address_hook(&fn)` (0.7.0), `.row_headers()`, `.id_prefix(..)`, `.content_lang(..)`, `.class(..)`): the same renderer as aba-ui (`aba_core::markdown`) | `Markdown` |
@@ -979,6 +980,38 @@ Since 0.11.0:
   button is that press. A phrase is read by a voice that is on the device; without one for the
   app's language two tones sound in its place. A cue that waited over ten seconds is dropped.
 - `KeepAwake` and `SoundCues` stop with the view that made them.
+
+## Parts of a server page that refresh in place (0.13.0)
+
+Maud only: a Leptos app has signals. The page says once when it was made (`LivePage`), puts a
+`LivePart` round each piece that changes and loads the script; a job or a handler renders the
+same page as before.
+
+```rust
+html! {
+    (LivePage::new(lang, made_at).every(30).stale_after(180))   // made_at: Unix seconds
+    (LivePart::new("checks", checks_list).say("3 of 12 checks fail"))
+    (LivePart::new("host", host_tiles))
+    script src=(theme::LIVE_PATH) defer {}
+}
+```
+
+- Every 30 s (`every`, at least 5) while the page is visible, the script asks for the page's own
+  address and puts in the children of each part whose HTML the server changed. A failed request, a
+  redirect to another path (a login) or a page without `.live-page` changes nothing.
+- A part waits while it holds the focus, a selected text, an open dialog or popover, a pressed
+  pointer or a field the person changed. A fold with an id keeps what the person opened, a table its
+  sideways scroll. Give folds and tables inside a part ids of your own, the same at every rendering;
+  the ids the kit counts itself are not taken for a change.
+- Other keys (a part more or less) reload the page, once, not while the person is editing.
+- After `stale_after` seconds (at least 120) a line says "Not updated for 5 minutes", counting on;
+  it has its room from the start (two lines in the legible mode on a phone), so nothing moves. The status region says that once, and a part's
+  `say` when it changes; a part is no live region.
+- A part that changed sends `aba:live` (its key in `detail`) for a script of the page's own. The
+  kit's scripted pieces (`ScrollMore`, `Pager`, charts with a script) stay outside a part, and so does
+  anything inside a `p`.
+- Without the script the page is complete and stands still. A page written to a file works too,
+  served by a web server: write `theme::LIVE_JS` beside it as `aba/aba-live.js`.
 
 ## The maud twins of the browse widgets (0.9.0)
 

@@ -44,6 +44,7 @@
 //! | [`StatusLight`] ([`LampState`]), [`Annunciator`] | `lamp` | `StatusLight`, `Annunciator` (0.10.0; the time does not count on) | `live/lamps` |
 //! | [`EventTimeline`] ([`TimelineStep`], [`StepState`]) | `timeline` | `EventTimeline` (0.10.0; at the `now` it was rendered with) | `live/timeline*` |
 //! | [`SideView`] ([`Outline`], [`AxisMark`]) | `sideview` | `SideView` (0.11.0) | `sideview/*` |
+//! | [`LivePage`], [`LivePart`] | `live_part` | none: a Leptos app has signals (0.13.0; `/aba/aba-live.js` puts the changed parts in again) | `maud/live-page`, `maud/live-part` |
 //! | [`PictureStrip`] ([`Picture`]) | `pictures` | `PictureViewer` is the one with a script (arrows, zoom, full screen); this is a row to scroll (0.10.0) | `maud/picture-strip` |
 //!
 //! What a maud page cannot have (it needs a script): sheets (a maud `Sheet` is not built; a page that
@@ -97,6 +98,7 @@ mod gauge;
 mod icon;
 mod lamp;
 mod live;
+mod live_part;
 mod markdown;
 mod menu;
 mod notice;
@@ -140,6 +142,7 @@ pub use gauge::*;
 pub use icon::icon;
 pub use lamp::*;
 pub use live::*;
+pub use live_part::*;
 pub use markdown::*;
 pub use menu::*;
 pub use notice::*;

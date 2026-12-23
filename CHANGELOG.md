@@ -22,6 +22,14 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 - Fixed: a long More list is never higher than the room above the bar (it scrolls by itself; it ran off
   the top of a phone on its side), and in forced colours the More tab is underlined while the current
   entry is behind it.
+- Server pages whose values change keep them up to date in place: `aba_kit::ui::LivePage` once on
+  the page, `LivePart::new(key, content)` round each piece that changes, and the script
+  `/aba/aba-live.js` (`theme::LIVE_PATH`, `theme::LIVE_JS`, served with an ETag like the others).
+  The script asks for the page again every 30 s, replaces only what the server changed, holds a
+  part back while the person is in it, keeps folds and sideways scroll, reloads once when the parts
+  are others, and says when the page is old. Maud only; fixtures `maud/live-page`, `maud/live-part`.
+- **Breaking** (only for code that builds the table by hand): `texts::maud::Maud` has a new public
+  field, `page_stale`.
 
 ## 0.12.0 (2026-12-23)
 

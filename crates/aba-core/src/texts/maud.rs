@@ -19,6 +19,7 @@ crate::strings! {
         offline_public: "Check the connection, then reload.", "Verbindung prüfen, dann die Seite neu laden.";
         not_saved: "Not saved. The change was not sent.", "Nicht gespeichert. Die Änderung wurde nicht gesendet.";
         reload: "Reload", "Neu laden";
+        page_stale: "Not updated for {n} minutes", "Seit {n} Minuten nicht aktualisiert";
     }
 }
 

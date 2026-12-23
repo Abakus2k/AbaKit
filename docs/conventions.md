@@ -215,7 +215,7 @@ fails a test on any CSP violation of the page.
   | `61-over.css` | new widgets | the layer over everything and the notices in it (0.12.0) |
   | `65-markdown.css` | flows | the Markdown block `.md` (split out of `60-flows.css` in 0.5.0, rules unchanged) |
   | `70-themes.css` | themes | theme picker and swatches, the theme preview, cross-cutting forced-colors rules |
-  | `80-maud.css` | maud twins | rules only a server-rendered page needs (flash toast, one-button form) |
+  | `80-maud.css` | maud twins | rules only a server-rendered page needs (flash toast, one-button form, the parts that refresh in place) |
 
 - A rule lives in the partial of its widget's area. A later partial wins at equal specificity, so
   a rule is changed where it is, never overridden from a later partial.

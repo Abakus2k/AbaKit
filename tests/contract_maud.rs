@@ -85,6 +85,9 @@ mod v0120_over;
 // The badge and the button that keep the room of their widest word.
 #[path = "contract_maud/v0120_words.rs"]
 mod v0120_words;
+// 0.13.0: the parts of a server page that refresh in place.
+#[path = "contract_maud/v0130_live_parts.rs"]
+mod v0130_live_parts;
 // 0.7.0: values that show (highlighted chips, a count's words).
 #[path = "contract_maud/shown.rs"]
 mod shown;
@@ -120,6 +123,7 @@ fn all_tested() -> Vec<&'static str> {
         .chain(v0110_data::TESTED)
         .chain(v0120_over::TESTED)
         .chain(v0120_words::TESTED)
+        .chain(v0130_live_parts::TESTED)
         .copied()
         .collect()
 }

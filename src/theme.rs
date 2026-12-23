@@ -3,7 +3,7 @@
 //!
 //! - [`router`] serves the stylesheet at [`CSS_PATH`], the boot script at [`BOOT_PATH`] and the
 //!   chart script at [`CHART_PATH`], the number script at [`NUMBER_PATH`], the more script at
-//!   [`MORE_PATH`], the pager script at [`PAGER_PATH`], and
+//!   [`MORE_PATH`], the pager script at [`PAGER_PATH`], the live script at [`LIVE_PATH`], and
 //!   answers [`THEME_PATH`]: `POST` stores the person's theme (the form of the theme picker, with
 //!   no script) and `GET` is a theme page every app gets. A Leptos app links the stylesheet and
 //!   the boot script from its `index.html`; a maud app gets both from [`Shell::page`].
@@ -153,6 +153,15 @@ pub const PAGER_JS: &str = include_str!("../assets/aba-pager.js");
 /// Where [`router`] serves [`PAGER_JS`].
 pub const PAGER_PATH: &str = "/aba/aba-pager.js";
 
+/// The live script (0.13.0): puts the changed [`LivePart`](crate::ui::LivePart)s of a page with a
+/// [`LivePage`](crate::ui::LivePage) in again while the page is open. Such a page loads it with
+/// `<script src=LIVE_PATH defer>`; without it the page is complete and stands still. A static app
+/// copies it next to the stylesheet.
+pub const LIVE_JS: &str = include_str!("../assets/aba-live.js");
+
+/// Where [`router`] serves [`LIVE_JS`].
+pub const LIVE_PATH: &str = "/aba/aba-live.js";
+
 /// Changes with the stylesheet, so a browser revalidates with one cheap request.
 static ETAG: LazyLock<String> = LazyLock::new(|| format!("\"{:016x}\"", fnv1a(CSS.as_bytes())));
 
@@ -176,6 +185,10 @@ static MORE_ETAG: LazyLock<String> =
 static PAGER_ETAG: LazyLock<String> =
     LazyLock::new(|| format!("\"{:016x}\"", fnv1a(PAGER_JS.as_bytes())));
 
+/// The same for the live script.
+static LIVE_ETAG: LazyLock<String> =
+    LazyLock::new(|| format!("\"{:016x}\"", fnv1a(LIVE_JS.as_bytes())));
+
 /// FNV-1a, 64 bit: a content hash for the ETag (not for anything security related).
 fn fnv1a(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
@@ -185,7 +198,8 @@ fn fnv1a(bytes: &[u8]) -> u64 {
 
 /// `GET /aba/aba-theme.css` (the stylesheet), `GET /aba/aba-boot.js` (the boot script) and
 /// `GET /aba/aba-chart.js` (the chart script), `GET /aba/aba-number.js` (the number script),
-/// `GET /aba/aba-more.js` (the more script), `GET /aba/aba-pager.js` (the pager script), each
+/// `GET /aba/aba-more.js` (the more script), `GET /aba/aba-pager.js` (the pager script),
+/// `GET /aba/aba-live.js` (the live script), each
 /// `Cache-Control: no-cache` with an ETag (the browser asks every time and gets a 304 while the
 /// file is the same), and [`THEME_PATH`]: `POST` stores the person's theme in the `aba_theme`
 /// cookie and answers `303 See Other` back to the form's `back` (a path of this app); `GET` is a
@@ -202,6 +216,7 @@ where
         .route(NUMBER_PATH, get(number_js))
         .route(MORE_PATH, get(more_js))
         .route(PAGER_PATH, get(pager_js))
+        .route(LIVE_PATH, get(live_js))
         .route(THEME_PATH, get(theme_page).post(store_theme))
 }
 
@@ -242,6 +257,15 @@ async fn more_js(headers: HeaderMap) -> Response {
         MORE_ETAG.as_str(),
         "text/javascript; charset=utf-8",
         MORE_JS,
+    )
+}
+
+async fn live_js(headers: HeaderMap) -> Response {
+    revalidated(
+        &headers,
+        LIVE_ETAG.as_str(),
+        "text/javascript; charset=utf-8",
+        LIVE_JS,
     )
 }
 
@@ -1506,7 +1530,11 @@ mod tests {
 
     #[tokio::test]
     async fn the_more_and_pager_scripts_are_served_as_javascript_and_are_csp_clean() {
-        for (path, script) in [(MORE_PATH, MORE_JS), (PAGER_PATH, PAGER_JS)] {
+        for (path, script) in [
+            (MORE_PATH, MORE_JS),
+            (PAGER_PATH, PAGER_JS),
+            (LIVE_PATH, LIVE_JS),
+        ] {
             let get = |etag: Option<String>| async move {
                 let mut request = Request::builder().uri(path);
                 if let Some(etag) = etag {
@@ -1544,7 +1572,15 @@ mod tests {
                 "setAttribute('style'",
                 ".style",
             ] {
-                assert!(!script.contains(forbidden), "{path}: {forbidden}");
+                // The live script reads a part's HTML to compare it; no script writes any.
+                let found = if path == LIVE_PATH && forbidden == "innerHTML" {
+                    ["innerHTML =", "innerHTML=", "innerHTML +="]
+                        .iter()
+                        .any(|write| script.contains(write))
+                } else {
+                    script.contains(forbidden)
+                };
+                assert!(!found, "{path}: {forbidden}");
             }
         }
     }

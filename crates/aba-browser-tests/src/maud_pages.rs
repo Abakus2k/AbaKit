@@ -39,6 +39,7 @@
 //! | `/maud/v0120-words` | `widest_of` of badge and button, a QR code of a fixed size (src/maud_pages/v0120_words.rs) |
 //! | `/maud/v090-chips`, `v090-more*`, `v090-pager-1` to `-5` | the 0.9.0 chips with icons, the end-of-list link and the pager (src/maud_pages/v090_maud.rs) |
 //! | `/maud/v0130-nav` | the 0.13.0 navigation, a page with its own shell (src/maud_pages/v0130_nav.rs) |
+//! | `/maud/v0130-live-parts`, `/maud/live-driven/{id}` | the 0.13.0 parts of a page that refresh in place with `/aba/aba-live.js` (src/maud_pages/v0130_live_parts.rs) |
 //! | `/maud/v0120-press` | the 0.12.0 readouts that are links, in every size and state, and that keep the room of words and units (src/maud_pages/v0120_press.rs) |
 //!
 //! Two more switches belong to the 0.6.0 pages: `?density=compact` writes the data apps' compact
@@ -292,6 +293,8 @@ mod v0120_fixed;
 mod v0120_words;
 // The 0.13.0 navigation: settings and five places, a page with a shell of its own.
 mod v0130_nav;
+// The 0.13.0 parts of a page that refresh in place, and the page their test drives.
+pub mod v0130_live_parts;
 
 /// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
@@ -325,6 +328,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(v0120_press::PAGES)
         .chain(v0120_fixed::PAGES)
         .chain(v0120_words::PAGES)
+        .chain(v0130_live_parts::PAGES)
 }
 
 /// The routes of the maud gallery (absolute paths, merged into the test server).
@@ -335,6 +339,7 @@ where
     Router::new()
         .route("/maud", get(index))
         .route("/maud/gallery.css", get(gallery_css))
+        .merge(v0130_live_parts::router())
         .route("/maud/{slug}", get(page).post(post_page))
         .merge(v0130_nav::router())
 }

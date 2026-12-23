@@ -390,6 +390,8 @@ from when it goes with the focus in it.
 | Piece | Fixtures | Notes |
 |---|---|---|
 | Navigation: the settings entry, five places, icons | `existing/shell-nav-settings`, `shell-nav-five`, `shell-nav-icons` (both twins) | the settings entry is drawn last, whatever its place in the app's list, with `li.nav-sep` above it; it has the gear and the word of the frame's (maud: the page's) language. `aba_core::nav` decides for both twins which entries are `li.nav-extra` and listed again behind More: the app's own marks, with five places (`five_places(links)`, `.five_places()`) every entry after the first four of the others when there are more than five places, and the settings entry whenever anything else is behind More. An entry with an icon has `svg.icon` before `span.nav-label`; with any icon the More summary has `Icon::DotsHorizontal`; `brand_icon` puts `svg.icon` in `a.brand` before the app's name |
+| LivePart (maud only) | `maud/live-part` | `div.live-part[data-live=KEY][data-say?] > content`: a piece of a server page that `/aba/aba-live.js` puts in again when the server's version of it changed (only its children; the `div` stays). The key is a short word, unique on the page; `data-say` only with words (`.say`). Not inside a `p` or another part |
+| LivePage (maud only) | `maud/live-page` | `div.live-page[data-made][data-every][data-stale][data-stale-text] > p.live-page-line (svg.icon + span.live-page-text) + span.sr-only[role=status]`, once per page: when the page was made (Unix seconds), the seconds between rounds (30, at least 5), the age from which it says it is old (180, at least 120) and the line's words with `{n}` for the minutes. The line has its room from the start; its sign is unseen and its words empty while the page is fresh; when old, the script fills the words and sets `.stale` on the `div`. The script's status region says a part's `data-say` when it changes and the line once when it begins |
 
 ## 6. Which fixture each maud twin matches
 
@@ -418,6 +420,7 @@ from when it goes with the focus in it.
 | Markdown | `flows/markdown`, `flows/markdown-heading-ids`, `flows/markdown-heading-links`, `flows/markdown-external-links`, `flows/markdown-task-lists`, `flows/markdown-text-hook`, `flows/markdown-footnotes`, `flows/markdown-html-comments`, `flows/markdown-address-hook`, `flows/markdown-row-headers`, `flows/markdown-id-prefix` |
 | settings section, theme section | `flows/settings-section`, `flows/settings-theme`, `maud/settings-theme-german` |
 | action menu | `maud/action-menu` |
+| parts that refresh in place (0.13.0, maud only) | `maud/live-page`, `maud/live-part` |
 | end-of-list link, pager (0.9.0) | `maud/scroll-more`, `maud/scroll-more-busy`, `maud/pager`, `maud/pager-first` (and the Leptos `widgets/scroll-more`, `widgets/scroll-more-busy`) |
 | colour field, hidden text label, radio option with a control | `fields/field-color`, `fields/field-color-automatic`, `fields/field-color-plain`, `fields/field-text-hidden-label`, `fields/radio-group-trailing` |
 | ThemePicker form | `themes/theme-picker` |

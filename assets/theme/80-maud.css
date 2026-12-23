@@ -1,6 +1,6 @@
-/* Owner: shared. Rules only a server-rendered page needs: the CSS-only toast (flash) and the
-   one-button form. Everything else a maud twin renders is styled by the partial of the widget it
-   twins (20 to 70), so one fix there fixes both sides. */
+/* Owner: shared. Rules only a server-rendered page needs: the CSS-only toast (flash), the
+   one-button form and the parts that refresh in place. Everything else a maud twin renders is styled
+   by the partial of the widget it twins (20 to 70), so one fix there fixes both sides. */
 
 /* The flash toast (aba_kit::ui::Toast): the page is sent with the toast in it and nothing can
    remove it, so the stylesheet hides it: after 6 s (12 s for an error, which is read slower and
@@ -87,4 +87,66 @@
 .btn-form {
   display: inline-flex;
   margin: 0;
+}
+
+/* A page whose parts refresh in place (aba_kit::ui::LivePage and LivePart, /aba/aba-live.js). */
+
+/* A part is a wrapper round the app's content and takes no look of its own; in a row of columns a
+   long word in it does not widen it. */
+.live-part {
+  min-width: 0;
+}
+
+/* The page's age: one line whose room is there from the start (the sign unseen, no words) while the
+   page is fresh, and one line at every width, so nothing under it moves when it comes. */
+.live-page-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 1.5em;
+  margin: 0 0 8px;
+  color: var(--warn-text);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.live-page-line > .icon {
+  flex: none;
+  visibility: hidden;
+}
+
+.live-page.stale > .live-page-line > .icon {
+  visibility: visible;
+}
+
+.live-page-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.legible .live-page-line {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* A small phone: smaller type, so the longest line has a tenth to spare in a wide font. */
+@media (max-width: 359px) {
+  .live-page-line {
+    font-size: 0.8125rem;
+  }
+}
+
+/* The legible type on a phone needs two lines for the longer languages: their room is kept from the
+   start, so the line still moves nothing and cuts nothing. */
+@media (max-width: 479px) {
+  .legible .live-page-line {
+    align-items: flex-start;
+    min-height: 3em;
+  }
+
+  .legible .live-page-text {
+    white-space: normal;
+  }
 }
