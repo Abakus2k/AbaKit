@@ -3,3 +3,9 @@
 //! `aba_core::uilog`, so that the script of server pages and the receiver hold the same.
 
 pub mod outbox;
+
+// What the widgets tell it (waits and notes): the capture listens here.
+pub(crate) mod told;
+
+#[cfg(feature = "uilog-probe")]
+pub use told::probe;

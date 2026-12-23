@@ -117,3 +117,8 @@ maud = "0.27.0"
 [lints.rust]
 # On Windows, link.exe prints "creating library" lines in some locales; they are not problems.
 linker_messages = "allow"
+
+[features]
+# For the gallery only: `uilog::probe`, which hears what the widgets tell the usage log. No app turns
+# it on.
+uilog-probe = []

@@ -107,6 +107,13 @@ Rows of a status list. Additive: an app that changes nothing compiles and looks 
   `waiting`, `send_now`, `forget`). Fixtures `flows/usage-log*`.
 - **A name for the usage log on a row and a sheet:** `ui=ui_name!("save-week")` on `Row` (its link or
   button) and `Sheet` (the `dialog`) writes `data-ui`. Without it nothing changes.
+- **A name on a button for the usage log.** `ui=ui_name!("save-week")` on aba-ui's `Button`, `IconButton`,
+  `LinkButton` and `IconLinkButton`, `.ui(ui_name!("save-week"))` on the maud `Button`, `IconButton` and
+  `IconLinkButton`: `data-ui` on the button or link, checked while compiling, never made from data.
+  Without it nothing changes. Spinners, busy buttons, error boxes, toasts, announced notices, message
+  pages and the offline line tell a listening log what kind of thing was shown or waited for, never
+  its words; without a log nothing is made for it and no markup changes. Fixture
+  `widgets/button-ui-name`.
 
 ## 0.12.0 (2026-12-23)
 

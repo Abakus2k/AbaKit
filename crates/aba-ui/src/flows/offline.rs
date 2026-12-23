@@ -10,15 +10,19 @@
 //! `one_line` (0.13.0) is the note as one line of 44 px that keeps its place while it is empty, with an
 //! icon button for the retry; the app frame shows it above every page (`AppFrame offline_note`).
 //!
+//! Each time the line comes, the usage log notes that the person was offline (0.13.0).
+//!
 //! Markup: docs/markup-contract.md, section 3 (OfflineNote; fixture `flows/offline-note`) and section
 //! 5n (`flows/offline-line`).
 
 use std::time::Duration;
 
+use aba_core::uilog::Note;
 use leptos::prelude::*;
 
 use crate::icon::{Icon, icon};
 use crate::lang::text_or;
+use crate::uilog::told;
 use crate::util::{active_element, after_cancellable, element_by_id, in_browser};
 
 /// Whether the device says it is online (`navigator.onLine`); true on the host.
@@ -155,6 +159,11 @@ pub(crate) fn offline_line(
     });
     on_cleanup(stop);
     let note = NodeRef::<leptos::html::Div>::new();
+    if told::on() {
+        told::each_time(Note::Offline, shown.into(), move || {
+            note.try_get_untracked().flatten().map(Into::into)
+        });
+    }
     view! {
         <div class="offline-note one-line" role="status" node_ref=note>
             {move || {
@@ -258,8 +267,12 @@ pub fn OfflineNote(
     }
     let text = text_or(text, |t| t.flows.offline);
     let retry = text_or(retry_label, |t| t.flows.try_now);
+    let at = told::At::new();
+    if at.listens() {
+        told::each_time(Note::Offline, shown, move || at.get());
+    }
     view! {
-        <div class="offline-note" role="status">
+        <div class="offline-note" role="status" node_ref=at>
             {move || {
                 shown
                     .get()

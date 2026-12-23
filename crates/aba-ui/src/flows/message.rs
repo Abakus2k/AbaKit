@@ -13,6 +13,7 @@ use leptos::prelude::*;
 
 use crate::icon::{Icon, icon};
 use crate::lang::text_or;
+use crate::uilog::told;
 
 /// What the page says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -69,7 +70,8 @@ fn message_has_row(home: bool, secondary: bool, actions: bool) -> bool {
 }
 
 /// A page that only says something: a heading, a line and a link on (the start page). For the
-/// app's own 404 route, a page that failed, a page the person may not open.
+/// app's own 404 route, a page that failed, a page the person may not open. When it is shown, the
+/// usage log notes a refusal for [`MessageKind::NoAccess`] and an error for the others (0.13.0).
 ///
 /// ```ignore
 /// <MessagePage kind=MessageKind::NotFound icon=Icon::Info title="Personal data is off"
@@ -148,8 +150,12 @@ pub fn MessagePage(
         });
         view! { <div class="btn-row">{home}{secondary}{actions}</div> }
     });
+    let at = told::At::new();
+    if at.listens() {
+        told::shown(told::message_note(kind), move || at.get());
+    }
     view! {
-        <div class=format!("message-page {}", kind.class())>
+        <div class=format!("message-page {}", kind.class()) node_ref=at>
             {icon_of(icon.unwrap_or(kind.icon()))}
             <h1>{move || title.get()}</h1>
             <p>{move || line.get()}</p>

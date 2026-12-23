@@ -22,6 +22,7 @@ use wasm_bindgen::JsCast;
 
 use crate::icon::{Icon, icon};
 use crate::lang::text_or;
+use crate::uilog::told;
 use crate::util::{active_element, after_cancellable, now_ms};
 
 /// What a toast's button does. A plain closure, not a `Callback`: a `Callback` belongs to the
@@ -233,6 +234,8 @@ impl Toasts {
         for toast in gone {
             self.forget_timer(toast.id);
         }
+        // The usage log hears that something was shown, never its words.
+        told::note(told::toast_note(error), None);
         if ms > 0 {
             let ms = ms as f64;
             let handle = self.arm(id, ms);

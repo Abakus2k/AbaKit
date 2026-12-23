@@ -43,6 +43,7 @@
 //! | `/maud/v0130-live-parts`, `/maud/live-driven/{id}` | the 0.13.0 parts of a page that refresh in place with `/aba/aba-live.js` (src/maud_pages/v0130_live_parts.rs) |
 //! | `/maud/v0120-press` | the 0.12.0 readouts that are links, in every size and state, and that keep the room of words and units (src/maud_pages/v0120_press.rs) |
 //! | `/maud/status-rows` | the 0.13.0 linked and bare lamps and texts of a fixed number of lines (src/maud_pages/v0130_rows.rs) |
+//! | `/maud/v0130-uilog-names` | buttons with a name for the usage log (src/maud_pages/v0130_uilog_names.rs) |
 //!
 //! Two more switches belong to the 0.6.0 pages: `?density=compact` writes the data apps' compact
 //! density on `<html>`, and `?script=off` leaves `/aba/aba-chart.js` out of the head.
@@ -303,6 +304,8 @@ mod v0130_head;
 pub mod v0130_layout;
 // The 0.13.0 rows of a status list: lamps as links and in folds, texts of fixed lines.
 mod v0130_rows;
+// The 0.13.0 buttons with a name for the usage log.
+mod v0130_uilog_names;
 
 /// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
@@ -339,6 +342,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(v0130_live_parts::PAGES)
         .chain(v0130_head::PAGES)
         .chain(v0130_rows::PAGES)
+        .chain(v0130_uilog_names::PAGES)
 }
 
 /// The routes of the maud gallery (absolute paths, merged into the test server).

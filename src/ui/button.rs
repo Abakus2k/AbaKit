@@ -17,12 +17,17 @@
 //! thumbnail), the twins of aba-ui's `autofocus`, `pressed` and children. With a markup face
 //! the label text is only the accessible name.
 //!
+//! 0.13.0: [`Button::ui`], [`IconButton::ui`] and [`IconLinkButton::ui`] give a control a name for the
+//! usage log, made with [`ui_name!`](crate::ui_name): `data-ui` on the button or link, as its last
+//! attribute. The twin of aba-ui's `ui`.
+//!
 //! 0.11.0: a link ([`Button::href`]) that is [`Button::disabled`] is no link (`span.btn` with
 //! `role="link"` and `aria-disabled`, as a pager's end); [`IconButton`] takes `pressed`, `class`,
 //! a count [`IconButton::badge`] and a [`IconButton::description`].
 
 use aba_core::count::{badge_text, counted_name};
 use aba_core::kept::kept_words;
+use aba_core::uilog::UiName;
 use aba_core::{Icon, Lang, texts};
 use maud::{Markup, Render, html};
 
@@ -118,6 +123,7 @@ pub struct Button {
     haspopup: Option<Haspopup>,
     face: Option<Markup>,
     widest_of: Vec<String>,
+    ui: Option<UiName>,
 }
 
 impl Button {
@@ -143,7 +149,23 @@ impl Button {
             haspopup: None,
             face: None,
             widest_of: Vec::new(),
+            ui: None,
         }
+    }
+
+    /// The button's name in the usage log (0.13.0): `data-ui`, the last attribute of the button or
+    /// link. Without this call there is no attribute.
+    ///
+    /// ```
+    /// use aba_kit::{ui::Button, ui_name};
+    /// use maud::Render;
+    ///
+    /// let html = Button::new("Save").ui(ui_name!("save-week")).render().into_string();
+    /// assert!(html.starts_with(r#"<button class="btn" type="button" data-ui="save-week.c9f0">"#));
+    /// ```
+    pub fn ui(mut self, name: UiName) -> Button {
+        self.ui = Some(name);
+        self
     }
 
     /// Every word the label can be, so a page drawn again keeps the button's size: it is as wide
@@ -382,15 +404,16 @@ impl Render for Button {
         };
         let pressed = self.pressed.map(|on| if on { "true" } else { "false" });
         let title = self.title.as_deref();
+        let ui = self.ui.map(UiName::mark);
         match &self.href {
             Some(_) if self.disabled => html! {
                 span class=(class) role="link" aria-disabled="true" aria-label=[aria_label]
-                    title=[title] { (inside) }
+                    title=[title] data-ui=[&ui] { (inside) }
             },
             Some(href) => html! {
                 a class=(class) href=(href) download=[self.download.as_deref()]
                     aria-label=[aria_label] title=[title]
-                    autofocus[self.autofocus] { (inside) }
+                    autofocus[self.autofocus] data-ui=[&ui] { (inside) }
             },
             None => {
                 let name = self.named.as_ref().map(|(name, _)| name);
@@ -402,7 +425,7 @@ impl Render for Button {
                         aria-label=[aria_label] title=[title] aria-pressed=[pressed]
                         aria-haspopup=[haspopup] aria-expanded=[expanded]
                         name=[name] value=[value] disabled[self.disabled]
-                        autofocus[self.autofocus] { (inside) }
+                        autofocus[self.autofocus] data-ui=[&ui] { (inside) }
                 }
             }
         }
@@ -430,6 +453,7 @@ pub struct IconButton {
     badge: Option<(Lang, u32)>,
     badge_label: Option<String>,
     description: Option<String>,
+    ui: Option<UiName>,
 }
 
 impl IconButton {
@@ -448,7 +472,14 @@ impl IconButton {
             badge: None,
             badge_label: None,
             description: None,
+            ui: None,
         }
+    }
+
+    /// The button's name in the usage log (0.13.0), as [`Button::ui`].
+    pub fn ui(mut self, name: UiName) -> IconButton {
+        self.ui = Some(name);
+        self
     }
 
     /// A toggle (`aria-pressed`, 0.11.0): `true` when it is on. Without it the button is no
@@ -551,7 +582,7 @@ impl Render for IconButton {
             button class=(class) type=(if self.submit { "submit" } else { "button" })
                 aria-label=(called) title=(title) name=[name] value=[value]
                 aria-pressed=[pressed] aria-haspopup=[haspopup] aria-expanded=[expanded]
-                disabled[self.disabled] {
+                disabled[self.disabled] data-ui=[self.ui.map(UiName::mark)] {
                 (icon(self.icon))
                 @if let Some(text) = badge_text(count) {
                     span class="icon-badge" aria-hidden="true" { (text) }
@@ -577,6 +608,7 @@ pub struct IconLinkButton {
     label: String,
     href: String,
     class: Option<String>,
+    ui: Option<UiName>,
 }
 
 impl IconLinkButton {
@@ -588,7 +620,14 @@ impl IconLinkButton {
             label: label.into(),
             href: href.into(),
             class: None,
+            ui: None,
         }
+    }
+
+    /// The link's name in the usage log (0.13.0), as [`Button::ui`].
+    pub fn ui(mut self, name: UiName) -> IconLinkButton {
+        self.ui = Some(name);
+        self
     }
 
     /// Extra classes of the app, for layout only (a margin, a grid place), never to restyle.
@@ -602,7 +641,8 @@ impl Render for IconLinkButton {
     fn render(&self) -> Markup {
         let class = class_list("icon-btn", &[self.class.as_deref()]);
         html! {
-            a class=(class) href=(self.href) aria-label=(self.label) title=(self.label) {
+            a class=(class) href=(self.href) aria-label=(self.label) title=(self.label)
+                data-ui=[self.ui.map(UiName::mark)] {
                 (icon(self.icon))
             }
         }
@@ -951,6 +991,45 @@ mod tests {
             escaped.contains(r#"aria-label="&lt;b&gt;""#) && escaped.contains("&lt;i&gt;"),
             "{escaped}"
         );
+    }
+
+    #[test]
+    fn a_name_for_the_usage_log_is_the_last_attribute_of_the_control() {
+        let name = aba_core::ui_name!("save-week");
+        let mark = r#" data-ui="save-week.c9f0">"#;
+        let start = |html: Markup| {
+            let html = html.into_string();
+            html[..=html.find('>').unwrap_or(0)].to_string()
+        };
+        let all = [
+            start(Button::new("Save").autofocus().ui(name).render()),
+            start(Button::new("Save").href("/x").ui(name).render()),
+            start(Button::new("Save").href("/x").disabled().ui(name).render()),
+            start(
+                IconButton::new(Icon::Edit, "Edit")
+                    .disabled()
+                    .ui(name)
+                    .render(),
+            ),
+            start(
+                IconLinkButton::new(Icon::Edit, "Edit", "/x")
+                    .ui(name)
+                    .render(),
+            ),
+        ];
+        for tag in all {
+            assert!(tag.ends_with(mark), "{tag}");
+        }
+        let form = button_form("/x", &[], IconButton::new(Icon::Edit, "Edit").ui(name));
+        assert!(form.into_string().contains(r#"data-ui="save-week.c9f0""#));
+        let none = [
+            Button::new("Save").render(),
+            IconButton::new(Icon::Edit, "Edit").render(),
+            IconLinkButton::new(Icon::Edit, "Edit", "/x").render(),
+        ];
+        for html in none {
+            assert!(!html.into_string().contains("data-ui"));
+        }
     }
 
     #[test]

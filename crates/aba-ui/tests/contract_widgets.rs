@@ -92,6 +92,9 @@ mod v0120_words;
 // 0.13.0: the head of a screen.
 #[path = "contract_widgets/v0130_head.rs"]
 mod v0130_head;
+// 0.13.0: a button's name for the usage log.
+#[path = "contract_widgets/v0130_uilog_names.rs"]
+mod v0130_uilog_names;
 
 #[test]
 fn every_data_fixture_is_compared() {
@@ -1073,6 +1076,7 @@ fn every_fixture_is_compared() {
         .chain(v0120_words::TESTED)
         .chain(v0130_head::TESTED)
         .chain(v0130_rows::TESTED)
+        .chain(v0130_uilog_names::TESTED)
         .copied()
         .collect();
     aba_contract::assert_every_fixture_tested("widgets", &tested);

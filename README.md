@@ -1035,6 +1035,19 @@ let app = Router::new().merge(uilog::router(log)); // inside the app's guard and
 Only a checked line is ever stored, never a text of a page. Nothing changes in an app that does not mount it. The whole
 thing, the wire format and the rules: [docs/ui-log.md](docs/ui-log.md).
 
+## Names for the usage log, and what widgets tell it (0.13.0)
+
+- A button or link can have a name of its own in the usage log: `ui=ui_name!("save-week")` on aba-ui's
+  `Button`, `IconButton`, `LinkButton` and `IconLinkButton`, `.ui(ui_name!("save-week"))` on the maud
+  `Button`, `IconButton` and `IconLinkButton` (`aba_kit::ui_name`, `aba_kit::ui::UiName`). It writes
+  `data-ui="save-week.c9f0"`, the name and a check. The name is a literal of `a-z`, `0-9` and `-`, up to
+  24 characters, checked while compiling: it cannot be made from data.
+- Some widgets tell a listening log what nobody sees from outside: a `Spinner` (from its mount to its
+  end) and a busy `Button` or `IconButton` are waits; an `ErrorBox`, a toast, a `Notice` with `announce`
+  (again each time its flash starts again), a `MessagePage` and the offline line coming are notes. Only
+  the kind goes there, never a word of the page. Without a log this costs one read of a thread-local value
+  per widget, and no markup changes.
+
 ## The maud twins of the browse widgets (0.9.0)
 
 - `ChoiceChips::check(legend, name)` (or `::radio`) with `.chip(ChoiceChip::new(value, text).icon(Icon))`

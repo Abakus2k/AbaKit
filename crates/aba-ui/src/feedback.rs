@@ -2,13 +2,16 @@
 //! section 1 (`existing/spinner`, `existing/error-box`, `existing/error-box-details-retry`);
 //! aba-kit's maud twins render the same (their retry is a link, `maud/error-box-link`).
 
+use aba_core::uilog::{Note, Wait};
 use leptos::prelude::*;
 
 use crate::icon::{Icon, icon};
 use crate::lang::text_or;
+use crate::uilog::told;
 
 /// A spinner with a line of text, as a status the screen reader announces. The text is the
-/// built-in "Loading …" in the app's language unless the app passes its own.
+/// built-in "Loading …" in the app's language unless the app passes its own. From its mount to its
+/// end it is a wait of the page in the usage log (0.13.0).
 #[component]
 pub fn Spinner(
     /// What is loading; the built-in `existing.loading` by default.
@@ -16,8 +19,12 @@ pub fn Spinner(
     label: MaybeProp<String>,
 ) -> impl IntoView {
     let label = text_or(label, |t| t.existing.loading);
+    let at = told::At::new();
+    if at.listens() {
+        told::waits(Wait::Page, Signal::stored(true), move || at.get());
+    }
     view! {
-        <div class="loading" role="status">
+        <div class="loading" role="status" node_ref=at>
             <span class="spinner" aria-hidden="true"></span>
             <span>{move || label.get()}</span>
         </div>
@@ -26,7 +33,8 @@ pub fn Spinner(
 
 /// An error in the page (never a browser dialog), announced as an alert: the message with a
 /// warning sign, the details as a list, a "Try again" button when there is something to retry,
-/// and whatever else the app offers as children (a link to a page that exists).
+/// and whatever else the app offers as children (a link to a page that exists). When it is shown,
+/// the usage log notes an error (0.13.0), never its words.
 #[component]
 pub fn ErrorBox(
     #[prop(into)] message: Signal<String>,
@@ -57,8 +65,12 @@ pub fn ErrorBox(
             </button>
         }
     });
+    let at = told::At::new();
+    if at.listens() {
+        told::shown(Note::Error, move || at.get());
+    }
     view! {
-        <div class="error-box" role="alert">
+        <div class="error-box" role="alert" node_ref=at>
             <p class="error-title">
                 {icon(Icon::Warning)}
                 <span>{move || message.get()}</span>

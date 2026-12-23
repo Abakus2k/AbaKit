@@ -126,6 +126,7 @@ mod value;
 /// so a page that builds a chart does not need `aba-core` as a dependency of its own.
 pub use aba_core::chart as chart_spec;
 pub use aba_core::theme::{Palette, Scheme};
+pub use aba_core::uilog::UiName;
 // `texts(lang)` is how a page reads the built-in words ("Save", "Cancel") for a button of its own.
 pub use aba_core::{Icon, Texts, texts};
 pub use avatar::*;

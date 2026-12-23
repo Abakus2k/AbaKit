@@ -42,9 +42,14 @@
 //! the word's place and the word is see-through (it still names the button). An icon that comes and
 //! goes changes the width, so give every state its own icon. A word that is not in the list and is
 //! wider is shown whole: an action is never cut. A face of the app's own (children) keeps no room.
+//!
+//! All four take `ui` (0.13.0), a name for the usage log made with [`ui_name!`](crate::ui_name):
+//! `data-ui` on the button or link. A `Button` and an `IconButton` that are `busy` tell the log that
+//! the person waits (`uilog`), which changes nothing on the page.
 
 use aba_core::count::{badge_text, counted_name};
 use aba_core::kept::kept_words;
+use aba_core::uilog::{UiName, Wait};
 use leptos::prelude::*;
 
 use super::badge::kept_sizes;
@@ -53,6 +58,7 @@ use crate::form::focus_when_mounted;
 use crate::icon::{Icon, icon as draw};
 use crate::lang::{text_or, use_lang};
 use crate::press::{LongPress, busy_disabled, refuses_press};
+use crate::uilog::told;
 
 /// How a button looks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -243,10 +249,18 @@ pub fn Button(
     /// without the prop. With children as the face it does nothing.
     #[prop(optional, into)]
     widest_of: Signal<Vec<String>>,
+    /// The button's name in the usage log (0.13.0): `data-ui`, written only when set.
+    #[prop(optional)]
+    ui: Option<UiName>,
 ) -> impl IntoView {
     let node = NodeRef::<leptos::html::Button>::new();
     let long = LongPress::new(on_long_press);
     focus_when_mounted!(autofocus, node);
+    if told::on() {
+        told::waits(Wait::Button, busy, move || {
+            node.try_get_untracked().flatten().map(Into::into)
+        });
+    }
     let face = children.map(|children| children());
     let has_face = face.is_some();
     let words = Memo::new(move |_| kept_words(widest_of.get()));
@@ -309,6 +323,7 @@ pub fn Button(
             aria-haspopup=haspopup.map(Haspopup::as_str)
             aria-expanded=move || expanded.get().map(|on| on.to_string())
             aria-keyshortcuts=long.shortcut()
+            data-ui=ui.map(UiName::mark)
             on:pointerdown=move |ev| long.pointer_down(&ev)
             on:mousedown=move |ev| long.mouse_down(&ev)
             on:pointermove=move |ev| long.pointer_move(&ev)
@@ -385,8 +400,15 @@ pub fn IconButton(
     on_long_press: Option<Callback<()>>,
     #[prop(optional, into)] id: MaybeProp<String>,
     #[prop(optional, into)] class: MaybeProp<String>,
+    /// The button's name in the usage log (0.13.0), as on [`Button`].
+    #[prop(optional)]
+    ui: Option<UiName>,
 ) -> impl IntoView {
     let long = LongPress::new(on_long_press);
+    let at = told::At::new();
+    if at.listens() {
+        told::waits(Wait::Button, busy, move || at.get());
+    }
     let lang = use_lang();
     let name = Signal::derive(move || {
         let count = badge.get().unwrap_or(0);
@@ -401,6 +423,7 @@ pub fn IconButton(
     let about = move || description.get().filter(|text| !text.trim().is_empty());
     view! {
         <button
+            node_ref=at
             id=move || id.get()
             class=class_attr(long.class("icon-btn"), class)
             type=if submit { "submit" } else { "button" }
@@ -413,6 +436,7 @@ pub fn IconButton(
             aria-haspopup=haspopup.map(Haspopup::as_str)
             aria-expanded=move || expanded.get().map(|on| on.to_string())
             aria-keyshortcuts=long.shortcut()
+            data-ui=ui.map(UiName::mark)
             on:pointerdown=move |ev| long.pointer_down(&ev)
             on:mousedown=move |ev| long.mouse_down(&ev)
             on:pointermove=move |ev| long.pointer_move(&ev)
@@ -491,6 +515,9 @@ pub fn LinkButton(
     /// accessible name and always written as `aria-label`.
     #[prop(optional)]
     children: Option<Children>,
+    /// The link's name in the usage log (0.13.0), as on [`Button`].
+    #[prop(optional)]
+    ui: Option<UiName>,
 ) -> impl IntoView {
     let face = children.map(|children| children());
     let has_face = face.is_some();
@@ -519,6 +546,7 @@ pub fn LinkButton(
                 })
             }
             title=move || title.get()
+            data-ui=ui.map(UiName::mark)
             on:click=move |_| {
                 if let Some(callback) = on_click {
                     callback.run(());
@@ -559,6 +587,9 @@ pub fn IconLinkButton(
     on_click: Option<Callback<()>>,
     #[prop(optional, into)] id: MaybeProp<String>,
     #[prop(optional, into)] class: MaybeProp<String>,
+    /// The link's name in the usage log (0.13.0), as on [`Button`].
+    #[prop(optional)]
+    ui: Option<UiName>,
 ) -> impl IntoView {
     view! {
         <a
@@ -567,6 +598,7 @@ pub fn IconLinkButton(
             href=move || href.get()
             aria-label=move || label.get()
             title=move || label.get()
+            data-ui=ui.map(UiName::mark)
             on:click=move |_| {
                 if let Some(callback) = on_click {
                     callback.run(());

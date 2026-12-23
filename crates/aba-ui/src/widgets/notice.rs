@@ -18,6 +18,9 @@
 //! 0.12.0: `over` lays a notice over the page and over an open sheet, and moves nothing: `span[hidden]
 //! > div.notice.<kind>.over` (fixture `widgets/notice-over`), and the inner element is moved into the
 //! page's one `div.over-layer` once it is mounted (`crate::over`).
+//!
+//! 0.13.0: an announced notice (`announce`) is noted by the usage log, by its kind and never its words,
+//! when it comes and again each time its flash starts again. A notice without `announce` is not.
 
 use leptos::either::Either;
 use leptos::prelude::*;
@@ -25,6 +28,7 @@ use leptos::prelude::*;
 use super::common::class_attr;
 use crate::icon::{Icon, icon as draw};
 use crate::over as layer;
+use crate::uilog::told;
 
 /// What a notice says about itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -148,6 +152,15 @@ pub fn Notice(
     let flash = flash && !over;
     let own = notice_class(kind, size, flash, over);
     let root = NodeRef::<leptos::html::Div>::new();
+    // What the usage log hears, if anybody listens: nothing for a notice that is not announced.
+    let word = told::on()
+        .then(|| told::notice_note(kind, announce))
+        .flatten();
+    if let Some(word) = word {
+        told::shown(word, move || {
+            root.try_get_untracked().flatten().map(Into::into)
+        });
+    }
     if over {
         let id = layer::ticket();
         Effect::new(move |_| {
@@ -169,6 +182,9 @@ pub fn Notice(
                 && let Some(element) = root.get_untracked()
             {
                 restart_flash(&element);
+                if let Some(word) = word {
+                    told::note(word, Some(element.into()));
+                }
             }
         });
     }

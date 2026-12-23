@@ -147,6 +147,36 @@ refused since the server started.
 
 ## Names
 
+A button or link can have a name of its own, which the line of a press carries: `ui=ui_name!("save-week")` on
+aba-ui's `Button`, `IconButton`, `LinkButton` and `IconLinkButton`, `.ui(ui_name!("save-week"))` on the maud `Button`,
+`IconButton` and `IconLinkButton`. It writes `data-ui="save-week.c9f0"` on the button or link itself and changes
+neither its accessible name nor anything else on the page. aba-ui's `Row` (on its link or button) and `Sheet` (on
+the `dialog`) take `ui` the same way.
+
+- The name is a literal of `a-z`, `0-9` and `-`, 1 to 24 characters, checked while compiling (`ui_name!`). No `String`
+  becomes a name, so no name can be made from data. There is no other way to write `data-ui`.
+- The four hex digits after the dot are a check of the name (`Word::from_mark`). It is no secret: it tells `ui_name!`
+  from an attribute somebody wrote by hand, which the log leaves out.
+
+What nobody sees from outside, a widget of aba-ui tells the capture itself (`uilog::told`, inside the crate): a kind, the
+element it happened at, never a text.
+
+| Widget | Tells |
+|---|---|
+| `Spinner` | a wait of the page, from its mount to its end |
+| `Button`, `IconButton` | a wait of the button while `busy` |
+| `ErrorBox` | an error, when it is shown |
+| `Toasts::show` | an error for an error toast, else information; no place |
+| `Notice` with `announce` | an error, a warning, or information (`Info` and `Ok`); again each time its flash starts again. Without `announce` nothing, also with `over` |
+| `MessagePage` | a refusal for `NoAccess`, else an error |
+| `OfflineNote`, also in one line and as `AppFrame offline_note` | offline, each time the line comes |
+
+- A widget built before somebody listens is not told: `AppFrame` starts the log before its children are built.
+- Without a listener a widget reads one thread-local value: no effect, no node reference, no closure, no change of
+  markup.
+- The gallery hears them with `uilog::probe`, behind the feature `uilog-probe`, for the page `/flows/uilog-tellers`.
+  No app turns that feature on.
+
 ## The settings section
 
 `<UiLogSection asks=true />` (aba-ui), last on the settings page, after About: its height depends on an answer of the
