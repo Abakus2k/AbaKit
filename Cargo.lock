@@ -30,6 +30,7 @@ version = "0.12.0"
 dependencies = [
  "pulldown-cmark",
  "qrcode",
+ "serde_json",
 ]
 
 [[package]]

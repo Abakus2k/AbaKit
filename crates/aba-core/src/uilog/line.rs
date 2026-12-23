@@ -358,6 +358,77 @@ impl Event {
         }
     }
 
+    /// What `level` lets stay of it (see [`Line::for_level`]).
+    pub(crate) fn for_level(mut self, level: Level) -> Option<Event> {
+        if level == Level::Full {
+            return Some(self);
+        }
+        let no_keys = level == Level::NoKeys;
+        let by_key = |by: By| no_keys && by == By::Key;
+        match &mut self {
+            Event::Press { at, by, r, .. } => {
+                if by_key(*by) {
+                    return None;
+                }
+                *at = at.strict();
+                if no_keys && *r == Outcome::Live {
+                    *r = Outcome::Change;
+                }
+            }
+            Event::Miss { at, by, .. } => {
+                if by_key(*by) {
+                    return None;
+                }
+                *at = at.without_end().strict();
+            }
+            Event::Open { at, from, .. } => {
+                *at = at.strict();
+                *from = from.map(Place::strict);
+            }
+            Event::Close { at, how, .. } => {
+                if no_keys && *how == CloseHow::Escape {
+                    return None;
+                }
+                *at = at.strict();
+            }
+            Event::Change { at, to, .. } => {
+                *at = at.strict();
+                *to = None;
+            }
+            Event::Edit { at, ms, .. } => {
+                if no_keys {
+                    return None;
+                }
+                *at = at.strict();
+                *ms = None;
+            }
+            Event::Scroll { area, by, .. } => {
+                if by_key(*by) {
+                    return None;
+                }
+                *area = area.strict();
+            }
+            Event::Wait { at, .. } | Event::Note { at, .. } => *at = at.strict(),
+            Event::Keys { .. } => {
+                if no_keys {
+                    return None;
+                }
+            }
+            Event::Clip { .. } => return None,
+            Event::Size { k, .. } => {
+                if no_keys && *k == SizeKind::Keyboard {
+                    return None;
+                }
+            }
+            Event::Start { .. }
+            | Event::Go { .. }
+            | Event::Fault { .. }
+            | Event::Away { .. }
+            | Event::End { .. } => {}
+        }
+        Some(self)
+    }
+
     fn write(&self, out: &mut String) {
         match self {
             Event::Start {
@@ -1040,74 +1111,9 @@ impl Line {
     }
 
     /// The line without what `level` does not record; `None` when nothing of it may stay.
-    pub fn for_level(mut self, level: Level) -> Option<Line> {
-        if level == Level::Full {
-            return Some(self);
-        }
-        let no_keys = level == Level::NoKeys;
-        let by_key = |by: By| no_keys && by == By::Key;
-        match &mut self.event {
-            Event::Press { at, by, r, .. } => {
-                if by_key(*by) {
-                    return None;
-                }
-                *at = at.strict();
-                if no_keys && *r == Outcome::Live {
-                    *r = Outcome::Change;
-                }
-            }
-            Event::Miss { at, by, .. } => {
-                if by_key(*by) {
-                    return None;
-                }
-                *at = at.without_end().strict();
-            }
-            Event::Open { at, from, .. } => {
-                *at = at.strict();
-                *from = from.map(Place::strict);
-            }
-            Event::Close { at, how, .. } => {
-                if no_keys && *how == CloseHow::Escape {
-                    return None;
-                }
-                *at = at.strict();
-            }
-            Event::Change { at, to, .. } => {
-                *at = at.strict();
-                *to = None;
-            }
-            Event::Edit { at, ms, .. } => {
-                if no_keys {
-                    return None;
-                }
-                *at = at.strict();
-                *ms = None;
-            }
-            Event::Scroll { area, by, .. } => {
-                if by_key(*by) {
-                    return None;
-                }
-                *area = area.strict();
-            }
-            Event::Wait { at, .. } | Event::Note { at, .. } => *at = at.strict(),
-            Event::Keys { .. } => {
-                if no_keys {
-                    return None;
-                }
-            }
-            Event::Clip { .. } => return None,
-            Event::Size { k, .. } => {
-                if no_keys && *k == SizeKind::Keyboard {
-                    return None;
-                }
-            }
-            Event::Start { .. }
-            | Event::Go { .. }
-            | Event::Fault { .. }
-            | Event::Away { .. }
-            | Event::End { .. } => {}
-        }
-        Some(self)
+    pub fn for_level(self, level: Level) -> Option<Line> {
+        let event = self.event.for_level(level)?;
+        Some(Line { event, ..self })
     }
 
     /// Writes the device into a `start` line; every other line stays as it is.
@@ -1277,9 +1283,15 @@ mod tests {
         assert_eq!(refused(&format!("{go}\n")), Refused::Form);
         assert_eq!(refused(&format!(" {go}")), Refused::Form);
         assert_eq!(refused(&go[..go.len() - 1]), Refused::Form);
-        // 513 bytes, refused before anything is parsed.
-        let padded = line(&format!(r#""e":"go","p":"{}""#, "a".repeat(513)));
-        assert_eq!(refused(&padded[..513]), Refused::Form);
+        // 513 bytes are refused before anything is parsed: 512 of the same shape are read as far
+        // as the route, which is none.
+        let padded = |bytes: usize| {
+            let short = line(r#""e":"go","p":"""#).len();
+            line(&format!(r#""e":"go","p":"{}""#, "a".repeat(bytes - short)))
+        };
+        assert_eq!((padded(512).len(), padded(513).len()), (512, 513));
+        assert_eq!(refused(&padded(512)), Refused::Word);
+        assert_eq!(refused(&padded(513)), Refused::Form);
     }
 
     #[test]

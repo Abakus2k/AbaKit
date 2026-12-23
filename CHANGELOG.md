@@ -90,6 +90,12 @@ Rows of a status list. Additive: an app that changes nothing compiles and looks 
   compiling; also `aba_ui::ui_name!`, `UiName` and `UiRoutes`). `Line::read` takes a line only in its one
   written form, `Line::for_level` leaves out what a stricter level does not record, and the mark cookie is
   read and written by `uilog::mark` and `mark_lines`. These are the pieces only: nothing records yet.
+- **The rules of the usage log** (`uilog::Recorder`): facts go in with their time (a press, a scroll, a layer
+  that opens, the page that changes), lines come out: one line for a press and what followed it, repeats
+  and scroll runs gathered, a budget a minute and a session with the dropped lines counted, and a level
+  `NoKeys` at which nothing tells what was typed. The kit's markup as tables (`uilog::ZONES`, `BLOCKS`,
+  `KINDS`, `VARIANTS`, `LAYS`) says which element is which word. The rules are cases in
+  `tests/contract/uilog/cases.json`, which a second implementation runs too.
 - **An icon has a name:** `Icon::name` (`dots-horizontal`), `Icon::parse_name` and `Icon::from_paths`.
 - **Breaking** (only for code that builds the table by hand): `texts::flows::Flows` has the new public
   fields `log_title` to `log_not_you`, the words of the usage log.

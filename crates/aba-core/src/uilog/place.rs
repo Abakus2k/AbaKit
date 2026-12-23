@@ -30,6 +30,132 @@ words! {
     }
 }
 
+/// The side navigation: from this window width on, what [`ZONES`] calls the bar is [`Zone::Side`].
+pub const SIDE_FROM: u32 = 900;
+
+// The tables of the kit's markup: which element is which word. The capture walks from the pressed
+// element outwards and takes, per element, the first selector of a table that matches it. A
+// selector uses classes, elements, `type` and `role` only, and no class name is ever put out. The
+// script of server pages has a copy, which a test holds to these.
+
+/// The zone is that of the nearest element that matches, else [`Zone::Main`]. A match for
+/// [`Zone::Head`] inside a sheet is passed over (the sheet is the zone there), and
+/// [`Zone::Bar`] is [`Zone::Side`] from [`SIDE_FROM`] on. A zone with a number counts the
+/// elements that match the same selector, in the page's order.
+pub const ZONES: &[(&str, Zone)] = &[
+    ("dialog.sheet", Zone::Sheet),
+    ("dialog.photos-full", Zone::Viewer),
+    (".menu-list", Zone::Menu),
+    (".nav-more-list", Zone::More),
+    (".toasts", Zone::Toast),
+    (".dock", Zone::Dock),
+    (".fab", Zone::Dock),
+    (".shell-strip", Zone::Strip),
+    (".strip", Zone::Strip),
+    ("nav.nav", Zone::Bar),
+    (".page-head", Zone::Head),
+    (".sheet-head", Zone::Head),
+];
+
+/// The block is that of the nearest element inside the zone that matches. Its number counts the
+/// blocks of the same word in the zone, in the page's order.
+pub const BLOCKS: &[(&str, Block)] = &[
+    (".card", Block::Card),
+    (".settings-section", Block::Card),
+    ("form:not(.btn-form)", Block::Form),
+    ("table", Block::Table),
+    (".rows", Block::List),
+    (".tiles", Block::List),
+    (".log-lines", Block::List),
+    (".lamps", Block::List),
+    (".day-groups", Block::List),
+    (".photo-strip", Block::List),
+    ("ul:not(.nav-list)", Block::List),
+    ("ol", Block::List),
+    ("details:not(.menu):not(.nav-more-menu)", Block::Fold),
+    ("[role=tablist]", Block::Tabs),
+];
+
+/// The kind of a pressed or changed control. A `button` that matches nothing else is a button, an
+/// `a` a link. The number of the control counts the elements of the same word in its block (in the
+/// zone without a block).
+pub const KINDS: &[(&str, Kind)] = &[
+    ("[role=switch]", Kind::Switch),
+    ("label.toggle", Kind::Switch),
+    (".hold-btn", Kind::Hold),
+    (".chip", Kind::Chip),
+    (".chip-input", Kind::Chip),
+    (".chip-remove", Kind::Chip),
+    ("[role=tab]", Kind::Tab),
+    ("a.nav-link", Kind::Tab),
+    ("summary.nav-link", Kind::Tab),
+    (".row-main", Kind::Row),
+    (".tile", Kind::Tile),
+    (".photos-open", Kind::Picture),
+    (".photo-strip-item a", Kind::Picture),
+    (".stepper button", Kind::Stepper),
+    (".segmented button", Kind::Radio),
+    ("[role=radio]", Kind::Radio),
+    ("input[type=radio]", Kind::Radio),
+    ("label.radio-card", Kind::Radio),
+    ("label.star", Kind::Radio),
+    ("[role=checkbox]", Kind::Check),
+    ("input[type=checkbox]", Kind::Check),
+    ("label.check-line", Kind::Check),
+    ("select", Kind::Select),
+    ("input[type=range]", Kind::Slider),
+    ("input[type=file]", Kind::File),
+    ("label.file-btn", Kind::File),
+    ("label.file-drop-zone", Kind::File),
+    ("input[type=date]", Kind::Date),
+    ("input[type=time]", Kind::Date),
+    ("input[type=datetime-local]", Kind::Date),
+    ("input[type=month]", Kind::Date),
+    ("input[type=week]", Kind::Date),
+    ("input[type=number]", Kind::Number),
+    ("input[role=spinbutton]", Kind::Number),
+    ("input[type=submit]", Kind::Button),
+    ("input[type=button]", Kind::Button),
+    ("input[type=reset]", Kind::Button),
+    ("input", Kind::Text),
+    ("textarea", Kind::Text),
+    (".icon-btn", Kind::IconButton),
+    ("summary", Kind::Fold),
+    (".btn", Kind::Button),
+    ("button", Kind::Button),
+    ("[role=button]", Kind::Button),
+    ("a", Kind::Link),
+];
+
+/// The variant of a button; without a match it has none.
+pub const VARIANTS: &[(&str, Variant)] = &[
+    (".danger-text", Variant::DangerText),
+    (".danger", Variant::Danger),
+    (".primary", Variant::Primary),
+    (".ghost", Variant::Ghost),
+    (".practice", Variant::Practice),
+];
+
+/// What lay where a press hit nothing pressable: that of the nearest element that matches, up to
+/// the zone; else [`Lay::Empty`].
+pub const LAYS: &[(&str, Lay)] = &[
+    (".badge", Lay::Badge),
+    ("img", Lay::Picture),
+    (".avatar", Lay::Picture),
+    ("p", Lay::Text),
+    ("span", Lay::Text),
+    ("h1", Lay::Text),
+    ("h2", Lay::Text),
+    ("h3", Lay::Text),
+    ("h4", Lay::Text),
+    ("dt", Lay::Text),
+    ("dd", Lay::Text),
+    ("label", Lay::Text),
+    (".row", Lay::Row),
+    ("tr", Lay::Row),
+    (".card", Lay::Card),
+];
+
 /// The highest number of a place.
 const HIGHEST: u8 = 99;
 
@@ -121,6 +247,15 @@ impl Place {
     pub(crate) fn without_end(mut self) -> Place {
         self.last = Last::Nothing;
         self
+    }
+
+    /// Whether `other` lies in this place: the same zone, and the same block and control where
+    /// this one names them.
+    pub(crate) fn holds(self, other: Place) -> bool {
+        self.zone == other.zone
+            && self.number == other.number
+            && (self.block.is_none() || self.block == other.block)
+            && (self.last == Last::Nothing || self.last == other.last)
     }
 
     /// The place as the strict level writes it: the number of a block, and of a control inside a
@@ -321,6 +456,82 @@ mod tests {
             assert_eq!(place.strict().write(), strict, "{full}");
             // Rounding twice changes nothing: the receiver rounds what a page rounded.
             assert_eq!(place.strict().strict(), place.strict(), "{full}");
+        }
+    }
+
+    /// Every selector of the five tables.
+    fn selectors() -> Vec<&'static str> {
+        ZONES
+            .iter()
+            .map(|t| t.0)
+            .chain(BLOCKS.iter().map(|t| t.0))
+            .chain(KINDS.iter().map(|t| t.0))
+            .chain(VARIANTS.iter().map(|t| t.0))
+            .chain(LAYS.iter().map(|t| t.0))
+            .collect()
+    }
+
+    #[test]
+    fn a_selector_reads_classes_elements_type_and_role_only() {
+        for selector in selectors() {
+            let mut rest = selector;
+            while let Some(open) = rest.find('[') {
+                let inside = &rest[open + 1..];
+                assert!(
+                    inside.starts_with("type=") || inside.starts_with("role="),
+                    "{selector}"
+                );
+                rest = inside;
+            }
+            assert!(
+                !selector.contains(['#', '*', '>', '+', '~', ',']),
+                "{selector}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_class_of_the_tables_is_in_the_kit_s_markup() {
+        let css = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/aba-theme.css"
+        ))
+        .expect("the stylesheet");
+        let ends = |c: char| !(c.is_ascii_alphanumeric() || c == '-');
+        for selector in selectors() {
+            for part in selector.split('.').skip(1) {
+                let class = part.split(ends).next().unwrap_or_default();
+                let styled = css
+                    .match_indices(&format!(".{class}"))
+                    .any(|(at, found)| css[at + found.len()..].starts_with(ends));
+                assert!(styled, "{selector}: .{class} is not in the stylesheet");
+            }
+        }
+    }
+
+    #[test]
+    fn the_tables_name_every_zone_block_kind_variant_and_lay() {
+        // Main is what is left, side is the bar in a wide window, and a list of the More tab is
+        // found by its own class.
+        for zone in Zone::ALL {
+            let named = ZONES.iter().any(|t| t.1 == *zone);
+            assert_eq!(named, !matches!(zone, Zone::Main | Zone::Side), "{zone:?}");
+        }
+        for block in Block::ALL {
+            assert!(BLOCKS.iter().any(|t| t.1 == *block), "{block:?}");
+        }
+        for kind in Kind::ALL {
+            assert!(KINDS.iter().any(|t| t.1 == *kind), "{kind:?}");
+        }
+        for variant in Variant::ALL {
+            assert!(VARIANTS.iter().any(|t| t.1 == *variant), "{variant:?}");
+        }
+        for lay in Lay::ALL {
+            assert_eq!(
+                LAYS.iter().any(|t| t.1 == *lay),
+                *lay != Lay::Empty,
+                "{lay:?}"
+            );
         }
     }
 }

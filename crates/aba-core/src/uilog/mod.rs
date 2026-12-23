@@ -2,15 +2,19 @@
 //! capture in a browser app (aba-ui), the script of server pages (assets/aba-log.js) and the receiver (aba-kit).
 //! Nothing here can hold a text of a page.
 
+pub mod flow;
 pub mod line;
 pub mod place;
 pub mod words;
 
+pub use flow::{Cause, Key, Raw, Recorder, Start};
 pub use line::{
     By, ClipKind, CloseHow, EditKind, Event, FaultKind, GoHow, Input, LayerKind, Line, Load, Mode,
     Outcome, Refused, SizeKind, Version,
 };
-pub use place::{Block, Kind, Lay, Place, Variant, Zone};
+pub use place::{
+    BLOCKS, Block, KINDS, Kind, LAYS, Lay, Place, SIDE_FROM, VARIANTS, Variant, ZONES, Zone,
+};
 pub use words::{Device, Level, Mark, Note, Route, Session, UiName, UiRoutes, Wait, Word};
 
 /// Where lines are sent (`POST`) and where the page of the log is (`GET`), on the app's own address.
@@ -131,6 +135,14 @@ mod tests {
         assert_eq!(
             mark_lines(Mark::Off, "box.example.net", true),
             ["aba_uilog=off; Path=/; Max-Age=31536000; SameSite=Lax; Secure"]
+        );
+        assert_eq!(
+            mark_lines(Mark::Itself, "box.example.net:8443", false),
+            ["aba_uilog=itself; Path=/; Max-Age=31536000; SameSite=Lax"]
+        );
+        assert_eq!(
+            mark_lines(Mark::Itself, "127.0.0.1:8080", true),
+            ["aba_uilog=itself; Path=/; Max-Age=31536000; SameSite=Lax; Secure"]
         );
         assert_eq!(
             mark_lines(Mark::Pressed, "127.0.0.1:8080", false),
