@@ -75,6 +75,10 @@ pub mod v0120_fixed;
 pub mod v0120_words;
 // Since 0.13.0 `v0130_nav.rs` shows the settings entry and five places in a phone's bar.
 pub mod v0130_nav;
+// Since 0.13.0 `v0130_head.rs` shows the head of a screen, the offline line and the start of the frame.
+pub mod v0130_head;
+// Since 0.13.0 `v0130_one_screen.rs` shows a page exactly one screen high that keeps the bar.
+pub mod v0130_one_screen;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -170,6 +174,8 @@ impl Area {
         pages.extend(v0120_fixed::pages(self));
         pages.extend(v0120_words::pages(self));
         pages.extend(v0130_nav::pages(self));
+        pages.extend(v0130_head::pages(self));
+        pages.extend(v0130_one_screen::pages(self));
         pages
     }
 }

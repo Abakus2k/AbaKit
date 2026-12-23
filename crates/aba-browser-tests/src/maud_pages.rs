@@ -37,6 +37,7 @@
 //! | `/maud/v0110-pictures` | the 0.11.0 upright covers (src/maud_pages/v0110_pictures.rs) |
 //! | `/maud/v0110-buttons` | the 0.11.0 count badge, link face, disabled link button and menu choices (src/maud_pages/v0110_buttons.rs) |
 //! | `/maud/v0120-words` | `widest_of` of badge and button, a QR code of a fixed size (src/maud_pages/v0120_words.rs) |
+//! | `/maud/v0130-head` | the head of a screen (src/maud_pages/v0130_head.rs) |
 //! | `/maud/v090-chips`, `v090-more*`, `v090-pager-1` to `-5` | the 0.9.0 chips with icons, the end-of-list link and the pager (src/maud_pages/v090_maud.rs) |
 //! | `/maud/v0130-nav` | the 0.13.0 navigation, a page with its own shell (src/maud_pages/v0130_nav.rs) |
 //! | `/maud/v0130-live-parts`, `/maud/live-driven/{id}` | the 0.13.0 parts of a page that refresh in place with `/aba/aba-live.js` (src/maud_pages/v0130_live_parts.rs) |
@@ -295,6 +296,8 @@ mod v0120_words;
 mod v0130_nav;
 // The 0.13.0 parts of a page that refresh in place, and the page their test drives.
 pub mod v0130_live_parts;
+// The 0.13.0 head of a screen.
+mod v0130_head;
 
 /// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
@@ -329,6 +332,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(v0120_fixed::PAGES)
         .chain(v0120_words::PAGES)
         .chain(v0130_live_parts::PAGES)
+        .chain(v0130_head::PAGES)
 }
 
 /// The routes of the maud gallery (absolute paths, merged into the test server).

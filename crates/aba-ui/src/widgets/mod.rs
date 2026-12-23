@@ -8,6 +8,7 @@
 //! | `chips` | [`Chips`](chips::Chips), [`CheckChips`](chips::CheckChips), [`RadioChips`](chips::RadioChips), [`LinkChips`](chips::LinkChips), [`RemovableChips`](chips::RemovableChips) |
 //! | `disclosure` | [`Disclosure`](disclosure::Disclosure) |
 //! | `empty` | [`EmptyState`](empty::EmptyState) |
+//! | `head` | [`PageHead`](head::PageHead) (0.13.0) |
 //! | `notice` | [`Notice`](notice::Notice) |
 //! | `card` | [`CardHead`](card::CardHead), [`RowList`](card::RowList) and [`Row`](card::Row), [`Tiles`](card::Tiles) and [`Tile`](card::Tile), [`FieldPair`](card::FieldPair) (0.11.0) |
 //! | `cover` | [`CoverTiles`](cover::CoverTiles) and [`CoverTile`](cover::CoverTile) (a card with a cover), [`KeyValueList`](cover::KeyValueList) (0.9.0) |
@@ -64,6 +65,7 @@ pub mod dock;
 pub mod empty;
 pub mod filedrop;
 pub mod gauge;
+pub mod head;
 pub mod hold;
 pub mod lamp;
 pub mod legible;

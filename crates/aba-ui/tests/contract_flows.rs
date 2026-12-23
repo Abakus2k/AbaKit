@@ -39,6 +39,9 @@ fn en(view: impl FnOnce() -> String) -> String {
 // above through `use super::*;`). Keep this line and the module's `TESTED` in the coverage test.
 #[path = "contract_flows/blocks.rs"]
 mod blocks;
+// 0.13.0: the offline line of the app frame, its start, a page one screen high.
+#[path = "contract_flows/v0130_frame.rs"]
+mod v0130_frame;
 
 #[test]
 fn confirm_inline_before_and_after_the_first_tap() {
@@ -729,7 +732,12 @@ fn the_app_frame_shows_toasts_made_before_it() {
 
 #[test]
 fn every_fixture_is_compared() {
-    let tested: Vec<&str> = TESTED.iter().chain(blocks::TESTED).copied().collect();
+    let tested: Vec<&str> = TESTED
+        .iter()
+        .chain(blocks::TESTED)
+        .chain(v0130_frame::TESTED)
+        .copied()
+        .collect();
     aba_contract::assert_every_fixture_tested("flows", &tested);
 }
 

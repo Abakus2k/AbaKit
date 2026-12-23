@@ -1422,6 +1422,81 @@ html[data-density="compact"] body {
   }
 }
 
+/* Owner: flows. A page exactly one screen high that keeps the bar (AppFrame's one_screen, 0.13.0).
+
+   Only on a phone held upright: below 900 px wide and at least 480 px high. Elsewhere the class does
+   nothing and the page scrolls as every other: from 900 px the side navigation is there, and in a low
+   window (a phone on its side, a page zoomed to 400 %) strip and bar would leave no room to read.
+   `screen`: a printed page is not cut after its first sheet.
+
+   The shell is a flex column that is as high as what is in view: strip, main and bar share it by
+   their real heights, so no height is written down anywhere. The bar is its last item instead of a
+   box over the window; it stays before main in the page, so the Tab order is every page's. */
+
+@media screen and (max-width: 899.98px) and (min-height: 480px) {
+  .shell.one-screen {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* Relative, not static: the More list is placed against the bar, and its layer stays. */
+  .shell.one-screen > .nav {
+    position: relative;
+    flex: none;
+    order: 1;
+  }
+
+  .shell.one-screen > .shell-body {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .shell.one-screen > .shell-body > .shell-strip {
+    flex: none;
+  }
+
+  /* The rest of the screen; it scrolls by itself, and only when its content is higher. What sticks
+     to its top keeps no room for the strip, which is not over it. */
+  .shell.one-screen > .main,
+  .shell.one-screen > .shell-body > .main {
+    --strip-h: 0px;
+    --main-end: 12px;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    padding-bottom: var(--main-end);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 8px;
+  }
+
+  .shell.one-screen .main > * {
+    flex: none;
+  }
+
+  /* A page is centred by its margins, which in a column would make it as narrow as its content. */
+  .shell.one-screen .main > .page {
+    width: 100%;
+  }
+
+  /* The last child fills what is left and grows with its content; what stands after it and takes no
+     room of the page (a dialog, words for a screen reader, a button over the corner) is not it. */
+  .shell.one-screen
+    .main
+    > :nth-last-child(1 of :not(dialog, .sr-only, [hidden], [popover], .fab, .dock, .toasts)) {
+    flex: 1 0 auto;
+    width: 100%;
+    min-width: 0;
+  }
+}
+
 /* Owner: choice. The generic building blocks a page uses with or without a widget: card,
    page head, eyebrow, buttons (kinds, sizes, a toggle that is on, a busy one), icon button,
    badges (and their kinds), note, key-value list and the empty state (an icon, a title, a line
@@ -1948,6 +2023,122 @@ a.btn.face > span {
   .badge {
     border: 1px solid CanvasText;
   }
+}
+
+/* Owner: new widgets. The head of a screen (PageHead): the way back, the title, the screen's actions
+   and a line below. `.page-head` with a h1 and a `.sub` written by hand has its rules in
+   30-blocks.css and none of these: everything here needs `.with-line` or a class of the widget.
+
+   The place of the actions comes from the window's width, never from wrapping, so a longer title
+   does not move them: below the title under 480 px, right of it from there, and right of it
+   everywhere with `.beside`. */
+
+/* The way back: 44 px high in 24 px of the page (the rest is negative margin, as the link in
+   .eyebrow has it). */
+.page-head-back {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: calc(100% + 8px);
+  min-height: 44px;
+  margin-block: -10px;
+  margin-inline-start: -8px;
+  padding-inline: 8px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* The arrow is drawn 6 px inside its box: it stands over the title's edge, not the box. */
+.page-head-back > .icon {
+  margin-inline: -6px 0;
+}
+
+.page-head-back:hover {
+  text-decoration: underline;
+}
+
+.page-head-back > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-head-line {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0 16px;
+  min-height: 44px;
+}
+
+/* One line of the title is as high as a button, so the first line and the actions beside it share
+   their middle. A blank title keeps that line. */
+.page-head.with-line:not(.no-title) h1 {
+  min-height: max(44px, 1.25em);
+  margin: 0;
+  padding-block: max(0px, calc((44px - 1.25em) / 2));
+}
+
+/* Positioned, so a button in it lies over the end of a long way back, whose margin reaches into
+   this line. */
+.page-head-actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.page-head.beside .page-head-line {
+  grid-template-columns: minmax(0, 1fr) fit-content(60%);
+}
+
+.page-head.beside .page-head-actions {
+  justify-content: flex-end;
+}
+
+.page-head.with-line > .sub {
+  min-height: 1.5em;
+}
+
+/* On a line of their own the actions keep off the line below them. */
+@media (max-width: 479.98px) {
+  .page-head.with-line:not(.beside) > .page-head-line:has(> .page-head-actions) + .sub {
+    margin-top: 8px;
+  }
+}
+
+/* A title that is only heard takes no room; without anything else to see the head has none. */
+.page-head.no-title .page-head-line {
+  min-height: 0;
+}
+
+.page-head.no-title:not(:has(> .page-head-back, > .sub, .page-head-actions)) {
+  margin-bottom: 0;
+}
+
+@media (min-width: 480px) {
+  .page-head-line {
+    grid-template-columns: minmax(0, 1fr) fit-content(60%);
+  }
+
+  .page-head-actions {
+    justify-content: flex-end;
+  }
+
+  /* The hidden title is out of the grid: the actions take the whole line, at its end. */
+  .page-head.no-title .page-head-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+.page-head.no-title.beside .page-head-actions {
+  grid-column: 1 / -1;
 }
 
 /* Owner: fields. The form building blocks and the error box: inputs and selects, field labels
@@ -10026,6 +10217,20 @@ html:has(.strip.sticky) {
   }
 }
 
+/* In a page one screen high (21-one-screen.css) main ends where the tab bar begins: the bar is not
+   counted a second time, it sticks 8 px above main's end. A sticky place is counted from inside the
+   padding of the box that scrolls, so that padding (--main-end) goes off again. The same window as
+   there. */
+@media screen and (max-width: 899.98px) and (min-height: 480px) {
+  .shell.one-screen .discard-bar {
+    bottom: calc(8px - var(--main-end));
+  }
+
+  :root:has(.discard-bar) .shell.one-screen .main {
+    scroll-padding-bottom: calc(8px + var(--discard-h, 64px) + 8px);
+  }
+}
+
 /* While a discard bar is in the page, the document's scroll padding (20-shell.css) keeps its
    height free as well (0.5.2): the bar sticks exactly where that padding ends, so without this a
    control that gets the keyboard's focus ended behind the bar (WCAG 2.4.11; every 5th Tab stop of
@@ -10103,6 +10308,98 @@ html:has(.discard-bar) {
 
 .offline-note > span {
   flex: 1 1 12rem;
+}
+
+/* One line of 44 px (0.13.0) that keeps its place: empty it is only room, with no box and no press.
+   The box is drawn 4 px inside, so it does not touch what is above and below; its transparent border
+   shows in forced colours. */
+.offline-note.one-line {
+  position: relative;
+  isolation: isolate;
+  flex-wrap: nowrap;
+  gap: 8px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: none;
+}
+
+.offline-note.one-line:has(> .icon) {
+  padding-inline-start: 12px;
+}
+
+.offline-note.one-line:has(> .icon)::before {
+  content: "";
+  position: absolute;
+  inset: 4px 0;
+  z-index: -1;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--warn-bg);
+}
+
+.offline-note.one-line > span:not(.sr-only) {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Only the words and the button take a press: the way back of a page head reaches 10 px into the
+   line below them. */
+.offline-note.one-line > :is(span, .icon-btn) {
+  pointer-events: auto;
+}
+
+.offline-note.one-line > .icon-btn {
+  flex: none;
+  color: inherit;
+}
+
+/* The app frame's place for it, first in main and in the place of main's top padding, as wide as a
+   page. Its button lies over the end of a long way back. */
+.frame-note {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 980px;
+  margin-inline: auto;
+  pointer-events: none;
+}
+
+.main:has(> .frame-note) {
+  padding-top: 0;
+}
+
+/* The start of an app until its bundle runs: static markup in its index.html, removed by the app
+   frame. Shown after 300 ms, so a fast start does not flash. */
+.frame-start {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px;
+  color: var(--muted);
+  text-align: center;
+  animation: aba-frame-start 0.2s ease-out 0.3s both;
+}
+
+@keyframes aba-frame-start {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame-start {
+    animation-duration: 1ms;
+    animation-timing-function: step-end;
+  }
 }
 
 /* Keyboard shortcuts: the list of keys and the one-line hint. */
@@ -10389,6 +10686,16 @@ html:has(.fab) {
 
   html:has(.fab) {
     scroll-padding-bottom: calc(24px + 56px + 8px + var(--dock-extra, 0px));
+  }
+}
+
+/* A page one screen high: main ends at the bar, so the room it keeps for the button, and what a
+   focused control is scrolled clear of, is the button's alone. */
+@media screen and (max-width: 899.98px) and (min-height: 480px) {
+  :root:has(.fab) .shell.one-screen:not(.full-screen) .main {
+    --main-end: calc(12px + 56px + 24px);
+    padding-bottom: var(--main-end);
+    scroll-padding-bottom: calc(12px + 56px + 8px + var(--dock-extra, 0px));
   }
 }
 

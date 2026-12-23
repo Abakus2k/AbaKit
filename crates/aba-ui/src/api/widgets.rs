@@ -26,3 +26,5 @@ pub use crate::widgets::table::{CellTone, Column, DataTable, SortDir};
 pub use crate::widgets::tooltip::{Fact, FactList, TipPlace, Tooltip};
 // 0.11.0: two fields side by side (the colour key is in `data.rs`).
 pub use crate::widgets::card::FieldPair;
+// 0.13.0: the head of a screen.
+pub use crate::widgets::head::{PageBack, PageHead};

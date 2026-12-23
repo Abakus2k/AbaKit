@@ -1,0 +1,74 @@
+/* Owner: flows. A page exactly one screen high that keeps the bar (AppFrame's one_screen, 0.13.0).
+
+   Only on a phone held upright: below 900 px wide and at least 480 px high. Elsewhere the class does
+   nothing and the page scrolls as every other: from 900 px the side navigation is there, and in a low
+   window (a phone on its side, a page zoomed to 400 %) strip and bar would leave no room to read.
+   `screen`: a printed page is not cut after its first sheet.
+
+   The shell is a flex column that is as high as what is in view: strip, main and bar share it by
+   their real heights, so no height is written down anywhere. The bar is its last item instead of a
+   box over the window; it stays before main in the page, so the Tab order is every page's. */
+
+@media screen and (max-width: 899.98px) and (min-height: 480px) {
+  .shell.one-screen {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* Relative, not static: the More list is placed against the bar, and its layer stays. */
+  .shell.one-screen > .nav {
+    position: relative;
+    flex: none;
+    order: 1;
+  }
+
+  .shell.one-screen > .shell-body {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .shell.one-screen > .shell-body > .shell-strip {
+    flex: none;
+  }
+
+  /* The rest of the screen; it scrolls by itself, and only when its content is higher. What sticks
+     to its top keeps no room for the strip, which is not over it. */
+  .shell.one-screen > .main,
+  .shell.one-screen > .shell-body > .main {
+    --strip-h: 0px;
+    --main-end: 12px;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    padding-bottom: var(--main-end);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 8px;
+  }
+
+  .shell.one-screen .main > * {
+    flex: none;
+  }
+
+  /* A page is centred by its margins, which in a column would make it as narrow as its content. */
+  .shell.one-screen .main > .page {
+    width: 100%;
+  }
+
+  /* The last child fills what is left and grows with its content; what stands after it and takes no
+     room of the page (a dialog, words for a screen reader, a button over the corner) is not it. */
+  .shell.one-screen
+    .main
+    > :nth-last-child(1 of :not(dialog, .sr-only, [hidden], [popover], .fab, .dock, .toasts)) {
+    flex: 1 0 auto;
+    width: 100%;
+    min-width: 0;
+  }
+}

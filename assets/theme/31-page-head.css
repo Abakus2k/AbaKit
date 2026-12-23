@@ -1,0 +1,115 @@
+/* Owner: new widgets. The head of a screen (PageHead): the way back, the title, the screen's actions
+   and a line below. `.page-head` with a h1 and a `.sub` written by hand has its rules in
+   30-blocks.css and none of these: everything here needs `.with-line` or a class of the widget.
+
+   The place of the actions comes from the window's width, never from wrapping, so a longer title
+   does not move them: below the title under 480 px, right of it from there, and right of it
+   everywhere with `.beside`. */
+
+/* The way back: 44 px high in 24 px of the page (the rest is negative margin, as the link in
+   .eyebrow has it). */
+.page-head-back {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: calc(100% + 8px);
+  min-height: 44px;
+  margin-block: -10px;
+  margin-inline-start: -8px;
+  padding-inline: 8px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* The arrow is drawn 6 px inside its box: it stands over the title's edge, not the box. */
+.page-head-back > .icon {
+  margin-inline: -6px 0;
+}
+
+.page-head-back:hover {
+  text-decoration: underline;
+}
+
+.page-head-back > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-head-line {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0 16px;
+  min-height: 44px;
+}
+
+/* One line of the title is as high as a button, so the first line and the actions beside it share
+   their middle. A blank title keeps that line. */
+.page-head.with-line:not(.no-title) h1 {
+  min-height: max(44px, 1.25em);
+  margin: 0;
+  padding-block: max(0px, calc((44px - 1.25em) / 2));
+}
+
+/* Positioned, so a button in it lies over the end of a long way back, whose margin reaches into
+   this line. */
+.page-head-actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.page-head.beside .page-head-line {
+  grid-template-columns: minmax(0, 1fr) fit-content(60%);
+}
+
+.page-head.beside .page-head-actions {
+  justify-content: flex-end;
+}
+
+.page-head.with-line > .sub {
+  min-height: 1.5em;
+}
+
+/* On a line of their own the actions keep off the line below them. */
+@media (max-width: 479.98px) {
+  .page-head.with-line:not(.beside) > .page-head-line:has(> .page-head-actions) + .sub {
+    margin-top: 8px;
+  }
+}
+
+/* A title that is only heard takes no room; without anything else to see the head has none. */
+.page-head.no-title .page-head-line {
+  min-height: 0;
+}
+
+.page-head.no-title:not(:has(> .page-head-back, > .sub, .page-head-actions)) {
+  margin-bottom: 0;
+}
+
+@media (min-width: 480px) {
+  .page-head-line {
+    grid-template-columns: minmax(0, 1fr) fit-content(60%);
+  }
+
+  .page-head-actions {
+    justify-content: flex-end;
+  }
+
+  /* The hidden title is out of the grid: the actions take the whole line, at its end. */
+  .page-head.no-title .page-head-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+.page-head.no-title.beside .page-head-actions {
+  grid-column: 1 / -1;
+}

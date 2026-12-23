@@ -67,6 +67,10 @@ crate::strings! {
         task_done: "Done:", "Erledigt:";
         /// The same before an open item.
         task_open: "Open:", "Offen:";
+        /// The offline note on one line (0.13.0): true for every app, also one that keeps nothing.
+        offline_line: "You are offline.", "Du bist offline.";
+        /// What a screen reader hears when that line goes.
+        online_again: "You are online again.", "Du bist wieder online.";
     }
 }
 

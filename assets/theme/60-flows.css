@@ -180,6 +180,20 @@
   }
 }
 
+/* In a page one screen high (21-one-screen.css) main ends where the tab bar begins: the bar is not
+   counted a second time, it sticks 8 px above main's end. A sticky place is counted from inside the
+   padding of the box that scrolls, so that padding (--main-end) goes off again. The same window as
+   there. */
+@media screen and (max-width: 899.98px) and (min-height: 480px) {
+  .shell.one-screen .discard-bar {
+    bottom: calc(8px - var(--main-end));
+  }
+
+  :root:has(.discard-bar) .shell.one-screen .main {
+    scroll-padding-bottom: calc(8px + var(--discard-h, 64px) + 8px);
+  }
+}
+
 /* While a discard bar is in the page, the document's scroll padding (20-shell.css) keeps its
    height free as well (0.5.2): the bar sticks exactly where that padding ends, so without this a
    control that gets the keyboard's focus ended behind the bar (WCAG 2.4.11; every 5th Tab stop of
@@ -257,6 +271,98 @@ html:has(.discard-bar) {
 
 .offline-note > span {
   flex: 1 1 12rem;
+}
+
+/* One line of 44 px (0.13.0) that keeps its place: empty it is only room, with no box and no press.
+   The box is drawn 4 px inside, so it does not touch what is above and below; its transparent border
+   shows in forced colours. */
+.offline-note.one-line {
+  position: relative;
+  isolation: isolate;
+  flex-wrap: nowrap;
+  gap: 8px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: none;
+}
+
+.offline-note.one-line:has(> .icon) {
+  padding-inline-start: 12px;
+}
+
+.offline-note.one-line:has(> .icon)::before {
+  content: "";
+  position: absolute;
+  inset: 4px 0;
+  z-index: -1;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--warn-bg);
+}
+
+.offline-note.one-line > span:not(.sr-only) {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Only the words and the button take a press: the way back of a page head reaches 10 px into the
+   line below them. */
+.offline-note.one-line > :is(span, .icon-btn) {
+  pointer-events: auto;
+}
+
+.offline-note.one-line > .icon-btn {
+  flex: none;
+  color: inherit;
+}
+
+/* The app frame's place for it, first in main and in the place of main's top padding, as wide as a
+   page. Its button lies over the end of a long way back. */
+.frame-note {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 980px;
+  margin-inline: auto;
+  pointer-events: none;
+}
+
+.main:has(> .frame-note) {
+  padding-top: 0;
+}
+
+/* The start of an app until its bundle runs: static markup in its index.html, removed by the app
+   frame. Shown after 300 ms, so a fast start does not flash. */
+.frame-start {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px;
+  color: var(--muted);
+  text-align: center;
+  animation: aba-frame-start 0.2s ease-out 0.3s both;
+}
+
+@keyframes aba-frame-start {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame-start {
+    animation-duration: 1ms;
+    animation-timing-function: step-end;
+  }
 }
 
 /* Keyboard shortcuts: the list of keys and the one-line hint. */
@@ -543,6 +649,16 @@ html:has(.fab) {
 
   html:has(.fab) {
     scroll-padding-bottom: calc(24px + 56px + 8px + var(--dock-extra, 0px));
+  }
+}
+
+/* A page one screen high: main ends at the bar, so the room it keeps for the button, and what a
+   focused control is scrolled clear of, is the button's alone. */
+@media screen and (max-width: 899.98px) and (min-height: 480px) {
+  :root:has(.fab) .shell.one-screen:not(.full-screen) .main {
+    --main-end: calc(12px + 56px + 24px);
+    padding-bottom: var(--main-end);
+    scroll-padding-bottom: calc(12px + 56px + 8px + var(--dock-extra, 0px));
   }
 }
 

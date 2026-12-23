@@ -190,3 +190,14 @@
 .v0120-tall {
   height: 300px;
 }
+
+/* 0.13.0: a dashboard of six values that takes the room its page has (AppFrame one_screen). */
+.v0130-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.v0130-grid.fills {
+  height: 100%;
+}

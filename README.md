@@ -566,6 +566,7 @@ html! {
 | `Toast` and `toasts(..)`, `toasts_top(..)` (the top place, below `--toasts-top`): the flash toast after a form post; it fades by CSS after 6 s (12 s for an error), not while hovered or focused, and stays in the accessibility tree. It comes with the page, so a screen reader reads it in page order instead of announcing it: put the area first in the page's content | `ToastArea` |
 | `Button::new(label)` (`.primary()`, `.danger()`, `.ghost()`, `.danger_text()`, `.big()`, `.icon`, `.href` makes it a link, `.submit()`, `.named(name, value)`, `.disabled()` (on a link: no link, 0.11.0), `.aria_label(name)`, `.title(tip)`, `.widest_of([..])`, 0.12.0), `IconButton::new(icon, label)` (`.badge(lang, n)`, `.badge_label(words)`, `.description(text)`, `.pressed(on)`, `.class(..)`, 0.11.0), `button_form(action, hidden, button)` (one POST button in its own form; the button a `Button` or an `IconButton`, any `FormButton`) | `Button`, `LinkButton`, `IconButton` |
 | `ProgressBar`, `Meter` (native `<progress>` and `<meter>`; `.hide_label()`, `.decorative()`, `.announce()`; the bar also `.tone(ProgressTone)`, `.neutral()`, `.warn()`, `.thin()`; `.label_markup(..)`, `.hide_value()`; without `.text(..)` the percentage or the number, `.lang(..)`) | `ProgressBar`, `Meter` |
+| `PageHead::new(lang, title)` (`.back(label, href)`, `.sub(..)`, `.actions(markup)`, `.beside()`, `.hide_title()`, `.class(..)`) (0.13.0) | `PageHead` |
 | `card_head(heading, aside)`, `card_head_level`, `rows([Row::new(title, value).meta(..)])` (`Row::titled(title)` without a value, `.actions(markup)`, `.below(markup)`, `.current()`, `.quiet()`), `tiles([Tile::link(name, href).about(..), Tile::planned(name)])`, `chips(items)`, `disclosure(summary, open, body)` and `Disclosure::new(summary, body)` (`.open(..)`, `.heading(level)`, `.id(..)`, `.class(..)`) | `CardHead`, `RowList`, `Tiles`, `Chips`, `Disclosure` |
 | `Row::body(markup)`, `Disclosure::line(text)`, `Tile::heading(level)`, `.label_markup(..)`, `.badges(..)`, `.body(..)`, `field_pair(first, second)`, `Stat::href(url)`, `ColorKey::new([KeyEntry::new(text, KeyColor::Series(slot)).dashed()]).label(..)` (0.11.0) | `Row` `body`, `Disclosure` `summary_line`, `Tile` `heading`, `label_view`, `badges`, children; `FieldPair`, `Stat` `href`, `ColorKey` |
 | `Avatar::new(name)` (`.src(..)`, `.size(AvatarSize)`, `.decorative()`, `.whole()`, `.lazy()`), `AvatarStack::new(lang)` (`.face(avatar)`, `.more(n)`, `.size(..)`, `.label(..)`), `cover_tiles([CoverTile::new(title, href, cover).about(..).badges(..)])`, `key_value_list(pairs, columns)`, `Row::end_icon(icon, label)` (0.9.0) | `Avatar`, `AvatarStack`, `CoverTiles`/`CoverTile`, `KeyValueList`, `Row` `end_icon` |
@@ -1188,7 +1189,39 @@ and installs the page-wide keyboard listeners. Its props: `app`, `nav`, `path`, 
 `palette`, `scheme`, `toasts` (own times), `toast_place`, `brand_icon`, `current` (the app's own
 rule for the current entry), `class`, `full_screen` (a `Signal<bool>` for a view with its own
 composer: no tab bar on a phone, the shell one screen high, `main` scrolls by itself; the view
-fills it with `height: 100%`).
+fills it with `height: 100%`); from 0.13.0 `one_screen`, `offline_note` (with `offline`,
+`offline_text`, `on_reconnect`) and `ready`, all below.
+
+**A page exactly one screen high** (0.13.0): `one_screen=true`, or
+`one_screen=Signal::derive(move || path.get() == "/live")` for one page. On a phone held upright (below
+900 px wide, at least 480 px high) strip, `main` and tab bar share what is in view by their real
+heights, the document does not scroll, and `main` scrolls by itself only when its content is higher.
+In every other window the prop changes nothing. The last child of `main` fills the room, so a `Page`
+that is the only child is as high as the room and a grid in it may say `height: 100%`; an app with a
+wrapper of its own round its pages passes the height on (the wrapper a flex column, the page
+`flex: 1 0 auto`).
+
+**The offline line** (0.13.0): `offline_note=true` keeps a line of 44 px at the top of every page, in
+place of `main`'s top padding, and says there "You are offline."; nothing moves when it comes and goes.
+`offline` is the app's own state beside the device's (its server does not answer), `offline_text`
+another line ("Offline. Changes are kept."), `on_reconnect` loads again: once each time the device is
+back, and on "Try now". A screen reader hears the line once and "You are online again." once, nothing on
+a navigation. A `full_screen` view has no such line: place `<OfflineNote one_line=true ..>` where it has
+room, with a retry of the view's own (`on_reconnect` runs there too).
+
+**The start** (0.13.0): until the bundle runs, the app's `index.html` shows this in its body, after
+300 ms, so a fast start does not flash. The frame removes `#aba-start` when it is mounted, and nothing
+else does: a loader that fails writes its message into it.
+
+```html
+<div id="aba-start" class="frame-start" role="status">
+  <span class="spinner" aria-hidden="true"></span><span>Loading …</span>
+</div>
+```
+
+Then `ready=signal`, until the app has what every page needs: `main` holds the kit's spinner in place of
+the pages, and the navigation is already there. The first `true` is final (a page's own loading is
+`LoadView`), and the pages are built once.
 
 **Settings and five places (0.13.0).** `NavLink::settings()` is the entry for the app's settings:
 the kit's word in the frame's language, the gear, `/settings` (current also below it). It is drawn last
@@ -1274,6 +1307,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `CheckChips<T>`, `RadioChips<T>` | `label`, `options`, `bind` (a `Vec<T>` or a `T`), (`name`, `disabled`, `show_label` (the legend shown), `option_disabled`, `option_class`, `option_title`: each a `Callback<T, ..>` asked per value) | `fieldset.chips`, `label.chip`, `.chip-input` |
 | `LinkChips` | `label`, `items: Signal<Vec<(href, text)>>`, (`current`) | `nav.chips`, `a.chip[aria-current]` |
 | `RemovableChips<T>` | `items`, `on_remove`, (`remove_label` built-in, `label`, `empty_focus`) | `.chip.removable`, `.chip-remove` |
+| `PageHead` | `title`, (`back: PageBack`, or a pair: `back=("Recipes", "/recipes")`, the parent's name and address; `sub`, a line below, blank keeps its line; `actions: ViewFn`, below the title under 480 px and right of it from there, whatever the title's length; `actions_beside` for one to three icon buttons, right of it everywhere; `hide_title` for a live dashboard only) (0.13.0). First in a page; a button that cannot act yet is disabled, not missing | `.page-head.with-line`, `.page-head-back`, `.page-head-line`, `.page-head-actions` |
 | `Disclosure` | `title`, children, (`open`, `count`, `on_toggle`, `heading` (2 to 6: the title as a heading in the summary), `id`, `bind: Bind<bool>` (the open state the app holds; the person's toggle writes back), `summary_line` (a reactive line under the title, shown closed and open; 0.11.0). When `bind` closes it while the focus is inside, the summary gets the focus (0.11.0) | `details.disclosure`, `.disclosure-body`, `.disclosure-line` |
 | `EmptyState` | `title`, (`text`, `icon`, children: the action) | `.empty`, `.empty-title`, `.empty-text` |
 | `Notice` | (`kind: NoticeKind` Info, Ok, Warn, Error; `size: NoticeSize` `Big` for one urgent prompt at arm's length, 0.11.0; `title`, `text`, `announce`, `icon`, children, `actions`, `flash`: fades and folds away after 3 s, CSS only, stays under reduced motion; a kept flash starts over when its `text` or `title` changes; `over`: over the page and over an open sheet, moves nothing, always announced, placed with `--over-top`, `--over-bottom`, `--over-width` on `:root`, 0.12.0) | `.notice` (+ kind, `.flash`, `.over` in `.over-layer`), `.notice-body`, `.notice-title`, `.notice-actions` |
@@ -1315,6 +1349,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `LoadView<T, E: Failure>` | `load: Signal<Load<T, E>>`, children (`let:value`), (`on_retry`, `retry_label`, `actions` (after the retry and under the not-found line), `loading_label`, `not_found_title`, `not_found_text`) | spinner, error box with retry, not found, the content. An error type of another of the app's crates (no `impl Failure` possible: the orphan rule) goes in through `described(load, \|e\| Described::new(text(e)).with_not_found(e.status == 404))` |
 | `MessagePage` | (`kind: MessageKind` NotFound, Fault, NoAccess; `title`, `text`, `href`, `link_label`, children, `secondary_href` and `secondary_label` (a second way out), `no_home` (for a page that is itself the start page), `extra` (more content under the line), `icon` (another icon than the kind's)) | a page with an icon, a heading, a line and a way out |
 | `OfflineNote` | `on_retry`, (`offline`, `text`, `retry_label`, `retry_on_visible` (also when the page comes back to the front), `retry_every_ms` (while the note shows and the device counts as online)) | a status line while offline; runs `on_retry` when the device is back |
+| `OfflineNote one_line=true` (0.13.0) | the same; `text` is "You are offline." by default | the note as one line of 44 px that keeps its place while it is empty; the retry is an icon button; the app frame draws it with `offline_note` |
 | `KeyboardShortcuts` | `shortcuts: Vec<Shortcut>` (`Shortcut::key(key, label, action)`, `::digits(from, to, label, action)`, `::go(label, action)`), (`help`, `enabled`) | page shortcuts, never in a text entry, with Ctrl, Alt or Meta, under a dialog or on a repeat; `enabled` is the app's setting that switches one-key shortcuts off (WCAG 2.1.4) |
 | `KeyHint` | `keys: Vec<(Keys, Signal<String>)>`, (`lead`) | the one-line hint, hidden on touch screens |
 | `ImagePicker` | `bind: Bind<Option<String>>` (a `data:` URL), (`max_bytes` 10 MB, `on_file`, `alt`, labels, `disabled`, `capture: Option<CameraSide>` (a second button, "Take a photo", that opens the camera), `capture_label` built-in, `busy`, `preview` true: false hands the file to `on_file` without reading it, for an app that uploads and shows the server's copy, `fit: PreviewFit` (`Contain` shows an upright picture whole) and `aspect` (the preview's shape, `"2 / 3"`) 0.11.0) | choose, preview, choose another, remove; refuses a file too large or not a picture; the last pick wins, and Remove wins over a read under way |

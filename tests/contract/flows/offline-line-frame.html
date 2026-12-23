@@ -1,0 +1,21 @@
+<!-- flows/offline-line-frame: AppFrame with offline_note while offline and without on_reconnect (no button), English. Online the status region is there and empty. Leptos only. -->
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="shell">
+  <nav class="nav" aria-label="Main navigation">
+    <a class="brand" href="/"><span>Planner</span></a>
+    <ul class="nav-list">
+      <li><a class="nav-link" href="/"><span class="nav-label">Start</span></a></li>
+      <li><a class="nav-link" href="/live" aria-current="page"><span class="nav-label">Live</span></a></li>
+    </ul>
+  </nav>
+  <main id="main" class="main" tabindex="-1">
+    <div class="frame-note">
+      <div class="offline-note one-line" role="status">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg>
+        <span title="Offline. Changes are kept.">Offline. Changes are kept.</span>
+      </div>
+    </div>
+    <p>A page</p>
+  </main>
+</div>
+<div class="toasts" role="status" aria-live="polite"></div>

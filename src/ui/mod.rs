@@ -45,6 +45,7 @@
 //! | [`EventTimeline`] ([`TimelineStep`], [`StepState`]) | `timeline` | `EventTimeline` (0.10.0; at the `now` it was rendered with) | `live/timeline*` |
 //! | [`SideView`] ([`Outline`], [`AxisMark`]) | `sideview` | `SideView` (0.11.0) | `sideview/*` |
 //! | [`LivePage`], [`LivePart`] | `live_part` | none: a Leptos app has signals (0.13.0; `/aba/aba-live.js` puts the changed parts in again) | `maud/live-page`, `maud/live-part` |
+//! | [`PageHead`] | `head` | `PageHead` (0.13.0) | `widgets/page-head*` |
 //! | [`PictureStrip`] ([`Picture`]) | `pictures` | `PictureViewer` is the one with a script (arrows, zoom, full screen); this is a row to scroll (0.10.0) | `maud/picture-strip` |
 //!
 //! What a maud page cannot have (it needs a script): sheets (a maud `Sheet` is not built; a page that
@@ -52,7 +53,9 @@
 //! sortable table headers, removable chips, the slider's live value, the heart toggle, the image
 //! fallback, the scrubber, the shared chart cursor, the device's position and heading, sounds, the
 //! screen that stays on, the full screen, the confirm-in-place and the settings flows other than the plain section and the
-//! theme section (the data, delete-everything, language and about sections). A page does the same
+//! theme section (the data, delete-everything, language and about sections). Nor does it need the
+//! offline line of the app frame (0.13.0): a server page that has loaded was online, and the kit has
+//! its offline page for one that has not (`aba_kit::pwa`). A page does the same
 //! with a link to a page of its own, a native `details` ([`disclosure`]) or a form
 //! ([`button_form`]).
 //!
@@ -80,6 +83,7 @@
 //! | `avatar`, `cover` (0.9.0) | blocks |
 //! | `browse` (0.9.0) | choice |
 //! | `live`, `gauge`, `lamp`, `timeline`, `pictures`, `pointer`, `track`, `tools` (0.10.0), `sideview` (0.11.0) | live displays |
+//! | `head` (0.13.0) | blocks |
 //! | `icon`, `theme_picker`, `util`, this file | shared |
 
 mod avatar;
@@ -95,6 +99,7 @@ mod dock;
 mod feedback;
 mod field;
 mod gauge;
+mod head;
 mod icon;
 mod lamp;
 mod live;
@@ -139,6 +144,7 @@ pub use dock::*;
 pub use feedback::*;
 pub use field::*;
 pub use gauge::*;
+pub use head::*;
 pub use icon::icon;
 pub use lamp::*;
 pub use live::*;

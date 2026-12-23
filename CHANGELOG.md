@@ -30,6 +30,24 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   are others, and says when the page is old. Maud only; fixtures `maud/live-page`, `maud/live-part`.
 - **Breaking** (only for code that builds the table by hand): `texts::maud::Maud` has a new public
   field, `page_stale`.
+- **Breaking:** the tables of texts have new public fields, `texts::widgets::Widgets` `back_to`,
+  `texts::flows::Flows` `offline_line` and `online_again` (only for code that builds them by hand).
+- **`PageHead`** (aba-ui and `aba_kit::ui`): one head for every screen. A way back above the title (the
+  parent's name and address, an ordinary link that says "Back to Recipes"), the one `h1`, a line below,
+  and a place for the screen's actions: under 480 px below the title, from there right of it, never moved
+  by the title's length; `actions_beside` keeps one to three icon buttons right of it everywhere,
+  `hide_title` is for a live dashboard. Room is kept from the start for a title, a line and actions
+  that come later. `.page-head` written by hand stays as it was. Fixtures `widgets/page-head*`.
+- **The offline line of the app frame**: `AppFrame offline_note=true` keeps a line of 44 px at the top of
+  every page and says there that the device is offline (`offline`, `offline_text`, `on_reconnect`);
+  nothing moves, a screen reader hears it once and once that the app is online again. `OfflineNote` has the
+  same line as `one_line`. Fixtures `flows/offline-line*`.
+- **The start of an app**: `#aba-start` in the app's `index.html` (class `.frame-start`, shown after
+  300 ms), which `AppFrame` removes when it is mounted, and `AppFrame ready=signal`: the navigation and a
+  spinner until the app has what every page needs.
+- **A page exactly one screen high that keeps the bar**: `AppFrame one_screen`. On a phone held upright
+  strip, `main` and tab bar share what is in view, the document does not scroll, and `main` scrolls only
+  when its content is higher; elsewhere nothing changes. Fixture `flows/app-frame-one-screen`.
 
 ## 0.12.0 (2026-12-23)
 

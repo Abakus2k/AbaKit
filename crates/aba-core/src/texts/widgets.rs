@@ -23,6 +23,7 @@
 //! | `more_actions` | `ActionMenu` (0.9.0): the trigger's name and tooltip when the app names none |
 //! | `avatar_more` | `AvatarStack` (0.9.0): the name of the `+n` counter, "{n} more" |
 //! | `badge_waiting` | `IconButton` with `badge` (0.11.0): the words of the count in the button's name when the app gives none |
+//! | `back_to` | `PageHead` with `back` (0.13.0): the name of the way back, whose visible word is the parent screen's name alone |
 //!
 //! `remove` is the bare word, for an app's own use next to a widget.
 
@@ -51,6 +52,7 @@ crate::strings! {
         more_actions: "More actions", "Weitere Aktionen";
         avatar_more: "{n} more", "{n} weitere";
         badge_waiting: "{n} waiting", "{n} wartend";
+        back_to: "Back to {name}", "Zurück zu {name}";
     }
 }
 
