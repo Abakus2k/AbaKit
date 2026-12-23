@@ -20,7 +20,8 @@ use super::util::{class_list, rendered};
 /// ```
 ///
 /// The actions stand on a line of their own below the title on a narrow screen and right of it from
-/// 480 px, whatever the title's length; [`PageHead::beside`] keeps them right of it everywhere. A
+/// 480 px, whatever the title's length (their column is two fifths of the head there);
+/// [`PageHead::beside`] keeps them right of it everywhere, in a column as wide as its buttons. A
 /// button that cannot act yet is disabled, not missing.
 #[derive(Debug, Clone)]
 pub struct PageHead {

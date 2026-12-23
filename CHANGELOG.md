@@ -34,8 +34,8 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   `texts::flows::Flows` `offline_line` and `online_again` (only for code that builds them by hand).
 - **`PageHead`** (aba-ui and `aba_kit::ui`): one head for every screen. A way back above the title (the
   parent's name and address, an ordinary link that says "Back to Recipes"), the one `h1`, a line below,
-  and a place for the screen's actions: under 480 px below the title, from there right of it, never moved
-  by the title's length; `actions_beside` keeps one to three icon buttons right of it everywhere,
+  and a place for the screen's actions: under 480 px below the title, from there right of it in a column
+  of their own, never moved by the title's length; `actions_beside` keeps one to three icon buttons right of it everywhere,
   `hide_title` is for a live dashboard. Room is kept from the start for a title, a line and actions
   that come later. `.page-head` written by hand stays as it was. Fixtures `widgets/page-head*`.
 - **The offline line of the app frame**: `AppFrame offline_note=true` keeps a line of 44 px at the top of
@@ -74,6 +74,10 @@ Rows of a status list. Additive: an app that changes nothing compiles and looks 
   `aba_core::table::lines_class` and `MOST_LINES`.
 - A quote that a page wrote unescaped in markup no longer ends a `data-label` of a stacked maud
   table.
+- Fixed: words hidden far down a full-screen view (`.sr-only`, a hidden legend) no longer make the
+  document scroll; `main` holds them there.
+- Fixed: under a status strip `main` keeps the room for a floating button at its end again, so the
+  button no longer covers the last lines of a long page.
 
 ## 0.12.0 (2026-12-23)
 

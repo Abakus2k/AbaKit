@@ -28,10 +28,12 @@ const PROBE: &str = r#"
   window.__events = [];
   document.addEventListener('aba:live', e => window.__events.push(e.detail));
   window.__said = [];
+  window.__lines = [];
   new MutationObserver(list => {
     for (const m of list) {
       const el = m.target.nodeType === 3 ? m.target.parentNode : m.target;
       if (el.matches && el.matches('.live-page [role=status]') && el.textContent) window.__said.push(el.textContent);
+      if (el.matches && el.matches('.live-page-text') && el.textContent) window.__lines.push(el.textContent);
     }
   }).observe(document, { subtree: true, childList: true, characterData: true });
 })();
@@ -529,6 +531,21 @@ fn a_reload_waits_for_the_person() {
     assert!(truth(&s, "window.__mark === 1"), "an open dialog");
     s.eval_json("document.querySelector('#dlg').close()");
     blur(&s);
+    s.eval_json(
+        "(() => { document.querySelector('#outside').dispatchEvent(new PointerEvent('pointerdown', \
+         { bubbles: true, pointerId: 9, buttons: 1 })); })()",
+    );
+    round(&s);
+    assert!(truth(&s, "window.__mark === 1"), "a pressed pointer");
+    s.eval_json(
+        "(() => { window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 9 })); })()",
+    );
+    s.eval_json("document.querySelector('#pop').showPopover()");
+    blur(&s);
+    round(&s);
+    assert!(truth(&s, "window.__mark === 1"), "an open popover");
+    s.eval_json("document.querySelector('#pop').hidePopover()");
+    blur(&s);
     assert_eq!(loads("waits"), 1);
     poke(&s);
     s.wait_loaded(
@@ -536,6 +553,231 @@ fn a_reload_waits_for_the_person() {
         25_000,
     );
     assert_eq!(loads("waits"), 2);
+}
+
+#[test]
+fn a_key_that_goes_away_reloads_the_page() {
+    drive("fewer", |d| d.extra = true);
+    let s = open("fewer", EN);
+    s.eval_json("window.__mark = 1");
+    drive("fewer", |d| d.extra = false);
+    poke(&s);
+    s.wait_loaded(
+        "window.__mark === undefined && document.querySelector('#extra') === null \
+         && document.querySelector('#value') !== null",
+        25_000,
+    );
+    assert_eq!(loads("fewer"), 2);
+    s.assert_clean();
+}
+
+// ---- a field the server has -------------------------------------------------------------------
+
+/// Changes a field by `change`, sees the part held back, lets the server have the field as it now
+/// stands (`server`) and sees the part put in.
+fn settled(
+    s: &Session,
+    value: u32,
+    what: &str,
+    change: impl FnOnce(&Session),
+    server: impl FnOnce(&mut aba_browser_tests::maud_pages::v0130_live_parts::Driven),
+) {
+    change(s);
+    blur(s);
+    drive("settled", |d| d.value = value);
+    round(s);
+    assert_eq!(
+        text(s, "value"),
+        format!("Value {}", value - 1),
+        "{what}: held while the server has something else"
+    );
+    drive("settled", |d| {
+        server(d);
+        d.value = value + 1;
+    });
+    round(s);
+    assert_eq!(
+        text(s, "value"),
+        format!("Value {}", value + 1),
+        "{what}: the server has it"
+    );
+}
+
+#[test]
+fn a_changed_field_holds_nothing_once_the_server_has_it() {
+    drive("settled", |d| d.value = 1);
+    let s = open("settled", EN);
+    settled(
+        &s,
+        2,
+        "a text",
+        |s| {
+            s.click("#part-field");
+            s.type_text("a note");
+        },
+        |d| d.note = "a note".into(),
+    );
+    settled(
+        &s,
+        4,
+        "a box",
+        |s| s.click("#part-box"),
+        |d| d.ticked = true,
+    );
+    settled(
+        &s,
+        6,
+        "a radio",
+        |s| s.click("input[name=mode][value=b]"),
+        |d| d.mode_b = true,
+    );
+    settled(
+        &s,
+        8,
+        "a select",
+        |s| {
+            s.eval_json(
+                "(() => { const f = document.querySelector('#part-pick'); f.value = '2'; \
+                 f.dispatchEvent(new Event('change', { bubbles: true })); })()",
+            );
+        },
+        |d| d.second = true,
+    );
+    // What the server now has is shown.
+    assert!(truth(
+        &s,
+        "document.querySelector('#part-box').checked && document.querySelector('#part-pick').value === '2' \
+         && document.querySelector('#part-field').value === 'a note'"
+    ));
+    // The same for a reload and a field outside every part.
+    s.eval_json("window.__mark = 1");
+    s.click("#outside-field");
+    s.type_text("tank");
+    blur(&s);
+    drive("settled", |d| d.extra = true);
+    round(&s);
+    assert!(truth(&s, "window.__mark === 1"), "typed and not saved");
+    drive("settled", |d| d.search = "tank".into());
+    poke(&s);
+    s.wait_loaded(
+        "window.__mark === undefined && document.querySelector('#extra') !== null",
+        25_000,
+    );
+    s.assert_clean();
+}
+
+// ---- a log keeps its place --------------------------------------------------------------------
+
+/// The first line that shows in the log, and how far its top is from the log's.
+const TOP_LINE: &str = "(() => { const log = document.querySelector('.log-lines'); \
+     const box = log.getBoundingClientRect(); \
+     const line = [...log.querySelectorAll('.log-line')].find(l => l.getBoundingClientRect().bottom > box.top + 2); \
+     return [line.textContent, Math.round(line.getBoundingClientRect().top - box.top)]; })()";
+
+#[test]
+fn a_log_in_a_part_keeps_the_place_it_was_scrolled_to() {
+    drive("log", |d| d.value = 1);
+    let s = open("log", EN);
+    s.eval_json("document.querySelector('.log-lines').scrollTop = -200");
+    let before: (String, i64) = s.eval(TOP_LINE);
+    drive("log", |d| d.value = 4);
+    round(&s);
+    assert_eq!(text(&s, "value"), "Value 4");
+    assert!(truth(
+        &s,
+        "document.querySelector('.log-lines').textContent.includes('event 43')"
+    ));
+    let after: (String, i64) = s.eval(TOP_LINE);
+    assert_eq!(after.0, before.0, "the lines being read moved");
+    assert!((after.1 - before.1).abs() <= 1, "{before:?} {after:?}");
+    // At the newest line it follows.
+    s.eval_json("document.querySelector('.log-lines').scrollTop = 0");
+    drive("log", |d| d.value = 5);
+    round(&s);
+    assert_eq!(text(&s, "value"), "Value 5");
+    assert!(truth(
+        &s,
+        "document.querySelector('.log-lines').scrollTop === 0"
+    ));
+    s.assert_clean();
+}
+
+#[test]
+fn a_request_under_way_when_the_page_goes_is_stopped() {
+    drive("gone", |d| {
+        d.value = 1;
+        d.answer = Answer::Hang;
+    });
+    let s = open("gone", EN);
+    poke(&s);
+    s.sleep_ms(800);
+    assert_eq!(asked("gone").len(), 1);
+    s.eval_json("window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))");
+    s.sleep_ms(300);
+    drive("gone", |d| {
+        d.value = 2;
+        d.answer = Answer::Page;
+    });
+    // Back: were the old request still under way, no other would be asked for 15 s.
+    s.eval_json(
+        "(() => { window.__skip += 6000; window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); })()",
+    );
+    s.wait_until(
+        "document.querySelector('#value').textContent === 'Value 2'",
+        8_000,
+    );
+    assert_eq!(asked("gone").len(), 2);
+    s.assert_clean_except_loads(&["/maud/live-driven/"]);
+}
+
+// ---- the age is judged with the answer, not before it ----------------------------------------
+
+#[test]
+fn a_return_after_a_long_time_warns_nobody_before_the_answer() {
+    drive("return", |d| d.value = 1);
+    let s = open("return", EN);
+    round(&s);
+    s.eval_json(
+        "(() => { window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); })()",
+    );
+    let before = answers(&s);
+    drive("return", |d| d.value = 2);
+    // Ten minutes later, and the server is fine.
+    s.eval_json(
+        "(() => { window.__skip += 600000; window.__hidden = false; document.dispatchEvent(new Event('visibilitychange')); })()",
+    );
+    s.wait_until(
+        "document.querySelector('#value').textContent === 'Value 2'",
+        8_000,
+    );
+    s.sleep_ms(300);
+    assert!(answers(&s) > before);
+    assert_eq!(
+        s.eval::<Vec<String>>("window.__lines"),
+        Vec::<String>::new()
+    );
+    assert!(said(&s).is_empty(), "{:?}", said(&s));
+    s.assert_clean();
+}
+
+#[test]
+fn a_device_clock_that_is_ahead_warns_nobody_at_the_start() {
+    drive("ahead", |d| d.value = 1);
+    let mut s = Session::new();
+    s.add_init_script(PROBE);
+    s.add_init_script("window.__skip = 600000;");
+    s.open_page("/maud/live-driven/ahead", EN);
+    s.wait_until(
+        "performance.getEntriesByType('resource').some(e => e.initiatorType === 'fetch')",
+        4_000,
+    );
+    s.sleep_ms(500);
+    assert_eq!(
+        s.eval::<Vec<String>>("window.__lines"),
+        Vec::<String>::new()
+    );
+    assert!(said(&s).is_empty(), "{:?}", said(&s));
+    s.assert_clean();
 }
 
 // ---- the page's age ---------------------------------------------------------------------------
@@ -573,10 +815,12 @@ fn an_old_page_says_so_once_and_moves_nothing() {
         "Seit 8 Minuten nicht aktualisiert"
     );
     assert_eq!(said(&s), ["Seit 6 Minuten nicht aktualisiert"]);
-    assert_eq!(
-        s.text(".live-page [role=status]"),
-        "Seit 6 Minuten nicht aktualisiert"
+    // The region is emptied a few seconds after: a reader finds the line alone.
+    s.wait_until(
+        "document.querySelector('.live-page [role=status]').textContent === ''",
+        8_000,
     );
+    assert_eq!(said(&s), ["Seit 6 Minuten nicht aktualisiert"]);
     drive("stale", |d| d.age = 0);
     round(&s);
     assert_eq!(s.text(".live-page-line"), "");
@@ -597,10 +841,14 @@ fn an_old_page_says_so_once_and_moves_nothing() {
 fn a_page_that_is_old_when_it_loads_says_so_and_asks_at_once() {
     drive("old", |d| d.age = 1000);
     let s = open("old", EN);
+    // The line comes with the answer, not before it.
+    s.wait_until(
+        "document.querySelector('.live-page-line').textContent !== ''",
+        4_000,
+    );
+    assert_eq!(asked("old").len(), 1, "asked at once");
     assert_eq!(s.text(".live-page-line"), "Not updated for 16 minutes");
     assert_eq!(said(&s), ["Not updated for 16 minutes"]);
-    s.sleep_ms(1500);
-    assert_eq!(asked("old").len(), 1, "asked at once");
     // A job that stopped: the answer is old too, so the line stays.
     assert_eq!(s.text(".live-page-line"), "Not updated for 16 minutes");
     drive("old", |d| d.age = 0);
@@ -649,6 +897,10 @@ fn the_line_shows_in_forced_colours() {
     drive("forced", |d| d.age = 400);
     let mut s = open("forced", EN);
     s.forced_colors(true);
+    s.wait_until(
+        "document.querySelector('.live-page-line').textContent !== ''",
+        4_000,
+    );
     assert_eq!(s.text(".live-page-line"), "Not updated for 6 minutes");
     assert!(truth(
         &s,

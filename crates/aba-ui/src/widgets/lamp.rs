@@ -151,8 +151,9 @@ pub fn StatusLight(
     /// stands still and is made current as the focus goes.
     #[prop(optional, into)]
     href: MaybeProp<String>,
-    /// Without its box (0.13.0): only phrasing content, for the line of a fold or beside a text.
-    /// It has one size, its time is for the eye only (it would rename what it stands in) and it
+    /// Without its box (0.13.0): only phrasing content, for the line of a fold or beside a text,
+    /// where it takes a line of its own (a longer word moves nothing). In a flex row of the app's
+    /// give it a width. It has one size, its time is for the eye only (it would rename what it stands in) and it
     /// never announces by itself. `href` wins: a link in the line of a fold would be two targets
     /// in one.
     #[prop(optional)]
@@ -194,8 +195,8 @@ pub fn StatusLight(
         }
         .into_any()
     };
-    let classes = move |bare: bool| lamp_class("lamp", bare, state.get(), size, class.get());
-    lamp_root(label, word.into(), href, bare, own, classes, inside)
+    let classes = move |bare: bool| lamp_class("lamp", bare, state.get(), size);
+    lamp_root(label, word.into(), href, bare, own, class, classes, inside)
 }
 
 /// A light for an answer (0.12.0): yes, no or not known. A tick, a cross and a third sign tell
@@ -305,9 +306,9 @@ pub fn AnswerLight(
     };
     let classes = move |bare: bool| {
         let state = answer::state(answer.get(), yes, no);
-        lamp_class("lamp answer", bare, state, size, class.get())
+        lamp_class("lamp answer", bare, state, size)
     };
-    lamp_root(label, word, href, bare, own, classes, inside)
+    lamp_root(label, word, href, bare, own, class, classes, inside)
 }
 
 /// The voice of a lamp that announces by itself: none inside a panel, which says it.
@@ -317,13 +318,16 @@ fn own_voice(announce: bool) -> Option<Voice> {
 
 /// What both lights are drawn into (0.13.0): the block with its edge, one link (`href` wins over
 /// `bare`), or phrasing content without a box. `inside` makes the parts, with the `aria-hidden`
-/// of the time; `classes` the root's classes; `own` the voice of a lamp that announces by itself.
+/// of the time; `classes` the lamp's own classes; `own` the voice of a lamp that announces by
+/// itself; `class` the app's, which is on the root: the box around the pair of link and region.
+#[allow(clippy::too_many_arguments)]
 fn lamp_root(
     label: Signal<String>,
     word: Signal<String>,
     href: MaybeProp<String>,
     bare: bool,
     own: Option<Voice>,
+    class: MaybeProp<String>,
     classes: impl Fn(bool) -> String + Clone + Send + Sync + 'static,
     inside: impl Fn(Option<&'static str>) -> AnyView + Send + 'static,
 ) -> impl IntoView {
@@ -341,6 +345,10 @@ fn lamp_root(
     };
     move || {
         let classes = classes.clone();
+        let rooted = {
+            let classes = classes.clone();
+            move |bare: bool| join_class(&classes(bare), class.get())
+        };
         if linked.get() {
             let name: Signal<String> = Memo::new(move |_| {
                 let word = word.get();
@@ -348,9 +356,11 @@ fn lamp_root(
             })
             .into();
             let called = Called::new(name, label);
+            // In a pair the app's class is the pair's: it is what stands in the app's layout.
+            let paired = own.is_some();
             let link = view! {
                 <a
-                    class=move || classes(false)
+                    class=move || if paired { classes(false) } else { rooted(false) }
                     href=move || href.get()
                     aria-label=move || called.said.get()
                     on:focus=move |_| called.focus(true)
@@ -361,33 +371,29 @@ fn lamp_root(
             };
             // The region stands beside the link: inside it, it would say nothing.
             match own {
-                Some(_) => view! { <div class="lamp-row">{link}{region()}</div> }.into_any(),
+                Some(_) => {
+                    let row = move || join_class("lamp-row", class.get());
+                    view! { <div class=row>{link}{region()}</div> }.into_any()
+                }
                 None => link.into_any(),
             }
         } else if bare {
             // The time would rename the line of the fold it stands in, every second.
-            view! { <span class=move || classes(true)>{inside(Some("true"))}</span> }.into_any()
+            view! { <span class=move || rooted(true)>{inside(Some("true"))}</span> }.into_any()
         } else {
-            view! { <div class=move || classes(false)>{inside(None)}{region()}</div> }.into_any()
+            view! { <div class=move || rooted(false)>{inside(None)}{region()}</div> }.into_any()
         }
     }
 }
 
-/// The classes of a lamp's root: its own, `bare`, its state, its size (a bare lamp has one), then
-/// the app's.
-fn lamp_class(
-    own: &str,
-    bare: bool,
-    state: LampState,
-    size: LampSize,
-    extra: Option<String>,
-) -> String {
+/// A lamp's own classes: what it is, `bare`, its state and its size (a bare lamp has one).
+fn lamp_class(own: &str, bare: bool, state: LampState, size: LampSize) -> String {
     let bare_class = if bare { " bare" } else { "" };
     let mut classes = format!("{own}{bare_class} {}", state.class());
     if !bare && !size.class().is_empty() {
         classes = format!("{classes} {}", size.class());
     }
-    join_class(&classes, extra)
+    classes
 }
 
 /// What both lights do with a change of what they show: they count the time since it, and tell

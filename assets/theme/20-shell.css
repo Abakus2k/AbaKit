@@ -401,8 +401,11 @@ html:has(.shell-strip) {
   --strip-h: 0px;
 }
 
+/* Relative: what is placed absolutely in main (`.sr-only`) scrolls with it and never makes the
+   document higher than the window. */
 .shell.full-screen > .main,
 .shell.full-screen > .shell-body > .main {
+  position: relative;
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;

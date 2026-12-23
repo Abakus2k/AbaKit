@@ -1339,8 +1339,11 @@ html:has(.shell-strip) {
   --strip-h: 0px;
 }
 
+/* Relative: what is placed absolutely in main (`.sr-only`) scrolls with it and never makes the
+   document higher than the window. */
 .shell.full-screen > .main,
 .shell.full-screen > .shell-body > .main {
+  position: relative;
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1462,11 +1465,14 @@ html[data-density="compact"] body {
   }
 
   /* The rest of the screen; it scrolls by itself, and only when its content is higher. What sticks
-     to its top keeps no room for the strip, which is not over it. */
+     to its top keeps no room for the strip, which is not over it. Relative: what is placed
+     absolutely in it (`.sr-only`, a hidden legend) is placed and scrolled with it; against the
+     document it would make the document that high, and the bar would scroll out of sight. */
   .shell.one-screen > .main,
   .shell.one-screen > .shell-body > .main {
     --strip-h: 0px;
     --main-end: 12px;
+    position: relative;
     display: flex;
     flex: 1 1 0;
     flex-direction: column;
@@ -2036,6 +2042,9 @@ a.btn.face > span {
 /* The way back: 44 px high in 24 px of the page (the rest is negative margin, as the link in
    .eyebrow has it). */
 .page-head-back {
+  /* Positioned, so the whole of it is pressed: the title's line, which its margin reaches into,
+     comes after it. */
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2067,7 +2076,6 @@ a.btn.face > span {
 }
 
 .page-head-line {
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
@@ -2129,6 +2137,12 @@ a.btn.face > span {
 
   .page-head-actions {
     justify-content: flex-end;
+  }
+
+  /* Actions on a line with the title get a column whose width does not depend on what is in it, so a
+     button that comes later never wraps the title anew. More than fits it wraps inside it. */
+  .page-head:not(.beside, .no-title) > .page-head-line:has(> .page-head-actions) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
 
   /* The hidden title is out of the grid: the actions take the whole line, at its end. */
@@ -7851,9 +7865,10 @@ a.lamp:focus-visible {
   grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
 }
 
-/* A lamp without its box (0.13.0, `bare`), in the line of a fold or beside a text: the light,
-   the name, and under it the state with its time, each of the two on one line, so no new word and
-   no time that comes changes its height. `.bare` is said three times so that no edge and no room
+/* A lamp without its box (0.13.0, `bare`), in the line of a fold or on a line of its own: the
+   light, the name, and under it the state with its time, each of the two on one line, so no new
+   word and no time that comes changes its height. It takes the whole line, never a place inside a
+   line of text, where a longer word would move the words around it. `.bare` is said three times so that no edge and no room
    of a state or a look (`59-yes-no.css`, `59-tools.css`) comes back. */
 
 span.lamp.bare.bare.bare {
@@ -7866,13 +7881,12 @@ span.lamp.bare.bare.bare {
 }
 
 span.lamp.bare {
-  display: inline-grid;
+  display: grid;
   grid-template-columns: 28px minmax(0, auto) minmax(0, 1fr);
   align-items: center;
   max-width: 100%;
   font-weight: 400;
   text-align: start;
-  vertical-align: middle;
 }
 
 span.lamp.bare .lamp-light {
@@ -7905,6 +7919,13 @@ span.lamp.bare .lamp-age {
 
 span.lamp.bare .lamp-state {
   grid-column: 2;
+}
+
+/* An answer's word stands in a grid of its own, which the ellipsis of the row does not reach. */
+span.lamp.bare .lamp-word {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 span.lamp.bare .lamp-age {
@@ -10393,6 +10414,11 @@ span.lamp.bare .lamp-age {
     bottom: calc(8px - var(--main-end));
   }
 
+  /* In a sheet the box that scrolls is the sheet's: main's end has no part in it. */
+  .shell.one-screen dialog .discard-bar {
+    bottom: 8px;
+  }
+
   :root:has(.discard-bar) .shell.one-screen .main {
     scroll-padding-bottom: calc(8px + var(--discard-h, 64px) + 8px);
   }
@@ -10786,7 +10812,8 @@ html:has(.discard-bar) {
 
 /* Room at the end of the page and in the scroll padding: the button's 56 px, 12 px of air above
    the bar (or the bottom edge) and 8 px of margin. */
-:root:has(.fab) .shell:not(.full-screen) > .main {
+:root:has(.fab) .shell:not(.full-screen) > .main,
+:root:has(.fab) .shell:not(.full-screen) > .shell-body > .main {
   padding-bottom: calc(var(--nav-h) + var(--safe-b) + 12px + 56px + 24px);
 }
 
@@ -10847,7 +10874,8 @@ html:has(.fab) {
     bottom: calc(24px + 56px + 12px + var(--dock-extra, 0px));
   }
 
-  :root:has(.fab) .shell:not(.full-screen) > .main {
+  :root:has(.fab) .shell:not(.full-screen) > .main,
+  :root:has(.fab) .shell:not(.full-screen) > .shell-body > .main {
     padding-bottom: calc(24px + 56px + 24px);
   }
 

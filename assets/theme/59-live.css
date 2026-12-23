@@ -835,9 +835,10 @@ a.lamp:focus-visible {
   grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
 }
 
-/* A lamp without its box (0.13.0, `bare`), in the line of a fold or beside a text: the light,
-   the name, and under it the state with its time, each of the two on one line, so no new word and
-   no time that comes changes its height. `.bare` is said three times so that no edge and no room
+/* A lamp without its box (0.13.0, `bare`), in the line of a fold or on a line of its own: the
+   light, the name, and under it the state with its time, each of the two on one line, so no new
+   word and no time that comes changes its height. It takes the whole line, never a place inside a
+   line of text, where a longer word would move the words around it. `.bare` is said three times so that no edge and no room
    of a state or a look (`59-yes-no.css`, `59-tools.css`) comes back. */
 
 span.lamp.bare.bare.bare {
@@ -850,13 +851,12 @@ span.lamp.bare.bare.bare {
 }
 
 span.lamp.bare {
-  display: inline-grid;
+  display: grid;
   grid-template-columns: 28px minmax(0, auto) minmax(0, 1fr);
   align-items: center;
   max-width: 100%;
   font-weight: 400;
   text-align: start;
-  vertical-align: middle;
 }
 
 span.lamp.bare .lamp-light {
@@ -889,6 +889,13 @@ span.lamp.bare .lamp-age {
 
 span.lamp.bare .lamp-state {
   grid-column: 2;
+}
+
+/* An answer's word stands in a grid of its own, which the ellipsis of the row does not reach. */
+span.lamp.bare .lamp-word {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 span.lamp.bare .lamp-age {

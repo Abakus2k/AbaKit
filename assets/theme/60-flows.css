@@ -189,6 +189,11 @@
     bottom: calc(8px - var(--main-end));
   }
 
+  /* In a sheet the box that scrolls is the sheet's: main's end has no part in it. */
+  .shell.one-screen dialog .discard-bar {
+    bottom: 8px;
+  }
+
   :root:has(.discard-bar) .shell.one-screen .main {
     scroll-padding-bottom: calc(8px + var(--discard-h, 64px) + 8px);
   }
@@ -582,7 +587,8 @@ html:has(.discard-bar) {
 
 /* Room at the end of the page and in the scroll padding: the button's 56 px, 12 px of air above
    the bar (or the bottom edge) and 8 px of margin. */
-:root:has(.fab) .shell:not(.full-screen) > .main {
+:root:has(.fab) .shell:not(.full-screen) > .main,
+:root:has(.fab) .shell:not(.full-screen) > .shell-body > .main {
   padding-bottom: calc(var(--nav-h) + var(--safe-b) + 12px + 56px + 24px);
 }
 
@@ -643,7 +649,8 @@ html:has(.fab) {
     bottom: calc(24px + 56px + 12px + var(--dock-extra, 0px));
   }
 
-  :root:has(.fab) .shell:not(.full-screen) > .main {
+  :root:has(.fab) .shell:not(.full-screen) > .main,
+  :root:has(.fab) .shell:not(.full-screen) > .shell-body > .main {
     padding-bottom: calc(24px + 56px + 24px);
   }
 

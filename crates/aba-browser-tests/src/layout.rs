@@ -252,3 +252,106 @@ pub fn problems(session: &mut Session, layout: &Layout, addresses: &[&str]) -> V
     }
     lines
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn area(x: f64, y: f64, w: f64, h: f64) -> Area {
+        Area { x, y, w, h }
+    }
+
+    /// A screen that follows every rule, at the size `view`.
+    fn right(view: View) -> Facts {
+        let phone = view.width == PHONE.width;
+        let (width, height) = if phone {
+            (390.0, 844.0)
+        } else {
+            (1280.0, 800.0)
+        };
+        Facts {
+            width,
+            height,
+            scroll_width: width,
+            client_width: width,
+            nav: Some(if phone {
+                area(0.0, 780.0, 390.0, 64.0)
+            } else {
+                area(0.0, 0.0, 232.0, 800.0)
+            }),
+            places: vec![56.0; 5],
+            title: Some(area(16.0, 60.0, 200.0, 44.0)),
+            back: Some(area(8.0, 20.0, 120.0, 44.0)),
+            back_there: true,
+        }
+    }
+
+    /// The rules the look finds against the right screen with `wrong` done to it.
+    fn found(view: View, wrong: impl FnOnce(&mut Facts)) -> Vec<Rule> {
+        let mut facts = right(view);
+        wrong(&mut facts);
+        let mut seen = Seen::default();
+        look(&facts, view, &mut seen);
+        seen.findings().iter().map(|f| f.rule).collect()
+    }
+
+    #[test]
+    fn a_right_screen_has_no_finding() {
+        for view in [PHONE, DESKTOP] {
+            assert_eq!(found(view, |_| {}), []);
+            assert_eq!(found(view, |f| (f.back, f.back_there) = (None, false)), []);
+        }
+    }
+
+    #[test]
+    fn each_wrong_fact_is_one_finding_of_its_rule() {
+        let frame = [Rule::Frame];
+        for view in [PHONE, DESKTOP] {
+            assert_eq!(found(view, |f| f.nav = None), frame);
+        }
+        // The bar: not at the bottom, not across.
+        assert_eq!(
+            found(PHONE, |f| f.nav = Some(area(0.0, 0.0, 390.0, 64.0))),
+            frame
+        );
+        assert_eq!(
+            found(PHONE, |f| f.nav = Some(area(0.0, 780.0, 200.0, 64.0))),
+            frame
+        );
+        // The list: not at the left, not a list.
+        assert_eq!(
+            found(DESKTOP, |f| f.nav = Some(area(1048.0, 0.0, 232.0, 800.0))),
+            frame
+        );
+        assert_eq!(
+            found(DESKTOP, |f| f.nav = Some(area(0.0, 0.0, 1280.0, 64.0))),
+            frame
+        );
+        assert_eq!(found(PHONE, |f| f.places = vec![56.0; 6]), [Rule::Places]);
+        assert_eq!(found(PHONE, |f| f.places[2] = 40.0), [Rule::Places]);
+        for view in [PHONE, DESKTOP] {
+            let title = [Rule::VisibleTitle];
+            let back = [Rule::Back];
+            // Without a title there is nothing for the back link to stand above.
+            assert_eq!(found(view, |f| f.title = None), title);
+            assert_eq!(
+                found(view, |f| f.title = Some(area(16.0, 600.0, 200.0, 44.0))),
+                title
+            );
+            assert_eq!(
+                found(view, |f| f.title = Some(area(16.0, -60.0, 200.0, 44.0))),
+                [Rule::VisibleTitle, Rule::Back]
+            );
+            assert_eq!(found(view, |f| f.back = None), back);
+            assert_eq!(
+                found(view, |f| f.back = Some(area(8.0, 20.0, 120.0, 30.0))),
+                back
+            );
+            assert_eq!(
+                found(view, |f| f.back = Some(area(8.0, 70.0, 120.0, 44.0))),
+                back
+            );
+            assert_eq!(found(view, |f| f.scroll_width += 40.0), [Rule::Width]);
+        }
+    }
+}

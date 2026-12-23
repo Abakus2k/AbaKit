@@ -38,11 +38,14 @@
   }
 
   /* The rest of the screen; it scrolls by itself, and only when its content is higher. What sticks
-     to its top keeps no room for the strip, which is not over it. */
+     to its top keeps no room for the strip, which is not over it. Relative: what is placed
+     absolutely in it (`.sr-only`, a hidden legend) is placed and scrolled with it; against the
+     document it would make the document that high, and the bar would scroll out of sight. */
   .shell.one-screen > .main,
   .shell.one-screen > .shell-body > .main {
     --strip-h: 0px;
     --main-end: 12px;
+    position: relative;
     display: flex;
     flex: 1 1 0;
     flex-direction: column;

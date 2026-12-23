@@ -83,6 +83,17 @@ fn the_title_of_markup_is_its_text_and_no_quote_ends_it() {
         .meta_lines(2)])
     .into_string();
     assert!(raw.contains(r#"title="say &quot;no&quot;""#), "{raw}");
+    // So does the title a stacked table puts above each cell (`data-label`).
+    let stacked = Table::new("T")
+        .column(maud::PreEscaped(r#"say "no""#))
+        .stacked()
+        .row(["x"])
+        .render()
+        .into_string();
+    assert!(
+        stacked.contains(r#"data-label="say &quot;no&quot;""#),
+        "{stacked}"
+    );
     // Without a number of lines there is no line without a text, and no title.
     let plain = rows([Row::titled("a"), Row::titled("b").meta("x").meta_lines(0)]).into_string();
     assert_eq!(plain.matches("row-meta").count(), 1, "{plain}");

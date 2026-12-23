@@ -2,7 +2,8 @@
 //! (`AppFrame one_screen`, 0.13.0): `/flows/app-frame-one-screen`. A strip, five entries with icons, a
 //! grid of values that is as high as the room. The query says what else there is, joined by dots:
 //! `?with=long.note.fab`: `off` (without the prop), `long` (content of two screens), `note` (the offline
-//! line), `fab`, `editor` (unsaved changes), `more` (seven entries, three of them behind More). The
+//! line), `fab`, `editor` (unsaved changes), `more` (seven entries, three of them behind More), `full`
+//! (a full-screen view, which hides the bar). The
 //! entry "Log" is a page that scrolls. Invented values.
 
 use aba_ui::*;
@@ -38,6 +39,7 @@ fn view() -> AnyView {
     let path = Signal::derive(move || address(&at.get()));
     let (on, long, note) = (!has("off"), has("long"), has("note"));
     let (fab, editor, more) = (has("fab"), has("editor"), has("more"));
+    let full = has("full");
     let one_screen = Signal::derive(move || on && at.get() != "log");
     let mut nav = vec![
         NavLink::new(address("live"), "Live").with_icon(Icon::Gauge),
@@ -97,6 +99,13 @@ fn view() -> AnyView {
                                         "The end"
                                     </a>
                                 </p>
+                                // Placed absolutely, far down: a hidden legend is such a thing.
+                                <CheckChips
+                                    label="Which values"
+                                    options=vec![("depth".to_string(), "Depth".to_string())]
+                                    bind=RwSignal::new(Vec::<String>::new())
+                                />
+                                <span class="sr-only">"The end of the values"</span>
                             }
                         })}
                     {editor
@@ -119,7 +128,7 @@ fn view() -> AnyView {
         }
     };
     view! {
-        <AppFrame app="Plant" lang=use_lang() nav path strip one_screen offline_note=note>
+        <AppFrame app="Plant" lang=use_lang() nav path strip one_screen offline_note=note full_screen=full>
             {page}
             {fab.then(|| view! { <FloatingButton icon=Icon::Plus label="New note" /> })}
         </AppFrame>

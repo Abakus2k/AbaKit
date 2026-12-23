@@ -101,6 +101,20 @@ fn a_screen_made_wrong_is_told_line_by_line() {
     has(6, "px wide at 390 px wide");
 }
 
+/// A frame that never gets ready shows its spinner and no title: said after the wait.
+#[test]
+fn a_screen_that_never_shows_a_title_is_told_after_the_wait() {
+    let mut session = Session::new();
+    let address = "/flows/app-frame-head?wait=1&lang=en";
+    let lines = said(&mut session, &Layout::new("Cookbook"), &[address]);
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("rule 9 ") && line.contains("no title after 20 s")),
+        "{lines:#?}"
+    );
+}
+
 /// The server app's own running server: the maud demo beside aba-kit's `/aba/` routes.
 fn serve_maud_demo(session: &Session) -> String {
     let app = maud_pages::v0130_layout::demo_router().merge(aba_kit::theme::router());

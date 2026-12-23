@@ -1001,9 +1001,13 @@ html! {
   address and puts in the children of each part whose HTML the server changed. A failed request, a
   redirect to another path (a login) or a page without `.live-page` changes nothing.
 - A part waits while it holds the focus, a selected text, an open dialog or popover, a pressed
-  pointer or a field the person changed. A fold with an id keeps what the person opened, a table its
-  sideways scroll. Give folds and tables inside a part ids of your own, the same at every rendering;
-  the ids the kit counts itself are not taken for a change.
+  pointer or a field the person changed. The field holds nothing back once the server's page shows
+  it as the person left it (by id or name); one the server never shows so stays outside a part, or
+  the page's script sets its `defaultValue` after saving. A fold with an id keeps what the person
+  opened, a table its sideways scroll, a log the place it was scrolled to. Give folds and tables
+  inside a part ids of your own, the same at every rendering, and none shaped like a counted one
+  (`t-12`, `s-3`, `p-80`); the ids the kit counts itself are not taken for a change, and `uid` with
+  another prefix does not belong in a part.
 - Other keys (a part more or less) reload the page, once, not while the person is editing.
 - After `stale_after` seconds (at least 120) a line says "Not updated for 5 minutes", counting on;
   it has its room from the start (two lines in the legible mode on a phone), so nothing moves. The status region says that once, and a part's
@@ -1219,6 +1223,9 @@ else does: a loader that fails writes its message into it.
 </div>
 ```
 
+It covers the window and takes every press, so a first view without `AppFrame` (a sign-in screen, a
+message page) removes `#aba-start` itself.
+
 Then `ready=signal`, until the app has what every page needs: `main` holds the kit's spinner in place of
 the pages, and the navigation is already there. The first `true` is final (a page's own loading is
 `LoadView`), and the pages are built once.
@@ -1307,7 +1314,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `CheckChips<T>`, `RadioChips<T>` | `label`, `options`, `bind` (a `Vec<T>` or a `T`), (`name`, `disabled`, `show_label` (the legend shown), `option_disabled`, `option_class`, `option_title`: each a `Callback<T, ..>` asked per value) | `fieldset.chips`, `label.chip`, `.chip-input` |
 | `LinkChips` | `label`, `items: Signal<Vec<(href, text)>>`, (`current`) | `nav.chips`, `a.chip[aria-current]` |
 | `RemovableChips<T>` | `items`, `on_remove`, (`remove_label` built-in, `label`, `empty_focus`) | `.chip.removable`, `.chip-remove` |
-| `PageHead` | `title`, (`back: PageBack`, or a pair: `back=("Recipes", "/recipes")`, the parent's name and address; `sub`, a line below, blank keeps its line; `actions: ViewFn`, below the title under 480 px and right of it from there, whatever the title's length; `actions_beside` for one to three icon buttons, right of it everywhere; `hide_title` for a live dashboard only) (0.13.0). First in a page; a button that cannot act yet is disabled, not missing | `.page-head.with-line`, `.page-head-back`, `.page-head-line`, `.page-head-actions` |
+| `PageHead` | `title`, (`back: PageBack`, or a pair: `back=("Recipes", "/recipes")`, the parent's name and address; `sub`, a line below, blank keeps its line; `actions: ViewFn`, below the title under 480 px and right of it from there (in a column of two fifths of the head), whatever the title's length; `actions_beside` for one to three icon buttons, right of it everywhere, in a column as wide as they are, so they are there from the first paint; `hide_title` for a live dashboard only) (0.13.0). First in a page; a button that cannot act yet is disabled, not missing | `.page-head.with-line`, `.page-head-back`, `.page-head-line`, `.page-head-actions` |
 | `Disclosure` | `title`, children, (`open`, `count`, `on_toggle`, `heading` (2 to 6: the title as a heading in the summary), `id`, `bind: Bind<bool>` (the open state the app holds; the person's toggle writes back), `summary_line` (a reactive line under the title, shown closed and open; 0.11.0). When `bind` closes it while the focus is inside, the summary gets the focus (0.11.0); `title_view` (drawn in place of the title's text, phrasing content only: a `bare` lamp; 0.13.0) | `details.disclosure`, `.disclosure-body`, `.disclosure-line` |
 | `EmptyState` | `title`, (`text`, `icon`, children: the action) | `.empty`, `.empty-title`, `.empty-text` |
 | `Notice` | (`kind: NoticeKind` Info, Ok, Warn, Error; `size: NoticeSize` `Big` for one urgent prompt at arm's length, 0.11.0; `title`, `text`, `announce`, `icon`, children, `actions`, `flash`: fades and folds away after 3 s, CSS only, stays under reduced motion; a kept flash starts over when its `text` or `title` changes; `over`: over the page and over an open sheet, moves nothing, always announced, placed with `--over-top`, `--over-bottom`, `--over-width` on `:root`, 0.12.0) | `.notice` (+ kind, `.flash`, `.over` in `.over-layer`), `.notice-body`, `.notice-title`, `.notice-actions` |

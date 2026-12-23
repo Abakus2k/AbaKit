@@ -111,8 +111,20 @@ fn Announced() -> impl IntoView {
 #[component]
 fn Beside() -> impl IntoView {
     let feed = Feed::new();
+    let answer = Signal::derive(move || Some(feed.step.get() % 2 == 1));
     view! {
-        <p>"The pump: " <StatusLight label="Pump" state=feed.state() bare=true /></p>
+        <div>
+            "The pump: "
+            <StatusLight label="Pump" state=feed.state() state_text=feed.word() bare=true />
+            " and the gate: "
+            <AnswerLight
+                label="Gate"
+                answer=answer
+                yes_word="connected to the far end of the north side of the old shed"
+                no_word="open"
+                bare=true
+            />
+        </div>
         {feed.button()}
         <p class="below">"Below the text."</p>
     }

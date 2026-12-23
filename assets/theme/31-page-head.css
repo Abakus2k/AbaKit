@@ -9,6 +9,9 @@
 /* The way back: 44 px high in 24 px of the page (the rest is negative margin, as the link in
    .eyebrow has it). */
 .page-head-back {
+  /* Positioned, so the whole of it is pressed: the title's line, which its margin reaches into,
+     comes after it. */
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -40,7 +43,6 @@
 }
 
 .page-head-line {
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
@@ -102,6 +104,12 @@
 
   .page-head-actions {
     justify-content: flex-end;
+  }
+
+  /* Actions on a line with the title get a column whose width does not depend on what is in it, so a
+     button that comes later never wraps the title anew. More than fits it wraps inside it. */
+  .page-head:not(.beside, .no-title) > .page-head-line:has(> .page-head-actions) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
 
   /* The hidden title is out of the grid: the actions take the whole line, at its end. */

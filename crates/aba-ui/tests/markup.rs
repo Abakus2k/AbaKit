@@ -2186,3 +2186,30 @@ fn a_wide_page_is_the_page_with_one_more_class() {
     assert_eq!(plain, norm(r#"<div class="page">x</div>"#));
     aba_contract::assert_styled(&wide, maud_theme::CSS, &[]);
 }
+
+/// The page check reads the navigation aba-ui writes: what a client app's host test does
+/// (docs/testing-an-app.md).
+#[test]
+fn the_layout_check_reads_the_shells_navigation_in_both_languages() {
+    for lang in [Lang::English, Lang::German] {
+        let nav = in_lang(lang, || {
+            let nav = five_places(vec![
+                NavLink::new("/", "Today").with_icon(Icon::Calendar),
+                NavLink::new("/week", "Week").with_icon(Icon::Calendar),
+                NavLink::new("/shop", "Shop").with_icon(Icon::Check),
+                NavLink::new("/recipes", "Recipes").with_icon(Icon::Book),
+                NavLink::new("/pantry", "Pantry").with_icon(Icon::Pot),
+                NavLink::settings(),
+            ]);
+            view! {
+                <Shell app="Planner" nav=nav path="/".to_string()>
+                    <Page>"x"</Page>
+                </Shell>
+            }
+            .into_view()
+            .to_html()
+        });
+        assert!(nav.contains("nav-more"), "{nav}");
+        aba_contract::layout::Layout::new("Planner").assert_nav(&nav);
+    }
+}

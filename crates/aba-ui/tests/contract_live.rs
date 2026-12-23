@@ -965,3 +965,24 @@ fn a_link_wins_over_bare_and_an_announcing_lamp_has_its_region_beside_the_link()
     assert_eq!(panel.matches(region).count(), 1, "{panel}");
     assert!(!panel.contains("lamp-row"), "{panel}");
 }
+
+#[test]
+fn the_apps_class_is_on_the_root_also_around_a_link_and_its_region() {
+    let pair = render(Lang::English, || {
+        view! { <StatusLight label="Backup" state=LampState::Ok href="/x" announce=true class="wide" /> }
+    });
+    assert!(
+        pair.starts_with(r#"<div class="lamp-row wide"><a "#),
+        "{pair}"
+    );
+    assert_eq!(pair.matches("wide").count(), 1, "{pair}");
+    // Without the region the link is the root and holds it.
+    let link = render(Lang::English, || {
+        view! { <AnswerLight label="Door" answer=None href="/x" class="wide" /> }
+    });
+    assert!(link.starts_with("<a "), "{link}");
+    assert!(
+        link.contains(r#"class="lamp answer unknown wide""#),
+        "{link}"
+    );
+}

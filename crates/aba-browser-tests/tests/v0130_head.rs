@@ -96,6 +96,23 @@ fn the_maud_page_is_clean_and_looks_the_same() {
     }
 }
 
+/// Every row of pixels of the 44 px of the link at `selector` presses it, not what stands below.
+fn pressed_in_its_whole_height(s: &Session, selector: &str) {
+    let missed: Vec<f64> = s.eval(&format!(
+        "(() => {{ const link = document.querySelector({}); link.scrollIntoView({{ block: 'center' }}); \
+         const r = link.getBoundingClientRect(); const out = []; \
+         for (let y = Math.ceil(r.top); y < Math.floor(r.bottom); y++) {{ \
+           const hit = document.elementFromPoint(r.left + 20, y + 0.5); \
+           if (!hit || hit.closest('a') !== link) out.push(y - r.top); }} \
+         return out; }})()",
+        js_string(selector)
+    ));
+    assert!(
+        missed.is_empty(),
+        "rows of {selector} not pressed: {missed:?}"
+    );
+}
+
 /// Where the parts of a head stand at `width`, on the gallery's page and the maud one.
 fn parts_in_place(s: &Session, width: u32) {
     // The way back: over the title, its arrow at the title's left edge, 44 px high.
@@ -144,6 +161,8 @@ fn parts_in_place(s: &Session, width: u32) {
     let hidden = edges(s, &at("hidden", ".page-head"));
     assert_eq!(hidden[1], hidden[3], "{hidden:?}");
     assert_eq!(s.count(&at("hidden", "h1")), 1);
+    // Last, as it scrolls the window.
+    pressed_in_its_whole_height(s, &at("full", ".page-head-back"));
 }
 
 #[test]
@@ -205,6 +224,44 @@ fn nothing_moves_when_the_title_the_line_and_an_action_come() {
     }
 }
 
+/// A title that fills its line: the button that comes later takes its place without wrapping it.
+#[test]
+fn an_action_that_comes_later_does_not_wrap_a_long_title_anew() {
+    let mut s = Session::new();
+    for width in [480, 624, 700, 1280] {
+        for wide in [false, true] {
+            s.open(HEADS, View::new(width).lang("en"));
+            if wide {
+                let _: bool = s.eval(WIDE_FONT);
+            }
+            press(&s, "head-title");
+            s.sleep_ms(80);
+            // As many words as fit the whole head on one line, or nearly.
+            let _: bool = s.eval(
+                "(() => { const h = document.querySelector(\"[data-state='later'] h1\"); \
+                 const line = h.parentElement.clientWidth; const probe = document.createElement('span'); \
+                 probe.style.whiteSpace = 'nowrap'; h.textContent = ''; h.append(probe); \
+                 let text = 'Pancakes'; probe.textContent = text; \
+                 while (probe.getBoundingClientRect().width < line - 100) { text += ' and more'; probe.textContent = text; } \
+                 h.textContent = text; return true; })()",
+            );
+            s.sleep_ms(80);
+            watch(
+                &s,
+                "[data-state='later'] .page-head, [data-state='later'] h1, #after-head",
+            );
+            for _ in 0..3 {
+                press(&s, "head-action");
+                s.sleep_ms(80);
+            }
+            let seen = watched(&s);
+            assert_eq!(s.count(&at("later", ".page-head-actions .btn")), 1);
+            assert_eq!(seen.len(), 1, "moved at {width} (wide {wide}): {seen:#?}");
+            s.assert_no_overflow();
+        }
+    }
+}
+
 #[test]
 fn the_way_back_leads_to_the_parent_and_the_focus_goes_to_main() {
     let mut s = Session::new();
@@ -244,6 +301,9 @@ fn the_offline_line_moves_nothing_and_is_said_once() {
             }
             let slot = edges(&s, ".frame-note");
             assert!((slot[3] - slot[1] - 44.0).abs() < 0.01, "{slot:?}");
+            // Under the line's room the way back is pressed in its whole height.
+            pressed_in_its_whole_height(&s, ".page-head-back");
+            let _: bool = s.eval("(scrollTo(0, 0), true)");
             assert!((slot[1] - edges(&s, "main")[1]).abs() < 0.01, "{slot:?}");
             listen(&s);
             watch(&s, "main > *, .page > *, .page-head > *");

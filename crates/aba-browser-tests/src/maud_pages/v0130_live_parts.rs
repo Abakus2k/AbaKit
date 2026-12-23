@@ -11,7 +11,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use aba_kit::Lang;
 use aba_kit::theme::{LIVE_PATH, NavLink, Shell};
-use aba_kit::ui::{Disclosure, Gauge, LivePage, LivePart, Readout, Row, Table, rows};
+use aba_kit::ui::{Disclosure, Gauge, LivePage, LivePart, LogTail, Readout, Row, Table, rows};
 use axum::{
     Router,
     extract::{Path, Query},
@@ -66,6 +66,14 @@ pub struct Driven {
     pub every: u32,
     /// An id the new content of `values` carries, and a `span.echo-ref` named by it.
     pub echo: Option<String>,
+    /// What the server has for the fields of `values`: the text, the box, the second radio and
+    /// the second option of the select.
+    pub note: String,
+    pub ticked: bool,
+    pub mode_b: bool,
+    pub second: bool,
+    /// What the server has for the field outside every part.
+    pub search: String,
     asked: Vec<Instant>,
     loads: u32,
 }
@@ -84,6 +92,11 @@ impl Default for Driven {
             twice: false,
             every: 5,
             echo: None,
+            note: String::new(),
+            ticked: false,
+            mode_b: false,
+            second: false,
+            search: String::new(),
             asked: Vec::new(),
             loads: 0,
         }
@@ -233,7 +246,17 @@ fn values_part(d: &Driven) -> Markup {
             p id="value" { "Value " (v) }
             p id="select-me" { "Some text to select, value " (v) "." }
             button type="button" class="btn" id="inside-button" { "Press " (v) }
-            p { input class="input" id="part-field" aria-label="Note" type="text"; }
+            p { input class="input" id="part-field" aria-label="Note" type="text" value=(d.note); }
+            p {
+                label { input type="checkbox" id="part-box" checked[d.ticked]; " Box" }
+                // No ids: the script knows them again by their name and value.
+                label { input type="radio" name="mode" value="a" checked[!d.mode_b]; " A" }
+                label { input type="radio" name="mode" value="b" checked[d.mode_b]; " B" }
+                select id="part-pick" aria-label="Pick" {
+                    option value="1" { "One" }
+                    option value="2" selected[d.second] { "Two" }
+                }
+            }
             (Disclosure::new("Inner fold", html! { p id="inner-text" { "Inner " (v) } }).id("inner-fold"))
             (Disclosure::new("Fold without an id", html! { p { "Plain " (v) } }))
             dialog id="dlg" { p { "A dialog, value " (v) } }
@@ -269,7 +292,7 @@ fn fixed_part(lang: Lang) -> Markup {
     .render()
 }
 
-fn table_part(d: &Driven) -> Markup {
+fn table_part(lang: Lang, d: &Driven) -> Markup {
     let v = d.value;
     let mut table = Table::new("Wide numbers").id("wide-numbers").column("Name");
     for n in 1..=12 {
@@ -278,7 +301,10 @@ fn table_part(d: &Driven) -> Markup {
     let mut cells = vec![format!("row, value {v}")];
     cells.extend((1..=12).map(|n| format!("{n}00 000 000")));
     let table = table.row(cells);
-    let part = LivePart::new("table", table);
+    // A log that grows by a line with every value.
+    let lines = (0..40 + v).map(|n| format!("event {n}"));
+    let log = LogTail::new(lang, "Events", lines);
+    let part = LivePart::new("table", html! { (table) (log) });
     let part = match &d.say_table {
         Some(say) => part.say(say.as_str()),
         None => part,
@@ -294,10 +320,10 @@ fn driven_page(lang: Lang, id: &str, d: &Driven) -> Markup {
         p id="after" { "After the line." }
         (Disclosure::new("Outside fold", html! { p { "Outside, value " (d.value) } }).id("outer-fold"))
         p id="outside" { "Outside " (d.value) }
-        p { input class="input" id="outside-field" aria-label="Search" type="text"; }
+        p { input class="input" id="outside-field" aria-label="Search" type="text" value=(d.search); }
         (values_part(d))
         (fixed_part(lang))
-        (table_part(d))
+        (table_part(lang, d))
         @if d.extra {
             (LivePart::new("extra", html! { p id="extra" { "One part more, " (d.value) } }))
         }

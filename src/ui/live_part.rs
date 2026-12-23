@@ -43,10 +43,17 @@ const LEAST_STALE: u32 = 120;
 /// ([`Disclosure::id`](super::Disclosure::id), [`Table::id`](super::Table::id)): a fold with an id
 /// keeps what the person opened or closed, one without takes the server's. The ids the kit counts
 /// by itself (a gauge's, a readout's, a table's without `.id`) differ at every rendering; the
-/// script does not take that for a change.
+/// script does not take that for a change. So an id of your own must not look like one (`t-12`,
+/// `s-3`, `m-4`, `p-80`, `f-2`, `chart-3`, `row-value-1`): a change of it alone would not be seen.
+/// And `uid` with a prefix of your own does not belong in a part: it would look changed in every
+/// round.
 ///
 /// The script holds a part back, and tries again in the next round, while it holds the focus, a
 /// selected text, an open dialog or popover, a pressed pointer, or a field the person has changed.
+/// A changed field holds nothing back any more once the server's page shows it as the person left
+/// it (found by its id or name), or when the person puts it back. A field that the server never
+/// shows so (a filter of the browser's own) holds its part and a reload as long as it differs: keep
+/// it outside a part, or let the page's script set its `defaultValue` after it has saved it.
 /// The kit's own scripted pieces ([`ScrollMore`](super::ScrollMore), [`Pager`](super::Pager),
 /// charts with a script) stay outside a part; a script of the page's own binds again on the
 /// `aba:live` event (it bubbles from the part; its `detail` is the key). Scripts inside new

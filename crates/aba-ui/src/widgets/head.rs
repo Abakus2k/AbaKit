@@ -53,10 +53,13 @@ impl<L: Into<Signal<String>>, H: Into<Signal<String>>> From<(L, H)> for PageBack
 /// - The way back is an ordinary link to the parent's address, never the browser's "back": the
 ///   person may have come from outside.
 /// - The actions stand on a line of their own below the title on a narrow screen and right of it from
-///   480 px, whatever the title's length.
+///   480 px, whatever the title's length. From there their column is two fifths of the head, so one
+///   that comes later does not wrap the title anew.
 /// - Room is kept from the start: a blank `title` (still loading) and a blank `sub` keep one line
 ///   each, and the actions' place is there while it is empty. A button that cannot act yet is
 ///   **disabled, not missing**; a `sub` that is still loading is `""`, not `None`.
+/// - With `actions_beside` the column is as wide as its buttons: put them there from the first
+///   paint (disabled while they cannot act), or their arrival can wrap a long title.
 #[component]
 pub fn PageHead(
     /// The screen's name, its one `h1`: the screen, not the app.

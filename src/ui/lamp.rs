@@ -73,7 +73,8 @@ impl StatusLight {
 
     /// Without its box (0.13.0): `span.lamp.bare`, no edge and no room of its own, only phrasing
     /// content, so it may stand in the line of a [`Disclosure`](super::Disclosure) or beside a
-    /// text. It has one size, and its time is for the eye only (it would rename what it stands
+    /// text, where it takes a line of its own (a longer word moves nothing). In a flex row of the
+    /// app's give it a width. It has one size, and its time is for the eye only (it would rename what it stands
     /// in). A [`href`](StatusLight::href) wins: a link in the line of a fold would be two targets
     /// in one.
     ///

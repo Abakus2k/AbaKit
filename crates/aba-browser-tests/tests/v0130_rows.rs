@@ -399,6 +399,56 @@ fn no_state_word_or_time_moves_the_line_of_a_fold() {
 }
 
 #[test]
+fn no_state_word_moves_what_follows_a_bare_lamp_beside_a_text() {
+    let mut s = Session::new();
+    for view in [PHONE, DESK] {
+        for (big, wide) in [(false, false), (true, false), (false, true), (true, true)] {
+            s.open(PAGE, view);
+            legible(&s, big);
+            wide_font(&s, wide);
+            s.sleep_ms(100);
+            watch(
+                &s,
+                &all_of("lamp-beside", &[".lamp", ".lamp-light", ".next", ".below"]),
+            );
+            for _ in 0..5 {
+                press(&s, &at("lamp-beside", ".next"));
+                s.sleep_ms(120);
+            }
+            let seen = layouts(&s);
+            assert_eq!(
+                seen.len(),
+                1,
+                "moved at {} (legible {big}, wide {wide}): {seen:#?}",
+                view.width
+            );
+            s.assert_no_overflow();
+            s.assert_clean();
+        }
+    }
+}
+
+#[test]
+fn a_long_word_of_a_bare_answer_ends_in_an_ellipsis() {
+    let mut s = Session::new();
+    s.open(PAGE, PHONE);
+    // The second press of the state is a yes, with its long word.
+    press(&s, &at("lamp-beside", ".next"));
+    s.sleep_ms(150);
+    let word = at("lamp-beside", ".lamp.answer .lamp-word");
+    let cut: Vec<String> = each(
+        &s,
+        &word,
+        "(() => { const c = getComputedStyle(e); const lamp = e.closest('.lamp').getBoundingClientRect(); \
+           return [c.textOverflow, c.overflowX, String(e.scrollWidth > e.clientWidth), \
+             String(e.getBoundingClientRect().right <= lamp.right + 0.5)].join(' '); })()",
+    );
+    assert_eq!(cut, ["ellipsis hidden true true"]);
+    s.screenshot("status-rows-long-answer");
+    s.assert_clean();
+}
+
+#[test]
 fn a_bare_lamp_has_no_edge_and_no_room_in_any_look_and_still_tells_its_state() {
     let mut s = Session::new();
     for page in [PAGE, MAUD] {

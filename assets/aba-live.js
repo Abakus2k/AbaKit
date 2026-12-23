@@ -13,16 +13,19 @@
 // time (never from the page as it is: an opened fold is no change); the ids the kit counts by
 // itself are left out of that comparison. Only the part's children are replaced, scripts taken out.
 // A part is held back, for the next round, while it holds the focus, a selected text, an open
-// dialog or popover, a pressed pointer or a field the person has changed. A `details` with an id
-// keeps what the person opened or closed, and a `.table-wrap` its sideways scroll. When the server
+// dialog or popover, a pressed pointer or a field the person has changed. A changed field holds
+// nothing back any more once the server's page shows it as the person left it. A `details` with an
+// id keeps what the person opened or closed, a `.table-wrap` its sideways scroll and a log
+// (`.log-lines`) the place it was scrolled to. When the server
 // sends other keys, the page reloads, once: not while the person edits, and not again within a
 // minute for the same keys (then the parts both have are exchanged). A part that changed sends a
 // bubbling `aba:live` event with its key in `detail`.
 //
 // The age is `data-made` of the last good answer, against the device's clock put right by that
 // answer's `Date` header. Over `data-stale` seconds (at least 120) the line says it, counting the
-// minutes, and `.live-page` has the class `stale`. The status region says a part's `data-say` when it
-// changes, and the line once when it begins.
+// minutes, and `.live-page` has the class `stale`. While a round is due or under way the age is not
+// judged anew: the answer says it. The status region says a part's `data-say` when it changes, and
+// the line once when it begins; it is emptied a few seconds later.
 //
 // An external file, because the apps' CSP allows no inline script. Served at /aba/aba-live.js by
 // aba-kit's theme router; load it with `<script src="/aba/aba-live.js" defer></script>`. Without it
@@ -35,6 +38,7 @@
   var LEAST_STALE = 120;
   var TIMEOUT = 15000;
   var AGE_EVERY = 60000;
+  var SAID_FOR = 5000;
   var RELOAD_MEMORY = 60000;
   var STORE = "aba-live:";
   // The ids aba-kit counts by itself (`ui::uid`) and what hangs from one (`chart-3-title`).
@@ -119,6 +123,7 @@
     var isStale = false;
     var staleSaid = "";
     var queue = []; // what the status region says next
+    var hush = null; // empties the status region again
 
     var inert = document.implementation.createHTMLDocument("");
     var copies = Object.create(null); // what the server sent last, per key
@@ -171,6 +176,63 @@
         return false;
       }
       return field.value !== field.defaultValue;
+    }
+
+    // The field of `there` (the fetched page or part) that is `field` of `here`: by its id, or as
+    // the n-th of its name, type and, for a box or radio, value. The kit's counted ids differ at
+    // every rendering and say nothing.
+    function twinOf(field, here, there) {
+      var id = field.getAttribute("id");
+      var name = field.getAttribute("name");
+      var ticked = field.type === "checkbox" || field.type === "radio";
+      function alike(other) {
+        return other.tagName === field.tagName && other.type === field.type && (!ticked || other.value === field.value);
+      }
+      function among(root, found) {
+        return Array.prototype.filter.call(root.querySelectorAll(FIELDS), found);
+      }
+      if (id && !KIT_ID.test(id)) {
+        return among(there, function (other) {
+          return other.getAttribute("id") === id && alike(other);
+        })[0];
+      }
+      if (!name) return undefined;
+      function named(other) {
+        return other.getAttribute("name") === name && alike(other);
+      }
+      return among(there, named)[among(here, named).indexOf(field)];
+    }
+
+    // Whether `twin`, as the server wrote it, stands as `field` stands now.
+    function shows(twin, field) {
+      if (field.type === "checkbox" || field.type === "radio") return twin.defaultChecked === field.checked;
+      if (field.tagName !== "SELECT") return twin.defaultValue === field.value;
+      var server = Array.prototype.filter.call(twin.options, function (option) {
+        return option.defaultSelected;
+      });
+      if (!field.multiple) server = server.length ? server.slice(-1) : Array.prototype.slice.call(twin.options, 0, 1);
+      var mine = Array.prototype.filter.call(field.options, function (option) {
+        return option.selected;
+      });
+      function values(options) {
+        return JSON.stringify(Array.prototype.map.call(options, function (option) {
+          return option.value;
+        }));
+      }
+      return values(server) === values(mine);
+    }
+
+    // A changed field that the server now shows as the person left it is the server's: it holds
+    // neither its part nor a reload back.
+    function settle(fetched, next) {
+      touched = touched.filter(function (field) {
+        if (!document.contains(field)) return false;
+        var part = field.closest(".live-part[data-live]");
+        var there = part ? next.map[part.getAttribute("data-live")] : fetched;
+        if (!there) return true;
+        var twin = twinOf(field, part || document, there);
+        return !(twin && shows(twin, field));
+      });
     }
 
     function holdsChanged(root) {
@@ -259,6 +321,12 @@
         return text.replace(/[\s.;]+$/, "");
       }).join("; ");
       queue = [];
+      // Heard once, then gone: a reader that reads the page finds the line alone, with the minutes
+      // of now.
+      window.clearTimeout(hush);
+      hush = window.setTimeout(function () {
+        region.textContent = "";
+      }, SAID_FOR);
       if (region.textContent !== sentence) {
         region.textContent = sentence;
         return;
@@ -270,10 +338,26 @@
       }, 100);
     }
 
+    function due() {
+      return Date.now() - ended >= every;
+    }
+
     function ageTick() {
-      checkAge();
-      speak();
+      // Hidden, or with a round under way or due: the answer is waited for, and says the age.
+      if (document.visibilityState !== "hidden" && !running && !due()) {
+        checkAge();
+        speak();
+      }
       window.setTimeout(ageTick, AGE_EVERY);
+    }
+
+    // Back at the front. A round that is due is asked at once, and says the age with its answer.
+    function comeBack() {
+      if (!running && !due()) {
+        checkAge();
+        speak();
+      }
+      schedule();
     }
 
     // ---- the parts ---------------------------------------------------------------------------
@@ -286,6 +370,9 @@
       var scrolled = [];
       var wraps = part.querySelectorAll(".table-wrap");
       for (i = 0; i < wraps.length; i++) scrolled.push(wraps[i].scrollLeft);
+      var logged = [];
+      var logs = part.querySelectorAll(".log-lines");
+      for (i = 0; i < logs.length; i++) logged.push([logs[i].scrollTop, logs[i].scrollHeight]);
 
       var drop = fresh.querySelectorAll("script");
       for (i = 0; i < drop.length; i++) drop[i].parentNode.removeChild(drop[i]);
@@ -310,6 +397,13 @@
       wraps = part.querySelectorAll(".table-wrap");
       for (i = 0; i < wraps.length && i < scrolled.length; i++) {
         if (scrolled[i]) wraps[i].scrollLeft = scrolled[i];
+      }
+      logs = part.querySelectorAll(".log-lines");
+      for (i = 0; i < logs.length && i < logged.length; i++) {
+        var top = logged[i][0];
+        // At 0 it follows the newest line. Above it (a negative place, counted from the end) the
+        // lines that are read stay where they are, however many came below them.
+        if (top) logs[i].scrollTop = top < 0 ? top - (logs[i].scrollHeight - logged[i][1]) : top;
       }
     }
 
@@ -377,6 +471,7 @@
       if (next.twice !== null) return;
       var stamp = parseFloat(newPage.getAttribute("data-made"));
       if (!isNaN(stamp)) made = stamp;
+      settle(fetched, next);
       var mine = partsOf(document);
       var other = mine.keys.length !== next.keys.length || !mine.keys.every(function (key) {
         return key in next.map;
@@ -467,9 +562,7 @@
         releaseAll();
         return;
       }
-      checkAge();
-      speak();
-      schedule();
+      comeBack();
     });
     window.addEventListener("pagehide", function () {
       away = true;
@@ -480,14 +573,13 @@
       if (!event.persisted) return;
       away = false;
       releaseAll();
-      checkAge();
-      speak();
-      schedule();
+      comeBack();
     });
 
-    ageTick();
-    // A page that is old already (a file written long ago) asks at once.
-    if (isStale) ended = 0;
+    // A page that is old already (a file written long ago) asks at once; the line comes with the
+    // answer, for the device's clock alone may be wrong.
+    if ((Date.now() + offset) / 1000 - made > staleAfter) ended = 0;
+    window.setTimeout(ageTick, AGE_EVERY);
     schedule();
   }
 

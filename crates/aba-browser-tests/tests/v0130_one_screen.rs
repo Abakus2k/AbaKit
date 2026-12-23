@@ -284,6 +284,54 @@ fn what_stands_over_the_page_stands_over_the_bar() {
     s.assert_clean();
 }
 
+/// A full-screen view's document does not scroll either, whatever is hidden far down its page.
+#[test]
+fn hidden_words_far_down_a_full_screen_view_move_nothing() {
+    let mut s = Session::new();
+    for view in phones() {
+        open(&mut s, "long.full", view);
+        let _: bool =
+            s.eval("(document.querySelector('main .sr-only:last-of-type').scrollIntoView(), true)");
+        s.sleep_ms(100);
+        let (high, window, at): (f64, f64, f64) =
+            s.eval("[document.documentElement.scrollHeight, innerHeight, scrollY]");
+        assert_eq!((high, at), (window, 0.0), "at {}", view.width);
+        assert!(main_scrolls(&s));
+    }
+    s.assert_clean();
+}
+
+/// A discard bar in a sheet of a one-screen page sticks 8 px above the sheet's end, not by main's.
+#[test]
+fn a_discard_bar_in_a_sheet_sticks_in_the_sheet() {
+    let mut s = Session::new();
+    for with in ["editor", "editor.fab"] {
+        open(&mut s, with, View::new(390).height(780));
+        let bottom: String = s.eval(
+            "(() => { const d = document.createElement('dialog'); d.className = 'sheet'; \
+             d.append(document.querySelector('.discard-bar').cloneNode(true)); \
+             document.querySelector('main').append(d); \
+             return getComputedStyle(d.querySelector('.discard-bar')).bottom; })()",
+        );
+        assert_eq!(bottom, "8px", "{with}");
+    }
+}
+
+/// With a strip `main` stands one box deeper, and keeps the floating button's room there too.
+#[test]
+fn with_a_strip_the_page_keeps_the_floating_buttons_room() {
+    let mut s = Session::new();
+    for view in [View::new(390).height(780), View::new(1280).height(800)] {
+        open(&mut s, "off.fab.long", view);
+        let _: bool = s.eval("(scrollTo(0, 99999), true)");
+        s.sleep_ms(100);
+        // The last thing of the page that is seen stands above the button.
+        let button = edges(&s, ".fab");
+        let end = edges(&s, "main .page");
+        assert!(end[3] <= button[1], "{end:?} {button:?} at {}", view.width);
+    }
+}
+
 /// A sticky discard bar in the middle of a long form, alone and with a floating button over it.
 #[test]
 fn a_discard_bar_sticks_eight_px_above_the_end_of_main() {
