@@ -1820,7 +1820,8 @@ html:has(.strip.sticky) {
 .pointer.big .pointer-main,
 .pointer.fill .pointer-main {
   --pointer-font: clamp(2.5rem, 15cqi, 5rem);
-  font-size: min(var(--pointer-font), calc(100cqi / (var(--live-n) * 0.66)));
+  /* 0.72 em a digit: the bold digits of the widest system fonts (DejaVu Sans 0.70, Verdana 0.71). */
+  font-size: min(var(--pointer-font), calc(100cqi / (var(--live-n) * 0.72)));
   flex-direction: column;
   align-items: flex-start;
   line-height: 1.1;

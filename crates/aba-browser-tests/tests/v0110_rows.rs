@@ -262,8 +262,17 @@ fn closing_a_disclosure_from_the_app_keeps_the_focus() {
     s.open(PAGE, SMALL);
     let details = at("disclosure-bind", "details");
     let summary = format!("{details} > summary");
-    let open = format!("document.querySelector({}).open", js_string(&details));
-    let shut = format!("!{open}");
+    // The browser tells of a changed `details` a moment later (`toggle`); only then does the app
+    // know that a press opened it, and what the app does before that is overtaken. So each wait is
+    // for the event (heard after the widget's own listener), not for the attribute.
+    let _: bool = s.eval(&format!(
+        "(() => {{ const d = document.querySelector({}); window.__said = d.open; \
+         d.addEventListener('toggle', () => {{ window.__said = d.open; }}); return true; }})()",
+        js_string(&details)
+    ));
+    let is = format!("document.querySelector({}).open", js_string(&details));
+    let open = format!("window.__said && {is}");
+    let shut = format!("!window.__said && !{is}");
 
     // "Save" inside closes it: the focus goes to the summary, not to the page.
     s.click(&summary);

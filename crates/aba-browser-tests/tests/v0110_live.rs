@@ -209,6 +209,23 @@ fn a_large_pointer_is_larger_and_its_words_fit() {
     }
 }
 
+/// The same in the widest system fonts there are (a Linux desktop's DejaVu Sans; Verdana where that
+/// is not installed): the words of a long distance are made small enough for them too.
+#[test]
+fn a_large_pointers_words_fit_in_a_wide_font() {
+    let mut s = Session::new();
+    for width in [320, 390, 1280] {
+        s.open("/data/pointer-sizes", View::new(width).lang("en"));
+        let _: bool = s.eval(
+            "(() => { const css = new CSSStyleSheet(); \
+             css.replaceSync('* { font-family: \"DejaVu Sans\", Verdana, sans-serif !important; }'); \
+             document.adoptedStyleSheets = [...document.adoptedStyleSheets, css]; return true; })()",
+        );
+        fits(&s, width);
+        s.assert_clean();
+    }
+}
+
 /// A box too small for all of it: what does not fit runs out at its end, nothing past its top.
 #[test]
 fn a_filling_pointer_in_a_box_too_small_never_runs_past_its_top() {
