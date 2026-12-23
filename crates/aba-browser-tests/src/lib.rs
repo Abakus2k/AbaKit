@@ -34,6 +34,7 @@
 //! `<target>/aba-screens/<checkout>/<test>/`).
 
 mod dist;
+pub mod layout;
 pub mod maud_pages;
 pub mod pwa_demo;
 pub mod server;

@@ -1411,6 +1411,16 @@ unit tests: `toast::rules`, `layer::rules`, `widgets::table::{next_sort, sorted_
 **Not in aba-ui:** anything that names an app's own data or screens (a recipe card, a calendar
 grid, a chat row), an app's own tokens, and one-line helpers tied to an app's names.
 
+## One layout for every app
+
+Where the navigation, the settings, a screen's title and the way back stand is written down in
+[docs/layout.md](docs/layout.md), and an app checks it in its own tests: the HTML of a page or of the
+navigation without a browser (`aba_contract::layout::Layout`: `assert_page`, `assert_nav`), and
+every address in headless Chrome at a phone's and a desktop's size
+(`aba_browser_tests::layout::assert_layout`). A page that differs is excepted with a reason, and an
+exception that is not needed fails. How: [docs/testing-an-app.md](docs/testing-an-app.md), "Does it
+follow the layout?".
+
 ## The gallery and the browser tests
 
 `crates/aba-gallery` shows every widget and flow in every state, one page per group

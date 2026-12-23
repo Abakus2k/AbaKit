@@ -306,6 +306,10 @@ builds the gallery in a step of its own and sets `ABA_GALLERY_DIST`, which is se
 An app's own build is served with `Session::app(dist)` ([testing-an-app.md](testing-an-app.md)):
 `server::Precedence::Dist`, a file of `dist` before any route of the test server.
 
+Whether an app follows the layout every app shares ([layout.md](layout.md)) is checked by
+`aba_browser_tests::layout::assert_layout` (`src/layout.rs`), which reads each page with
+`aba_contract::layout` and adds what only a browser knows.
+
 ## 11. Dependencies and the changelog
 
 - aba-ui has what its widgets need: `pulldown-cmark` (Markdown, raw HTML shown as text),

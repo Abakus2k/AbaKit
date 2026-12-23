@@ -14,5 +14,10 @@ mod pages;
 
 fn main() {
     console_error_panic_hook::set_once();
-    leptos::mount::mount_to_body(app::App);
+    // The layout check's demo app takes the whole document: its rules name `/` and `/settings`.
+    if pages::v0130_layout::wanted() {
+        leptos::mount::mount_to_body(pages::v0130_layout::Demo);
+    } else {
+        leptos::mount::mount_to_body(app::App);
+    }
 }

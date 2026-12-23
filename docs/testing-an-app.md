@@ -82,3 +82,80 @@ cargo's checkout of the kit. A test that runs a
 server of its own opens any address with `open_url`. The helpers are listed in
 [conventions.md](conventions.md), "Browser tests"; `ABA_CHROME` names the browser when it is not
 in Chrome's usual place.
+
+## Does it follow the layout?
+
+The rules are in [layout.md](layout.md). The check has two halves that use one `Layout`: the app's
+name (which a screen's title must not repeat) and the pages that differ, each with its reason.
+
+```rust,ignore
+use aba_contract::layout::{Layout, Rule};
+
+let layout = Layout::new("Pantry")
+    .except("/live", Rule::VisibleTitle, "the strip names the view");
+```
+
+`Rule` has one variant per rule that is checked. An exception that a checked page does not need is a
+problem as well, so an old one does not stay, and a reason must not be blank.
+`except_everywhere(rule, reason)` is for what holds on every page. A report names every problem at
+once, one line each: the address, the rule's number and sentence, what was found and what to write
+instead.
+
+### A server app: the page as HTML
+
+```toml
+[dev-dependencies]
+aba-contract = { git = "https://github.com/Abakus2k/AbaKit", tag = "<the app's kit tag>" }
+```
+
+```rust,ignore
+// The app's own function or handler that answers this address, as a test renders it.
+let html = recipe_page(7).into_string();
+layout.assert_page("/recipes/7", &html);
+```
+
+The address is compared without query and hash. Error pages (`MessagePage`) are not checked: do not
+pass them.
+
+### A client app: the navigation on the host
+
+A client app's pages only exist in a browser, its navigation can be read on the host. Render the
+frame as its other host tests do (above) and hand it over:
+
+```rust,ignore
+use aba_ui::{Lang, Shell, in_lang};
+use leptos::prelude::*;
+
+let html = in_lang(Lang::English, || {
+    view! { <Shell app="Pantry" nav=nav() path="/">""</Shell> }.to_html()
+});
+layout.assert_nav(&html);
+```
+
+`assert_nav` reads the rules of the navigation alone (places, icons and words, the start, no More,
+settings last).
+
+### A client app: every screen in Chrome
+
+```rust,ignore
+use aba_browser_tests::{Session, layout};
+
+let mut session = Session::app(concat!(env!("CARGO_MANIFEST_DIR"), "/../web/dist"));
+layout::assert_layout(
+    &mut session,
+    &layout,
+    &["/", "/recipes", "/recipes/7", "/settings"],
+);
+```
+
+Each address is opened at 390 x 844 and at 1280 x 800 (a path on the session's server, no query
+added), gets up to 20 s for an `h1` in `main`, and is read as the page check reads it; the browser
+adds where the bar and the side list are, the size of the phone's places and of the back link, where
+the title stands, and that nothing scrolls sideways. A server app gives whole addresses of its own
+running server (`http://127.0.0.1:<port>/recipes`). A view that hides the bar on purpose
+(`full_screen`) needs `except(path, Rule::Frame, "why")`.
+
+### What the check cannot see
+
+Words, whether the main action is the main one, forms, deletes, what moves: the reviewer reads
+[layout.md](layout.md) for those.

@@ -298,6 +298,8 @@ mod v0130_nav;
 pub mod v0130_live_parts;
 // The 0.13.0 head of a screen.
 mod v0130_head;
+// The 0.13.0 layout check's demo app, a server's.
+pub mod v0130_layout;
 
 /// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {

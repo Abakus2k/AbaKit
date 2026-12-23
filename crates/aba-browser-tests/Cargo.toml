@@ -7,6 +7,8 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [dependencies]
+# The layout check an app runs (src/layout.rs) reads pages with aba-contract.
+aba-contract = { path = "../aba-contract" }
 # The server side: the production CSP and CSRF guard (http), the stylesheet and boot script
 # (theme), the maud twins (ui).
 aba-kit = { path = "../.." }
@@ -26,10 +28,6 @@ serde_json = "1"
 tempfile = "3.27.0"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "time", "sync"] }
 tower-http = { version = "0.7.1", features = ["fs"] }
-
-[dev-dependencies]
-# tests/w2_widgets.rs: the live DOM against the markup contract's fixtures.
-aba-contract = { path = "../aba-contract" }
 
 [lints.rust]
 linker_messages = "allow"

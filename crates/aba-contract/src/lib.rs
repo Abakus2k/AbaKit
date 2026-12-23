@@ -11,6 +11,7 @@
 //!   `{{name}}` stands for an id-like value (`[A-Za-z0-9_.:-]+`) that is the same everywhere the
 //!   same name appears (a generated id: `id="{{f}}"` ... `aria-describedby="{{f}}-help"`), and
 //!   `{{*}}` stands for anything up to the next literal part (an icon's drawing: `{{*}}</svg>`).
+//! - [`layout`]: does a page follow `docs/layout.md`?
 //! - [`classes`], [`assert_styled`] and [`assert_csp_clean`]: every class has a rule in the theme,
 //!   and nothing inline that the CSP would block.
 //!
@@ -27,6 +28,8 @@
 //!     rendered,
 //! );
 //! ```
+
+pub mod layout;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;

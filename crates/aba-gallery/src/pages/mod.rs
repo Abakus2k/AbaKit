@@ -79,6 +79,8 @@ pub mod v0130_nav;
 pub mod v0130_head;
 // Since 0.13.0 `v0130_one_screen.rs` shows a page exactly one screen high that keeps the bar.
 pub mod v0130_one_screen;
+// Since 0.13.0 `v0130_layout.rs` holds the layout check's demo app and its wrong screen.
+pub mod v0130_layout;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -176,6 +178,7 @@ impl Area {
         pages.extend(v0130_nav::pages(self));
         pages.extend(v0130_head::pages(self));
         pages.extend(v0130_one_screen::pages(self));
+        pages.extend(v0130_layout::pages(self));
         pages
     }
 }

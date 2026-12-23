@@ -48,6 +48,13 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 - **A page exactly one screen high that keeps the bar**: `AppFrame one_screen`. On a phone held upright
   strip, `main` and tab bar share what is in view, the document does not scroll, and `main` scrolls only
   when its content is higher; elsewhere nothing changes. Fixture `flows/app-frame-one-screen`.
+- **The layout written down, and a check an app runs** (`docs/layout.md`): twenty numbered rules for the
+  frame, settings, a screen's head, states, forms and width, and what may differ.
+  `aba_contract::layout::{Layout, Rule}` reads a page's or the navigation's HTML without a browser
+  (`assert_page`, `assert_nav`); `aba_browser_tests::layout::assert_layout` opens every address at
+  390 x 844 and 1280 x 800, reads it the same way and adds where the bar, the title and the back link
+  stand and that nothing scrolls sideways. Exceptions carry a reason; one that is not needed fails.
+  `aba-contract` is now a normal dependency of `aba-browser-tests`.
 
 ## 0.12.0 (2026-12-23)
 
