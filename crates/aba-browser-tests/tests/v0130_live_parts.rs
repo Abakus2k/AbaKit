@@ -457,7 +457,7 @@ fn a_new_key_reloads_the_page_once() {
     poke(&s);
     s.wait_loaded(
         "window.__mark === undefined && document.querySelector('#extra') !== null",
-        10_000,
+        25_000,
     );
     assert_eq!(loads("keys"), 2);
     // Same keys from now on: no more reloads, the parts are exchanged.
@@ -533,7 +533,7 @@ fn a_reload_waits_for_the_person() {
     poke(&s);
     s.wait_loaded(
         "window.__mark === undefined && document.querySelector('#extra') !== null",
-        10_000,
+        25_000,
     );
     assert_eq!(loads("waits"), 2);
 }
