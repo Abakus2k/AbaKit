@@ -31,6 +31,7 @@ use crate::form::Bind;
 use crate::icon::Icon;
 use crate::lang::texts;
 use crate::layer::back_closes;
+use crate::over;
 use crate::sheet::{OWN_ARROWS, Step};
 use crate::toast::{ToastArea, Toasts};
 use crate::util::{active_element, after, in_browser, now_ms, on_size};
@@ -1120,6 +1121,7 @@ fn FullScreen(
                 .and_then(|el| el.dyn_into::<web_sys::HtmlElement>().ok());
             opener.set_value(before);
             let _ = d.show_modal();
+            over::modal_opened(&d);
             // The focus starts on the close button, not on the first button, which is off.
             after(0, move || {
                 if let Some(button) = shut.try_get_untracked().flatten() {
@@ -1128,6 +1130,7 @@ fn FullScreen(
             });
         } else if !is_open && d.open() {
             d.close();
+            over::modal_closed(&d);
         }
         if was_open.get_value() != is_open {
             was_open.set_value(is_open);
@@ -1154,6 +1157,10 @@ fn FullScreen(
             && let Some(t) = toasts
         {
             t.sheet_opened(false);
+        }
+        // Removed while open: a notice over it goes back to the page.
+        if let Some(d) = dialog.try_get_untracked().flatten() {
+            over::modal_closed(&d);
         }
     });
     // The focused control can go with the picture it was about (the app's content under it): the
@@ -1319,7 +1326,14 @@ fn FullScreen(
             on:keydown=key
             // A swipe on this screen is not one of a sheet around it.
             on:pointerdown=|ev| ev.stop_propagation()
-            on:close=move |_| open.set(false)
+            on:close=move |_| {
+                if let Some(d) = dialog.get_untracked()
+                    && !d.open()
+                {
+                    over::modal_closed(&d);
+                }
+                open.set(false);
+            }
         >
             {move || open.get().then(inside)}
         </dialog>

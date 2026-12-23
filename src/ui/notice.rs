@@ -3,6 +3,7 @@
 //! Moved here from `feedback.rs` in 0.5.0. New in 0.5.0: [`Notice::flash`] (the sign of what
 //! just happened, which fades and folds away in its place, CSS only) and the Info icon for [`NoticeKind::Info`] (it was the speech bubble).
 //! New in 0.11.0: [`NoticeSize::Big`], one urgent prompt read at arm's length.
+//! New in 0.12.0: [`Notice::over`], a notice that lies over the page and moves nothing.
 
 use aba_core::Icon;
 use maud::{Markup, Render, html};
@@ -74,6 +75,7 @@ pub struct Notice {
     announced: bool,
     flash: bool,
     size: NoticeSize,
+    over: bool,
     class: Option<String>,
 }
 
@@ -88,6 +90,7 @@ impl Notice {
             announced: false,
             flash: false,
             size: NoticeSize::Normal,
+            over: false,
             class: None,
         }
     }
@@ -145,6 +148,27 @@ impl Notice {
         self
     }
 
+    /// Over the page (`div.over-layer > div.notice.<kind>.over`, 0.12.0): fixed at the top of the
+    /// window by the stylesheet, without a script, so nothing below it moves. Its place is set with
+    /// `--over-top`, `--over-bottom` and `--over-width` on `:root`. It is a live region like an
+    /// announced one, and [`Notice::flash`] changes nothing here. It stays until the page is loaded
+    /// anew without it: give it a link or a form that does that. It cannot lie over a modal
+    /// `<dialog>` that a script opened; the Leptos `Notice` can.
+    ///
+    /// ```
+    /// use aba_kit::ui::{Notice, NoticeKind};
+    /// use maud::Render;
+    ///
+    /// let html = Notice::new(NoticeKind::Error, "Take cover.").over().render().into_string();
+    /// assert!(html.starts_with(
+    ///     r#"<div class="over-layer"><div class="notice error over" role="alert">"#
+    /// ));
+    /// ```
+    pub fn over(mut self) -> Notice {
+        self.over = true;
+        self
+    }
+
     /// Extra classes of the app, for layout only.
     pub fn class(mut self, class: impl Into<String>) -> Notice {
         self.class = Some(class.into());
@@ -154,7 +178,7 @@ impl Notice {
 
 impl Render for Notice {
     fn render(&self) -> Markup {
-        let role = self.announced.then_some(match self.kind {
+        let role = (self.announced || self.over).then_some(match self.kind {
             NoticeKind::Error => "alert",
             _ => "status",
         });
@@ -163,11 +187,12 @@ impl Render for Notice {
             &[
                 Some(self.kind.class()),
                 (self.size == NoticeSize::Big).then_some("big"),
-                self.flash.then_some("flash"),
+                (self.flash && !self.over).then_some("flash"),
+                self.over.then_some("over"),
                 self.class.as_deref(),
             ],
         );
-        html! {
+        let note = html! {
             div class=(class) role=[role] {
                 (icon(self.kind.icon()))
                 div class="notice-body" {
@@ -178,6 +203,11 @@ impl Render for Notice {
                     div class="notice-actions" { (actions) }
                 }
             }
+        };
+        if self.over {
+            html! { div class="over-layer" { (note) } }
+        } else {
+            note
         }
     }
 }
@@ -200,6 +230,22 @@ mod tests {
         );
         let info = Icon::Info.paths()[0];
         assert!(html.contains(info), "{html}");
+    }
+
+    #[test]
+    fn a_notice_over_the_page_does_not_fold_away() {
+        let html = Notice::new(NoticeKind::Ok, "x")
+            .over()
+            .flash()
+            .class("wide")
+            .render()
+            .into_string();
+        assert!(
+            html.starts_with(
+                r#"<div class="over-layer"><div class="notice ok over wide" role="status">"#
+            ),
+            "{html}"
+        );
     }
 
     #[test]

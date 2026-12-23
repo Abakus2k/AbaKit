@@ -202,6 +202,7 @@ fails a test on any CSP violation of the page.
   | `59-sideview.css` | live displays | the side view of a thing drawn to scale (0.11.0) |
   | `59-tools.css` | tools around live values | the chart cursor, scrubber, sensors, sounds, screen, log, check list, QR code, and the high legibility mode `.legible` (0.10.0) |
   | `60-flows.css` | flows | the flows |
+  | `61-over.css` | new widgets | the layer over everything and the notices in it (0.12.0) |
   | `65-markdown.css` | flows | the Markdown block `.md` (split out of `60-flows.css` in 0.5.0, rules unchanged) |
   | `70-themes.css` | themes | theme picker and swatches, the theme preview, cross-cutting forced-colors rules |
   | `80-maud.css` | maud twins | rules only a server-rendered page needs (flash toast, one-button form) |

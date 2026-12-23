@@ -7,6 +7,13 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
 ## Unreleased
 
+- `Notice` takes `over` (maud `Notice::over()`): an urgent notice that lies over the page, over an
+  open `Sheet` (also over a second one) and over the pictures' full screen, and moves nothing. It
+  takes neither the focus nor a press beside its own box, closes no sheet, is announced once, and
+  gives the focus back when it goes. Its place: `--over-top`, `--over-bottom` and `--over-width` on
+  `:root`. The maud twin lies over the page without a script, not over a dialog that a script opened.
+  Fixtures `widgets/notice-over`, `maud/notice-over`; stylesheet part `61-over.css`.
+
 ## 0.11.0 (2026-12-23)
 
 What pages with live values, pictures and tables asked for next: a held button that tells the page

@@ -1052,7 +1052,7 @@ mod tests {
     /// `--sticky-top` (0.6.0) is the height of an app's own sticky header: the sticky FilterBar
     /// and the sticky day headings sit under it (0 without it). `--filter-bar-h` (0.6.0) is the
     /// height of a sticky FilterBar on a page that also has sticky DayGroups (0 without it).
-    const SET_BY_THE_APP: [&str; 12] = [
+    const SET_BY_THE_APP: [&str; 15] = [
         "--toasts-top",
         // 0.9.0: the side anchors of the toast stack, 0 without them.
         "--toasts-left",
@@ -1071,6 +1071,10 @@ mod tests {
         "--hold-part",
         // The height of the strip over the pages, written on <html> by aba-ui's Shell (0.10.0).
         "--strip-h",
+        // The place and the width of the notices over everything (0.12.0).
+        "--over-top",
+        "--over-bottom",
+        "--over-width",
     ];
 
     #[test]

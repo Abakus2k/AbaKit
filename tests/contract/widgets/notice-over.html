@@ -1,0 +1,8 @@
+<!-- widgets/notice-over: Notice, error, big, over everything (0.12.0), as it is written. Once mounted, the inner element is moved into the page's one div.over-layer (span.sr-only[role=alert], span.sr-only[role=status], then the notices), which says its words; so it has no role itself. The hidden span stays in its place. -->
+<span hidden>
+  <div class="notice error big over">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg>
+    <div class="notice-body"><p class="notice-title">Take cover</p><p>The gate is falling.</p></div>
+    <div class="notice-actions"><button class="btn" type="button"><span>Seen</span></button></div>
+  </div>
+</span>

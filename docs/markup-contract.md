@@ -365,6 +365,18 @@ maud one needs no script. The CSS is `assets/theme/59-sideview.css`.
 | ProgressBar, Meter | `widgets/meter-plain`, `meter-label-view` | without a value text the bar says the percentage and the meter the number (the language's decimal separator, at most two decimals) as `.progress-value` and `aria-valuetext`; a label with markup is `span.progress-label > span[aria-hidden=true]` (the markup) `+ span.sr-only` (the plain label, so it names the bar) |
 | Markdown | `flows/markdown-row-headers`, `markdown-id-prefix` | `row_headers`: the first cell of each body row is `th[scope=row]` (an alignment class stays); `id_prefix`: every heading and footnote id, and the block's links to them, carry it after `md-` |
 
+## 5m. Added in 0.12.0
+
+| Piece | Fixtures | Notes |
+|---|---|---|
+| Notice over everything | `widgets/notice-over`, `maud/notice-over` | written: `span[hidden] > div.notice.<kind>[.big].over` (the notice of section 2, without a role). Mounted, the inner element is moved into the page's one `div.over-layer[popover=manual][.legible] > span.sr-only[role=alert] + span.sr-only[role=status] + div.notice.over...`, the last child of the topmost open dialog of the kit, else of the element that is full screen, else of `body`; the first such notice makes the layer, the last one removes it; without popovers in the browser it has no `popover` attribute. The two regions are empty but for what is being said. The maud twin is `div.over-layer > div.notice.<kind>.over[role]` in its place in the page, without a script. CSS: `assets/theme/61-over.css`, moved with `--over-top`, `--over-bottom` and `--over-width` on `:root` |
+
+Behaviour (browser tests, `v0120_over.rs`): nothing in the page moves and the focus stays when the notice
+comes; its buttons work over a sheet, over a second one and over the pictures' full screen; a press on it
+closes no sheet; it is said once, also when a sheet opens or closes under it (a sentence that stood
+for less than half a second before is said again in the new place); the focus goes back where it came
+from when it goes with the focus in it.
+
 ## 6. Which fixture each maud twin matches
 
 | Twin | Fixtures |
@@ -376,7 +388,7 @@ maud one needs no script. The CSS is `assets/theme/59-sideview.css`.
 | card head, row list, tiles | `widgets/card-head`, `widgets/row-list`, `widgets/row-list-actions`, `widgets/row-list-current`, `widgets/row-list-quiet`, `widgets/tiles`, `widgets/row-end-icon` |
 | avatar, avatar stack (0.9.0) | `widgets/avatar-initials`, `widgets/avatar-image`, `widgets/avatar-fill`, `widgets/avatar-whole`, `widgets/avatar-lazy`, `widgets/avatar-small-sizes`, `widgets/avatar-stack` |
 | cards with a cover, key and value list (0.9.0) | `widgets/cover-tile`, `widgets/key-value`, `widgets/key-value-columns` |
-| notice | `widgets/notice-warn`, `widgets/notice-error-announced`, `widgets/notice-flash`, `widgets/notice-info` |
+| notice | `widgets/notice-warn`, `widgets/notice-error-announced`, `widgets/notice-flash`, `widgets/notice-info`, `maud/notice-over` |
 | empty state | `widgets/empty-state` |
 | disclosure | `widgets/disclosure`, `widgets/disclosure-open`, `widgets/disclosure-heading`, `widgets/disclosure-count-label` |
 | badge | `widgets/badge`, `widgets/badge-ok-icon`, `widgets/badge-title`, `widgets/badge-breaks` |

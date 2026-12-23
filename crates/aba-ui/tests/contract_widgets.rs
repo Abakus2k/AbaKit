@@ -81,6 +81,9 @@ mod v0110_rows;
 // 0.11.0: meters without a value text, keyed rows, a table without rows.
 #[path = "contract_widgets/v0110_data.rs"]
 mod v0110_data;
+// 0.12.0: the notice over everything.
+#[path = "contract_widgets/v0120_over.rs"]
+mod v0120_over;
 
 #[test]
 fn every_data_fixture_is_compared() {
@@ -1056,6 +1059,7 @@ fn every_fixture_is_compared() {
         .chain(v090_maud::TESTED)
         .chain(v0110_rows::TESTED)
         .chain(v0110_data::TESTED)
+        .chain(v0120_over::TESTED)
         .chain(TESTED_FILES)
         .chain(buttons::TESTED)
         .copied()

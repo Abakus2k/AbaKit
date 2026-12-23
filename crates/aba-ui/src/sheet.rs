@@ -7,6 +7,7 @@ use wasm_bindgen::JsCast;
 use crate::icon::{Icon, icon};
 use crate::lang::text_or;
 use crate::layer::{BackGuard, back_closes_guarded};
+use crate::over;
 use crate::toast::{ToastArea, Toasts};
 use crate::util::{active_element, after, in_browser, uid};
 use crate::widgets::button::ButtonKind;
@@ -226,8 +227,14 @@ pub fn Sheet(
         if held {
             if let Some(d) = dialog.get_untracked() {
                 let _ = d.show_modal();
+                over::modal_opened(&d);
             }
         } else {
+            if let Some(d) = dialog.get_untracked()
+                && !d.open()
+            {
+                over::modal_closed(&d);
+            }
             open.set(false);
         }
     };
@@ -240,6 +247,7 @@ pub fn Sheet(
                     .and_then(|el| el.dyn_into::<web_sys::HtmlElement>().ok());
                 opener.set_value(before);
                 let _ = d.show_modal();
+                over::modal_opened(&d);
                 // The content is in the document by now; the element that asks for the focus
                 // gets it (the safe button of a confirmation). The sheet itself may be gone by now.
                 after(0, move || {
@@ -258,6 +266,7 @@ pub fn Sheet(
                 });
             } else if !is_open && d.open() {
                 d.close();
+                over::modal_closed(&d);
             }
         }
         if counted.get_value() != is_open {
@@ -292,6 +301,10 @@ pub fn Sheet(
             && let Some(t) = toasts
         {
             t.sheet_opened(false);
+        }
+        // Removed while open: a notice over it goes back to the page.
+        if let Some(d) = dialog.try_get_untracked().flatten() {
+            over::modal_closed(&d);
         }
     });
     // ArrowLeft and ArrowRight step. On the window, not on the dialog: after a step the focused

@@ -278,6 +278,8 @@ mod v0110_pictures;
 mod v0110_buttons;
 // The 0.11.0 data twins: meter texts, the empty table, Markdown table options.
 mod v0110_data;
+// The 0.12.0 notice over the page.
+mod v0120_over;
 
 /// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
@@ -307,6 +309,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(v0110_pictures::PAGES)
         .chain(v0110_buttons::PAGES)
         .chain(v0110_data::PAGES)
+        .chain(v0120_over::PAGES)
 }
 
 /// The routes of the maud gallery (absolute paths, merged into the test server).

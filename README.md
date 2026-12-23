@@ -559,7 +559,7 @@ html! {
 |---|---|
 | `spinner(lang)`, `spinner_text(text)` | `Spinner` |
 | `ErrorBox::new(message)` (`.details`, `.retry(lang, href)` as a link, `.retry_as`, `.extra`), `error_box` | `ErrorBox` |
-| `Notice::new(kind, text)` (`.title`, `.actions`, `.announced()`, `.size(NoticeSize::Big)` (0.11.0), `.flash()`: fades and folds away after 3 s, CSS only), `NoticeKind` (Info draws the i in a circle) | `Notice` |
+| `Notice::new(kind, text)` (`.title`, `.actions`, `.announced()`, `.size(NoticeSize::Big)` (0.11.0), `.flash()`: fades and folds away after 3 s, CSS only, `.over()`: over the page, moves nothing, 0.12.0), `NoticeKind` (Info draws the i in a circle) | `Notice` |
 | `EmptyState::new(title)` (`.text`, `.icon`, `.action`) | `EmptyState` |
 | `MessagePage::new(lang, kind)` (`.title`, `.text`, `.home(href, label)`, `.secondary(href, label)`, `.no_home()`, `.extra(markup)`, `.icon(icon)`), `MessageKind::{NotFound, Fault, NoAccess}` | `MessagePage` |
 | `Toast` and `toasts(..)`, `toasts_top(..)` (the top place, below `--toasts-top`): the flash toast after a form post; it fades by CSS after 6 s (12 s for an error), not while hovered or focused, and stays in the accessibility tree. It comes with the page, so a screen reader reads it in page order instead of announcing it: put the area first in the page's content | `ToastArea` |
@@ -1213,7 +1213,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `RemovableChips<T>` | `items`, `on_remove`, (`remove_label` built-in, `label`, `empty_focus`) | `.chip.removable`, `.chip-remove` |
 | `Disclosure` | `title`, children, (`open`, `count`, `on_toggle`, `heading` (2 to 6: the title as a heading in the summary), `id`, `bind: Bind<bool>` (the open state the app holds; the person's toggle writes back), `summary_line` (a reactive line under the title, shown closed and open; 0.11.0). When `bind` closes it while the focus is inside, the summary gets the focus (0.11.0) | `details.disclosure`, `.disclosure-body`, `.disclosure-line` |
 | `EmptyState` | `title`, (`text`, `icon`, children: the action) | `.empty`, `.empty-title`, `.empty-text` |
-| `Notice` | (`kind: NoticeKind` Info, Ok, Warn, Error; `size: NoticeSize` `Big` for one urgent prompt at arm's length, 0.11.0; `title`, `text`, `announce`, `icon`, children, `actions`, `flash`: fades and folds away after 3 s, CSS only, stays under reduced motion; a kept flash starts over when its `text` or `title` changes) | `.notice` (+ kind, `.flash`), `.notice-body`, `.notice-title`, `.notice-actions` |
+| `Notice` | (`kind: NoticeKind` Info, Ok, Warn, Error; `size: NoticeSize` `Big` for one urgent prompt at arm's length, 0.11.0; `title`, `text`, `announce`, `icon`, children, `actions`, `flash`: fades and folds away after 3 s, CSS only, stays under reduced motion; a kept flash starts over when its `text` or `title` changes; `over`: over the page and over an open sheet, moves nothing, always announced, placed with `--over-top`, `--over-bottom`, `--over-width` on `:root`, 0.12.0) | `.notice` (+ kind, `.flash`, `.over` in `.over-layer`), `.notice-body`, `.notice-title`, `.notice-actions` |
 | `CardHead` | `title`, (`level` 2 or 3, `id`, children: the aside) | `.card-head` |
 | `RowList`, `Row` | `RowList` (`label`), children; `Row` `title`, (`meta`, `value`, `href`, children: an action, `actions` (buttons or forms after the value), `below` (a fold the row wide), `current` (`aria-current="step"`, an edge and a bold title), `quiet` (muted), `tone`, `end_icon` with `end_label`: an icon inside the value, covered by the row's one link (0.9.0), `body` (a block of the app's own between the title and the second line, part of the whole-row target; 0.11.0)). A whole-row link or button is described by its value (0.11.0) | `.rows`, `.row` (`.quiet`), `.row-main`, `.row-title`, `.row-body`, `.row-meta`, `.row-value`, `.row-actions`, `.row-below` |
 | `Tiles`, `Tile` | `Tiles` (`label`), children; `Tile` `name`, (`about`, `href`, `planned`; 0.11.0: `heading` 2 to 6, `label_view` (the name with markup), `badges`, children: with any of these the tile is a card, one link named by `name`, in a wider grid) | `.tiles`, `.tile` (`.detailed`), `.tile-name`, `.tile-about`, `.tile-more`, `.tile-badges` |
@@ -1340,7 +1340,8 @@ Those of 0.11.0: `v0110_hold.rs` (every way a held button ends, its key, its gap
 `v0110_track.rs`, `v0110_sideview.rs`, `v0110_pictures.rs` (the strip and the full screen),
 `v0110_buttons.rs` (the badge, busy buttons and the focus, the menu, a failed load),
 `v0110_rows.rs`, `v0110_data.rs` (rows that keep their record, Markdown tables),
-`v0110_forced_colors.rs` (the live drawings in high contrast) and `v0110_harness.rs`. A page load
+`v0110_forced_colors.rs` (the live drawings in high contrast) and `v0110_harness.rs`. Those of 0.12.0:
+`v0120_over.rs` (the notice over everything). A page load
 that never finishes fails after 30 s with its address
 instead of hanging the run. The helpers are
 in docs/conventions.md, section 10. Since 0.5.1 a click lands only on the element it names: one

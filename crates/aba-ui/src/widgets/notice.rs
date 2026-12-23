@@ -14,11 +14,17 @@
 //! 0.11.0: [`NoticeSize::Big`] (`div.notice.<kind>.big`, fixture `widgets/notice-big`) is one urgent
 //! prompt read at arm's length: larger text and icon and a thicker edge, larger still in the
 //! legible look. The kinds and the roles are the same.
+//!
+//! 0.12.0: `over` lays a notice over the page and over an open sheet, and moves nothing: `span[hidden]
+//! > div.notice.<kind>.over` (fixture `widgets/notice-over`), and the inner element is moved into the
+//! page's one `div.over-layer` once it is mounted (`crate::over`).
 
+use leptos::either::Either;
 use leptos::prelude::*;
 
 use super::common::class_attr;
 use crate::icon::{Icon, icon as draw};
+use crate::over as layer;
 
 /// What a notice says about itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -81,6 +87,10 @@ pub enum NoticeSize {
 ///     actions=|| view! { <Button label="Reload" /> } />
 /// <Notice kind=NoticeKind::Error text="Not saved." announce=true />
 /// <Notice kind=NoticeKind::Ok text="Saved." announce=true flash=true />
+/// <Show when=move || falling.get()>
+///     <Notice over=true kind=NoticeKind::Error size=NoticeSize::Big title="Take cover"
+///         actions=move || view! { <Button label="Seen" on_click=seen /> } />
+/// </Show>
 /// ```
 #[component]
 pub fn Notice(
@@ -108,6 +118,25 @@ pub fn Notice(
     /// [`NoticeSize::Big`] for one urgent prompt read at arm's length (0.11.0).
     #[prop(optional)]
     size: NoticeSize,
+    /// Over everything (0.12.0): it lies over the page and over an open [`crate::Sheet`] or the
+    /// full screen of the pictures for as long as it is mounted, and moves nothing. It does not take
+    /// the focus and closes nothing; only its own box takes presses, and its buttons are the last
+    /// Tab stops of the open sheet or of the page. Several stand below each other. When it goes
+    /// while the focus is in it, the focus returns to where it came from.
+    ///
+    /// It is always announced, once, and again when its `title` or `text` changes (so a number that
+    /// changes all the time belongs into the children); `announce` and `flash` change nothing here.
+    ///
+    /// Its place is set with custom properties on `:root` (the layer lies outside the app's own
+    /// elements, so a value set further in does not reach it): `--over-top` (8 px below the strip
+    /// over the pages), `--over-bottom` (the lowest it may reach, 8 px; for a notice at the bottom
+    /// of the window `--over-top: auto` and this one) and `--over-width` (40 rem at most). A rule
+    /// of the app that names a parent of the notice does not reach it either. The dialogs it lies
+    /// over are the kit's; an app's own modal `<dialog>` covers it. Over a video or a canvas that
+    /// is full screen by itself it is seen but takes no press: make the element around it full
+    /// screen instead.
+    #[prop(optional)]
+    over: bool,
     /// More content in the body, below the text (a list, a link).
     #[prop(optional)]
     children: Option<Children>,
@@ -116,8 +145,20 @@ pub fn Notice(
     actions: Option<ViewFn>,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
-    let own = notice_class(kind, size, flash);
+    let flash = flash && !over;
+    let own = notice_class(kind, size, flash, over);
     let root = NodeRef::<leptos::html::Div>::new();
+    if over {
+        let id = layer::ticket();
+        Effect::new(move |_| {
+            let Some(element) = root.get() else {
+                return;
+            };
+            let sentence = layer::sentence(title.get().as_deref(), text.get().as_deref());
+            layer::put(id, &element, kind == NoticeKind::Error, sentence);
+        });
+        on_cleanup(move || layer::take(id));
+    }
     if flash {
         // The fold animation runs once per element and keeps its folded end: when the words
         // change, start it over, so the new words show and fold away in their turn.
@@ -131,8 +172,11 @@ pub fn Notice(
             }
         });
     }
-    view! {
-        <div node_ref=root class=class_attr(own, class) role=announce.then(|| kind.role())>
+    // Over everything it has no role: the layer's own live regions say it, and an element with
+    // `role=alert` would be read again whenever it is moved.
+    let role = (announce && !over).then(|| kind.role());
+    let note = view! {
+        <div node_ref=root class=class_attr(own, class) role=role>
             {draw(icon.unwrap_or(kind.icon()))}
             <div class="notice-body">
                 {move || title.get().map(|line| view! { <p class="notice-title">{line}</p> })}
@@ -141,6 +185,12 @@ pub fn Notice(
             </div>
             {actions.map(|actions| view! { <div class="notice-actions">{actions.run()}</div> })}
         </div>
+    };
+    if over {
+        // The span stays: it is the view's own place in the page, and all that Leptos removes.
+        Either::Left(view! { <span hidden=true>{note}</span> })
+    } else {
+        Either::Right(note)
     }
 }
 
@@ -153,14 +203,18 @@ fn restart_flash(element: &web_sys::HtmlElement) {
     let _ = classes.add_1("flash");
 }
 
-/// The classes of a notice's root: `notice <kind>`, `big` for a big one and `flash` for a flash.
-fn notice_class(kind: NoticeKind, size: NoticeSize, flash: bool) -> String {
+/// The classes of a notice's root: `notice <kind>`, `big` for a big one, `flash` for a flash and
+/// `over` for one over everything.
+fn notice_class(kind: NoticeKind, size: NoticeSize, flash: bool, over: bool) -> String {
     let mut class = format!("notice {}", kind.class());
     if size == NoticeSize::Big {
         class.push_str(" big");
     }
     if flash {
         class.push_str(" flash");
+    }
+    if over {
+        class.push_str(" over");
     }
     class
 }
@@ -172,11 +226,21 @@ mod tests {
     #[test]
     fn a_flash_is_a_class_of_the_notice() {
         let plain = NoticeSize::Normal;
-        assert_eq!(notice_class(NoticeKind::Ok, plain, true), "notice ok flash");
-        assert_eq!(notice_class(NoticeKind::Warn, plain, false), "notice warn");
         assert_eq!(
-            notice_class(NoticeKind::Error, NoticeSize::Big, false),
+            notice_class(NoticeKind::Ok, plain, true, false),
+            "notice ok flash"
+        );
+        assert_eq!(
+            notice_class(NoticeKind::Warn, plain, false, false),
+            "notice warn"
+        );
+        assert_eq!(
+            notice_class(NoticeKind::Error, NoticeSize::Big, false, false),
             "notice error big"
+        );
+        assert_eq!(
+            notice_class(NoticeKind::Error, NoticeSize::Big, false, true),
+            "notice error big over"
         );
     }
 

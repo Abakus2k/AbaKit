@@ -63,6 +63,8 @@ pub mod v0110_pictures;
 pub mod v0110_buttons;
 // Since 0.11.0 `v0110_data.rs` shows rows that keep their record, Markdown tables and meter texts.
 pub mod v0110_data;
+// Since 0.12.0 `v0120_over.rs` shows the notice over the page, a sheet and the pictures.
+pub mod v0120_over;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -152,6 +154,7 @@ impl Area {
         pages.extend(v0110_pictures::pages(self));
         pages.extend(v0110_buttons::pages(self));
         pages.extend(v0110_data::pages(self));
+        pages.extend(v0120_over::pages(self));
         pages
     }
 }
