@@ -13,6 +13,7 @@ const TESTED: &[&str] = &[
     "press/button-long-press",
     "press/hold-button",
     "press/hold-button-busy",
+    "press/hold-button-control",
     "press/hold-button-huge",
     "press/icon-button-long-press",
 ];
@@ -178,4 +179,51 @@ fn the_key_of_a_hold_button_has_the_name_the_app_gives_it() {
     });
     assert!(html.contains(r#"aria-keyshortcuts="Z""#), "{html}");
     assert!(html.contains("with the key Z"), "{html}");
+}
+
+/// The hint keeps the room of its own words and of two lines; what the program says is told at once.
+#[test]
+fn a_hold_button_that_the_program_can_end_keeps_the_room_of_its_reason() {
+    let html = check("press/hold-button-control", || {
+        let control = HoldControl::new();
+        view! { <HoldButton label="Open the gate" control on_hold=|()| {} /> }
+    });
+    assert!(html.contains(r#"class="hold-now">"#), "{html}");
+}
+
+/// The key that passes a sheet, and the letting go, change nothing at rest.
+#[test]
+fn what_a_hold_button_does_later_is_not_in_its_markup() {
+    let plain = check("", || {
+        view! { <HoldButton label="Open the gate" hold_key="KeyE" on_hold=|()| {} /> }
+    });
+    let over = check("", || {
+        view! {
+            <HoldButton
+                label="Open the gate"
+                hold_key="KeyE"
+                hold_key_over_sheets=true
+                on_hold=|()| {}
+                on_let_go=|()| {}
+            />
+        }
+    });
+    let ids = |html: &str| {
+        // The generated ids count on: `hold-hint-1`, `hold-hint-2`.
+        let mut out = String::new();
+        for c in aba_contract::norm(html).chars() {
+            if !c.is_ascii_digit() {
+                out.push(c);
+            }
+        }
+        out
+    };
+    assert_eq!(ids(&plain), ids(&over));
+    let escape = check("", || {
+        view! { <HoldButton label="Lock the door" hold_key="Escape" on_hold=|()| {} /> }
+    });
+    assert!(
+        !escape.contains("aria-keyshortcuts") && escape.contains("Hold for 1 s<"),
+        "{escape}"
+    );
 }

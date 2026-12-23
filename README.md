@@ -912,7 +912,7 @@ Since 0.11.0:
 | `StatusLight`, `Annunciator` | `label`, `state: LampState`, (`state_text`, `changed_at` in ms since 1970, `size: LampSize` `Big`: read from a few metres, 0.12.0; 0.13.0: `href`: the whole lamp is one link named by name and word; `bare`: no box, phrasing content, for the line of a `Disclosure`; `announce`: says its changes without a panel); the panel: `label`, children, (`announce` true) | `StatusLight::new(lang, label, state)` (`.age(seconds)`, `.big()`, `.href(url)` and `.bare()` 0.13.0), `Annunciator::new(label, lamps)` (`.lamp(..)`) |
 | `AnswerLight` (0.12.0) | `label`, `answer: Option<bool>`, (`yes_word`, `no_word`, `unknown_word`, `yes: LampState` Ok, `no: LampState` Warning, `size`, `changed_at`; `href`, `bare`, `announce` as on `StatusLight`, 0.13.0): a tick, a cross or a third sign; the words and the time keep their room; give a big one at least 16 rem of width | `AnswerLight::new(lang, label, answer)` (`.words(yes, no, unknown)`, `.yes(..)`, `.no(..)`, `.age(seconds)`, `.big()`, `.href(url)`, `.bare()`) |
 | `EventTimeline` | `label`, `steps: Vec<TimelineStep>` (`.at`, `.done`, `.skipped()`, `.problem()` for one that happened and is bad, 0.11.0, `.state`), (`now` in seconds from the zero time, `grace`, `digits`, `zero` "T", `announce`) | `EventTimeline::new(lang, label, steps)` |
-| `HoldButton` | `label`, `on_hold`, (`on_start`, `on_release: Callback<Duration>`, `hold_ms` 1000, `gap_ms` 0, `hold_key`: a `KeyboardEvent.code`, `hold_key_label`, `detail`, `holding_label`, `confirm`: the effect a second step names, `sheet_text`, `kind`, `size`, `icon`, `disabled`, `busy`, `back_closes`) | none (a script) |
+| `HoldButton` | `label`, `on_hold`, (`on_start`, `on_release: Callback<Duration>`, `on_let_go`: the finger is off, 0.13.0, `control: HoldControl`: the program ends a hold with a reason, 0.13.0, `hold_ms` 1000, `gap_ms` 0, `hold_key`: a `KeyboardEvent.code`, `hold_key_label`, `hold_key_over_sheets`: the key passes an open sheet, 0.13.0, `detail`, `holding_label`, `confirm`: the effect a second step names, `sheet_text`, `kind`, `size`, `icon`, `disabled`, `busy`, `back_closes`) | none (a script) |
 | `Button`, `IconButton` with `on_long_press` | a resting finger, a right click, the menu key and Shift+F10; with `use_menu` its `menu.open()`, or a sheet's `open.set(true)` | none (a script) |
 | `PictureViewer` | `label`, `pictures: Vec<Picture>` (`Picture::new(src, alt)`, `.caption(..)`, `.full(src)`, `.size(width, height)`, `.file_name(name)`), (`index: Bind<usize>`: two-way; `strip`: a row that scrolls and snaps under the finger, keeps its place while pictures are added or one changes its source, dots up to five pictures and a counter above; `save`: a save link on the full screen; `max_zoom`; `footer: Callback<usize, AnyView>`) (0.10.0, `strip` and the rest 0.11.0) | `PictureStrip::new(lang, label, pictures)`: a row to scroll |
 | `FullScreenPictures` (0.11.0) | `open: RwSignal<bool>`, `label`, `pictures`, (`index`, `save`, `max_zoom`, `footer`: the app's content under the shown picture): the full screen alone, opened by the app. Escape, Back and the close button close it, an emptied list too | none (a script) |
@@ -946,8 +946,24 @@ Since 0.11.0:
 - After every `on_start` of a `HoldButton` comes exactly one `on_hold` or one `on_release` (0.11.0), so a
   server that measures the hold too can refuse an action without a start. A label that changes ends
   the hold; a text for the time of the hold is `holding_label`.
-- `hold_key="KeyE"` holds the button from anywhere (0.11.0): not in a text entry, not while a sheet is open.
-  `use_keys_reach()` is false while no key reaches the page, for a line that says so. A key alone can be
+- The order of the callbacks never varies (0.13.0): `on_start`, then `on_hold` or `on_release`, then
+  `on_let_go`, each once, and all three before the next `on_start`. `on_let_go` says that the finger or the
+  key is off: at once with a release by letting go, later when the hold acted or was ended while the finger
+  stayed. It also comes when nobody would tell any more (the window without the focus, a tab in the
+  background, the button taken out, a browser's menu that took the key).
+- A program ends a hold with `HoldControl` (0.13.0): `let control = HoldControl::new()`, `control=control` on
+  the button, `let press = control.press()` in `on_start`, and later `press.end("The gate is locked")`. It ends
+  that press only, also while its sheet asks, and answers `false` when it came too late. The reason stands in
+  the place of the hint, which has room for two lines from the start; give a small button a wide place.
+- `hold_key="KeyE"` holds the button from anywhere (0.11.0): not in a text entry, not while a sheet is open
+  unless `hold_key_over_sheets`. Of several buttons with one key only one is held (0.13.0): in the uppermost
+  open sheet that shows one, else in the page, the first that is not off.
+- `hold_key_over_sheets=true` (0.13.0) lets the key pass every dialog the kit opened itself (sheets, questions,
+  the full screen of the pictures), and only as a letter, 1 to 9 or F1 to F24. An app's own modal `<dialog>`
+  stops it, and a text field in the sheet keeps its keys while it has the focus. A sign over the sheet shows the
+  hold. Give it only to what matters more than anything a sheet can ask.
+- `use_keys_reach()` is false while no key reaches the page, for a line that says so
+  (`use_keys_reach_over_sheets()` for the keys that pass a sheet, 0.13.0). A key alone can be
   pressed by speech input or by accident (WCAG 2.1.4), so give a setting that leaves `hold_key` empty.
 - `ButtonKind::Practice` is for a rehearsal that does nothing; put the class `practice-area` on the bar or
   the panel around it. `ButtonSize::Huge` is as wide as its container: size that.
@@ -1388,7 +1404,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `MessagePage` | (`kind: MessageKind` NotFound, Fault, NoAccess; `title`, `text`, `href`, `link_label`, children, `secondary_href` and `secondary_label` (a second way out), `no_home` (for a page that is itself the start page), `extra` (more content under the line), `icon` (another icon than the kind's)) | a page with an icon, a heading, a line and a way out |
 | `OfflineNote` | `on_retry`, (`offline`, `text`, `retry_label`, `retry_on_visible` (also when the page comes back to the front), `retry_every_ms` (while the note shows and the device counts as online)) | a status line while offline; runs `on_retry` when the device is back |
 | `OfflineNote one_line=true` (0.13.0) | the same; `text` is "You are offline." by default | the note as one line of 44 px that keeps its place while it is empty; the retry is an icon button; the app frame draws it with `offline_note` |
-| `KeyboardShortcuts` | `shortcuts: Vec<Shortcut>` (`Shortcut::key(key, label, action)`, `::digits(from, to, label, action)`, `::go(label, action)`), (`help`, `enabled`) | page shortcuts, never in a text entry, with Ctrl, Alt or Meta, under a dialog or on a repeat; `enabled` is the app's setting that switches one-key shortcuts off (WCAG 2.1.4) |
+| `KeyboardShortcuts` | `shortcuts: Vec<Shortcut>` (`Shortcut::key(key, label, action)`, `::digits(from, to, label, action)`, `::go(label, action)`), (`help`, `enabled`) | page shortcuts, never in a text entry, with Ctrl, Alt or Meta, under a dialog or on a repeat; `Shortcut::key(..).over_sheets()` (0.13.0) also works while a sheet of the kit is open, with a letter, 1 to 9 or F1 to F24 (Escape stays the sheet's: give "stop" a letter), and `use_keys_reach_over_sheets()` says whether it does; `enabled` is the app's setting that switches one-key shortcuts off (WCAG 2.1.4) |
 | `KeyHint` | `keys: Vec<(Keys, Signal<String>)>`, (`lead`) | the one-line hint, hidden on touch screens |
 | `ImagePicker` | `bind: Bind<Option<String>>` (a `data:` URL), (`max_bytes` 10 MB, `on_file`, `alt`, labels, `disabled`, `capture: Option<CameraSide>` (a second button, "Take a photo", that opens the camera), `capture_label` built-in, `busy`, `preview` true: false hands the file to `on_file` without reading it, for an app that uploads and shows the server's copy, `fit: PreviewFit` (`Contain` shows an upright picture whole) and `aspect` (the preview's shape, `"2 / 3"`) 0.11.0) | choose, preview, choose another, remove; refuses a file too large or not a picture; the last pick wins, and Remove wins over a read under way |
 | `Markdown` | `text`, (`lang`, `heading_ids` (`md-` and GitHub's id, made unique: `md-next-time`, so never an id of the page; a link in the text to `#next-time` is pointed at it; a link from another page names the prefix; 0.7.0), `external_links` (a new tab, `rel="noopener noreferrer"`, and a screen-reader hint), `task_lists` (a drawn checkbox, its state a word for a screen reader), `text_hook: Callback<String, Option<String>>`, `footnotes`, `drop_html_comments`, `address_hook: Callback<(String, bool), Option<String>>` (the app checks and rewrites every link's and picture's address, `None` keeps the text; 0.7.0), `row_headers` (the first cell of each body row is a `th[scope=row]`, its column keeps a readable width and stays in view while the rest scrolls), `id_prefix` (a block's own prefix for its heading and footnote ids, where a page has more than one)) | pulldown-cmark through `aba_core::markdown`, the one renderer of both twins; raw HTML as text, only safe links and pictures. The hook gets each run of text outside code, alt text and raw HTML, unescaped, and returns HTML it escaped itself (or `None` to keep the text); everything new is off by default, so the HTML of 0.4 stays byte for byte |
@@ -1491,7 +1507,8 @@ Those of 0.11.0: `v0110_hold.rs` (every way a held button ends, its key, its gap
 `v0120_over.rs` (the notice over everything), `v0120_press.rs` (the readout that is pressed,
 the room for words and units), `v0120_words.rs` (badges, buttons and codes that keep their size),
 `v0120_fixed.rs` (table columns that stand still, the light for an answer) and `v0120_fill.rs` (a
-live chart that fits its box). A page load that never finishes fails after 30 s with its address
+live chart that fits its box). Of 0.13.0: `v0130_hold.rs` (when the finger is off, a hold that the
+program ends, the keys that pass a sheet). A page load that never finishes fails after 30 s with its address
 instead of hanging the run. The helpers are
 in docs/conventions.md, section 10. Since 0.5.1 a click lands only on the element it names: one
 that something else covers (a phone's fixed tab bar) is scrolled to the middle of the window first,

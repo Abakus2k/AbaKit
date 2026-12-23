@@ -10,6 +10,8 @@
 //! [`crate::Sheet`] and the full screen of the pictures tell this module when they open and close
 //! ([`modal_opened`], [`modal_closed`]). Every new way to open or to close a modal dialog of the
 //! kit must do the same. A close that nobody reported is seen from the dialog's `open` attribute.
+//! The same list says which dialogs a key may pass ([`open_dialogs`], 0.13.0): one that is not on it
+//! stops every key.
 //!
 //! Nothing here runs inside a borrow of the state while it changes the document: moving or
 //! removing an element that has the focus sends its events at once, and they come back in here.
@@ -231,6 +233,25 @@ pub(crate) fn modal_closed(dialog: &web_sys::HtmlDialogElement) {
     if known {
         place(false);
     }
+}
+
+/// The open dialogs of the page, the lowest first, when the kit itself opened every one of them;
+/// `None` when one is somebody else's, whose keys and whose place in the top layer nobody here knows.
+pub(crate) fn open_dialogs() -> Option<Vec<web_sys::HtmlDialogElement>> {
+    let open = document_of_page().and_then(|d| d.query_selector_all("dialog[open]").ok());
+    let Some(open) = open.filter(|open| open.length() > 0) else {
+        return Some(Vec::new());
+    };
+    let mut known = with(|o| o.dialogs.clone());
+    known.retain(|d| d.is_connected() && d.open());
+    let is_known = |one: web_sys::Node| {
+        known.iter().any(|d| {
+            let d: &web_sys::Node = d;
+            *d == one
+        })
+    };
+    let all = (0..open.length()).filter_map(|i| open.get(i)).all(is_known);
+    all.then_some(known)
 }
 
 /// Watches the `open` attribute of a dialog. The browser takes it away at once when it closes one
@@ -716,5 +737,6 @@ mod tests {
         assert_ne!(a, b);
         take(a);
         assert!(layer().is_none() && host().is_none());
+        assert_eq!(open_dialogs().map(|all| all.len()), Some(0));
     }
 }

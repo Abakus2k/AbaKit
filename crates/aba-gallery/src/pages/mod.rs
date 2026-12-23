@@ -88,6 +88,8 @@ pub mod v0130_rows;
 pub mod v0130_uilog_section;
 // Since 0.13.0 `v0130_uilog_names.rs` shows names on buttons and what widgets tell the usage log.
 pub mod v0130_uilog_names;
+// Since 0.13.0 `v0130_hold.rs` shows the held button: the finger is off, ended by the program, over a sheet.
+pub mod v0130_hold;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -189,6 +191,7 @@ impl Area {
         pages.extend(v0130_rows::pages(self));
         pages.extend(v0130_uilog_section::pages(self));
         pages.extend(v0130_uilog_names::pages(self));
+        pages.extend(v0130_hold::pages(self));
         pages
     }
 }

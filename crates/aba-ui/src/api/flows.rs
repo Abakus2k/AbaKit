@@ -5,7 +5,9 @@ pub use crate::flows::debounce::{Debounce, debounced};
 pub use crate::flows::editor::{BarWhen, DiscardBar, EditorFrame, LeaveGuard, Leaving};
 pub use crate::flows::frame::AppFrame;
 pub use crate::flows::image::{CameraSide, ImagePicker, PreviewFit};
-pub use crate::flows::keys::{KeyHint, KeyboardShortcuts, Keys, Shortcut, use_keys_reach};
+pub use crate::flows::keys::{
+    KeyHint, KeyboardShortcuts, Keys, Shortcut, use_keys_reach, use_keys_reach_over_sheets,
+};
 pub use crate::flows::load::{Described, Failure, LoadView, described};
 pub use crate::flows::markdown::Markdown;
 pub use crate::flows::message::{MessageKind, MessagePage};

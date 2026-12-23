@@ -30,6 +30,8 @@ crate::strings! {
         hold_for: "Hold for {time}", "{time} gedrückt halten";
         /// The same for a button that a key holds from anywhere on the page.
         hold_or_key: "Hold for {time}, here or with the key {key}", "{time} gedrückt halten, hier oder mit der Taste {key}";
+        /// Over an open sheet, while a key holds a button that the sheet covers (0.13.0).
+        hold_over: "Held with the key {key}. Let go to stop.", "Mit der Taste {key} gehalten. Loslassen bricht ab.";
         /// The question when such a button was clicked without a press (a screen reader's click).
         hold_question: "Do you want to do this now?", "Jetzt ausführen?";
         /// The picture viewer: its buttons, and what it shows without a picture.

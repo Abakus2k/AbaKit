@@ -8226,10 +8226,106 @@ span.lamp.bare .lamp-age {
   font-weight: 700;
 }
 
+/* With a HoldControl (0.13.0) the hint's place keeps the room of the usual hint as it stands out, and
+   of two lines at least: what the program says lies in it and moves nothing. The text shown is out of
+   the flow, so it makes neither the button nor the place wider. --hold-lines is how many lines there
+   are (set by the widget). */
+.hold-hint.with-room {
+  --hold-lines: 2;
+  position: relative;
+  display: block;
+  justify-self: stretch;
+  min-height: 2.8em;
+  min-height: 2lh;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.hold-room {
+  display: block;
+  font-weight: 700;
+  visibility: hidden;
+}
+
+.hold-now {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+}
+
+.hold-hint.said .hold-now {
+  display: -webkit-box;
+  max-height: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-weight: 700;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--hold-lines);
+  line-clamp: var(--hold-lines);
+}
+
+/* The sign over the dialogs while a key holds a button they cover (0.13.0): a big notice that takes no
+   press, so the sheet under it still works, with a bar of its own. The bar runs by itself from the part
+   that was held when the sign came (--hold-part) and stands still in a gap. */
+.notice.over.hold-over {
+  pointer-events: none;
+}
+
+.hold-over .hold-bar {
+  position: static;
+  display: block;
+  margin-top: 8px;
+}
+
+.hold-over .hold-bar.runs {
+  animation: aba-hold-run var(--hold-time, 1s) linear both;
+}
+
+.hold-over .hold-bar.hold-gap {
+  animation-play-state: paused;
+}
+
+@keyframes aba-hold-run {
+  from {
+    transform: scaleX(var(--hold-part, 0));
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* The notice's own edge and ground would hide the stripes of a rehearsal. */
+.notice.hold-over.practice-area {
+  border-style: dashed;
+  border-color: var(--text);
+  background:
+    linear-gradient(var(--surface), var(--surface)) center / calc(100% - 16px) calc(100% - 16px)
+      no-repeat padding-box,
+    repeating-linear-gradient(135deg, var(--control-border) 0 5px, var(--surface) 5px 10px)
+      padding-box;
+}
+
+@media (forced-colors: active) {
+  .notice.hold-over.practice-area {
+    border-color: CanvasText;
+    background-color: Canvas;
+    background-image:
+      linear-gradient(Canvas, Canvas),
+      repeating-linear-gradient(135deg, CanvasText 0 5px, Canvas 5px 10px);
+  }
+}
+
 /* The bar tells how long is left, so it stays; it moves in four steps instead of gliding. */
 @media (prefers-reduced-motion: reduce) {
   .hold-btn.holding .hold-bar {
     transition-timing-function: steps(4, end);
+  }
+
+  .hold-over .hold-bar.runs {
+    animation-timing-function: steps(4, end);
   }
 }
 

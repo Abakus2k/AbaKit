@@ -6,6 +6,8 @@
 //!   the keys they use themselves, 0.11.0), never with Ctrl, Alt or Meta held (Ctrl+F stays the
 //!   browser's find), never while a sheet (a modal `dialog`) is open, never on a held-down key's
 //!   repeats;
+//! - a shortcut with [`Shortcut::over_sheets`] also works while a dialog of the kit is open (0.13.0),
+//!   with a key that no dialog uses itself: a letter, 1 to 9, F1 to F24;
 //! - Enter on a button, link or summary that the keyboard reached (Tab) is that control's own
 //!   (Submit stays Submit); after a click, the focus a button keeps does not count, so Enter
 //!   goes on as Space does;
@@ -28,6 +30,7 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
 
 use crate::lang::{Texts, use_lang};
+use crate::over;
 use crate::util::{active_element, capture_for_good, document_of_page, in_browser};
 
 /// The keys a shortcut answers to.
@@ -85,6 +88,8 @@ pub struct Shortcut {
     pub keys: Keys,
     pub label: Signal<String>,
     pub action: Callback<usize, bool>,
+    /// It also works while a dialog of the kit is open ([`Shortcut::over_sheets`], 0.13.0).
+    pub over_sheets: bool,
 }
 
 impl Shortcut {
@@ -98,6 +103,7 @@ impl Shortcut {
             keys: Keys::Key(key),
             label: label.into(),
             action: Callback::new(move |_: usize| action()),
+            over_sheets: false,
         }
     }
 
@@ -112,6 +118,7 @@ impl Shortcut {
             keys: Keys::Digits(from, to),
             label: label.into(),
             action: Callback::new(action),
+            over_sheets: false,
         }
     }
 
@@ -124,7 +131,30 @@ impl Shortcut {
             keys: Keys::Go,
             label: label.into(),
             action: Callback::new(move |_: usize| action()),
+            over_sheets: false,
         }
+    }
+
+    /// The shortcut also works while a sheet is open (0.13.0), one or several over each other: every
+    /// dialog the kit opened itself, a question too. Give it only to what matters more than anything
+    /// a sheet can ask.
+    ///
+    /// Only a letter, a digit from 1 to 9 and F1 to F24 pass a sheet. Escape, Space, Enter, Tab, the
+    /// arrows, Home, End, `+`, `-` and `0` stay the sheet's: Escape closes it and runs no shortcut, so
+    /// give "stop" a letter of its own. A text field with the focus keeps every key, and so does
+    /// whatever in the sheet has used the key (`prevent_default`). An app's own modal `<dialog>` stops
+    /// the shortcut: make it a [`Sheet`](crate::Sheet).
+    ///
+    /// Nothing says by itself that the shortcut ran: show what it did above the sheet (a toast, a
+    /// [`Notice`](crate::Notice) with `over`).
+    ///
+    /// ```ignore
+    /// Shortcut::key("s", "stop", stop).over_sheets()
+    /// ```
+    #[must_use]
+    pub fn over_sheets(mut self) -> Self {
+        self.over_sheets = true;
+        self
     }
 
     /// The keys and the label, for a [`KeyHint`].
@@ -178,6 +208,24 @@ pub fn decode(
     all.iter()
         .enumerate()
         .find_map(|(i, keys)| matches(*keys, pressed, focus).map(|arg| (i, arg)))
+}
+
+/// Whether a key may pass an open sheet, for a shortcut that asks for it and for the `hold_key` of a
+/// held button: the letters, 1 to 9 and F1 to F24. `key` is what the key types or its name.
+///
+/// Every other key is used by a dialog of the kit or by the control in it that has the focus: Escape
+/// closes, Space and Enter press, Tab and the arrows move, and the full screen of the pictures zooms
+/// with `+`, `-` and `0`. A new control in a sheet that uses a letter takes it with `prevent_default`
+/// and is named here: there is none yet.
+pub(crate) fn passes_sheets(key: &str) -> bool {
+    let mut chars = key.chars();
+    match (chars.next(), chars.next()) {
+        (Some(one), None) => one.is_alphabetic() || ('1'..='9').contains(&one),
+        (Some('F'), Some(_)) => key[1..]
+            .parse::<u8>()
+            .is_ok_and(|n| (1..=24).contains(&n) && key[1..] == n.to_string()),
+        _ => false,
+    }
 }
 
 /// Elements whose keys are typing, not commands. An `input` counts whatever its type is; where the
@@ -303,12 +351,22 @@ fn focus_of(ev: &web_sys::KeyboardEvent) -> Focus {
     }
 }
 
-/// Whether a sheet (a modal `dialog`) is open.
-pub(crate) fn sheet_open() -> bool {
-    web_sys::window()
-        .and_then(|w| w.document())
-        .and_then(|d| d.query_selector("dialog[open]").ok().flatten())
-        .is_some()
+/// What lies over the page and keeps its keys away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Cover {
+    Nothing,
+    /// Dialogs that the kit opened, and no other: the keys that ask for it pass them.
+    Kit,
+    /// A dialog of the app's own is among them: no key passes.
+    Other,
+}
+
+pub(crate) fn cover() -> Cover {
+    match over::open_dialogs() {
+        Some(open) if open.is_empty() => Cover::Nothing,
+        Some(_) => Cover::Kit,
+        None => Cover::Other,
+    }
 }
 
 /// A key by its place on the keyboard (`KeyboardEvent.code`), and by what it types where a
@@ -400,15 +458,60 @@ pub(crate) fn spend(ev: &web_sys::KeyboardEvent, hidden: bool) {
     });
 }
 
+/// Whether this press of the key did something already ([`spend`]).
+pub(crate) fn is_spent(ev: &web_sys::KeyboardEvent) -> bool {
+    let key = HeldKey::of(ev);
+    SPENT.with_borrow(|all| all.iter().any(|(k, _)| k.is(&key)))
+}
+
+/// What [`watch_reach`] knows.
+#[derive(Clone)]
+struct Reach {
+    /// For the page's own keys ([`use_keys_reach`]).
+    page: ArcRwSignal<bool>,
+    /// For the keys that pass a sheet ([`use_keys_reach_over_sheets`]).
+    over: ArcRwSignal<bool>,
+    /// Counts the times a dialog opened or closed ([`dialogs_changed`]).
+    dialogs: ArcRwSignal<u32>,
+}
+
+/// Whether the page's own keys reach it, and whether those that pass a sheet do.
+fn reaches(focused: bool, cover: Cover) -> (bool, bool) {
+    (
+        focused && cover == Cover::Nothing,
+        focused && cover != Cover::Other,
+    )
+}
+
 thread_local! {
-    /// Whether the page's keys reach it, once somebody asked ([`use_keys_reach`]).
-    static REACH: RefCell<Option<ArcRwSignal<bool>>> = const { RefCell::new(None) };
+    /// Once somebody asked.
+    static REACH: RefCell<Option<Reach>> = const { RefCell::new(None) };
+}
+
+/// The page's one watch over its focus and its dialogs. Only in a browser.
+fn reach() -> Reach {
+    let known = REACH.with_borrow(Clone::clone);
+    known.unwrap_or_else(|| {
+        let reach = watch_reach();
+        REACH.with_borrow_mut(|r| *r = Some(reach.clone()));
+        reach
+    })
+}
+
+/// A number that is another one after a dialog opened or closed, whoever's it is.
+pub(crate) fn dialogs_changed() -> Signal<u32> {
+    if !in_browser() {
+        return Signal::stored(0);
+    }
+    let dialogs = reach().dialogs;
+    Signal::derive(move || dialogs.get())
 }
 
 /// Whether a key pressed now reaches the page's own keys (0.11.0): false while the window lacks the
 /// focus (another program, the address bar, a frame inside the page) and while a sheet is open. For
 /// a page whose keys matter: "Click here, or the key does nothing". A text field that has the focus
-/// is not counted, as the person sees where they type. True on the host.
+/// is not counted, as the person sees where they type. True on the host. For the keys that pass a
+/// sheet it is [`use_keys_reach_over_sheets`].
 ///
 /// ```ignore
 /// let reach = use_keys_reach();
@@ -418,29 +521,63 @@ pub fn use_keys_reach() -> Signal<bool> {
     if !in_browser() {
         return Signal::stored(true);
     }
-    let known = REACH.with_borrow(Clone::clone);
-    let reach = known.unwrap_or_else(|| {
-        let reach = watch_reach();
-        REACH.with_borrow_mut(|r| *r = Some(reach.clone()));
-        reach
-    });
-    Signal::derive(move || reach.get())
+    let page = reach().page;
+    Signal::derive(move || page.get())
 }
 
-/// The listeners behind [`use_keys_reach`], for the page's whole life.
-fn watch_reach() -> ArcRwSignal<bool> {
+/// [`use_keys_reach`] for the keys that pass a sheet (0.13.0: `hold_key_over_sheets` of a
+/// [`HoldButton`](crate::HoldButton), [`Shortcut::over_sheets`]): also true while dialogs of the kit
+/// are open, false while the window lacks the focus and behind an app's own modal `<dialog>`, which
+/// no key passes. True on the host.
+pub fn use_keys_reach_over_sheets() -> Signal<bool> {
+    if !in_browser() {
+        return Signal::stored(true);
+    }
+    let over = reach().over;
+    Signal::derive(move || over.get())
+}
+
+/// Every open dialog of the page, the app's own too.
+fn all_dialogs() -> Vec<web_sys::Node> {
+    let open = document_of_page().and_then(|d| d.query_selector_all("dialog[open]").ok());
+    open.map_or_else(Vec::new, |open| {
+        (0..open.length()).filter_map(|i| open.get(i)).collect()
+    })
+}
+
+/// The listeners behind [`reach`], for the page's whole life.
+fn watch_reach() -> Reach {
     let document = document_of_page();
     let focused = Rc::new(Cell::new(document.as_ref().is_some_and(|d| {
         let in_frame = active_element().is_some_and(|el| el.tag_name() == "IFRAME");
         d.has_focus().unwrap_or(true) && !in_frame
     })));
-    let reach = ArcRwSignal::new(focused.get() && !sheet_open());
+    let (page, over) = reaches(focused.get(), cover());
+    let reach = Reach {
+        page: ArcRwSignal::new(page),
+        over: ArcRwSignal::new(over),
+        dialogs: ArcRwSignal::new(0),
+    };
     let look = {
         let (reach, focused) = (reach.clone(), focused.clone());
+        let before = Rc::new(RefCell::new(all_dialogs()));
         move || {
-            let now = focused.get() && !sheet_open();
-            if reach.get_untracked() != now {
-                reach.set(now);
+            let open = all_dialogs();
+            // Most of what changes in a page is no dialog.
+            let cover = if open.is_empty() {
+                Cover::Nothing
+            } else {
+                cover()
+            };
+            let (page, over) = reaches(focused.get(), cover);
+            for (signal, now) in [(&reach.page, page), (&reach.over, over)] {
+                if signal.get_untracked() != now {
+                    signal.set(now);
+                }
+            }
+            if *before.borrow() != open {
+                before.replace(open);
+                reach.dialogs.update(|n| *n = n.wrapping_add(1));
             }
         }
     };
@@ -513,18 +650,32 @@ pub fn listen(shortcuts: Vec<Shortcut>, enabled: Signal<bool>) {
     }
     install();
     let keys: Vec<Keys> = shortcuts.iter().map(|s| s.keys).collect();
+    let over: Vec<usize> = (0..shortcuts.len())
+        .filter(|i| shortcuts[*i].over_sheets)
+        .collect();
+    let over_keys: Vec<Keys> = over.iter().map(|i| keys[*i]).collect();
     let down = window_event_listener(leptos::ev::keydown, move |ev| {
         // Switched off (the person's setting): every key is the browser's again.
         if !enabled.try_get_untracked().unwrap_or(false) {
             return;
         }
         let modified = ev.ctrl_key() || ev.alt_key() || ev.meta_key();
-        let Some((which, arg)) = decode(&keys, &ev.key(), modified, ev.repeat(), focus_of(&ev))
+        let focus = focus_of(&ev);
+        let Some((mut which, mut arg)) = decode(&keys, &ev.key(), modified, ev.repeat(), focus)
         else {
             return;
         };
-        if sheet_open() {
-            return;
+        match cover() {
+            Cover::Nothing => {}
+            Cover::Kit if passes_sheets(&ev.key()) && !ev.default_prevented() => {
+                // Another shortcut on the same key may come first and stay behind the sheet.
+                let Some((at, digit)) = decode(&over_keys, &ev.key(), modified, ev.repeat(), focus)
+                else {
+                    return;
+                };
+                (which, arg) = (over[at], digit);
+            }
+            Cover::Kit | Cover::Other => return,
         }
         if shortcuts[which].action.run(arg) {
             // Also keeps a focused button from being pressed by the same Enter.
@@ -782,6 +933,61 @@ mod tests {
         assert!(key("KeyE", "e").is(&key("KeyE", "E")), "Shift");
         assert!(!key("KeyY", "z").is(&key("KeyZ", "z")), "another place");
         assert!(key("", "Enter").is(&key("Enter", "Enter")), "no place");
+    }
+
+    /// The keys that pass a sheet are those that no dialog and no control in one uses.
+    #[test]
+    fn only_letters_digits_and_function_keys_pass_a_sheet() {
+        for key in ["e", "E", "ö", "1", "9", "F1", "F9", "F10", "F24"] {
+            assert!(passes_sheets(key), "{key}");
+        }
+        for key in [
+            "Escape",
+            " ",
+            "Spacebar",
+            "Space",
+            "Enter",
+            "Tab",
+            "ArrowLeft",
+            "ArrowDown",
+            "Home",
+            "End",
+            "PageUp",
+            "+",
+            "-",
+            "0",
+            "?",
+            "/",
+            "",
+            "F0",
+            "F25",
+            "F01",
+            "F+1",
+            "Fn",
+            "NumpadAdd",
+            "Delete",
+            "ee",
+        ] {
+            assert!(!passes_sheets(key), "{key}");
+        }
+    }
+
+    #[test]
+    fn the_keys_that_pass_sheets_reach_behind_the_kit_s_own_only() {
+        assert_eq!(reaches(true, Cover::Nothing), (true, true));
+        assert_eq!(reaches(true, Cover::Kit), (false, true));
+        assert_eq!(reaches(true, Cover::Other), (false, false));
+        for cover in [Cover::Nothing, Cover::Kit, Cover::Other] {
+            assert_eq!(reaches(false, cover), (false, false), "{cover:?}");
+        }
+    }
+
+    #[test]
+    fn a_shortcut_stays_behind_a_sheet_unless_it_asks() {
+        let quiet = || true;
+        assert!(!Shortcut::key("s", "stop", quiet).over_sheets);
+        assert!(!Shortcut::digits(1, 4, "pick", |_| true).over_sheets);
+        assert!(Shortcut::key("s", "stop", quiet).over_sheets().over_sheets);
     }
 
     #[test]

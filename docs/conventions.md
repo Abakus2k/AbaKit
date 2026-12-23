@@ -143,7 +143,12 @@ its partial, its fixtures, its gallery page and its browser tests.
   sunlight or without colour. The app's own words say it too ("Practice: ..."). Nothing else takes
   this look.
 - A new way to open or close a modal `<dialog>` in aba-ui tells the layer over everything
-  (`over::modal_opened`, `over::modal_closed`, 0.12.0), or a notice with `over` stays behind it.
+  (`over::modal_opened`, `over::modal_closed`, 0.12.0), or a notice with `over` stays behind it. A dialog
+  that does not report itself also stops the keys that pass a sheet (0.13.0: `hold_key_over_sheets`,
+  `Shortcut::over_sheets`), as an app's own does.
+- A new control in a sheet that uses a letter, a digit from 1 to 9 or a function key takes it with
+  `prevent_default` and is named in `flows::keys::passes_sheets`, the one function that says which keys pass a
+  sheet (0.13.0).
 
 ### Tips: `title`, `Tooltip`, `FactList` and a row's tone (0.8.0)
 

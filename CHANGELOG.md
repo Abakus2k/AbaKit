@@ -61,6 +61,27 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   390 x 844 and 1280 x 800, reads it the same way and adds where the bar, the title and the back link
   stand and that nothing scrolls sideways. Exceptions carry a reason; one that is not needed fails.
   `aba-contract` is now a normal dependency of `aba-browser-tests`.
+- **A held button says when the finger is off.** `on_let_go` on `HoldButton` runs once per press, after its
+  `on_hold` or `on_release` and before the next `on_start`: when the finger, the mouse or the key goes up, and
+  when nobody would tell later (the window loses the focus, the tab goes to the background, the button goes).
+  Escape, a second finger, a scroll or a button switched off end the hold at once and are no letting go.
+- **A program ends a hold that runs.** `HoldControl` and `HoldPress`: `control.press()` in `on_start` is the press
+  that has just begun, `press.end("The gate is locked")` ends exactly that one, also in its gap or while its
+  sheet asks, and answers whether it did. The reason stands in the place of the hint until the finger is off and
+  for three seconds at least, is said once, and moves nothing: with `control` the hint has room for two lines from
+  the start. Fixture `press/hold-button-control`.
+- **Keys that pass an open sheet**, for what matters more than the sheet: `hold_key_over_sheets=true` on
+  `HoldButton` and `Shortcut::over_sheets()`. They pass every dialog the kit opened itself, not an app's own
+  `<dialog>`; only letters, 1 to 9 and F1 to F24 do. While a sheet covers the held button, a sign over it shows
+  the hold and how it ended. `use_keys_reach_over_sheets()` says whether such a key works now.
+- **Breaking** (only for code that builds the types field by field): `Shortcut` has a new public field
+  `over_sheets`, `texts::live::Live` has `hold_over`.
+- **Breaking** (behaviour of `HoldButton`): `hold_key="Escape"` is no key (Escape ends a hold); of several buttons
+  with one `hold_key` only one is held by a press, in the uppermost open sheet that shows one, else in the page,
+  the first that is not off (all of them were); a context menu that is opened elsewhere ends a hold, because it
+  takes the key's letting go; a button that is hidden when the time is up does not act by a key.
+- Fixed: a hold whose letting go was lost went on when the same key or the same pointer went down again. It
+  ends now, and the new press begins from zero.
 
 Rows of a status list. Additive: an app that changes nothing compiles and looks as before.
 
