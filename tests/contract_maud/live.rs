@@ -29,6 +29,7 @@ pub(super) const TESTED: &[&str] = &[
     "live/strip",
     "live/chart",
     "live/chart-empty",
+    "live/chart-no-head",
     "live/track",
     "live/track-origin",
     "live/track-none",
@@ -46,8 +47,13 @@ pub(super) const TESTED: &[&str] = &[
     "live/readout-unit-room",
 ];
 
-/// The fixtures only aba-ui has: a button needs a script (a server's page links).
-const LEPTOS_ONLY: [&str; 2] = ["live/readout-press", "live/readout-press-compact"];
+/// The fixtures only aba-ui has: a button needs a script (a server's page links), and a chart that
+/// fills its box needs a measure.
+const LEPTOS_ONLY: [&str; 3] = [
+    "live/readout-press",
+    "live/readout-press-compact",
+    "live/chart-fill",
+];
 
 #[test]
 fn every_live_fixture_is_compared() {
@@ -546,6 +552,38 @@ fn blank_words_and_a_blank_unit_are_as_if_nothing_was_given() {
             .widest(-1000.0)
             .widest_of(["", "  "])
             .widest_unit(" ")
+            .render(),
+    );
+}
+
+/// The twin of `LiveChart head=false` (0.12.0).
+#[test]
+fn a_live_chart_without_its_head() {
+    let measured = [(0.0, 0.0), (1.0, 12.0), (2.0, 31.5)];
+    let estimate = [(0.0, 2.0), (1.0, 10.0), (2.0, 30.0)];
+    let lines = [
+        LiveLine {
+            label: "Measured",
+            slot: Slot(1),
+            dash: Dash::Solid,
+            points: &measured,
+        },
+        LiveLine {
+            label: "Estimate",
+            slot: Slot(2),
+            dash: Dash::Dashed,
+            points: &estimate,
+        },
+    ];
+    let spec = LiveSpec {
+        unit: "m".into(),
+        ..LiveSpec::new(EN)
+    };
+    check(
+        "live/chart-no-head",
+        LiveChart::new("Height", &spec, &lines)
+            .head(false)
+            .id("c1")
             .render(),
     );
 }

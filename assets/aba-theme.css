@@ -6473,6 +6473,68 @@ label.chart-key {
   stroke-width: 1.5;
 }
 
+/* LiveChart with fill (0.12.0): the figure is as high as its box and the plot takes what is left.
+   The drawings of the plot's row lie out of the flow, so they never hold the row open (no loop
+   between a drawing and its measure); div.chart-least gives the row its natural height, the one
+   asked for, and may shrink, so it makes no box with a height overflow. The last values keep
+   their width through the same element. */
+.chart.fill {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  margin: 0;
+}
+
+.chart.fill > .chart-grid {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-rows: minmax(40px, 1fr) auto;
+}
+
+.chart.fill .chart-plot {
+  align-self: stretch;
+}
+
+/* A live chart's keys switch nothing, so in a box they need no finger's height. */
+@media (pointer: coarse) {
+  .chart.fill .chart-key {
+    min-height: 0;
+  }
+}
+
+.chart.fill :is(.chart-y, .chart-ends, .chart-lines) {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.chart.fill :is(.chart-y, .chart-ends, .chart-lines, .chart-over) {
+  height: 100%;
+}
+
+.chart-least {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: stretch;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.chart-least > svg {
+  display: block;
+}
+
+/* A chart without its head says in the plot's upper corner that it stands still; it takes no
+   room. */
+.chart-plot > .chart-paused {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  background: var(--surface);
+  pointer-events: none;
+}
+
 @media (max-width: 599px) {
   .chart-now .chart-grid {
     grid-template-columns: 50px minmax(0, 1fr) auto;

@@ -67,6 +67,8 @@ pub mod v0110_data;
 pub mod v0120_over;
 // Since 0.12.0 `v0120_press.rs` shows readouts that are pressed and that keep the room of words.
 pub mod v0120_press;
+// Since 0.12.0 `v0120_fill.rs` shows the live chart that fills its box.
+pub mod v0120_fill;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -158,6 +160,7 @@ impl Area {
         pages.extend(v0110_data::pages(self));
         pages.extend(v0120_over::pages(self));
         pages.extend(v0120_press::pages(self));
+        pages.extend(v0120_fill::pages(self));
         pages
     }
 }

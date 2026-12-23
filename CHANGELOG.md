@@ -29,6 +29,20 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 - Fixed: a state that comes to a compact `Readout` made it 0.4 px higher, and in the high legibility
   mode and in forced colours a caution or a warning moved a readout's content by the thicker edge.
 
+### A live chart that fits its box, and a gauge icon
+
+- `LiveChart fill=true` (Leptos): the whole figure, with title, legend, read-out and time axis, is as
+  high as its container, and the plot takes what is left. Without a height it is `height` px high as
+  before; in a box too low for all of it the plot stays 40 px high and the chart runs out at the bottom.
+- `LiveChart head=false` (maud `.head(false)`): title and legend for screen readers only, no pause
+  button; while it stands still "Paused" shows in the plot's upper corner and takes no room.
+- A live chart draws a plot as low as 40 px (it was 80): a `height` under 80 is now drawn as asked.
+- Where the labels of a live chart's value axis would be under 12 px apart, some are left out; the
+  lines stay. `LiveGeom::y_ticks` has an empty `text` there. A low plot also has fewer rows for the
+  names of its marks.
+- **Breaking:** `aba_core::Icon` has one more variant, `Gauge` (a dial with a needle, for a
+  dashboard; `Icon::ALL` holds 102).
+
 ## 0.11.0 (2026-12-23)
 
 What pages with live values, pictures and tables asked for next: a held button that tells the page

@@ -34,6 +34,8 @@ const TESTED: &[&str] = &[
     "live/strip",
     "live/chart",
     "live/chart-empty",
+    "live/chart-no-head",
+    "live/chart-fill",
     "live/track",
     "live/track-origin",
     "live/track-none",
@@ -716,4 +718,67 @@ fn the_name_of_a_pressable_readout_is_german_and_says_the_apps_word() {
         html.contains(r#"aria-label="Druck, 1.234,5 hPa, Veraltet, 12 s""#),
         "{html}"
     );
+}
+
+// ---- LiveChart in a box (0.12.0) --------------------------------------------------------------
+
+/// A chart of two series without its head (title and legend for screen readers only, and no
+/// pause button, though `pause_button` is left on).
+#[test]
+fn a_live_chart_without_its_head() {
+    let measured = vec![(0.0, 0.0), (1.0, 12.0), (2.0, 31.5)];
+    let estimate = vec![(0.0, 2.0), (1.0, 10.0), (2.0, 30.0)];
+    check("live/chart-no-head", || {
+        view! {
+            <LiveChart
+                id="c1"
+                title="Height"
+                unit="m"
+                head=false
+                series=vec![
+                    LiveSeries::new("Measured", measured),
+                    LiveSeries::new("Estimate", estimate).dash(geometry::Dash::Dashed),
+                ]
+            />
+        }
+    });
+}
+
+#[test]
+fn a_live_chart_without_its_head_says_that_it_stands_still_in_its_plot() {
+    let html = render(Lang::English, || {
+        view! {
+            <LiveChart
+                title="Height"
+                head=false
+                paused=RwSignal::new(true)
+                series=vec![LiveSeries::new("Measured", vec![(0.0, 1.0)])]
+            />
+        }
+    });
+    let (head, plot) = html.split_once("chart-plot").expect("the plot");
+    assert!(!head.contains("chart-paused") && !html.contains("aria-label=\"Resume"));
+    assert!(
+        plot.contains("<span class=\"chart-paused\">Paused</span>"),
+        "{html}"
+    );
+    assert!(!html.contains("icon-btn"), "no button that nobody sees");
+}
+
+/// A chart that takes the height of its container: one element more, which gives the row its
+/// natural height where the container has none.
+#[test]
+fn a_live_chart_that_fills_its_box() {
+    check("live/chart-fill", || {
+        view! {
+            <LiveChart
+                id="c1"
+                title="Height"
+                fill=true
+                height=60.0
+                pause_button=false
+                series=vec![LiveSeries::new("Measured", vec![(0.0, 0.0), (1.0, 12.0)])]
+            />
+        }
+    });
 }

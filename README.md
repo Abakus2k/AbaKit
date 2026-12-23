@@ -901,7 +901,7 @@ Since 0.11.0:
 |---|---|---|
 | `Readout`, `Readouts` | `label`, `value` (none: no data) or `text`, (`unit`, `digits` 1, `widest`, `trend: Direction`, `lowest`, `highest`, `state: LiveState`, `state_text`, `size: ReadoutSize`, `note`, `announce`; 0.12.0: `widest_of` the words and `widest_unit` the unit whose room is kept, `on_click` with `haspopup` or `href`: the whole readout is a button or a link) | `Readout::new(lang, label, value)` (`.widest_of(words)`, `.widest_unit(unit)`, `.href(address)`), `readouts` |
 | `StatusStrip` | `label`, children (four to eight `Readout`s with `size=ReadoutSize::Compact`), (`end`: a control); the app frame shows one above every page with `AppFrame strip=..` | `StatusStrip::new(label, values)` (`.end(control)`, `.sticky()`) |
-| `LiveChart` | `title`, `series: Vec<LiveSeries>` (`LiveSeries::new(label, points)`, `.slot(..)`, `.dash(..)`, `.end_label(false)`; the points a signal of `(seconds, value)`; `Dash` is at the crate's root), (`floor`: the y axis never goes below it, `unit`, `digits` 1, `window` in seconds, `now`, `gap` 2 s, `marks: Vec<LiveMark>`, `limits: Vec<LiveLimit>`, `height` 200, `paused`, `pause_button` true) | `LiveChart::new(title, &LiveSpec, &[LiveLine])` |
+| `LiveChart` | `title`, `series: Vec<LiveSeries>` (`LiveSeries::new(label, points)`, `.slot(..)`, `.dash(..)`, `.end_label(false)`; the points a signal of `(seconds, value)`; `Dash` is at the crate's root), (`floor`: the y axis never goes below it, `unit`, `digits` 1, `window` in seconds, `now`, `gap` 2 s, `marks: Vec<LiveMark>`, `limits: Vec<LiveLimit>`, `height` 200 (40 at least), `paused`, `pause_button` true, `fill`: as high as its container, 0.12.0; `head` true: `false` leaves title and legend to screen readers and draws no pause button, 0.12.0) | `LiveChart::new(title, &LiveSpec, &[LiveLine])` (`.head(false)`) |
 | `GroundTrack` | `label`, (`track`: metres east and north of the origin, `markers: Vec<TrackMarker>` (`TrackMarker::new(MarkerKind::Moving, east, north, label).course(135.0).old(true).outside_fit()`), `doubt: Doubt`, `areas: Vec<TrackArea>` (`TrackArea::new(AreaShape::Ellipse { .. } or AreaShape::Polygon(..), label).stroke(AreaStroke::Dashed).old(true)`, six at most, with a key), `dots: Vec<(f64, f64)>` (300 at most, one path), `rings`, `origin`, `known` true) | `GroundTrack::new(lang, label, &track)` (`.marker(..)`, `.area(..)`, `.dots(..)`): no zoom |
 | `BearingPointer` | `label`, (`from`, `bearing`, `heading`, `distance` in metres, `unit` and `digits` of its own, `arrive_within`, `position_known` true, `announce`, `size: ReadoutSize` `Big` or `Fill`, 0.11.0) | `BearingPointer::new(lang, label, bearing)` |
 | `Gauge` | `label`, `value`, `min`, `max`, (`zones: Vec<GaugeZone>`, `unit`, `digits`, `shape: GaugeShape` Bar or Arc, `state`, `state_text`, `announce`) | `Gauge::new(lang, label, value, min, max)` |
@@ -926,6 +926,8 @@ Since 0.11.0:
   button; leave that out only where the page has another way to stop it. A series that ended earlier
   than the newest second has no value at the right edge; paused, the chart keeps a copy of what it
   shows, so the app may go on dropping old points.
+- With `fill` the chart takes the height of its container, so give it a box of its own with a height.
+  It needs a measure and so a script: the maud twin has no `fill`.
 - The angles of `BearingPointer` are degrees clockwise from north; `aba_core::bearing` has
   `bearing_of(east, north)`, the compass words and the turn between two directions.
 - Every state is a word and an icon beside its colour. The app decides what is stale: it gives
@@ -1287,13 +1289,13 @@ goes first, so an undo stays as long as it can. A sideways swipe dismisses a toa
 
 ### Icons and helpers
 
-**The icons** (`Icon::ALL`, 101 of them, 24 px grid, stroked in `currentColor`, inline SVG; the
+**The icons** (`Icon::ALL`, 102 of them, 24 px grid, stroked in `currentColor`, inline SVG; the
 drawings are in `aba_core::icon`, so the maud twins draw the same): Apple, ArrowDown,
 ArrowDownToLines (an arrow down onto two lines), ArrowRightToBar, ArrowUp, Back, Basket, Bean,
 Book, Bottle, Branch, Broom, Bulb, Cake, Calendar, Camera, Canister, Carrot, Cart, Check,
 ChevronDown, ChevronLeft, ChevronRight, ChevronsRight, Clear (a small x for a field), Clock,
 Close, CloudOff, Coffee, Copy, Cup, Database, DotsHorizontal, DotsVertical, Download, Droplet,
-Drumstick, Edit (the pencil), Egg, External, Fish, Flame, Fridge, Gear, Gem, Heart, IceCream,
+Drumstick, Edit (the pencil), Egg, External, Fish, Flame, Fridge, Gauge (a dial with a needle), Gear, Gem, Heart, IceCream,
 Image, Info (an i in a circle), Leaf, Lock, MapPin, Maximize, Menu (three lines), MessageCircle,
 MessageSquare, Microphone, Milk, Minimize, Minus, Moon, Mushroom, Nut, Package, Pause, Pen (a pen
 on a line), People, Person, Pin (a pushpin), Play, Plus, Pot, Refresh, RefreshCheck (the refresh

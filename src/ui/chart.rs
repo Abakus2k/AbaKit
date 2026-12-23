@@ -377,6 +377,7 @@ pub struct LiveChart<'a> {
     title: Markup,
     spec: &'a chart::LiveSpec,
     lines: &'a [chart::LiveLine<'a>],
+    head: bool,
     id: Option<String>,
     class: Option<String>,
 }
@@ -392,9 +393,18 @@ impl<'a> LiveChart<'a> {
             title: rendered(title),
             spec,
             lines,
+            head: true,
             id: None,
             class: None,
         }
+    }
+
+    /// `false`: the title and the legend are for screen readers only and take no room (0.12.0).
+    /// The chart keeps its name. With two series or more the page itself says which line is
+    /// which.
+    pub fn head(mut self, on: bool) -> LiveChart<'a> {
+        self.head = on;
+        self
     }
 
     /// The chart's id; else one is made.
@@ -419,10 +429,12 @@ impl Render for LiveChart<'_> {
         html! {
             figure class=(class_list("chart chart-now", &[self.class.as_deref()])) id=(id)
                 aria-labelledby=(title_id) {
-                figcaption class="chart-title chart-head" { span id=(title_id) { (self.title) } }
+                figcaption class=(if self.head { "chart-title chart-head" } else { "chart-title chart-head sr-only" }) {
+                    span id=(title_id) { (self.title) }
+                }
                 p class="sr-only" id=(sum_id) { (geom.summary) }
                 @if self.lines.len() >= 2 {
-                    ul class="chart-legend" {
+                    ul class=(if self.head { "chart-legend" } else { "chart-legend sr-only" }) {
                         @for (index, line) in self.lines.iter().enumerate() {
                             li class=(format!("chart-key {}", line.slot.class())) data-s=(index) {
                                 (swatch(Swatch::Line, line.dash))
@@ -433,7 +445,7 @@ impl Render for LiveChart<'_> {
                 }
                 div class="chart-grid" {
                     svg class="chart-y" width="52" height=(h) aria-hidden="true" {
-                        @for tick in &geom.y_ticks {
+                        @for tick in geom.y_ticks.iter().filter(|tick| !tick.text.is_empty()) {
                             text x="46" y=(c(tick.y)) dy="0.32em" text-anchor="end" { (tick.text) }
                         }
                     }

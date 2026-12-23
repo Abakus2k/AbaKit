@@ -5,6 +5,11 @@
 //! second at most, reads the points where they are (nothing is copied) and writes one path per
 //! series. A quarter of an hour at ten points a second costs about as much per drawing as a
 //! minute does.
+//!
+//! With `fill` the whole figure is as high as its container, and the plot takes what is left. No
+//! loop can form between the drawing and its measure: the drawings of the plot's row lie out of
+//! the flow, so only the box decides how high the row is (`div.chart-least` gives it its natural
+//! height where the box has none).
 
 use std::sync::Arc;
 
@@ -12,7 +17,8 @@ use leptos::html;
 use leptos::prelude::*;
 
 use aba_core::chart::{
-    Dash, LiveGeom, LiveLine, LiveSpec, Size, Slot, coord, live, live_cursor, moved_range,
+    Dash, LiveGeom, LiveLine, LiveSpec, Size, Slot, coord, live, live_cursor, live_height,
+    moved_range,
 };
 pub use aba_core::chart::{LiveLimit, LiveMark};
 use wasm_bindgen::JsCast;
@@ -130,9 +136,22 @@ pub fn LiveChart(
     /// and still written as it is.
     #[prop(optional, into)]
     floor: MaybeProp<f64>,
-    /// The height of the plot in px.
+    /// The height of the plot in px, 40 at least. With `fill` it is the height where the
+    /// container has none.
     #[prop(default = 200.0)]
     height: f64,
+    /// The whole figure, with its title, legend, read-out and time axis, is as high as its
+    /// container, and the plot takes what is left (0.12.0). The container is the app's: give the
+    /// chart a box of its own with a height. In a box too low for all of it the plot stays 40 px
+    /// high and the chart runs out at the bottom. Without a height the plot is `height` px high.
+    #[prop(optional)]
+    fill: bool,
+    /// `false`: the title and the legend are for screen readers only and take no room, and there
+    /// is no pause button (it would be one nobody sees): a page that needs it drives `paused`.
+    /// While the chart stands still the word "Paused" shows in the plot's upper corner (0.12.0).
+    /// With two series or more the page itself says which line is which.
+    #[prop(default = true)]
+    head: bool,
     /// Whether it stands still; the chart's own signal without it.
     #[prop(optional)]
     paused: Option<RwSignal<bool>>,
@@ -151,14 +170,20 @@ pub fn LiveChart(
     let (title_id, sum_id) = (format!("{id}-title"), format!("{id}-sum"));
     let paused = paused.unwrap_or_else(|| RwSignal::new(false));
     let width = RwSignal::new(Size::default().width);
+    // The plot's height: the one asked for, or what the box of a filling chart leaves.
+    let measured = RwSignal::new(live_height(height));
     let plot = NodeRef::<html::Div>::new();
     on_size(plot, move |_, _| {
         // The plot's own px, which a page that is shown larger (CSS `zoom`) does not change.
-        let w = plot
-            .get_untracked()
-            .map_or(0.0, |el| f64::from(el.client_width()));
+        let Some(el) = plot.get_untracked() else {
+            return;
+        };
+        let (w, h) = (f64::from(el.client_width()), f64::from(el.client_height()));
         if w > 0.0 && (w - width.get_untracked()).abs() >= 1.0 {
             width.set(w);
+        }
+        if fill && h > 0.0 && (h - measured.get_untracked()).abs() >= 1.0 {
+            measured.set(h);
         }
     });
 
@@ -239,7 +264,7 @@ pub fn LiveChart(
             gap,
             marks: marks.get(),
             limits: limits.get(),
-            size: Size::new(width.get(), height),
+            size: Size::new(width.get(), if fill { measured.get() } else { height }),
             ends_width: before.map_or(0.0, |g| g.ends_width),
             floor: floor.get(),
             no_end_label: quiet.clone(),
@@ -409,8 +434,9 @@ pub fn LiveChart(
         }
         ev.prevent_default();
     };
+    // The height of the drawings, as text: it changes with the box of a filling chart.
+    let h = Memo::new(move |_| coord(geom.with(|g| g.height)));
     let crosshair = {
-        let h = coord(geom.with_untracked(|g| g.height));
         move || {
             values.with(|v| {
                 let (_, read) = v.as_ref().filter(|(on, _)| *on)?;
@@ -431,7 +457,7 @@ pub fn LiveChart(
                     })
                     .collect_view();
                 Some(view! {
-                    <line class="chart-cursor" x1=x.clone() x2=x.clone() y1="0" y2=h.clone()></line>
+                    <line class="chart-cursor" x1=x.clone() x2=x.clone() y1="0" y2=h.get()></line>
                     {dots}
                 })
             })
@@ -527,8 +553,6 @@ pub fn LiveChart(
     let limit_lines = Memo::new(move |_| geom.with(|g| g.limits.clone()));
     let ends_width = Memo::new(move |_| geom.with(|g| g.ends_width));
     let ends = Memo::new(move |_| geom.with(|g| g.ends.clone()));
-    let shown_height = geom.with_untracked(|g| g.height);
-    let h = coord(shown_height);
 
     let legend = (looks.with_value(Vec::len) >= 2).then(|| {
         let keys = series.with_value(|all| {
@@ -546,7 +570,12 @@ pub fn LiveChart(
                 })
                 .collect_view()
         });
-        view! { <ul class="chart-legend">{keys}</ul> }
+        let class = if head {
+            "chart-legend"
+        } else {
+            "chart-legend sr-only"
+        };
+        view! { <ul class=class>{keys}</ul> }
     });
 
     let grid = move || {
@@ -577,19 +606,17 @@ pub fn LiveChart(
             })
             .collect_view()
     };
-    let down = {
-        let h = h.clone();
-        move || {
-            mark_lines
-                .get()
-                .into_iter()
-                .map(|mark| {
-                    let x = coord(mark.x);
-                    let (from, h) = (coord(mark.text_y.map_or(0.0, |y| y - 9.0)), h.clone());
-                    view! { <line class="chart-mark" x1=x.clone() x2=x y1=from y2=h></line> }
-                })
-                .collect_view()
-        }
+    let down = move || {
+        let h = h.get();
+        mark_lines
+            .get()
+            .into_iter()
+            .map(|mark| {
+                let x = coord(mark.x);
+                let (from, h) = (coord(mark.text_y.map_or(0.0, |y| y - 9.0)), h.clone());
+                view! { <line class="chart-mark" x1=x.clone() x2=x y1=from y2=h></line> }
+            })
+            .collect_view()
     };
     let paths = looks
         .get_value()
@@ -675,7 +702,8 @@ pub fn LiveChart(
             })
             .collect_view()
     };
-    let button = pause_button.then(|| {
+    // Without the head the button would be one nobody sees.
+    let button = (head && pause_button).then(|| {
         view! {
             <IconButton
                 icon=Signal::derive(move || if paused.get() { Icon::Play } else { Icon::Pause })
@@ -688,23 +716,35 @@ pub fn LiveChart(
         }
     });
 
+    // Said in the title's row, and in the plot's upper corner of a chart without a head.
+    let chip = move || {
+        paused
+            .get()
+            .then(|| view! { <span class="chart-paused">{texts().charts.paused}</span> })
+    };
+    let still = (!head).then_some(chip);
+    // The row's natural height and the width of the last values, for a filling chart.
+    let least = fill.then(|| {
+        view! {
+            <div class="chart-least" aria-hidden="true">
+                <svg width=move || coord(ends_width.get()) height=coord(live_height(height))></svg>
+            </div>
+        }
+    });
+
     view! {
         <figure
             node_ref=figure
-            class=class_of("chart chart-now", class)
+            class=class_of(if fill { "chart chart-now fill" } else { "chart chart-now" }, class)
             id=id.clone()
             aria-labelledby=title_id.clone()
             tabindex=cursor.map(|_| "0")
             aria-describedby=cursor.map(|_| keys_id)
             on:keydown=key
         >
-            <figcaption class="chart-title chart-head">
+            <figcaption class=if head { "chart-title chart-head" } else { "chart-title chart-head sr-only" }>
                 <span id=title_id.clone()>{move || title.get()}</span>
-                {move || {
-                    paused
-                        .get()
-                        .then(|| view! { <span class="chart-paused">{texts().charts.paused}</span> })
-                }}
+                {head.then_some(chip)}
                 {button}
             </figcaption>
             <p class="sr-only" id=sum_id.clone()>
@@ -714,11 +754,12 @@ pub fn LiveChart(
             {legend}
             {read_out}
             <div class="chart-grid">
-                <svg class="chart-y" width="52" height=h.clone() aria-hidden="true">
+                <svg class="chart-y" width="52" height=move || h.get() aria-hidden="true">
                     {move || {
                         y_ticks
                             .get()
                             .into_iter()
+                            .filter(|tick| !tick.text.is_empty())
                             .map(|tick| {
                                 view! {
                                     <text x="46" y=coord(tick.y) dy="0.32em" text-anchor="end">
@@ -741,10 +782,10 @@ pub fn LiveChart(
                 >
                     <svg
                         class="chart-lines"
-                        viewBox=format!("0 0 1000 {h}")
+                        viewBox=move || format!("0 0 1000 {}", h.get())
                         preserveAspectRatio="none"
                         width="100%"
-                        height=h.clone()
+                        height=move || h.get()
                         role="img"
                         aria-labelledby=format!("{title_id} {sum_id}")
                     >
@@ -753,7 +794,7 @@ pub fn LiveChart(
                         {down}
                         {paths}
                     </svg>
-                    <svg class="chart-over" width="100%" height=h.clone() aria-hidden="true">
+                    <svg class="chart-over" width="100%" height=move || h.get() aria-hidden="true">
                         {names}
                         {dots}
                         {crosshair}
@@ -769,11 +810,12 @@ pub fn LiveChart(
                                 }
                             })
                     }}
+                    {still}
                 </div>
                 <svg
                     class="chart-ends"
                     width=move || coord(ends_width.get())
-                    height=h.clone()
+                    height=move || h.get()
                     aria-hidden="true"
                 >
                     {end_labels}
@@ -793,6 +835,7 @@ pub fn LiveChart(
                             .collect_view()
                     }}
                 </svg>
+                {least}
             </div>
         </figure>
     }

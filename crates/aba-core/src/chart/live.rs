@@ -19,6 +19,22 @@ pub const BUCKETS: f64 = 500.0;
 /// The rows the labels of the marks may take over the plot, each [`END_GAP`] high.
 const MARK_ROWS: usize = 3;
 
+/// The lowest plot a live chart draws, in px (0.12.0; it was 80).
+pub const LIVE_LEAST_HEIGHT: f64 = 40.0;
+
+/// The least room between two labels of the value axis, in px: closer ones are thinned out.
+const LABEL_APART: f64 = 12.0;
+
+/// The height of the plot a live chart draws where `height` px are asked for: never under
+/// [`LIVE_LEAST_HEIGHT`], and the default height for one that is not a number.
+pub fn live_height(height: f64) -> f64 {
+    if height.is_finite() {
+        height.max(LIVE_LEAST_HEIGHT)
+    } else {
+        Size::default().height
+    }
+}
+
 /// Values that reach no farther below a tick than this part of a step get no whole step for it:
 /// the axis starts at the lowest value instead.
 const SLIVER: f64 = 0.25;
@@ -166,6 +182,8 @@ pub struct LiveGeom {
     pub height: f64,
     /// No series has a value at all.
     pub empty: bool,
+    /// The ticks of the value axis. Where two labels would lie on each other, `text` is empty:
+    /// the line is drawn, the label is not.
     pub y_ticks: Vec<YTick>,
     pub x_ticks: Vec<TimeTick>,
     pub series: Vec<LivePath>,
@@ -487,6 +505,27 @@ fn value_axis(low: f64, high: f64, floor: Option<f64>) -> (Vec<f64>, f64) {
     (ticks, bottom)
 }
 
+/// Where the labels of the value axis would be under [`LABEL_APART`] px apart, every other one is
+/// left out (or more), the lowest and the highest stay. A tick whose label is left out has an
+/// empty text; its line is drawn as before. The ticks are evenly spaced, ascending in value.
+fn thin_labels(ticks: &mut [YTick]) {
+    let [first, second, ..] = ticks else {
+        return;
+    };
+    let apart = (first.y - second.y).abs();
+    if apart >= LABEL_APART - 1e-9 || apart <= 0.0 {
+        return;
+    }
+    let stride = (LABEL_APART / apart).ceil() as usize;
+    let last = ticks.len() - 1;
+    for (index, tick) in ticks.iter_mut().enumerate() {
+        let clear_of_last = (last - index) as f64 * apart >= LABEL_APART - 1e-9;
+        if index != last && !(index % stride == 0 && clear_of_last) {
+            tick.text.clear();
+        }
+    }
+}
+
 /// Keeps the labels of limits that lie close together [`END_GAP`] apart, none below `bottom`.
 fn spread_limits(limits: &mut [LimitLine], bottom: f64) {
     let mut order: Vec<usize> = (0..limits.len()).collect();
@@ -505,7 +544,17 @@ fn spread_limits(limits: &mut [LimitLine], bottom: f64) {
 
 /// The marks inside the window with the rows their labels take, and how many rows that is.
 pub(crate) fn place_marks(marks: &[LiveMark], x: &Linear, width: f64) -> (Vec<MarkLine>, usize) {
-    let mut rows: Vec<Vec<(f64, f64)>> = vec![Vec::new(); MARK_ROWS];
+    place_marks_in(marks, x, width, MARK_ROWS)
+}
+
+/// [`place_marks`] with at most `most` rows for the labels.
+fn place_marks_in(
+    marks: &[LiveMark],
+    x: &Linear,
+    width: f64,
+    most: usize,
+) -> (Vec<MarkLine>, usize) {
+    let mut rows: Vec<Vec<(f64, f64)>> = vec![Vec::new(); most];
     let mut used = 0;
     let mut out = Vec::new();
     for mark in marks {
@@ -541,11 +590,7 @@ pub(crate) fn place_marks(marks: &[LiveMark], x: &Linear, width: f64) -> (Vec<Ma
 /// The geometry of a live chart. `lines` are borrowed: nothing copies the points.
 pub fn live(spec: &LiveSpec, lines: &[LiveLine<'_>]) -> LiveGeom {
     let lang = spec.lang;
-    let height = if spec.size.height.is_finite() {
-        spec.size.height.max(80.0)
-    } else {
-        Size::default().height
-    };
+    let height = live_height(spec.size.height);
     let width = if spec.size.width.is_finite() && spec.size.width > 0.0 {
         spec.size.width
     } else {
@@ -601,7 +646,10 @@ pub fn live(spec: &LiveSpec, lines: &[LiveLine<'_>]) -> LiveGeom {
     let bucket = window.unwrap_or(x1 - x0) / BUCKETS;
     let x = Linear::new((x0, x1), (0.0, PLOT_W));
 
-    let (marks, rows) = place_marks(&spec.marks, &x, width);
+    // A low plot keeps room for its lines: fewer rows of labels over it.
+    let free = height - 2.0 * PLOT_PAD - 16.0;
+    let most = ((free / END_GAP).floor().max(0.0) as usize).min(MARK_ROWS);
+    let (marks, rows) = place_marks_in(&spec.marks, &x, width, most);
     let top = PLOT_PAD + rows as f64 * END_GAP;
 
     let paths: Vec<Vec<Option<(f64, f64)>>> = lines
@@ -621,7 +669,7 @@ pub fn live(spec: &LiveSpec, lines: &[LiveLine<'_>]) -> LiveGeom {
     let (ticks, bottom) = value_axis(low, high, floor);
     let y = Linear::new((bottom, ticks[ticks.len() - 1]), (height - PLOT_PAD, top));
     let y_digits = tick_digits(&ticks);
-    let y_ticks = ticks
+    let mut y_ticks: Vec<YTick> = ticks
         .iter()
         .map(|&value| YTick {
             value,
@@ -630,6 +678,7 @@ pub fn live(spec: &LiveSpec, lines: &[LiveLine<'_>]) -> LiveGeom {
             zero: value == 0.0,
         })
         .collect();
+    thin_labels(&mut y_ticks);
 
     let write = |value: f64| spec.write(value);
     let series: Vec<LivePath> = lines
@@ -1224,5 +1273,85 @@ mod tests {
             let n = texts(3.0, 3.0 + span, 320.0).len();
             assert!((1..=6).contains(&n), "{span}: {n}");
         }
+    }
+
+    // ---- low plots (0.12.0) ------------------------------------------------------------------
+
+    #[test]
+    fn a_plot_is_as_low_as_it_is_asked_to_be_down_to_forty_px() {
+        for (asked, drawn) in [
+            (0.0, 40.0),
+            (-7.0, 40.0),
+            (40.0, 40.0),
+            (60.0, 60.0),
+            (79.0, 79.0),
+            (80.0, 80.0),
+            (f64::NAN, 200.0),
+            (f64::INFINITY, 200.0),
+        ] {
+            let mut spec = spec();
+            spec.size = Size::new(300.0, asked);
+            let full = draw(&spec, &[(0.0, 0.0), (1.0, 10.0)]);
+            assert_eq!(full.height, drawn, "asked {asked}");
+            assert_eq!(draw(&spec, &[]).height, drawn, "empty, asked {asked}");
+            assert_eq!(live_height(asked), drawn);
+        }
+    }
+
+    /// The labels of the axis that are written, from the lowest up.
+    fn written(geom: &LiveGeom) -> Vec<(f64, f64)> {
+        let labels = geom.y_ticks.iter().filter(|t| !t.text.is_empty());
+        labels.map(|t| (t.value, t.y)).collect()
+    }
+
+    #[test]
+    fn no_two_value_labels_lie_on_each_other_at_any_height() {
+        let marks: Vec<LiveMark> = ["Start", "Valve open", "Cut-off"]
+            .iter()
+            .enumerate()
+            .map(|(k, label)| LiveMark::new(k as f64 * 0.01, *label))
+            .collect();
+        let ranges = [
+            (0.0, 10.0),
+            (-3.0, 997.0),
+            (0.0, 0.0),
+            (5.0, 5.3),
+            (-1e6, 2e6),
+        ];
+        for height in (40..=200).map(f64::from) {
+            for (low, high) in ranges {
+                for (floor, marked) in [(None, false), (Some(0.0), false), (None, true)] {
+                    let mut spec = spec();
+                    spec.size = Size::new(300.0, height);
+                    spec.floor = floor;
+                    if marked {
+                        spec.marks = marks.clone();
+                    }
+                    let geom = draw(&spec, &[(0.0, low), (1.0, high)]);
+                    let labels = written(&geom);
+                    let told = format!("{height} px, {low} to {high}, {floor:?}, {marked}");
+                    assert!(labels.len() >= 2, "{told}: {labels:?}");
+                    for pair in labels.windows(2) {
+                        assert!(pair[0].1 - pair[1].1 >= 12.0 - 1e-6, "{told}: {labels:?}");
+                    }
+                    let all = &geom.y_ticks;
+                    assert_eq!(labels[0].0, all[0].value, "the lowest, {told}");
+                    let highest = all[all.len() - 1].value;
+                    assert_eq!(labels[labels.len() - 1].0, highest, "the highest, {told}");
+                    // The plot is never upside down, and nothing is drawn under it.
+                    assert!(all[0].y > all[all.len() - 1].y, "{told}: {all:?}");
+                    assert!(
+                        all.iter().all(|t| t.y >= 0.0 && t.y <= height),
+                        "{told}: {all:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_plot_with_room_keeps_every_value_label() {
+        let geom = draw(&spec(), &[(0.0, 0.0), (1.0, 100.0)]);
+        assert!(geom.y_ticks.len() >= 5 && geom.y_ticks.iter().all(|t| !t.text.is_empty()));
     }
 }

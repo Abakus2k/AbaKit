@@ -188,7 +188,7 @@ start, `width` its size, `y="0"`, `height="H"`, with the `<title>`, then
 
 ### LiveChart (0.10.0)
 
-Fixtures `live/chart`, `live/chart-empty` (in `tests/contract/live/`). The geometry is
+Fixtures `live/chart`, `live/chart-empty`, `live/chart-no-head`, `live/chart-fill` (in `tests/contract/live/`). The geometry is
 `chart::live(&LiveSpec, &[LiveLine])`: points of `(seconds, value)`, borrowed, the seconds ascending.
 
 `figure.chart.chart-now[aria-labelledby={{id}}-title] > figcaption.chart-title.chart-head
@@ -221,6 +221,36 @@ are the Leptos twin's only.
   pieces of the window, so no peak is lost and the cost does not grow with the points.
 - It draws at most every 200 ms, and changes its summary for a screen reader at most every 2 s; there
   is no live region. It has a read-out only with a cursor (below).
+- The plot is `height` px high, 40 at least (0.12.0; before, 80). Where two labels of the value axis
+  would be under 12 px apart, every other one (or more) is left out and the lowest and the highest
+  stay; the gridlines stay. `LiveGeom::y_ticks` has an empty `text` where a label is left out, and
+  neither twin writes it. Under 71 px there are fewer than three rows for the names of marks.
+
+**In a box of its own** (0.12.0). `fill=true` (Leptos only: it measures, so it needs a script; the
+maud twin has none) makes the figure as high as its container: `figure.chart.chart-now.fill` is a
+flex column of 100 % height without a margin, `div.chart-grid` takes what the title, legend and
+read-out leave, with rows `minmax(40px, 1fr) auto`, and the drawings of the plot's row lie out of
+the flow, so only the box decides their height (no loop between a drawing and its measure). One
+element more, after `svg.chart-x`: `div.chart-least[aria-hidden]` with an empty `svg`, `height` the
+one asked for and `width` that of the last values. It gives the row its natural height where the
+container has none, and may shrink where it has one. The plot's own px (`client_height`) are
+measured, so the legible look's `zoom` changes nothing. In a box too low for all of it the plot
+stays 40 px high and the chart runs out at the bottom. The keys of a filled chart need no finger's
+height on a touch screen (they switch nothing). Give the chart a container of its own: something
+else in the same box takes its height from it.
+
+```rust
+<div class="track"> // the app's box, with a height
+    <LiveChart title="Height" series=series fill=true head=false />
+</div>
+```
+
+**Without its head** (0.12.0). `head=false` (maud `.head(false)`): `figcaption.chart-head` and
+`ul.chart-legend` carry `.sr-only` and take no room, the figure keeps its name. There is no pause
+button (it would be one nobody sees); a page that needs one drives `paused`. While the chart stands
+still, `span.chart-paused` lies in the upper corner of `div.chart-plot` and takes no room, so a
+still chart never looks live. With two series or more the page itself has to say which line is
+which.
 
 Measured on 2026-12-22 (`v0100_live_charts.rs`, `a_live_chart_stays_smooth_after_a_quarter_of_an_hour`,
 headless Chrome at 390 px, the processor slowed down by six, an unoptimised build): three series

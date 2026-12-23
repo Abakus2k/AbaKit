@@ -14,7 +14,8 @@
 //! award), volume off (volume-x), skip forward, timer (watch), lock, download and gear (settings)
 //! follow Feather too, and so do the octagon with an exclamation mark of 0.10.0 (Feather's
 //! alert-octagon) and the sun and the moon of 0.11.0 (Feather's sun and moon); flame, scale, gem
-//! and the bright sun of 0.11.0 are drawn in the same style. The others were drawn
+//! and the bright sun of 0.11.0 are drawn in the same style; the gauge of 0.12.0 follows Lucide's
+//! gauge, under Lucide's licence below. The others were drawn
 //! for the apps this set came from, in the same style (24 px grid, a 2 px stroke with round caps
 //! and joins, no fill). The names say what is drawn; [`Icon::Back`] is the long chevron of a
 //! "back" link (kept under its 0.3 name), [`Icon::ChevronLeft`] the short one of a pager.
@@ -139,6 +140,8 @@ pub enum Icon {
     Flame,
     /// A refrigerator with a freezer door and a handle (0.8.0): cold storage.
     Fridge,
+    /// A dial with a needle (0.12.0): a dashboard (Lucide's gauge).
+    Gauge,
     /// A gear (0.6.0): settings (Feather's settings).
     Gear,
     /// A cut gem (0.6.0): a diamond.
@@ -234,7 +237,7 @@ pub enum Icon {
 
 impl Icon {
     /// Every icon, in the order of the enum.
-    pub const ALL: [Icon; 101] = [
+    pub const ALL: [Icon; 102] = [
         Icon::Apple,
         Icon::ArrowDown,
         Icon::ArrowDownToLines,
@@ -336,6 +339,7 @@ impl Icon {
         Icon::Moon,
         Icon::Sun,
         Icon::SunBright,
+        Icon::Gauge,
     ];
 
     /// The path data: one or more `d` values of `<path>` elements.
@@ -590,6 +594,8 @@ impl Icon {
                 "M3 16h3a2 2 0 0 1 2 2v3",
             ],
             Icon::Minus => &["M5 12h14"],
+            // A dial and its needle (Lucide's gauge).
+            Icon::Gauge => &["M3.34 19a10 10 0 1 1 17.32 0", "M12 14l4-4"],
             // Feather's moon.
             Icon::Moon => &["M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"],
             // Drawn for the set (Lucide has none): a dome with two spots, on a stem.
@@ -902,6 +908,7 @@ mod tests {
             Icon::Moon => 98,
             Icon::Sun => 99,
             Icon::SunBright => 100,
+            Icon::Gauge => 101,
         }
     }
 
@@ -967,6 +974,9 @@ mod tests {
 
     /// The icons of 0.11.0: named by what is drawn.
     const NEW_IN_0_11: [Icon; 3] = [Icon::Sun, Icon::SunBright, Icon::Moon];
+
+    /// The icons of 0.12.0: named by what is drawn.
+    const NEW_IN_0_12: [Icon; 1] = [Icon::Gauge];
 
     /// The end points a path's commands reach (absolute and relative moves, lines and curves;
     /// arcs and curves by their end point), to check that a drawing stays on the 24 px grid.
@@ -1095,7 +1105,7 @@ mod tests {
         assert_eq!(distinct.len(), NEW_IN_0_8.len(), "an icon listed twice");
         assert_eq!(
             Icon::ALL.len(),
-            70 + NEW_IN_0_8.len() + 5 + NEW_IN_0_11.len()
+            70 + NEW_IN_0_8.len() + 5 + NEW_IN_0_11.len() + NEW_IN_0_12.len()
         );
     }
 
@@ -1132,6 +1142,22 @@ mod tests {
         };
         assert!(Icon::SunBright.paths().len() > Icon::Sun.paths().len());
         assert!(longest(Icon::SunBright) > longest(Icon::Sun) + 2.0);
+    }
+
+    #[test]
+    fn the_icons_of_0_12_are_in_the_set_and_on_the_grid() {
+        for icon in NEW_IN_0_12 {
+            assert!(Icon::ALL.contains(&icon), "{icon:?} not in ALL");
+            assert!(!NEW_IN_0_11.contains(&icon), "{icon:?} is older");
+            for d in icon.paths() {
+                for (x, y) in end_points(d) {
+                    assert!(
+                        (0.0..=24.0).contains(&x) && (0.0..=24.0).contains(&y),
+                        "{icon:?} leaves the 24 px grid at ({x}, {y}): {d}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

@@ -181,3 +181,12 @@
   padding: 0;
   list-style: none;
 }
+
+/* 0.12.0: the boxes a live chart fills (live-chart-fill page); the tests set other heights. */
+.v0120-box {
+  height: 180px;
+}
+
+.v0120-tall {
+  height: 300px;
+}

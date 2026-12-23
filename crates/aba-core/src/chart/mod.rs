@@ -36,8 +36,9 @@ pub use line::{
 };
 pub(crate) use live::place_marks;
 pub use live::{
-    CursorRow, LimitLine, LiveCursor, LiveGeom, LiveLimit, LiveLine, LiveMark, LivePath, LiveSpec,
-    MarkLine, TimeTick, live, live_cursor, moved_range, time_text, zoomed_range,
+    CursorRow, LIVE_LEAST_HEIGHT, LimitLine, LiveCursor, LiveGeom, LiveLimit, LiveLine, LiveMark,
+    LivePath, LiveSpec, MarkLine, TimeTick, live, live_cursor, live_height, moved_range, time_text,
+    zoomed_range,
 };
 pub use path::{End, Gaps, coord};
 pub use scale::{
