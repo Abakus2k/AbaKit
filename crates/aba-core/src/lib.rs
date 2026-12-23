@@ -16,7 +16,7 @@
 //! | [`count`] | the count on an icon button: what the badge shows and how the name says it (0.11.0) |
 //! | [`gauge`] | the geometry of the gauge: zones, marker, bar and arc (0.10.0) |
 //! | [`key`] | a colour key outside a chart: swatch colours and shapes (0.11.0) |
-//! | [`kept`] | the words whose room a badge or a button keeps (`widest_of`) |
+//! | [`kept`] | the words whose room a badge or a button keeps (`widest_of`, 0.12.0) |
 //! | [`picture`] | one picture of a series (0.10.0) |
 //! | [`sideview`] | the geometry of a thing drawn to scale from the side: outlines, marks, labels, ruler (0.11.0) |
 //! | [`scrub`] | the marks and the selected part along a slider over a time (0.10.0) |

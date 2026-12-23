@@ -43,8 +43,9 @@ change, [docs/adopt-v0.6.md](docs/adopt-v0.6.md) onto the 0.6.0 charts and data 
 [docs/adopt-v0.7.md](docs/adopt-v0.7.md) onto the 0.7.0 widgets and the pwa module,
 [docs/adopt-v0.8.md](docs/adopt-v0.8.md) onto the 0.8.0 tips, facts and browse widgets,
 [docs/adopt-v0.9.md](docs/adopt-v0.9.md) onto the 0.9.0 widgets,
-[docs/adopt-v0.10.md](docs/adopt-v0.10.md) onto the 0.10.0 live displays and tools and
-[docs/adopt-v0.11.md](docs/adopt-v0.11.md) onto 0.11.0, with what each of its Breaking lines means
+[docs/adopt-v0.10.md](docs/adopt-v0.10.md) onto the 0.10.0 live displays and tools,
+[docs/adopt-v0.11.md](docs/adopt-v0.11.md) onto 0.11.0, with what each of its Breaking lines means, and
+[docs/adopt-v0.12.md](docs/adopt-v0.12.md) onto 0.12.0, where nothing moves as data comes in
 ([docs/kit-requests.md](docs/kit-requests.md) says how an app asks for a kit change);
 [docs/conventions.md](docs/conventions.md) is the rule book for a widget,
 [docs/markup-contract.md](docs/markup-contract.md) its markup, [docs/themes.md](docs/themes.md)
@@ -66,7 +67,7 @@ check) are under Feather's MIT licence; its copyright line and permission notice
 
 ```toml
 [dependencies]
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.11.0" }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.12.0" }
 ```
 
 A Leptos client takes `aba-ui` from the same tag in its own crate (see
@@ -97,7 +98,7 @@ names no feature gets everything, as before. A server that keeps no database, ab
 for musl without a C toolchain (a gate, a static site's server), leaves it out:
 
 ```toml
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.11.0", default-features = false }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.12.0", default-features = false }
 ```
 
 What stays is pure Rust: identity (the id rule, `AbaUser`), http (security headers, the CSRF
@@ -927,6 +928,10 @@ Since 0.11.0:
   button; leave that out only where the page has another way to stop it. A series that ended earlier
   than the newest second has no value at the right edge; paused, the chart keeps a copy of what it
   shows, so the app may go on dropping old points.
+- `widest_of` (0.12.0, on `Readout`, `Badge` and `Button`) is the whole list of the words that can stand
+  there, in the language shown; `widest` and `widest_unit` do the same for a number and a unit. Pass
+  them wherever a text changes while somebody looks: nothing beside it moves then.
+- A pressable `Readout` is a button or a link itself: do not put it into one.
 - With `fill` the chart takes the height of its container, so give it a box of its own with a height.
   It needs a measure and so a script: the maud twin has no `fill`.
 - The angles of `BearingPointer` are degrees clockwise from north; `aba_core::bearing` has
@@ -952,7 +957,7 @@ Since 0.11.0:
 | `LiveChart` with `cursor`, `ChartZoomBar` | `ChartCursor::new()`, handed to each chart and to the bar (`follow`: a sixth button, "stay at the newest"); `.at`, `.range` and `.follow` are signals of the app's to read and set | none (a script) |
 | `Scrubber` | `label`, `bind: Bind<f64>` in seconds, `to`, (`from`, `step` 1, `marks: Vec<LiveMark>`, `range: Bind<Option<(f64, f64)>>`, `format`, `disabled`) | none (a script) |
 | `use_device_position`, `use_device_heading`, `AccessButton` | `DevicePosition { access, fix }` (`DeviceFix`: `lat`, `lon`, `accuracy`, `altitude`, `speed`, `at_ms`), `DeviceHeading { access, heading, accuracy }`; the button: `label`, `access`, (`detail`) | none |
-| `QrCode`, `copy_text` | `label`, `text`, (`caption`, `least` 192 px, `size` in px: that square whatever the text, `show_text` true) | `QrCode::new(lang, label, text)`, `.caption(..)`, `.least(..)`, `.size(..)`, `.hide_text()`: no copy button |
+| `QrCode`, `copy_text` | `label`, `text`, (`caption`, `least` 192 px, `size` in px: that square whatever the text, 0.12.0; `show_text` true) | `QrCode::new(lang, label, text)`, `.caption(..)`, `.least(..)`, `.size(..)`, `.hide_text()`: no copy button |
 | `SoundCues`, `SoundControls` | `SoundCues::new()` or `::with(muted, volume)`; `.play(Tone::new(hertz, ms).times(n))`, `.say(phrase)`, `.stop()`, `.state()`, `.playing()`; the controls: `cues`, (`test: Cue`) | none |
 | `KeepAwake`, `use_keep_awake`, `FullScreenButton` | (`bind: Bind<bool>` for a switch, `label`); `use_keep_awake(on) -> Signal<AwakeState>`; (`target`: an element's id, `label`) | none |
 | `LogTail`, `LogBuffer` | `LogBuffer::new(most)` with `.push(line)`, `.extend(lines)`, `.clear()`; `label`, `log`, (`filter` true, `paused`) | `LogTail::new(lang, label, lines)`: the lines alone |
@@ -1094,7 +1099,7 @@ tag and serves `/aba/` (`theme::router()`, under "theme" above):
 
 ```toml
 [dependencies]
-aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.11.0" }
+aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.12.0" }
 leptos = { version = "0.8.23", features = ["csr"] }
 ```
 
@@ -1205,7 +1210,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `TextArea` | as NumberField without its own three, plus (`rows` 4, `grow`) | `textarea.input` (`.grow`) |
 | `Select<T>` | `label`, `options: Signal<Vec<(T, String)>>`, `bind: Bind<Option<T>>`, (`groups: Signal<Vec<OptionGroup<T>>>` as `optgroup`s after the options, `none`, `help`, `error`, `required`, `native_required`, `hide_label`, `autofocus`, `disabled`, `name`, `id`, `label_aside`) | `select.input` |
 | `Checkbox` | `label` or children (markup in the label: a formula with a subscript; one of the two must be there: without both the box has no accessible name), `bind: Bind<bool>`, (`switch`, `help`, `error`, `required`, `native_required`, `autofocus`, `disabled`, `name`, `id`) | `.check-line` (`.toggle`), `.toggle-track` |
-| `Button` | `label`, (`kind: ButtonKind` Default, Primary, Danger, Ghost, DangerText, Practice; `size` Normal, Big or Huge; `icon`, `submit`, `disabled`, `busy` (no press, the focus stays, 0.11.0), `pressed`, `on_click`, `id`, `aria_label` (a longer name that starts with the label: "Replace Tomato soup"), `title`, `widest_of`: every word the label can be, so the button keeps the widest one's room; maud `.widest_of([..])`) | `.btn` (+ kind), `.kept` |
+| `Button` | `label`, (`kind: ButtonKind` Default, Primary, Danger, Ghost, DangerText, Practice; `size` Normal, Big or Huge; `icon`, `submit`, `disabled`, `busy` (no press, the focus stays, 0.11.0), `pressed`, `on_click`, `id`, `aria_label` (a longer name that starts with the label: "Replace Tomato soup"), `title`, `widest_of` (0.12.0): every word the label can be, so the button keeps the widest one's room; maud `.widest_of([..])`) | `.btn` (+ kind), `.kept` |
 | `IconButton` | `icon`, `label` (its name and tooltip), (`submit`, `disabled`, `busy`, `badge`, `badge_label`, `description`, `pressed`, `on_click`, `id`) | `.icon-btn`, `.icon-badge` |
 | `LinkButton` | `href`, `label`, (`kind`, `size`, `icon`, `external`, `id`, `aria_label`, `title`, `on_click`: runs before the navigation and does not stop it; children: a face of its own, `label` is then the name, 0.11.0) | `a.btn` |
 | `ProgressBar` | `label`, (`value` none: indeterminate; `max` 100, `value_text`, `hide_value`, `hide_label`, `decorative` (inside a link that says the numbers), `announce` (the label is read when it changes), `tone: ProgressTone` Primary, Neutral, Warn; `thin`, `label_view` (the label with markup, `label` stays the name)); without a `value_text` the percentage | `.progress-row`, `.progress` (`.neutral`, `.warn`, `.thin`), `.progress-label`, `.progress-value` |
@@ -1233,7 +1238,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `StarRating` | `bind: Bind<u8>`, (`max` 5, `label` built-in, `name`, `disabled`, `clearable` (the chosen star again sets 0), `clear_hint` built-in) | `fieldset.stars`, `.star` (`.on`) |
 | `Stars` | `value: Signal<u8>`, (`max` 5): one image "4 of 5 stars" | `.stars.readonly`, `.star` |
 | `Heart` | `bind: Bind<bool>`, (`label` built-in, `disabled`) | `.icon-btn.heart[aria-pressed]` |
-| `Badge`, `Badges` | `Badge` (`kind: BadgeKind` Default, Ok, Warn, Danger, Info; `icon`, `title`, `breaks` 0.5.2: a word wider than the badge breaks instead of being cut, `widest_of`: every word it can say, so it keeps the widest one's room), children; `Badges` children | `.badge` (+ kind, `.breaks`), `.badges`, `.kept` |
+| `Badge`, `Badges` | `Badge` (`kind: BadgeKind` Default, Ok, Warn, Danger, Info; `icon`, `title`, `breaks` 0.5.2: a word wider than the badge breaks instead of being cut, `widest_of` 0.12.0: every word it can say, so it keeps the widest one's room), children; `Badges` children | `.badge` (+ kind, `.breaks`), `.badges`, `.kept` |
 | `DataTable<R>` | `caption`, `columns: Vec<Column<R>>` (`Column::text(title, cell)`, `Column::new(title, view)`, `.numeric()`, `.sortable(compare)`, `.sortable_by(key)`, `.width_chars(n)` 0.12.0: the column has room for n digits and the table a fixed layout, so a new value moves no column; `.one_line()`: no wrap, an ellipsis, the text as `title`), `rows: Signal<Vec<R>>`, (`sort`, `hide_caption`, `empty` built-in, `footer: Signal<Vec<R>>` (a `tfoot`, never sorted), `row_class: Callback<R, String>`, `stacked` (below 700 px each row a block of labelled cells), `key: Callback<R, String>` (a row keeps its element through a sort, an insert and a live update: focus, typed text and open folds stay with their record; give it wherever rows can move; a removed row passes its focus on), `version: Callback<R, String>` (with `key`: a row's cells are drawn again only when this text changes, so an open menu or an armed confirm in another row stays; `DayGroupList` has `key` and `version` too), `id` (of the caption)) | `.table-wrap` (`.stacked`), `.table` (`.fixed`, `.least-N`), `col.ch-N`, `.num`, `.one-line`, `.th-sort` |
 | `ThemePicker` | (`back`, `scheme_label`, `palette_label` built-in, `schemes`, `palettes`, `state`, `on_change`): the scheme as a segmented control (one Tab stop, the arrow keys choose), the palettes as swatches; a tap stores the cookie and changes `<html>` in place | `.theme-picker`, `.swatches`, `.swatch` |
 | `ThemeSwitch` | `storage_key` (0.3's key, moved into the cookie once), (`fallback`, `choices`, `label`, `system_label`, `light_label`, `dark_label` built-in, `hide_label`): 0.3's scheme switch | the segmented control's |
@@ -1296,7 +1301,8 @@ ArrowDownToLines (an arrow down onto two lines), ArrowRightToBar, ArrowUp, Back,
 Book, Bottle, Branch, Broom, Bulb, Cake, Calendar, Camera, Canister, Carrot, Cart, Check,
 ChevronDown, ChevronLeft, ChevronRight, ChevronsRight, Clear (a small x for a field), Clock,
 Close, CloudOff, Coffee, Copy, Cup, Database, DotsHorizontal, DotsVertical, Download, Droplet,
-Drumstick, Edit (the pencil), Egg, External, Fish, Flame, Fridge, Gauge (a dial with a needle), Gear, Gem, Heart, IceCream,
+Drumstick, Edit (the pencil), Egg, External, Fish, Flame, Fridge, Gauge (a dial with a needle),
+Gear, Gem, Heart, IceCream,
 Image, Info (an i in a circle), Leaf, Lock, MapPin, Maximize, Menu (three lines), MessageCircle,
 MessageSquare, Microphone, Milk, Minimize, Minus, Moon, Mushroom, Nut, Package, Pause, Pen (a pen
 on a line), People, Person, Pin (a pushpin), Play, Plus, Pot, Refresh, RefreshCheck (the refresh
@@ -1344,9 +1350,10 @@ Those of 0.11.0: `v0110_hold.rs` (every way a held button ends, its key, its gap
 `v0110_buttons.rs` (the badge, busy buttons and the focus, the menu, a failed load),
 `v0110_rows.rs`, `v0110_data.rs` (rows that keep their record, Markdown tables),
 `v0110_forced_colors.rs` (the live drawings in high contrast) and `v0110_harness.rs`. Those of 0.12.0:
-`v0120_over.rs` (the notice over everything) and `v0120_press.rs` (the readout that is pressed,
-the room for words and units). A page load
-that never finishes fails after 30 s with its address
+`v0120_over.rs` (the notice over everything), `v0120_press.rs` (the readout that is pressed,
+the room for words and units), `v0120_words.rs` (badges, buttons and codes that keep their size),
+`v0120_fixed.rs` (table columns that stand still, the light for an answer) and `v0120_fill.rs` (a
+live chart that fits its box). A page load that never finishes fails after 30 s with its address
 instead of hanging the run. The helpers are
 in docs/conventions.md, section 10. Since 0.5.1 a click lands only on the element it names: one
 that something else covers (a phone's fixed tab bar) is scrolled to the middle of the window first,

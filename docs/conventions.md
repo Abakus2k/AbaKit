@@ -130,11 +130,20 @@ its partial, its fixtures, its gallery page and its browser tests.
   fill, a swatch) gets
   an `@media (forced-colors: active)` rule in its partial (`70-themes.css` holds the ones that
   cut across areas); aba-kit's theme test lists them.
+- Nothing moves as data comes in (0.12.0): what changes while somebody looks keeps the room of the
+  widest it can hold, from the start. A number has `widest`, words have `widest_of` (one name on
+  every widget: the whole list, in the language shown), a unit `widest_unit`, a table column
+  `width_chars`. A widget builds it with a hidden text per word (`aria-hidden`, `visibility:
+  hidden`) in the same grid place as the shown one, so the browser measures the real words and the
+  maud twin does the same without a script; never with a `style`. A test watches the neighbours, and
+  has a control that moves without the prop.
 - A rehearsal of an action that matters (a dry run: the same steps, and nothing happens) wears
   `ButtonKind::Practice` on its buttons and the class `practice-area` on the bar or panel around them
   (0.11.0): stripes and a dashed edge, never the danger colour, so neither is taken for the other in
   sunlight or without colour. The app's own words say it too ("Practice: ..."). Nothing else takes
   this look.
+- A new way to open or close a modal `<dialog>` in aba-ui tells the layer over everything
+  (`over::modal_opened`, `over::modal_closed`, 0.12.0), or a notice with `over` stays behind it.
 
 ### Tips: `title`, `Tooltip`, `FactList` and a row's tone (0.8.0)
 

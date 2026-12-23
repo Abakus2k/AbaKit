@@ -7,8 +7,81 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
 ## Unreleased
 
-**Breaking**, the markup of a widget that was there: the copy button of `QrCode` has its label in
-`span.kept` (`tools/qr-code-copy`), so it is as wide as "Copied" from the start.
+## 0.12.0 (2026-12-23)
+
+Nothing on a screen moves as data comes in: readouts, badges, buttons, table columns, lights, codes
+and charts keep the room of what they can hold. A value can be pressed as a whole, there is a light
+for yes, no or not known, and an urgent notice lies over the page and over an open sheet.
+Additive but for the three short Breaking lists. Moving an app: docs/adopt-v0.12.md.
+
+**Breaking**, only for code that names every case of an enum or builds these types field by field:
+
+- `aba_core::Icon` has one more variant, `Gauge` (`Icon::ALL` holds 102).
+- The table of texts `texts::live::Live` has three new public fields: `yes`, `no` and `not_known`.
+
+**Breaking**, the markup of a widget that was there:
+
+- The copy button of `QrCode` (aba-ui) has its label in `span.kept` (`tools/qr-code-copy`), so it is as
+  wide as "Copied" from the start. A test that reads the button's whole text also gets the hidden
+  words: read `.kept-now`.
+
+**Breaking**, the behaviour or the size of a widget that was there:
+
+- A live chart (aba-ui and maud) draws a plot as low as 40 px (it was 80), so a `height` under 80 is
+  drawn as asked now. Where two labels of its value axis would be under 12 px apart, some are left
+  out; the lines stay. `LiveGeom::y_ticks` has an empty `text` there. A low plot also has fewer rows
+  for the names of its marks: under 71 px fewer than three, under 45 px none (the lines stay).
+- A busy `Button` with an icon no longer shrinks by 4 px: the spinner keeps the icon's width. One
+  without an icon and without `widest_of` still grows when it turns busy, by 28 px (it was 24).
+- A compact `Readout` keeps the place of its state's icon (16 px) also while there is none, so a long
+  label is cut that much earlier, and always at the same letter.
+
+### Added: values that are pressed, and room that is kept
+
+- **A `Readout` can be pressed.** `on_click` makes the whole of it one button (`haspopup` says what it
+  opens), `href` one link (also maud: `.href("/altitude")`); without them its markup is what it was. It
+  has the box and the places of a plain one to the pixel, in all four sizes, and is at least 44 px high
+  with its edge. Its one name is label, value, unit, trend and state ("Altitude, 120.0 m, Caution").
+  A focused button's name stands still while the value changes (a screen reader would say each change);
+  otherwise it follows at most every 2 s. `announce` still says a lasting state, from beside the button.
+  Fixtures `live/readout-press`, `readout-press-compact`, `readout-link`, `readout-link-state`.
+- **A `Readout` keeps the room of words and units.** `widest_of` lists the words that can stand in the
+  number's place (beside `widest`): one size from the start, and a longer text ends in an ellipsis; a
+  number is never cut. `widest_unit` keeps the unit's place, also while there is none. In maud
+  `.widest_of(["OPEN", "connected"])` and `.widest_unit("km/h")`. Fixtures `live/readout-words`,
+  `readout-unit-room`. In `aba_core::live`: `press_name`, `trend_word`, `widest_text`, `room_texts`,
+  `words_room_class`, `room_unit`.
+- `Badge` and `Button` take `widest_of` (maud `.widest_of(["ok", "caution"])`): every word they can
+  say. They are as wide and as high as the widest, the present word centred, so a new word moves
+  nothing; a screen reader has only the present word. A word that is not in the list and is wider is
+  shown whole and takes its room. A busy button without an icon spins in the middle of its word,
+  which is see-through meanwhile and still names it. Not on `LinkButton` and `IconButton`, and not
+  on a button whose face is the app's own content. Fixtures `widgets/badge-widest`,
+  `widgets/button-widest`, `button-widest-busy`; `aba_core::kept`.
+- `QrCode` takes `size` (maud `.size(224.0)`): the drawn square with its quiet edge is exactly that
+  many px whatever the text, and an empty or too long text keeps the square, a dashed frame with the
+  message over it. A narrower place still makes it smaller, as a square. Fixtures
+  `tools/qr-code-size`, `qr-code-size-empty`.
+
+### Added: a light for yes or no, and columns that stand still
+
+- `AnswerLight` (aba-ui and maud): a light for yes, no or not known, with a tick, a cross and a
+  third sign, the app's words or "Yes", "No" and "Not known", and `yes` and `no` saying which
+  state each is; a caution and a warning also have a thicker edge. The room of all three words and
+  of the time is kept. In an `Annunciator` it is said with the word that shows; a maud panel takes
+  it with `Annunciator::lamp(..)`. Fixture `live/lamp-answer`; `aba_core::answer`.
+- `StatusLight` and `AnswerLight` have a size, `LampSize::Big` (maud `.big()`), read from a few
+  metres beside large readouts. Fixture `live/lamp-big`.
+- `DataTable` and the maud `Table` have columns that stand still: `Column::width_chars(n)` (maud
+  `.width_chars(n)` for the column added last) gives a column room for n digits, and with a width
+  on any column the table has a fixed layout, in which the others share the rest and a frame too
+  narrow scrolls. `Column::one_line()` (maud `.one_line()`) keeps a cell on one line, cuts what
+  does not fit with an ellipsis and, for a text, puts the whole text into its `title`. A column that
+  sorts is 4 digits wide at least, so its button can be pressed. Without the two calls the markup is
+  as before. Fixture `widgets/table-fixed`; the classes are `aba_core::table`.
+- `--cell-x`, a custom property on `.table`: the cell's side padding, with the values it had.
+
+### Added: a notice over everything
 
 - `Notice` takes `over` (maud `Notice::over()`): an urgent notice that lies over the page, over an
   open `Sheet` (also over a second one) and over the pictures' full screen, and moves nothing. It
@@ -17,62 +90,30 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   `:root`. The maud twin lies over the page without a script, not over a dialog that a script opened;
   several of them go into one layer with `over_layer([..])`.
   Fixtures `widgets/notice-over`, `maud/notice-over`; stylesheet part `61-over.css`.
-- **A `Readout` can be pressed.** `on_click` makes the whole of it one button (`haspopup` says what it
-  opens), `href` one link (also maud: `.href("/altitude")`); without them its markup is what it was. It
-  has the box and the places of a plain one to the pixel, in all four sizes, and is at least 44 px high
-  with its edge. Its one name is label, value, unit, trend and state ("Altitude, 120.0 m, Caution").
-  A focused button's name stands still while the value changes (a screen reader would say each change);
-  otherwise it follows at most every 2 s. `announce` still says a lasting state, from beside the button.
-  Fixtures `live/readout-press`, `readout-press-compact`, `readout-link`.
-- **A `Readout` keeps the room of words and units.** `widest_of` lists the words that can stand in the
-  number's place (beside `widest`): one size from the start, and a longer text ends in an ellipsis; a
-  number is never cut. `widest_unit` keeps the unit's place, also while there is none. In maud
-  `.widest_of(["OPEN", "connected"])` and `.widest_unit("km/h")`. Fixtures `live/readout-words`,
-  `readout-unit-room`. In `aba_core::live`: `press_name`, `trend_word`, `widest_text`, `room_texts`,
-  `words_room_class`, `room_unit`.
-- Fixed: a state that comes to a compact `Readout` made it 0.4 px higher, and in the high legibility
-  mode and in forced colours a caution or a warning moved a readout's content by the thicker edge.
-  The same for a `StatusLight`.
-- `DataTable` and the maud `Table` have columns that stand still: `Column::width_chars(n)` (maud
-  `.width_chars(n)` for the column added last) gives a column room for n digits, and with a width
-  on any column the table has a fixed layout, in which the others share the rest and a frame too
-  narrow scrolls. `Column::one_line()` (maud `.one_line()`) keeps a cell on one line, cuts what
-  does not fit with an ellipsis and, for a text, puts the whole text into its `title`. The classes
-  are `aba_core::table`. A column that sorts is 4 digits wide at least, so its button can be
-  pressed. Without the two calls the markup is as before; the cell's side padding
-  is now the custom property `--cell-x`, with the same values.
-- `AnswerLight` (aba-ui and maud): a light for yes, no or not known, with a tick, a cross and a
-  third sign, the app's words or "Yes", "No" and "Not known", and `yes` and `no` saying which
-  state each is; a caution and a warning also have a thicker edge. The room of all three words and
-  of the time is kept. In an `Annunciator` it is
-  said with the word that shows; a maud panel takes it with `Annunciator::lamp(..)`.
-- `StatusLight` and `AnswerLight` have a size, `LampSize::Big` (maud `.big()`), read from a few
-  metres beside large readouts.
-- `Badge` and `Button` take `widest_of` (maud `.widest_of(["ok", "caution"])`): every word they can
-  say. They are as wide and as high as the widest, the present word centred, so a new word moves
-  nothing; a screen reader has only the present word. A word that is not in the list and is wider is
-  shown whole and takes its room. A busy button without an icon spins in the middle of its word,
-  which is see-through meanwhile and still names it. Not on `LinkButton` and `IconButton`, and not
-  on a button whose face is the app's own content.
-- A busy `Button` with an icon no longer shrinks by 4 px: the spinner keeps the icon's width. One
-  without an icon and without `widest_of` still grows when it turns busy, by 28 px (it was 24).
-- `QrCode` takes `size` (maud `.size(224.0)`): the drawn square with its quiet edge is exactly that
-  many px whatever the text, and an empty or too long text keeps the square, a dashed frame with the
-  message over it. A narrower place still makes it smaller, as a square.
 
-### A live chart that fits its box, and a gauge icon
+### Added: a live chart that fits its box, and a gauge icon
 
 - `LiveChart fill=true` (Leptos): the whole figure, with title, legend, read-out and time axis, is as
   high as its container, and the plot takes what is left. Without a height it is `height` px high as
   before; in a box too low for all of it the plot stays 40 px high and the chart runs out at the bottom.
+  Fixture `live/chart-fill`.
 - `LiveChart head=false` (maud `.head(false)`): title and legend for screen readers only, no pause
-  button; while it stands still "Paused" shows in the plot's upper corner and takes no room.
-- A live chart draws a plot as low as 40 px (it was 80): a `height` under 80 is now drawn as asked.
-- Where the labels of a live chart's value axis would be under 12 px apart, some are left out; the
-  lines stay. `LiveGeom::y_ticks` has an empty `text` there. A low plot also has fewer rows for the
-  names of its marks, and one under 45 px has none (the lines stay).
-- **Breaking:** `aba_core::Icon` has one more variant, `Gauge` (a dial with a needle, for a
-  dashboard; `Icon::ALL` holds 102).
+  button; while it stands still "Paused" shows in the plot's upper corner and takes no room. Fixture
+  `live/chart-no-head`.
+- `Icon::Gauge`: a dial with a needle, for a dashboard.
+
+### Fixed
+
+- A state that comes to a compact `Readout` made it 0.4 px higher, and in the high legibility
+  mode and in forced colours a caution or a warning moved a readout's content by the thicker edge.
+  The same for a `StatusLight`.
+
+### Tests and docs
+
+- Browser tests `v0120_press.rs`, `v0120_words.rs`, `v0120_fixed.rs`, `v0120_fill.rs` and
+  `v0120_over.rs`. The test of two sound cues counts the early stop of the first one.
+- docs/adopt-v0.12.md, docs/charts.md (section 2), docs/conventions.md (room is kept; a new modal
+  dialog tells the layer over everything), docs/markup-contract.md (section 5m), README.
 
 ## 0.11.0 (2026-12-23)
 
