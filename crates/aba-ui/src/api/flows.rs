@@ -12,6 +12,6 @@ pub use crate::flows::message::{MessageKind, MessagePage};
 pub use crate::flows::offline::OfflineNote;
 pub use crate::flows::settings::{
     AboutSection, DataSection, DeleteEverything, DeleteStep, ImportedFile, LanguageSection,
-    SafetyCopy, SettingsSection, ThemeSection, download_text, try_download_text,
+    SafetyCopy, SettingsSection, ThemeSection, UiLogSection, download_text, try_download_text,
 };
 pub use crate::util::{download_bytes, try_download_bytes};

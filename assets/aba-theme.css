@@ -10914,6 +10914,12 @@ html:has(.fab) {
   color: var(--muted);
 }
 
+/* 0.13.0: the row of the usage log's "Send now" keeps its height while nothing waits, so the button
+   comes and goes without moving what is below it. */
+.uilog-send {
+  min-height: 44px;
+}
+
 /* Owner: widgets. The layer over everything and the notices in it (0.12.0). */
 
 /* aba-ui keeps one layer per page and moves it into the open sheet: a manual popover, so it lies in

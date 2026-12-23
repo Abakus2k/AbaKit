@@ -1,5 +1,7 @@
 //! The modal sheet on a native `<dialog>` (a bottom sheet on a phone, a centred panel on a wide
 //! screen) and the confirmation built on it.
+//!
+//! 0.13.0: a name for the usage log (`ui` on [`Sheet`]: `data-ui` on the `dialog`).
 
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
@@ -11,6 +13,7 @@ use crate::over;
 use crate::toast::{ToastArea, Toasts};
 use crate::util::{active_element, after, in_browser, uid};
 use crate::widgets::button::ButtonKind;
+use aba_core::uilog::UiName;
 
 /// Whether `inner` is `outer` or inside it.
 fn holds(outer: &web_sys::Node, inner: &web_sys::Node) -> bool {
@@ -154,6 +157,9 @@ pub fn Sheet(
     /// Where the item stands ("3 of 40": `texts().widgets.position`), shown between the arrows.
     #[prop(optional, into)]
     position: MaybeProp<String>,
+    /// A name for the usage log ([`ui_name!`](crate::ui_name)), on the `dialog`.
+    #[prop(optional)]
+    ui: Option<UiName>,
     children: ChildrenFn,
 ) -> impl IntoView {
     let toasts = use_context::<Toasts>();
@@ -374,6 +380,7 @@ pub fn Sheet(
                     request_close();
                 }
             }
+            data-ui=ui.map(UiName::mark)
         >
             <div class="sheet-inner">
                 <header class="sheet-head">

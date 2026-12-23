@@ -83,6 +83,9 @@ pub mod v0130_one_screen;
 pub mod v0130_layout;
 // Since 0.13.0 `v0130_rows.rs` shows lamps as links and in folds, and texts of fixed lines.
 pub mod v0130_rows;
+// Since 0.13.0 `v0130_uilog_section.rs` shows the usage log's settings section and what waits on the
+// device.
+pub mod v0130_uilog_section;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -182,6 +185,7 @@ impl Area {
         pages.extend(v0130_one_screen::pages(self));
         pages.extend(v0130_layout::pages(self));
         pages.extend(v0130_rows::pages(self));
+        pages.extend(v0130_uilog_section::pages(self));
         pages
     }
 }

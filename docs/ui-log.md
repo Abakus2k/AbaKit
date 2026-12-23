@@ -148,3 +148,27 @@ refused since the server started.
 ## Names
 
 ## The settings section
+
+`<UiLogSection asks=true />` (aba-ui), last on the settings page, after About: its height depends on an answer of the
+server, and with nothing below it nothing moves. It is headed "Usage log" and asks `GET /aba/log/state` once.
+
+| The answer | It shows |
+|---|---|
+| JSON with `may: true` | what is recorded; "Start recording" or "Stop recording" (by `on`) and where it counts; today's lines, the last one's time and what waits; the link to `/aba/log`; "Send now" while lines wait |
+| anything else, and the device records | that recording is on and the switch is in another app; what waits, with "Send now" |
+| anything else | nothing |
+
+A press on the switch is a `POST` to `/on` (without `by`: the mark is `on`) or `/off`; "Stop recording" then removes
+everything the log keeps on the device at this address. Give `asks` only where every visitor is somebody the server
+knows. Without it, and on a device that does not record, the section draws nothing and sends nothing.
+
+**What waits on the device** (`aba_ui::uilog::outbox`, and the same for the script of server pages): one
+`localStorage` entry per session, `aba-uilog:<session>`, one line per text line. `aba-uilog.day` is
+`YYYY-MM-DD:<lines>` by the device's date (a page stops at 10,000; 10,001 says that the server answered 429 that day:
+nothing is written or sent until the date changes), `aba-uilog.press` says that the server answered 409 at this
+address. At most 256 KiB wait; the oldest lines of the oldest entry go first. Lines go by `fetch` with `keepalive`
+(never a beacon), at most 50 lines and 16 KiB a request, one at a time: every 30 s, at once from 50 lines, and when
+the page is hidden. An entry of another session whose newest line is a minute old goes first. 204 takes the sent lines
+out; 403 stops sending for this page and keeps them; 409 drops everything; 429 waits for the next day; 408, 5xx and no
+answer try again after 30 s, 2 min, then every 5 min and when the connection is back; anything else (404, a web page, a
+redirect) stops sending for this page and keeps the lines.

@@ -22,7 +22,7 @@ Each one ends with who checks it: **(page check)** reads the HTML, without a bro
 **Settings**
 
 7. The page's order: the app's own settings, theme, language, data, delete everything, about. What the
-   app does not have is left out. (reviewer)
+   app does not have is left out, and last the usage log, where there is one. (reviewer)
 8. A setting saves at once, without a button. (reviewer)
 
 **A screen's head**

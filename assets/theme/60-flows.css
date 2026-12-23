@@ -688,3 +688,9 @@ html:has(.fab) {
   order: 1;
   color: var(--muted);
 }
+
+/* 0.13.0: the row of the usage log's "Send now" keeps its height while nothing waits, so the button
+   comes and goes without moving what is below it. */
+.uilog-send {
+  min-height: 44px;
+}

@@ -31,16 +31,19 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use aba_core::uilog::{LOG_PATH, STATE_PATH};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 
 use super::next_tick;
 use crate::choice::Segmented;
+use crate::fill;
 use crate::form::Bind;
 use crate::icon::{Icon, icon};
-use crate::lang::{Lang, text as builtin, text_or, use_lang};
+use crate::lang::{Lang, Texts, text as builtin, text_or, use_lang};
 use crate::sheet::Sheet;
 use crate::theme::ThemePicker;
+use crate::uilog::outbox::{self, Sent, State};
 use crate::util::uid;
 use crate::widgets::filedrop::FileButton;
 
@@ -617,9 +620,382 @@ pub fn AboutSection(
     }
 }
 
+// ---- the usage log (0.13.0) -------------------------------------------------------------------
+
+/// What the section has heard of the receiver at this address.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum LogAnswer {
+    Asking,
+    Said(State),
+    /// No answer, or one that is not the state.
+    Silent,
+}
+
+/// What the section draws.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LogShape {
+    /// The switch is at this address.
+    Switch,
+    /// The device records, and the switch is at another address.
+    Elsewhere,
+    Nothing,
+}
+
+/// A device that records sees the switch from the first paint, at its full height, until the
+/// answer says that there is none here.
+fn log_shape(answer: LogAnswer, records: bool) -> LogShape {
+    match answer {
+        LogAnswer::Said(state) if state.may => LogShape::Switch,
+        LogAnswer::Asking if records => LogShape::Switch,
+        _ if records => LogShape::Elsewhere,
+        _ => LogShape::Nothing,
+    }
+}
+
+/// What the section shows.
+#[derive(Clone, Copy)]
+struct LogSignals {
+    answer: RwSignal<LogAnswer>,
+    records: RwSignal<bool>,
+    waiting: RwSignal<u32>,
+    sent: RwSignal<Option<Sent>>,
+    busy: RwSignal<bool>,
+}
+
+impl LogSignals {
+    fn new(answer: LogAnswer, records: bool, waiting: u32) -> LogSignals {
+        LogSignals {
+            answer: RwSignal::new(answer),
+            records: RwSignal::new(records),
+            waiting: RwSignal::new(waiting),
+            sent: RwSignal::new(None),
+            busy: RwSignal::new(false),
+        }
+    }
+
+    /// Whether the device records, as the button says it.
+    fn on(self) -> bool {
+        match self.answer.get() {
+            LogAnswer::Said(state) => state.on,
+            LogAnswer::Asking | LogAnswer::Silent => self.records.get(),
+        }
+    }
+}
+
+/// The hour and the minute of `ms` since 1970 by the device's clock (UTC on the host).
+fn clock(ms: f64) -> String {
+    let (hours, minutes) = if crate::util::in_browser() {
+        let date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(ms));
+        (date.get_hours(), date.get_minutes())
+    } else {
+        let minute = (ms / 60_000.0) as u64;
+        (((minute / 60) % 24) as u32, (minute % 60) as u32)
+    };
+    format!("{hours:02}:{minutes:02}")
+}
+
+/// Whether the page is opened on the computer it runs on.
+fn on_this_computer() -> bool {
+    crate::util::in_browser()
+        && web_sys::window()
+            .and_then(|w| w.location().hostname().ok())
+            .is_some_and(|host| matches!(host.as_str(), "127.0.0.1" | "localhost" | "[::1]"))
+}
+
+/// The section itself. `computer`: the sentence below the switch speaks of this computer.
+fn log_section(
+    log: LogSignals,
+    computer: bool,
+    on_switch: Callback<()>,
+    on_send: Callback<()>,
+    status: NodeRef<leptos::html::P>,
+    send: NodeRef<leptos::html::Button>,
+) -> impl IntoView {
+    let lang = use_lang();
+    let text =
+        move |pick: fn(&'static Texts) -> &'static str| move || pick(aba_core::texts(lang.get()));
+    let shape = Memo::new(move |_| log_shape(log.answer.get(), log.records.get()));
+    // Numbers only once the server has spoken, or where nobody is asked for them.
+    let numbers = move || {
+        let t = aba_core::texts(lang.get()).flows;
+        let mut parts = Vec::new();
+        let here = shape.get() == LogShape::Switch;
+        match log.answer.get() {
+            LogAnswer::Asking => return String::new(),
+            LogAnswer::Said(state) if here => {
+                parts.push(fill(t.log_today, &[("n", &state.today.to_string())]));
+                if let Some(last) = state.last {
+                    parts.push(fill(t.log_last, &[("time", &clock(last))]));
+                }
+            }
+            LogAnswer::Said(_) | LogAnswer::Silent => {}
+        }
+        parts.push(fill(
+            t.log_waiting,
+            &[("n", &log.waiting.get().to_string())],
+        ));
+        parts.join(" · ")
+    };
+    let said = move || {
+        let t = aba_core::texts(lang.get()).flows;
+        match log.sent.get() {
+            Some(Sent::All) => t.log_sent,
+            Some(Sent::Kept | Sent::Off) => t.log_kept,
+            None => "",
+        }
+    };
+    let lines_wait = Memo::new(move |_| log.waiting.get() > 0);
+    // The last of the section: what comes and goes here has its room, so nothing moves.
+    let send_row = move || {
+        view! {
+            <div class="btn-row uilog-send">
+                {move || {
+                    lines_wait
+                        .get()
+                        .then(|| {
+                            view! {
+                                <button
+                                    node_ref=send
+                                    class="btn"
+                                    type="button"
+                                    aria-disabled=move || log.busy.get().then_some("true")
+                                    on:click=move |_| on_send.run(())
+                                >
+                                    {text(|t| t.flows.log_send)}
+                                </button>
+                            }
+                        })
+                }}
+            </div>
+            <p class="lines-2" role="status" tabindex="-1" node_ref=status>
+                {said}
+            </p>
+        }
+    };
+    let title = builtin(|t| t.flows.log_title);
+    move || match shape.get() {
+        LogShape::Nothing => None,
+        LogShape::Switch => Some(
+            view! {
+                <SettingsSection title>
+                    <p>{text(|t| t.flows.log_what)}</p>
+                    <div class="btn-row">
+                        <button
+                            class="btn"
+                            type="button"
+                            aria-disabled=move || {
+                                (log.busy.get() || log.answer.get() == LogAnswer::Asking)
+                                    .then_some("true")
+                            }
+                            on:click=move |_| on_switch.run(())
+                        >
+                            {move || {
+                                let t = aba_core::texts(lang.get()).flows;
+                                if log.on() { t.log_stop } else { t.log_start }
+                            }}
+                        </button>
+                    </div>
+                    <p>
+                        {move || {
+                            let t = aba_core::texts(lang.get()).flows;
+                            if computer { t.log_where_pc } else { t.log_where }
+                        }}
+                    </p>
+                    <p class="lines-2">{numbers}</p>
+                    <div class="btn-row">
+                        // `external`: the page is the server's, not a route of the app.
+                        <a class="btn" href=LOG_PATH rel="external">
+                            {text(|t| t.flows.log_page)}
+                        </a>
+                    </div>
+                    {send_row()}
+                </SettingsSection>
+            }
+            .into_any(),
+        ),
+        LogShape::Elsewhere => Some(
+            view! {
+                <SettingsSection title>
+                    <p>{text(|t| t.flows.log_elsewhere)}</p>
+                    <p class="lines-2">{numbers}</p>
+                    {send_row()}
+                </SettingsSection>
+            }
+            .into_any(),
+        ),
+    }
+}
+
+/// The settings section of the usage log (0.13.0): what is recorded, the switch, how much there is,
+/// what waits on this device with "Send now", and the way to the page of the log (`/aba/log`).
+///
+/// **It stands last on the settings page, after About.** It may come in after the page (it asks the
+/// server first) and its height depends on the answer: with nothing below it, nothing moves.
+///
+/// What it shows:
+/// - the server has the switch for this person: all of the above;
+/// - no switch at this address, and the device records: that it does, that the switch is in
+///   another app on the device, and what waits;
+/// - anything else: nothing at all.
+///
+/// `asks` is the same word as `AppFrame`'s: give it only where every visitor is somebody the server
+/// knows. Without it, and on a device that does not record, **nothing is drawn and no request is
+/// made**: a stranger on a public address sends nothing.
+#[component]
+pub fn UiLogSection(
+    /// The app may ask the server whether this person records. Off by default.
+    #[prop(optional)]
+    asks: bool,
+) -> impl IntoView {
+    let records = outbox::records();
+    let ask = crate::util::in_browser() && (asks || records);
+    let first = if ask {
+        LogAnswer::Asking
+    } else {
+        LogAnswer::Silent
+    };
+    let log = LogSignals::new(first, records, outbox::waiting());
+    let status = NodeRef::<leptos::html::P>::new();
+    let send = NodeRef::<leptos::html::Button>::new();
+    let read_state = move || async move {
+        let state = outbox::fetch_state("GET", STATE_PATH, None).await;
+        // A request that fails after an answer leaves what is known.
+        match (state, log.answer.try_get_untracked()) {
+            (Some(state), _) => log.answer.try_set(LogAnswer::Said(state)),
+            (None, Some(LogAnswer::Asking)) => log.answer.try_set(LogAnswer::Silent),
+            _ => None,
+        };
+    };
+    if ask {
+        spawn_local(read_state());
+    }
+    let recount = move || {
+        log.records.try_set(outbox::records());
+        // A button that goes while it has the focus hands it to the status line below it.
+        let waits = outbox::waiting();
+        if waits == 0
+            && let Some(Some(button)) = send.try_get_untracked()
+            && crate::util::active_element().is_some_and(|at| at.is_same_node(Some(&button)))
+            && let Some(Some(line)) = status.try_get_untracked()
+        {
+            let _ = line.focus();
+        }
+        log.waiting.try_set(waits);
+    };
+    let on_switch = Callback::new(move |()| {
+        if log.busy.get_untracked() || log.answer.get_untracked() == LogAnswer::Asking {
+            return;
+        }
+        log.busy.set(true);
+        let stop = untrack(|| log.on());
+        spawn_local(async move {
+            // A press, so no `by`: the mark becomes `on`, or `off`.
+            let path = if stop {
+                outbox::OFF_PATH
+            } else {
+                outbox::ON_PATH
+            };
+            match outbox::fetch_state("POST", path, Some("")).await {
+                Some(state) if state.may => {
+                    if stop {
+                        outbox::forget();
+                    } else {
+                        outbox::pressed();
+                    }
+                    log.sent.try_set(None);
+                    log.answer.try_set(LogAnswer::Said(state));
+                    recount();
+                }
+                _ => {
+                    log.sent.try_set(Some(Sent::Kept));
+                }
+            }
+            log.busy.try_set(false);
+        });
+    });
+    let on_send = Callback::new(move |()| {
+        if log.busy.get_untracked() {
+            return;
+        }
+        log.busy.set(true);
+        spawn_local(async move {
+            let sent = outbox::send_now().await;
+            // With nothing left there is nothing to say when the server takes nothing.
+            log.sent
+                .try_set((sent != Sent::Off || outbox::waiting() > 0).then_some(sent));
+            recount();
+            read_state().await;
+            log.busy.try_set(false);
+        });
+    });
+    log_section(log, on_this_computer(), on_switch, on_send, status, send)
+}
+
+/// The section in one state and still, for the markup fixtures: `on` as the server says it, or
+/// none for an address without the switch.
+#[doc(hidden)]
+#[component]
+pub fn UiLogStill(
+    #[prop(optional)] on: Option<bool>,
+    #[prop(optional)] records: bool,
+    #[prop(optional)] waiting: u32,
+    #[prop(optional)] today: u32,
+    #[prop(optional)] last: Option<f64>,
+) -> impl IntoView {
+    let answer = on.map_or(LogAnswer::Silent, |on| {
+        LogAnswer::Said(State {
+            may: true,
+            on,
+            by_itself: false,
+            today,
+            last,
+        })
+    });
+    let log = LogSignals::new(answer, records || on == Some(true), waiting);
+    log_section(
+        log,
+        false,
+        Callback::new(|()| ()),
+        Callback::new(|()| ()),
+        NodeRef::new(),
+        NodeRef::new(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_usage_log_s_shape_follows_the_answer_and_the_device() {
+        let said = |may| {
+            LogAnswer::Said(State {
+                may,
+                on: false,
+                by_itself: false,
+                today: 0,
+                last: None,
+            })
+        };
+        for (answer, records, shape) in [
+            (said(true), false, LogShape::Switch),
+            (said(true), true, LogShape::Switch),
+            (said(false), true, LogShape::Elsewhere),
+            (said(false), false, LogShape::Nothing),
+            (LogAnswer::Silent, true, LogShape::Elsewhere),
+            (LogAnswer::Silent, false, LogShape::Nothing),
+            (LogAnswer::Asking, true, LogShape::Switch),
+            (LogAnswer::Asking, false, LogShape::Nothing),
+        ] {
+            assert_eq!(log_shape(answer, records), shape, "{answer:?} {records}");
+        }
+    }
+
+    #[test]
+    fn a_time_of_day_has_two_digits_each() {
+        assert_eq!(clock(1_766_458_683_214.0), "02:58");
+        assert_eq!(clock(0.0), "00:00");
+    }
 
     #[test]
     fn a_section_keeps_its_own_classes_first() {

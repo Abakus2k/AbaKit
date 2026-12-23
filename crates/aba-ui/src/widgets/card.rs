@@ -37,6 +37,8 @@
 //!
 //! 0.13.0: a second line of a fixed number of lines (`meta_lines`: `span.row-meta.lines-N`, the
 //! whole text as its `title`, the room of all lines kept; fixture `widgets/row-lines`).
+//!
+//! 0.13.0: a name for the usage log (`ui`: `data-ui` on the row's link or button).
 
 use aba_core::table::lines_class;
 use leptos::prelude::*;
@@ -47,6 +49,7 @@ use super::disclosure::heading_level;
 use crate::icon::{Icon, icon};
 use crate::lang::text_or;
 use crate::util::uid;
+use aba_core::uilog::UiName;
 
 /// A card's head: the heading on the left and what stands beside it (a link, a badge) on the
 /// right.
@@ -210,6 +213,10 @@ pub fn Row(
     #[prop(optional)]
     children: Option<Children>,
     #[prop(optional, into)] class: MaybeProp<String>,
+    /// A name for the usage log ([`ui_name!`](crate::ui_name)), on the row's target: the link or
+    /// the button. A row without one has no name to give.
+    #[prop(optional)]
+    ui: Option<UiName>,
 ) -> impl IntoView {
     let row_class = move || {
         let mut own = String::from(if quiet.get() { "row quiet" } else { "row" });
@@ -279,6 +286,7 @@ pub fn Row(
                         callback.run(());
                     }
                 }
+                data-ui=ui.map(UiName::mark)
             >
                 {inside(false)}
                 {external.then(|| view! { <span class="sr-only">{move || hint.get()}</span> })}
@@ -291,6 +299,7 @@ pub fn Row(
                 type="button"
                 aria-describedby=described
                 on:click=move |_| click.run(())
+                data-ui=ui.map(UiName::mark)
             >
                 {inside(false)}
             </button>

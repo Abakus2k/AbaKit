@@ -99,6 +99,14 @@ Rows of a status list. Additive: an app that changes nothing compiles and looks 
 - **An icon has a name:** `Icon::name` (`dots-horizontal`), `Icon::parse_name` and `Icon::from_paths`.
 - **Breaking** (only for code that builds the table by hand): `texts::flows::Flows` has the new public
   fields `log_title` to `log_not_you`, the words of the usage log.
+- **The settings section of the usage log:** `UiLogSection` (aba-ui), last on the settings page: what is
+  recorded, the switch, today's count, what waits on the device with "Send now", and the way to
+  `/aba/log`. With `asks` it asks the server whether this person records; without it, and on a device
+  that does not record, it draws nothing and sends nothing. Where the server has no switch it says that
+  recording is on. Under it, what waits on the device and how it is sent (`aba_ui::uilog::outbox`:
+  `waiting`, `send_now`, `forget`). Fixtures `flows/usage-log*`.
+- **A name for the usage log on a row and a sheet:** `ui=ui_name!("save-week")` on `Row` (its link or
+  button) and `Sheet` (the `dialog`) writes `data-ui`. Without it nothing changes.
 
 ## 0.12.0 (2026-12-23)
 

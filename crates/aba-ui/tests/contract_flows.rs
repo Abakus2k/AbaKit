@@ -42,6 +42,9 @@ mod blocks;
 // 0.13.0: the offline line of the app frame, its start, a page one screen high.
 #[path = "contract_flows/v0130_frame.rs"]
 mod v0130_frame;
+// 0.13.0: the settings section of the usage log, and the names of a row and a sheet.
+#[path = "contract_flows/v0130_uilog.rs"]
+mod v0130_uilog;
 
 #[test]
 fn confirm_inline_before_and_after_the_first_tap() {
@@ -736,6 +739,7 @@ fn every_fixture_is_compared() {
         .iter()
         .chain(blocks::TESTED)
         .chain(v0130_frame::TESTED)
+        .chain(v0130_uilog::TESTED)
         .copied()
         .collect();
     aba_contract::assert_every_fixture_tested("flows", &tested);
