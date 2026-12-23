@@ -1,0 +1,140 @@
+/* Owner: ABA_KIT; the light for an answer (AnswerLight) and the big size of both lights (0.12.0). */
+
+/* A light for an answer: the light at the start, the name over the word, and the time beside the
+   word where there is room for it, else under it. The words lie in one grid place, all but the
+   present one hidden, so their room is kept; the time has a fixed share of the line, so where it
+   stands never depends on what it says. The edge and the padding are one sum in every state and
+   look, so a thicker edge moves nothing. */
+
+.lamp.answer {
+  --edge: 2px;
+  --lamp-light: 32px;
+  position: relative;
+  display: flex;
+  flex: 1 1 11rem;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  gap: 0 10px;
+  padding: calc(8px - var(--edge)) calc(12px - var(--edge));
+  padding-inline-start: calc(var(--lamp-light) + 22px - var(--edge));
+  border-width: var(--edge);
+}
+
+.lamp.answer .lamp-light {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(12px - var(--edge));
+  width: var(--lamp-light);
+  height: var(--lamp-light);
+  margin-block: auto;
+}
+
+.lamp.answer .lamp-name {
+  flex: 0 0 100%;
+}
+
+.lamp.answer .lamp-state {
+  min-width: 0;
+  max-width: 100%;
+  font-weight: 700;
+}
+
+.lamp.answer .lamp-words {
+  display: inline-grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+.lamp.answer .lamp-size,
+.lamp.answer .lamp-word {
+  grid-area: 1 / 1;
+}
+
+.lamp.answer .lamp-size {
+  visibility: hidden;
+}
+
+/* As high without a time as with one. */
+.lamp.answer .lamp-age {
+  flex: 1 1 9em;
+  min-width: 0;
+  min-height: 1.3em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Big: read from three metres, beside big readouts. The light is as high as a big readout's
+   number. */
+
+.lamp.big {
+  --lamp-light: clamp(2.75rem, 12vw, 5rem);
+  flex: 1 1 16rem;
+  grid-template-columns: var(--lamp-light) auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: calc(var(--lamp-light) + 16px);
+}
+
+.lamp.big .lamp-light {
+  width: var(--lamp-light);
+  height: var(--lamp-light);
+  border-width: 3px;
+}
+
+.lamp.big .lamp-light .icon {
+  width: 60%;
+  height: 60%;
+}
+
+.lamp.big .lamp-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 1.125rem;
+}
+
+.lamp.big .lamp-state {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: clamp(1.5rem, 6vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.lamp.big .lamp-age {
+  font-size: 1rem;
+}
+
+/* A panel with a big lamp has wider places. */
+.lamps:has(> .lamp.big) {
+  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+}
+
+/* The high legibility mode: the edge of each state as on the other lamps, and larger words. */
+
+.legible .lamp.answer {
+  --edge: 3px;
+}
+
+.legible .lamp.answer.caution {
+  --edge: 5px;
+}
+
+.legible .lamp.answer.warning {
+  --edge: 6px;
+}
+
+.legible .lamp.big .lamp-state {
+  font-size: clamp(1.75rem, 7vw, 3rem);
+}
+
+/* Forced colours: the sign and the edge (solid, dashed, double) tell the answers apart. */
+@media (forced-colors: active) {
+  .lamp.answer.warning {
+    --edge: 4px;
+  }
+
+  .legible .lamp.answer.warning {
+    --edge: 6px;
+  }
+}

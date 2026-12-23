@@ -232,15 +232,19 @@ button.stat:hover {
    below, 1 px line), a chip is 32 px. A touch screen keeps its 44 px targets: the chip rule is
    not applied to it. */
 
+[data-density="compact"] .table {
+  --cell-x: 10px;
+}
+
 [data-density="compact"] .table th,
 [data-density="compact"] .table td {
-  padding: 5px 10px;
+  padding: 5px var(--cell-x);
   line-height: 22px;
 }
 
 [data-density="compact"] .table .th-sort {
-  margin: -5px -10px;
-  padding: 5px 10px;
+  margin: -5px calc(-1 * var(--cell-x));
+  padding: 5px var(--cell-x);
 }
 
 [data-density="compact"] .table caption {

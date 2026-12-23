@@ -201,6 +201,7 @@ fails a test on any CSP violation of the page.
   | `59-live.css` | live displays | readout, status strip, ground track, bearing pointer, gauge, status lights, timeline, held buttons, pictures, and the parts the live displays share (0.10.0) |
   | `59-sideview.css` | live displays | the side view of a thing drawn to scale (0.11.0) |
   | `59-tools.css` | tools around live values | the chart cursor, scrubber, sensors, sounds, screen, log, check list, QR code, and the high legibility mode `.legible` (0.10.0) |
+  | `59-yes-no.css` | live displays | the light for an answer and the big size of both lights, with their high legibility and forced-colours rules; after `59-tools.css`, whose legible rules it outweighs (0.12.0) |
   | `60-flows.css` | flows | the flows |
   | `61-over.css` | new widgets | the layer over everything and the notices in it (0.12.0) |
   | `65-markdown.css` | flows | the Markdown block `.md` (split out of `60-flows.css` in 0.5.0, rules unchanged) |

@@ -24,6 +24,8 @@ const TESTED: &[&str] = &[
     "live/gauge-arc",
     "live/gauge-no-data",
     "live/lamps",
+    "live/lamp-answer",
+    "live/lamp-big",
     "live/timeline",
     "live/timeline-problem",
     "live/readout",
@@ -295,6 +297,76 @@ fn a_panel_has_one_voice_and_a_lamp_alone_none() {
         || view! { <StatusLight label="Pumpe" state=LampState::Ok /> },
     );
     assert!(!alone.contains("status"), "{alone}");
+}
+
+#[test]
+fn a_panel_of_answer_lights() {
+    check("live/lamp-answer", || {
+        view! {
+            <Annunciator label="Doors" announce=false>
+                <AnswerLight label="Front door" answer=Some(true) />
+                <AnswerLight
+                    label="Back door"
+                    answer=Some(false)
+                    yes_word="shut"
+                    no_word="open"
+                    unknown_word="no signal"
+                    changed_at=-12_000.0
+                />
+                <AnswerLight
+                    label="Cellar door"
+                    answer=None
+                    yes_word="shut"
+                    no_word="open"
+                    unknown_word="no signal"
+                />
+                // A yes can be the bad one, and a no can mean nothing.
+                <AnswerLight label="Fault" answer=Some(true) yes=LampState::Warning no=LampState::Off />
+                <AnswerLight label="Alarm" answer=Some(false) yes=LampState::Warning no=LampState::Off />
+            </Annunciator>
+        }
+    });
+}
+
+#[test]
+fn both_lights_in_the_big_size() {
+    check("live/lamp-big", || {
+        view! {
+            <Annunciator label="Pumps" announce=false>
+                <StatusLight
+                    label="Main pump"
+                    state=LampState::Ok
+                    state_text="Running"
+                    changed_at=-72_000.0
+                    size=LampSize::Big
+                />
+                <AnswerLight
+                    label="Spare pump"
+                    answer=Some(false)
+                    yes_word="ready"
+                    no_word="BLOCKED"
+                    unknown_word="not known"
+                    changed_at=5_000.0
+                    size=LampSize::Big
+                />
+            </Annunciator>
+        }
+    });
+}
+
+#[test]
+fn an_answer_light_has_its_words_in_the_apps_language_and_keeps_the_times_place() {
+    let html = render(Lang::German, || {
+        view! { <AnswerLight label="Tor" answer=None no_word="  " /> }
+    });
+    for word in ["Ja", "Nein", "Nicht bekannt"] {
+        assert!(html.contains(&format!(">{word}</span>")), "{word}: {html}");
+    }
+    assert!(html.contains("lamp-age"), "{html}");
+    assert!(
+        !html.contains("status"),
+        "a lamp alone has no voice: {html}"
+    );
 }
 
 // ---- timeline ---------------------------------------------------------------------------------

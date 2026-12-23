@@ -4909,6 +4909,7 @@ img.avatar.whole {
 }
 
 .table {
+  --cell-x: 12px;
   width: 100%;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
@@ -4938,7 +4939,7 @@ img.avatar.whole {
 
 .table th,
 .table td {
-  padding: 8px 12px;
+  padding: 8px var(--cell-x);
   border-top: 1px solid var(--border);
   overflow-wrap: break-word;
   text-align: start;
@@ -4988,8 +4989,8 @@ img.avatar.whole {
   align-items: center;
   gap: 4px;
   min-height: 44px;
-  margin: -8px -12px;
-  padding: 8px 12px;
+  margin: -8px calc(-1 * var(--cell-x, 12px));
+  padding: 8px var(--cell-x, 12px);
   border: 0;
   background: transparent;
   color: inherit;
@@ -5021,6 +5022,108 @@ img.avatar.whole {
 .table tfoot td {
   border-top: 2px solid var(--border);
   font-weight: 700;
+}
+
+/* Columns that stand still (0.12.0): with a width on any column the table has a fixed layout, so
+   what a cell holds moves no column. `col.ch-N` has room for N digits beside the cell's padding;
+   the columns without a width share the rest, and `least-N` is the width below which the frame
+   scrolls before they are squeezed (`aba_core::table`). */
+.table.fixed {
+  table-layout: fixed;
+}
+
+.table col.ch-1 { width: calc(1ch + 2 * var(--cell-x)); }
+.table col.ch-2 { width: calc(2ch + 2 * var(--cell-x)); }
+.table col.ch-3 { width: calc(3ch + 2 * var(--cell-x)); }
+.table col.ch-4 { width: calc(4ch + 2 * var(--cell-x)); }
+.table col.ch-5 { width: calc(5ch + 2 * var(--cell-x)); }
+.table col.ch-6 { width: calc(6ch + 2 * var(--cell-x)); }
+.table col.ch-7 { width: calc(7ch + 2 * var(--cell-x)); }
+.table col.ch-8 { width: calc(8ch + 2 * var(--cell-x)); }
+.table col.ch-9 { width: calc(9ch + 2 * var(--cell-x)); }
+.table col.ch-10 { width: calc(10ch + 2 * var(--cell-x)); }
+.table col.ch-11 { width: calc(11ch + 2 * var(--cell-x)); }
+.table col.ch-12 { width: calc(12ch + 2 * var(--cell-x)); }
+.table col.ch-13 { width: calc(13ch + 2 * var(--cell-x)); }
+.table col.ch-14 { width: calc(14ch + 2 * var(--cell-x)); }
+.table col.ch-15 { width: calc(15ch + 2 * var(--cell-x)); }
+.table col.ch-16 { width: calc(16ch + 2 * var(--cell-x)); }
+.table col.ch-17 { width: calc(17ch + 2 * var(--cell-x)); }
+.table col.ch-18 { width: calc(18ch + 2 * var(--cell-x)); }
+.table col.ch-19 { width: calc(19ch + 2 * var(--cell-x)); }
+.table col.ch-20 { width: calc(20ch + 2 * var(--cell-x)); }
+.table col.ch-21 { width: calc(21ch + 2 * var(--cell-x)); }
+.table col.ch-22 { width: calc(22ch + 2 * var(--cell-x)); }
+.table col.ch-23 { width: calc(23ch + 2 * var(--cell-x)); }
+.table col.ch-24 { width: calc(24ch + 2 * var(--cell-x)); }
+.table col.ch-25 { width: calc(25ch + 2 * var(--cell-x)); }
+.table col.ch-26 { width: calc(26ch + 2 * var(--cell-x)); }
+.table col.ch-27 { width: calc(27ch + 2 * var(--cell-x)); }
+.table col.ch-28 { width: calc(28ch + 2 * var(--cell-x)); }
+.table col.ch-29 { width: calc(29ch + 2 * var(--cell-x)); }
+.table col.ch-30 { width: calc(30ch + 2 * var(--cell-x)); }
+.table col.ch-31 { width: calc(31ch + 2 * var(--cell-x)); }
+.table col.ch-32 { width: calc(32ch + 2 * var(--cell-x)); }
+.table col.ch-33 { width: calc(33ch + 2 * var(--cell-x)); }
+.table col.ch-34 { width: calc(34ch + 2 * var(--cell-x)); }
+.table col.ch-35 { width: calc(35ch + 2 * var(--cell-x)); }
+.table col.ch-36 { width: calc(36ch + 2 * var(--cell-x)); }
+.table col.ch-37 { width: calc(37ch + 2 * var(--cell-x)); }
+.table col.ch-38 { width: calc(38ch + 2 * var(--cell-x)); }
+.table col.ch-39 { width: calc(39ch + 2 * var(--cell-x)); }
+.table col.ch-40 { width: calc(40ch + 2 * var(--cell-x)); }
+
+.table.fixed.least-16 { min-width: calc(16 * 1ch); }
+.table.fixed.least-24 { min-width: calc(24 * 1ch); }
+.table.fixed.least-32 { min-width: calc(32 * 1ch); }
+.table.fixed.least-40 { min-width: calc(40 * 1ch); }
+.table.fixed.least-48 { min-width: calc(48 * 1ch); }
+.table.fixed.least-56 { min-width: calc(56 * 1ch); }
+.table.fixed.least-64 { min-width: calc(64 * 1ch); }
+.table.fixed.least-72 { min-width: calc(72 * 1ch); }
+.table.fixed.least-80 { min-width: calc(80 * 1ch); }
+.table.fixed.least-88 { min-width: calc(88 * 1ch); }
+.table.fixed.least-96 { min-width: calc(96 * 1ch); }
+.table.fixed.least-104 { min-width: calc(104 * 1ch); }
+.table.fixed.least-112 { min-width: calc(112 * 1ch); }
+.table.fixed.least-120 { min-width: calc(120 * 1ch); }
+.table.fixed.least-128 { min-width: calc(128 * 1ch); }
+.table.fixed.least-136 { min-width: calc(136 * 1ch); }
+.table.fixed.least-144 { min-width: calc(144 * 1ch); }
+.table.fixed.least-152 { min-width: calc(152 * 1ch); }
+.table.fixed.least-160 { min-width: calc(160 * 1ch); }
+.table.fixed.least-168 { min-width: calc(168 * 1ch); }
+.table.fixed.least-176 { min-width: calc(176 * 1ch); }
+.table.fixed.least-184 { min-width: calc(184 * 1ch); }
+.table.fixed.least-192 { min-width: calc(192 * 1ch); }
+.table.fixed.least-200 { min-width: calc(200 * 1ch); }
+
+/* A cell on one line: what does not fit ends in an ellipsis. In a table without widths the column
+   is as wide as the text, so nothing is cut. */
+.table th.one-line,
+.table td.one-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The bold figures of a total and of a row header are wider than a body cell's: a cell on one line
+   gives them the room out of its padding, on the side the text does not start from. */
+.table.fixed tfoot td.one-line,
+.table.fixed th[scope="row"].one-line {
+  padding-inline-end: calc(var(--cell-x) - 1ch);
+}
+
+.table.fixed tfoot td.num.one-line,
+.table.fixed th[scope="row"].num.one-line {
+  padding-inline: calc(var(--cell-x) - 1ch) var(--cell-x);
+}
+
+/* A sort button keeps to its column: a long title wraps inside it. */
+.table.fixed .th-sort {
+  max-width: calc(100% + 2 * var(--cell-x));
+  overflow-wrap: anywhere;
+  text-align: inherit;
 }
 
 /* The stacked phone layout (0.5.0, `.table-wrap.stacked`): below 700 px each row is a block of
@@ -5112,6 +5215,19 @@ img.avatar.whole {
 
   .table-wrap.stacked .table td.num {
     text-align: start;
+  }
+
+  /* Blocks have no columns, so no widths either; a cell on one line is still cut. */
+  .table-wrap.stacked .table.fixed {
+    min-width: 0;
+  }
+
+  .table-wrap.stacked .table colgroup {
+    display: none;
+  }
+
+  .table-wrap.stacked .table.fixed :is(th, td).one-line {
+    padding: 0;
   }
 
   /* A cell that spans columns takes the whole row of the block. */
@@ -5531,15 +5647,19 @@ button.stat:hover {
    below, 1 px line), a chip is 32 px. A touch screen keeps its 44 px targets: the chip rule is
    not applied to it. */
 
+[data-density="compact"] .table {
+  --cell-x: 10px;
+}
+
 [data-density="compact"] .table th,
 [data-density="compact"] .table td {
-  padding: 5px 10px;
+  padding: 5px var(--cell-x);
   line-height: 22px;
 }
 
 [data-density="compact"] .table .th-sort {
-  margin: -5px -10px;
-  padding: 5px 10px;
+  margin: -5px calc(-1 * var(--cell-x));
+  padding: 5px var(--cell-x);
 }
 
 [data-density="compact"] .table caption {
@@ -9451,6 +9571,147 @@ html:has(.strip.sticky) {
 
   .qr-code {
     forced-color-adjust: none;
+  }
+}
+
+/* Owner: ABA_KIT; the light for an answer (AnswerLight) and the big size of both lights (0.12.0). */
+
+/* A light for an answer: the light at the start, the name over the word, and the time beside the
+   word where there is room for it, else under it. The words lie in one grid place, all but the
+   present one hidden, so their room is kept; the time has a fixed share of the line, so where it
+   stands never depends on what it says. The edge and the padding are one sum in every state and
+   look, so a thicker edge moves nothing. */
+
+.lamp.answer {
+  --edge: 2px;
+  --lamp-light: 32px;
+  position: relative;
+  display: flex;
+  flex: 1 1 11rem;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  gap: 0 10px;
+  padding: calc(8px - var(--edge)) calc(12px - var(--edge));
+  padding-inline-start: calc(var(--lamp-light) + 22px - var(--edge));
+  border-width: var(--edge);
+}
+
+.lamp.answer .lamp-light {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(12px - var(--edge));
+  width: var(--lamp-light);
+  height: var(--lamp-light);
+  margin-block: auto;
+}
+
+.lamp.answer .lamp-name {
+  flex: 0 0 100%;
+}
+
+.lamp.answer .lamp-state {
+  min-width: 0;
+  max-width: 100%;
+  font-weight: 700;
+}
+
+.lamp.answer .lamp-words {
+  display: inline-grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+.lamp.answer .lamp-size,
+.lamp.answer .lamp-word {
+  grid-area: 1 / 1;
+}
+
+.lamp.answer .lamp-size {
+  visibility: hidden;
+}
+
+/* As high without a time as with one. */
+.lamp.answer .lamp-age {
+  flex: 1 1 9em;
+  min-width: 0;
+  min-height: 1.3em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Big: read from three metres, beside big readouts. The light is as high as a big readout's
+   number. */
+
+.lamp.big {
+  --lamp-light: clamp(2.75rem, 12vw, 5rem);
+  flex: 1 1 16rem;
+  grid-template-columns: var(--lamp-light) auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: calc(var(--lamp-light) + 16px);
+}
+
+.lamp.big .lamp-light {
+  width: var(--lamp-light);
+  height: var(--lamp-light);
+  border-width: 3px;
+}
+
+.lamp.big .lamp-light .icon {
+  width: 60%;
+  height: 60%;
+}
+
+.lamp.big .lamp-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 1.125rem;
+}
+
+.lamp.big .lamp-state {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: clamp(1.5rem, 6vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.lamp.big .lamp-age {
+  font-size: 1rem;
+}
+
+/* A panel with a big lamp has wider places. */
+.lamps:has(> .lamp.big) {
+  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+}
+
+/* The high legibility mode: the edge of each state as on the other lamps, and larger words. */
+
+.legible .lamp.answer {
+  --edge: 3px;
+}
+
+.legible .lamp.answer.caution {
+  --edge: 5px;
+}
+
+.legible .lamp.answer.warning {
+  --edge: 6px;
+}
+
+.legible .lamp.big .lamp-state {
+  font-size: clamp(1.75rem, 7vw, 3rem);
+}
+
+/* Forced colours: the sign and the edge (solid, dashed, double) tell the answers apart. */
+@media (forced-colors: active) {
+  .lamp.answer.warning {
+    --edge: 4px;
+  }
+
+  .legible .lamp.answer.warning {
+    --edge: 6px;
   }
 }
 

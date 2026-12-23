@@ -33,6 +33,7 @@ pub(super) const TESTED: &[&str] = &[
     "widgets/tooltip",
     "widgets/tooltip-below",
     "widgets/tooltip-focusable",
+    "widgets/table-fixed",
     "widgets/table-footer",
     "widgets/table-hidden-caption",
     "widgets/table-row-class",
@@ -234,6 +235,69 @@ fn a_disclosure_has_a_heading_an_id_and_an_open_state_the_app_holds() {
 }
 
 // ---- table -----------------------------------------------------------------------------------
+
+#[derive(Clone, Copy)]
+struct Field {
+    name: &'static str,
+    value: &'static str,
+    state: &'static str,
+    anchor: &'static str,
+}
+
+#[test]
+fn a_table_with_widths_has_a_fixed_layout_and_cells_on_one_line() {
+    check("widgets/table-fixed", || {
+        let columns = vec![
+            Column::text("Name", |f: &Field| f.name.to_string())
+                .row_header()
+                .one_line(),
+            Column::text("Value", |f: &Field| f.value.to_string())
+                .numeric()
+                .width_chars(9)
+                .one_line(),
+            Column::text("State", |f: &Field| f.state.to_string())
+                .width_chars(8)
+                .one_line(),
+            Column::new("Record", |f: &Field| {
+                let anchor = f.anchor;
+                view! { <a href=anchor>"Open"</a> }.into_any()
+            })
+            .width_chars(6)
+            .one_line(),
+        ];
+        let rows = vec![
+            Field {
+                name: "Tank pressure",
+                value: "21.4",
+                state: "ok",
+                anchor: "#tank",
+            },
+            Field {
+                name: "Valve \"A\" & seal",
+                value: "3",
+                state: "",
+                anchor: "#valve",
+            },
+        ];
+        view! { <DataTable caption="Fields" columns=columns rows=rows /> }
+    });
+}
+
+#[test]
+fn a_table_without_widths_has_no_columns_of_its_own_and_one_line_alone_is_no_fixed_layout() {
+    let html = render(Lang::English, || {
+        let columns = vec![Column::text("Name", |f: &&'static str| f.to_string()).one_line()];
+        view! { <DataTable caption="Names" columns=columns rows=vec!["a"] /> }
+    });
+    assert!(
+        html.contains(r#"class="one-line""#) && html.contains(r#"title="a""#),
+        "{html}"
+    );
+    assert!(
+        !html.contains("colgroup") && !html.contains("fixed") && !html.contains("least-"),
+        "{html}"
+    );
+}
 
 #[test]
 fn a_table_has_footer_rows() {

@@ -1,0 +1,12 @@
+<!-- widgets/table-fixed: DataTable with widths (0.12.0): a fixed layout with one col per column, ch-N for a width; cells on one line, a text one with its whole text as the title, an empty one and one of markup without. Twin (maud `.width_chars`, `.one_line`). -->
+<div class="table-wrap" role="region" aria-labelledby="{{t}}" tabindex="0">
+  <table class="table fixed least-48">
+    <caption id="{{t}}">Fields</caption>
+    <colgroup><col><col class="ch-9"><col class="ch-8"><col class="ch-6"></colgroup>
+    <thead><tr><th scope="col">Name</th><th scope="col" class="num">Value</th><th scope="col">State</th><th scope="col">Record</th></tr></thead>
+    <tbody>
+      <tr><th scope="row" class="one-line" title="Tank pressure">Tank pressure</th><td class="num one-line" title="21.4">21.4</td><td class="one-line" title="ok">ok</td><td class="one-line"><a href="#tank">Open</a></td></tr>
+      <tr><th scope="row" class="one-line" title="Valve &quot;A&quot; &amp; seal">Valve "A" &amp; seal</th><td class="num one-line" title="3">3</td><td class="one-line"></td><td class="one-line"><a href="#valve">Open</a></td></tr>
+    </tbody>
+  </table>
+</div>

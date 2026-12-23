@@ -6,10 +6,10 @@ use super::*;
 
 use aba_kit::ui::chart_spec::{Dash, LiveLimit, LiveLine, LiveMark, LiveSpec, Slot};
 use aba_kit::ui::{
-    Annunciator, AreaShape, AreaStroke, BearingPointer, Direction, Doubt, EventTimeline, Gauge,
-    GaugeShape, GaugeZone, GroundTrack, LampState, LiveChart, LiveState, MarkerKind, Picture,
-    PictureStrip, Readout, ReadoutSize, StatusLight, StatusStrip, TimelineStep, TrackArea,
-    TrackMarker, readouts,
+    Annunciator, AnswerLight, AreaShape, AreaStroke, BearingPointer, Direction, Doubt,
+    EventTimeline, Gauge, GaugeShape, GaugeZone, GroundTrack, LampState, LiveChart, LiveState,
+    MarkerKind, Picture, PictureStrip, Readout, ReadoutSize, StatusLight, StatusStrip,
+    TimelineStep, TrackArea, TrackMarker, readouts,
 };
 
 /// Every fixture this file compares, as `<folder>/<name>`.
@@ -18,6 +18,8 @@ pub(super) const TESTED: &[&str] = &[
     "live/gauge-arc",
     "live/gauge-no-data",
     "live/lamps",
+    "live/lamp-answer",
+    "live/lamp-big",
     "maud/picture-strip",
     "live/timeline",
     "live/timeline-problem",
@@ -209,6 +211,49 @@ fn a_panel_of_lamps_in_every_state() {
                 StatusLight::new(EN, "Pump", LampState::Warning).age(-5),
                 StatusLight::new(EN, "Camera", LampState::Unknown),
             ],
+        )
+        .render(),
+    );
+}
+
+#[test]
+fn a_panel_of_answer_lights() {
+    let none: [StatusLight; 0] = [];
+    let door = |label: &str, answer| AnswerLight::new(EN, label, answer);
+    let own = |label: &str, answer| door(label, answer).words("shut", "open", "no signal");
+    let fault = |label: &str, answer| {
+        door(label, answer)
+            .yes(LampState::Warning)
+            .no(LampState::Off)
+    };
+    check(
+        "live/lamp-answer",
+        Annunciator::new("Doors", none)
+            .lamp(door("Front door", Some(true)))
+            .lamp(own("Back door", Some(false)).age(12))
+            .lamp(own("Cellar door", None))
+            .lamp(fault("Fault", Some(true)))
+            .lamp(fault("Alarm", Some(false)))
+            .render(),
+    );
+}
+
+#[test]
+fn both_lights_in_the_big_size() {
+    check(
+        "live/lamp-big",
+        Annunciator::new(
+            "Pumps",
+            [StatusLight::new(EN, "Main pump", LampState::Ok)
+                .state_text("Running")
+                .age(72)
+                .big()],
+        )
+        .lamp(
+            AnswerLight::new(EN, "Spare pump", Some(false))
+                .words("ready", "BLOCKED", "not known")
+                .age(-5)
+                .big(),
         )
         .render(),
     );

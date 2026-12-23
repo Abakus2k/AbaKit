@@ -373,6 +373,9 @@ maud one needs no script. The CSS is `assets/theme/59-sideview.css`.
 | Readout with `on_click` (Leptos only) or `href` | `live/readout-press`, `readout-press-compact`, `readout-link` | `div.readout.pressable[.SIZE][.STATE] > button.readout-press[type=button][aria-label][aria-haspopup]?` or `a.readout-press[href][aria-label]`, and in it the parts of a readout with the same classes as `span`s: `span.live-label + span.live-value + span.live-range? + span.live-state`. The `div` has no role and no name; `aria-label` is `aba_core::live::press_name`. With `announce` the `span.sr-only[role=status]` is the second child of the `div`, never in the button. The focus ring is the `div`'s outline |
 | Readout with `widest_of`, `widest_unit` | `live/readout-words`, `readout-unit-room` | in `span.live-number` one `span.live-size[aria-hidden]` per word that is not blank, then one for the widest number when there is one, then `span.live-digits`. `.live-value` has the class `words` while a text is shown: it begins at the start and is cut with an ellipsis. The room class counts the widest word by its letters' width (`words_room_class`), never the shown one. The unit is `span.live-unit.kept > span.live-size[aria-hidden] + span.live-unit-now`, which is empty while there is none |
 | LiveChart `fill`, `head` | `live/chart-fill` (Leptos only), `live/chart-no-head` (twins) | `.chart.chart-now.fill` adds `div.chart-least[aria-hidden]` in the grid; without its head the caption and legend carry `.sr-only` (docs/charts.md, section 2) |
+| DataTable, Table with widths | `widgets/table-fixed` | with a width on any column: `table.table.fixed.least-N` and, after the caption, `colgroup` with one `col` per column, `col.ch-N` for a column with a width (1 to 40) and no class for one without; `least-N` is `least-16` to `least-200` in steps of 8 (`aba_core::table`). A cell of a one-line column is `.one-line` (the row header's `th` too), and a text cell carries its whole text as `title` (not an empty one, not one of markup). Without widths and `one_line` the markup is as before. The stacked phone layout hides the `colgroup` and still cuts the lines |
+| AnswerLight | `live/lamp-answer`, `lamp-big` | `div.lamp.answer.STATE[.big]` with `span.lamp-light[aria-hidden]` (a tick, a cross or the sign of the unknown), `span.lamp-name`, `span.lamp-state > span.lamp-words > span.lamp-size[aria-hidden]` (yes, no, not known) `+ span.lamp-word`, and `span.lamp-age`, always there and empty without a time. STATE is what the answer means (`yes`, `no`; none is `unknown`). In an Annunciator a change is said with the word that shows |
+| StatusLight in the big size | `live/lamp-big` | the lamp of section 5h with the class `big` |
 
 Behaviour (browser tests, `v0120_over.rs`): nothing in the page moves and the focus stays when the notice
 comes; its buttons work over a sheet, over a second one and over the pictures' full screen; a press on it
@@ -402,7 +405,7 @@ from when it goes with the focus in it.
 | button form | `maud/button-form`, `maud/button-form-icon` |
 | field rows | `existing/field-text`, `existing/field-number-unit`, `existing/field-number-maxlength`, `existing/field-number-width`, `existing/field-select`, `existing/field-textarea`, `existing/field-switch`, `existing/field-date-range`, `existing/field-text-keyboard`, `existing/field-textarea-keyboard`, `existing/field-text-native-required`, `existing/field-select-groups`, `existing/field-select-hidden-label`, `existing/field-checkbox-label-view`, `existing/field-label-aside`, `maud/field-file` |
 | message page | `flows/message-not-found`, `flows/message-fault`, `flows/message-no-access`, `flows/message-secondary`, `flows/message-no-home-extra` |
-| table | `widgets/table`, `widgets/table-footer`, `widgets/table-row-class`, `widgets/table-stacked`, `widgets/table-empty` |
+| table | `widgets/table`, `widgets/table-footer`, `widgets/table-row-class`, `widgets/table-stacked`, `widgets/table-empty`, `widgets/table-fixed` (0.12.0) |
 | rating (shown) | `widgets/star-rating-readonly` |
 | Markdown | `flows/markdown`, `flows/markdown-heading-ids`, `flows/markdown-heading-links`, `flows/markdown-external-links`, `flows/markdown-task-lists`, `flows/markdown-text-hook`, `flows/markdown-footnotes`, `flows/markdown-html-comments`, `flows/markdown-address-hook`, `flows/markdown-row-headers`, `flows/markdown-id-prefix` |
 | settings section, theme section | `flows/settings-section`, `flows/settings-theme`, `maud/settings-theme-german` |
@@ -413,7 +416,7 @@ from when it goes with the focus in it.
 | ground track on a map, QR code, log, check list (0.10.0) | `maud/track-map`; `tools/qr-code`, `tools/qr-code-too-long`, `maud/qr-code`; `maud/log`; `maud/check-list`, `maud/check-list-shown` |
 | picture strip (0.10.0, maud only) | `maud/picture-strip` |
 | event timeline (0.10.0) | `live/timeline` |
-| status light, annunciator (0.10.0) | `live/lamps` |
+| status light, annunciator (0.10.0), answer light and the big size (0.12.0) | `live/lamps`, `live/lamp-answer`, `live/lamp-big` |
 | gauge (0.10.0) | `live/gauge`, `live/gauge-arc`, `live/gauge-no-data` |
 | row body, disclosure line, card without a cover, Stat link, colour key, field pair (0.11.0) | `widgets/row-body`, `widgets/disclosure-line`, `widgets/tile-detailed`, `data/stat-link`, `widgets/color-key`, `widgets/field-pair` |
 | side view (0.11.0) | `sideview/sideview`, `sideview/sideview-lying`, `sideview/sideview-standing`, `sideview/sideview-empty` |

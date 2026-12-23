@@ -39,6 +39,7 @@ pub(super) const TESTED: &[&str] = &[
     "widgets/tooltip",
     "widgets/tooltip-below",
     "widgets/tooltip-focusable",
+    "widgets/table-fixed",
     "widgets/table-footer",
     "widgets/table-hidden-caption",
     "widgets/table-row-class",
@@ -145,6 +146,39 @@ fn nutrition() -> Table {
     Table::new("Nutrition")
         .column("Name")
         .numeric_column("Per serving")
+}
+
+#[test]
+fn a_table_with_widths_matches_its_fixture() {
+    let link = |to: &str| html! { a href=(to) { "Open" } };
+    check(
+        "widgets/table-fixed",
+        Table::new("Fields")
+            .row_header("Name")
+            .one_line()
+            .numeric_column("Value")
+            .width_chars(9)
+            .one_line()
+            .column("State")
+            .width_chars(8)
+            .one_line()
+            .column("Record")
+            .width_chars(6)
+            .one_line()
+            .row([
+                html! { "Tank pressure" },
+                html! { "21.4" },
+                html! { "ok" },
+                link("#tank"),
+            ])
+            .row([
+                html! { "Valve \"A\" & seal" },
+                html! { "3" },
+                html! {},
+                link("#valve"),
+            ])
+            .render(),
+    );
 }
 
 #[test]

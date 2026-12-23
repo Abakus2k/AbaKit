@@ -24,6 +24,8 @@
 //! | [`meter`] | what a progress bar and a meter of both twins share: harmless numbers and the value text (0.11.0) |
 //! | [`tiles`] | places on the earth, and which map tiles lie under a plan view (0.10.0) |
 //! | [`track`] | the geometry of a plan view in metres around an origin (0.10.0) |
+//! | [`answer`] | an answer as a light: yes, no or not known, its sign, state and word (0.12.0) |
+//! | [`table`] | the classes of a table with fixed columns (0.12.0) |
 //! | [`format`] | numbers, money, percent and durations as a page writes them, in both languages (0.6.0) |
 //! | `markdown` | `to_html` and `safe_url`: the Markdown renderer of both twins (feature `markdown`) |
 //! | `qr` | a text as the drawing of a QR code (feature `qr`, 0.10.0) |
@@ -35,6 +37,7 @@
 //! [aba-kit]: https://github.com/Abakus2k/AbaKit
 //! [aba-ui]: https://github.com/Abakus2k/AbaKit/tree/main/crates/aba-ui
 
+pub mod answer;
 pub mod avatar;
 pub mod bearing;
 pub mod chart;
@@ -55,6 +58,7 @@ pub mod picture;
 pub mod qr;
 pub mod scrub;
 pub mod sideview;
+pub mod table;
 pub mod texts;
 pub mod theme;
 pub mod tiles;

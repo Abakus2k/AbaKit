@@ -1012,6 +1012,7 @@ img.avatar.whole {
 }
 
 .table {
+  --cell-x: 12px;
   width: 100%;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
@@ -1041,7 +1042,7 @@ img.avatar.whole {
 
 .table th,
 .table td {
-  padding: 8px 12px;
+  padding: 8px var(--cell-x);
   border-top: 1px solid var(--border);
   overflow-wrap: break-word;
   text-align: start;
@@ -1091,8 +1092,8 @@ img.avatar.whole {
   align-items: center;
   gap: 4px;
   min-height: 44px;
-  margin: -8px -12px;
-  padding: 8px 12px;
+  margin: -8px calc(-1 * var(--cell-x, 12px));
+  padding: 8px var(--cell-x, 12px);
   border: 0;
   background: transparent;
   color: inherit;
@@ -1124,6 +1125,108 @@ img.avatar.whole {
 .table tfoot td {
   border-top: 2px solid var(--border);
   font-weight: 700;
+}
+
+/* Columns that stand still (0.12.0): with a width on any column the table has a fixed layout, so
+   what a cell holds moves no column. `col.ch-N` has room for N digits beside the cell's padding;
+   the columns without a width share the rest, and `least-N` is the width below which the frame
+   scrolls before they are squeezed (`aba_core::table`). */
+.table.fixed {
+  table-layout: fixed;
+}
+
+.table col.ch-1 { width: calc(1ch + 2 * var(--cell-x)); }
+.table col.ch-2 { width: calc(2ch + 2 * var(--cell-x)); }
+.table col.ch-3 { width: calc(3ch + 2 * var(--cell-x)); }
+.table col.ch-4 { width: calc(4ch + 2 * var(--cell-x)); }
+.table col.ch-5 { width: calc(5ch + 2 * var(--cell-x)); }
+.table col.ch-6 { width: calc(6ch + 2 * var(--cell-x)); }
+.table col.ch-7 { width: calc(7ch + 2 * var(--cell-x)); }
+.table col.ch-8 { width: calc(8ch + 2 * var(--cell-x)); }
+.table col.ch-9 { width: calc(9ch + 2 * var(--cell-x)); }
+.table col.ch-10 { width: calc(10ch + 2 * var(--cell-x)); }
+.table col.ch-11 { width: calc(11ch + 2 * var(--cell-x)); }
+.table col.ch-12 { width: calc(12ch + 2 * var(--cell-x)); }
+.table col.ch-13 { width: calc(13ch + 2 * var(--cell-x)); }
+.table col.ch-14 { width: calc(14ch + 2 * var(--cell-x)); }
+.table col.ch-15 { width: calc(15ch + 2 * var(--cell-x)); }
+.table col.ch-16 { width: calc(16ch + 2 * var(--cell-x)); }
+.table col.ch-17 { width: calc(17ch + 2 * var(--cell-x)); }
+.table col.ch-18 { width: calc(18ch + 2 * var(--cell-x)); }
+.table col.ch-19 { width: calc(19ch + 2 * var(--cell-x)); }
+.table col.ch-20 { width: calc(20ch + 2 * var(--cell-x)); }
+.table col.ch-21 { width: calc(21ch + 2 * var(--cell-x)); }
+.table col.ch-22 { width: calc(22ch + 2 * var(--cell-x)); }
+.table col.ch-23 { width: calc(23ch + 2 * var(--cell-x)); }
+.table col.ch-24 { width: calc(24ch + 2 * var(--cell-x)); }
+.table col.ch-25 { width: calc(25ch + 2 * var(--cell-x)); }
+.table col.ch-26 { width: calc(26ch + 2 * var(--cell-x)); }
+.table col.ch-27 { width: calc(27ch + 2 * var(--cell-x)); }
+.table col.ch-28 { width: calc(28ch + 2 * var(--cell-x)); }
+.table col.ch-29 { width: calc(29ch + 2 * var(--cell-x)); }
+.table col.ch-30 { width: calc(30ch + 2 * var(--cell-x)); }
+.table col.ch-31 { width: calc(31ch + 2 * var(--cell-x)); }
+.table col.ch-32 { width: calc(32ch + 2 * var(--cell-x)); }
+.table col.ch-33 { width: calc(33ch + 2 * var(--cell-x)); }
+.table col.ch-34 { width: calc(34ch + 2 * var(--cell-x)); }
+.table col.ch-35 { width: calc(35ch + 2 * var(--cell-x)); }
+.table col.ch-36 { width: calc(36ch + 2 * var(--cell-x)); }
+.table col.ch-37 { width: calc(37ch + 2 * var(--cell-x)); }
+.table col.ch-38 { width: calc(38ch + 2 * var(--cell-x)); }
+.table col.ch-39 { width: calc(39ch + 2 * var(--cell-x)); }
+.table col.ch-40 { width: calc(40ch + 2 * var(--cell-x)); }
+
+.table.fixed.least-16 { min-width: calc(16 * 1ch); }
+.table.fixed.least-24 { min-width: calc(24 * 1ch); }
+.table.fixed.least-32 { min-width: calc(32 * 1ch); }
+.table.fixed.least-40 { min-width: calc(40 * 1ch); }
+.table.fixed.least-48 { min-width: calc(48 * 1ch); }
+.table.fixed.least-56 { min-width: calc(56 * 1ch); }
+.table.fixed.least-64 { min-width: calc(64 * 1ch); }
+.table.fixed.least-72 { min-width: calc(72 * 1ch); }
+.table.fixed.least-80 { min-width: calc(80 * 1ch); }
+.table.fixed.least-88 { min-width: calc(88 * 1ch); }
+.table.fixed.least-96 { min-width: calc(96 * 1ch); }
+.table.fixed.least-104 { min-width: calc(104 * 1ch); }
+.table.fixed.least-112 { min-width: calc(112 * 1ch); }
+.table.fixed.least-120 { min-width: calc(120 * 1ch); }
+.table.fixed.least-128 { min-width: calc(128 * 1ch); }
+.table.fixed.least-136 { min-width: calc(136 * 1ch); }
+.table.fixed.least-144 { min-width: calc(144 * 1ch); }
+.table.fixed.least-152 { min-width: calc(152 * 1ch); }
+.table.fixed.least-160 { min-width: calc(160 * 1ch); }
+.table.fixed.least-168 { min-width: calc(168 * 1ch); }
+.table.fixed.least-176 { min-width: calc(176 * 1ch); }
+.table.fixed.least-184 { min-width: calc(184 * 1ch); }
+.table.fixed.least-192 { min-width: calc(192 * 1ch); }
+.table.fixed.least-200 { min-width: calc(200 * 1ch); }
+
+/* A cell on one line: what does not fit ends in an ellipsis. In a table without widths the column
+   is as wide as the text, so nothing is cut. */
+.table th.one-line,
+.table td.one-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The bold figures of a total and of a row header are wider than a body cell's: a cell on one line
+   gives them the room out of its padding, on the side the text does not start from. */
+.table.fixed tfoot td.one-line,
+.table.fixed th[scope="row"].one-line {
+  padding-inline-end: calc(var(--cell-x) - 1ch);
+}
+
+.table.fixed tfoot td.num.one-line,
+.table.fixed th[scope="row"].num.one-line {
+  padding-inline: calc(var(--cell-x) - 1ch) var(--cell-x);
+}
+
+/* A sort button keeps to its column: a long title wraps inside it. */
+.table.fixed .th-sort {
+  max-width: calc(100% + 2 * var(--cell-x));
+  overflow-wrap: anywhere;
+  text-align: inherit;
 }
 
 /* The stacked phone layout (0.5.0, `.table-wrap.stacked`): below 700 px each row is a block of
@@ -1215,6 +1318,19 @@ img.avatar.whole {
 
   .table-wrap.stacked .table td.num {
     text-align: start;
+  }
+
+  /* Blocks have no columns, so no widths either; a cell on one line is still cut. */
+  .table-wrap.stacked .table.fixed {
+    min-width: 0;
+  }
+
+  .table-wrap.stacked .table colgroup {
+    display: none;
+  }
+
+  .table-wrap.stacked .table.fixed :is(th, td).one-line {
+    padding: 0;
   }
 
   /* A cell that spans columns takes the whole row of the block. */

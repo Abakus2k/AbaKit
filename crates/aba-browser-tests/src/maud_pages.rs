@@ -29,6 +29,7 @@
 //! | `/maud/data-stats`, `data-values`, `data-controls`, `data-tables`, `data-days` | the 0.6.0 data widgets (same file) |
 //! | `/maud/v090-tiles` | the 0.9.0 avatars, cards with a cover, key and value list, row end icon (src/maud_pages/v090_tiles.rs) |
 //! | `/maud/live` | the 0.10.0 live displays (src/maud_pages/live.rs) |
+//! | `/maud/fixed-answers` | the 0.12.0 table with widths and the lights for an answer (src/maud_pages/v0120_fixed.rs) |
 //! | `/maud/live-charts` | the 0.10.0 live chart, ground track and bearing pointer (src/maud_pages/live_charts.rs) |
 //! | `/maud/tools` | the 0.10.0 map tiles, QR code, log and check list (src/maud_pages/tools.rs) |
 //! | `/maud/v0110-track` | the 0.11.0 ground track with areas, dots and moving marks (src/maud_pages/v0110_track.rs) |
@@ -283,6 +284,8 @@ mod v0110_data;
 mod v0120_over;
 // The 0.12.0 readouts that are links and that keep the room of words and units.
 mod v0120_press;
+// The 0.12.0 table with widths and the lights for an answer.
+mod v0120_fixed;
 
 /// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
@@ -314,6 +317,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(v0110_data::PAGES)
         .chain(v0120_over::PAGES)
         .chain(v0120_press::PAGES)
+        .chain(v0120_fixed::PAGES)
 }
 
 /// The routes of the maud gallery (absolute paths, merged into the test server).

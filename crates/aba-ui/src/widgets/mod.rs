@@ -24,7 +24,7 @@
 //! | `dock` | FloatingButton, Dock (0.7.0) |
 //! | `gauge` | [`Gauge`](gauge::Gauge) (0.10.0) |
 //! | `hold` | [`HoldButton`](hold::HoldButton) (0.10.0) |
-//! | `lamp` | [`StatusLight`](lamp::StatusLight), [`Annunciator`](lamp::Annunciator) (0.10.0) |
+//! | `lamp` | [`StatusLight`](lamp::StatusLight), [`Annunciator`](lamp::Annunciator) (0.10.0), [`AnswerLight`](lamp::AnswerLight) (0.12.0) |
 //! | `pictures` | [`PictureViewer`](pictures::PictureViewer) (0.10.0), [`FullScreenPictures`](pictures::FullScreenPictures) (0.11.0) |
 //! | `timeline` | [`EventTimeline`](timeline::EventTimeline) (0.10.0) |
 //! | `live` | [`Readout`](live::Readout), [`Readouts`](live::Readouts) (0.10.0) |

@@ -90,6 +90,10 @@ crate::strings! {
         rising: "rising", "steigend";
         falling: "falling", "fallend";
         steady: "steady", "gleichbleibend";
+        /// The words of a light for an answer (0.12.0), where the app gives none.
+        yes: "Yes", "Ja";
+        no: "No", "Nein";
+        not_known: "Not known", "Nicht bekannt";
         /// The lowest and the highest value seen, under the number.
         lowest: "Min {value}", "Min. {value}";
         highest: "Max {value}", "Max. {value}";

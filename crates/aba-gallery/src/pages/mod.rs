@@ -69,6 +69,8 @@ pub mod v0120_over;
 pub mod v0120_press;
 // Since 0.12.0 `v0120_fill.rs` shows the live chart that fills its box.
 pub mod v0120_fill;
+// Since 0.12.0 `v0120_fixed.rs` shows tables with widths and the lights for an answer.
+pub mod v0120_fixed;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -161,6 +163,7 @@ impl Area {
         pages.extend(v0120_over::pages(self));
         pages.extend(v0120_press::pages(self));
         pages.extend(v0120_fill::pages(self));
+        pages.extend(v0120_fixed::pages(self));
         pages
     }
 }

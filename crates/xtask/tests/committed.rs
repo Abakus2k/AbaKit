@@ -39,6 +39,7 @@ fn every_partial_has_its_owner_and_the_order_is_fixed() {
             "59-live.css",
             "59-sideview.css",
             "59-tools.css",
+            "59-yes-no.css",
             "60-flows.css",
             "61-over.css",
             "65-markdown.css",

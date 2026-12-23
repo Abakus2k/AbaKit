@@ -1,10 +1,13 @@
 //! Named lamps: a light with its state and how long it has been so, and a panel of them (0.10.0).
 //!
-//! Markup: docs/markup-contract.md, section 5h, and the fixtures `live/lamp*`, which the maud twin
-//! (`aba_kit::ui::StatusLight`, `Annunciator`) matches.
+//! Markup: docs/markup-contract.md, sections 5h and 5m, and the fixtures `live/lamp*`, which the
+//! maud twin (`aba_kit::ui::StatusLight`, `AnswerLight`, `Annunciator`) matches.
 //!
 //! - [`StatusLight`]: a name, a light (a drawing of its own per state, never only a colour), the
 //!   state as a word and the time since it last changed.
+//! - [`AnswerLight`] (0.12.0): the same for yes, no or not known. The sign tells the answer, the
+//!   state tells what it means, and the room of all three words is kept, so a new answer moves
+//!   nothing.
 //! - [`Annunciator`]: a named grid of them. It is also the one voice of its lamps: when lamps
 //!   change, a screen reader hears the changes of a second together ("Pump: Warning. Battery:
 //!   Caution"), and nothing when a lamp only flickered and is back where it was.
@@ -12,10 +15,12 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
+use aba_core::answer::{self, Words};
 use aba_core::fill;
 use aba_core::format::duration;
 use leptos::prelude::*;
 
+pub use aba_core::answer::LampSize;
 pub use aba_core::live::LampState;
 
 use super::common::{class_attr, join_class};
@@ -124,6 +129,10 @@ pub fn StatusLight(
     /// When the state last changed, in milliseconds since 1970 (`Date.now()`).
     #[prop(optional, into)]
     changed_at: MaybeProp<f64>,
+    /// [`LampSize::Big`] (0.12.0) is read from a few metres, beside large numbers. Give it at
+    /// least 16 rem of width.
+    #[prop(optional)]
+    size: LampSize,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     let state = Memo::new(move |_| state.get());
@@ -133,6 +142,139 @@ pub fn StatusLight(
             .filter(|text| !text.trim().is_empty())
             .unwrap_or_else(|| state.get().word(lang()).to_string())
     });
+    let age = lamp_changes(state, label, changed_at, |state| {
+        state.word(lang()).to_string()
+    });
+    view! {
+        <div class=move || lamp_class("lamp", state.get(), size, class.get())>
+            <span class="lamp-light" aria-hidden="true">
+                {move || draw(state.get().icon())}
+            </span>
+            <span class="lamp-name">{move || label.get()}</span>
+            <span class="lamp-state">{move || word.get()}</span>
+            {move || {
+                age.with(Option::is_some)
+                    .then(|| view! { <span class="lamp-age">{move || age.get()}</span> })
+            }}
+        </div>
+    }
+}
+
+/// A light for an answer (0.12.0): yes, no or not known. A tick, a cross and a third sign tell
+/// the answer; the colour and the edge tell what it means, which the app says with `yes` and
+/// `no` (a yes can be the bad one). No answer is always shown as unknown.
+///
+/// The word is the app's, else the built-in "Yes", "No" and "Not known". The room of all three
+/// is kept, and that of the time since the last change, so no answer moves anything. In an
+/// [`Annunciator`] a change is said with the word that shows ("Main valve: closed").
+///
+/// Without `changed_at` the lamp measures from the changes it sees itself, and shows no time
+/// before the first one.
+///
+/// ```ignore
+/// <AnswerLight label="Door" answer=shut yes_word="shut" no_word="open" size=LampSize::Big />
+/// <AnswerLight label="Fault" answer=fault yes=LampState::Warning no=LampState::Off />
+/// ```
+#[component]
+pub fn AnswerLight(
+    /// What the lamp stands for.
+    #[prop(into)]
+    label: Signal<String>,
+    /// `Some(true)` yes, `Some(false)` no, `None` not known.
+    #[prop(into)]
+    answer: Signal<Option<bool>>,
+    /// The state a yes is shown in.
+    #[prop(default = LampState::Ok)]
+    yes: LampState,
+    /// The state a no is shown in.
+    #[prop(default = LampState::Warning)]
+    no: LampState,
+    /// The word for yes.
+    #[prop(optional, into)]
+    yes_word: MaybeProp<String>,
+    /// The word for no.
+    #[prop(optional, into)]
+    no_word: MaybeProp<String>,
+    /// The word for no answer.
+    #[prop(optional, into)]
+    unknown_word: MaybeProp<String>,
+    /// [`LampSize::Big`] is read from a few metres, beside large numbers. Give it at least
+    /// 16 rem of width.
+    #[prop(optional)]
+    size: LampSize,
+    /// When the answer last changed, in milliseconds since 1970 (`Date.now()`).
+    #[prop(optional, into)]
+    changed_at: MaybeProp<f64>,
+    #[prop(optional, into)] class: MaybeProp<String>,
+) -> impl IntoView {
+    let answer = Memo::new(move |_| answer.get());
+    let words = Memo::new(move |_| {
+        Words::new(
+            lang(),
+            yes_word.get().as_deref(),
+            no_word.get().as_deref(),
+            unknown_word.get().as_deref(),
+        )
+    });
+    let age = lamp_changes(answer, label, changed_at, move |answer| {
+        words.with_untracked(|words| words.of(*answer).to_string())
+    });
+    let state = move || answer::state(answer.get(), yes, no);
+    view! {
+        <div class=move || lamp_class("lamp answer", state(), size, class.get())>
+            <span class="lamp-light" aria-hidden="true">
+                {move || draw(answer::icon(answer.get()))}
+            </span>
+            <span class="lamp-name">{move || label.get()}</span>
+            <span class="lamp-state">
+                <span class="lamp-words">
+                    {move || {
+                        words
+                            .get()
+                            .all()
+                            .map(|word| {
+                                let word = word.to_string();
+                                view! {
+                                    <span class="lamp-size" aria-hidden="true">
+                                        {word}
+                                    </span>
+                                }
+                            })
+                            .into_iter()
+                            .collect_view()
+                    }}
+                    <span class="lamp-word">
+                        {move || words.with(|words| words.of(answer.get()).to_string())}
+                    </span>
+                </span>
+            </span>
+            // Always there: the place of the time is kept from the start.
+            <span class="lamp-age">{move || age.get()}</span>
+        </div>
+    }
+}
+
+/// The classes of a lamp's root: its own, its state, its size, then the app's.
+fn lamp_class(own: &str, state: LampState, size: LampSize, extra: Option<String>) -> String {
+    let mut classes = format!("{own} {}", state.class());
+    if !size.class().is_empty() {
+        classes = format!("{classes} {}", size.class());
+    }
+    join_class(&classes, extra)
+}
+
+/// What both lights do with a change of what they show: they count the time since it, and tell
+/// the panel around them, with the word `said` gives for what was and for what is. Returns that
+/// time as a text ("for 12 s"), none before the first change without `changed_at`.
+fn lamp_changes<T>(
+    shown: Memo<T>,
+    label: Signal<String>,
+    changed_at: MaybeProp<f64>,
+    said: impl Fn(&T) -> String + Send + Sync + 'static,
+) -> Memo<Option<String>>
+where
+    T: Copy + PartialEq + Send + Sync + 'static,
+{
     // The change this lamp saw itself.
     let seen = RwSignal::new(None::<f64>);
     let now = RwSignal::new(now_ms());
@@ -154,38 +296,20 @@ pub fn StatusLight(
         }
         let voice = use_context::<Voice>();
         let me = next_lamp();
-        Effect::new(move |before: Option<LampState>| {
-            let current = state.get();
+        Effect::new(move |before: Option<T>| {
+            let current = shown.get();
             if let Some(before) = before.filter(|before| *before != current) {
                 let at = now_ms();
                 now.set(at);
                 seen.set(Some(at));
                 if let Some(voice) = voice {
-                    let lang = lang();
-                    voice.note(
-                        me,
-                        label.get_untracked(),
-                        before.word(lang).to_string(),
-                        current.word(lang).to_string(),
-                    );
+                    voice.note(me, label.get_untracked(), said(&before), said(&current));
                 }
             }
             current
         });
     }
-    view! {
-        <div class=move || join_class(&format!("lamp {}", state.get().class()), class.get())>
-            <span class="lamp-light" aria-hidden="true">
-                {move || draw(state.get().icon())}
-            </span>
-            <span class="lamp-name">{move || label.get()}</span>
-            <span class="lamp-state">{move || word.get()}</span>
-            {move || {
-                age.with(Option::is_some)
-                    .then(|| view! { <span class="lamp-age">{move || age.get()}</span> })
-            }}
-        </div>
-    }
+    age
 }
 
 /// A number of its own for each lamp.
@@ -195,8 +319,8 @@ fn next_lamp() -> u64 {
     NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
-/// A named panel of [`StatusLight`]s: a grid that fills the width, and one live region for all of
-/// its lamps.
+/// A named panel of [`StatusLight`]s and [`AnswerLight`]s: a grid that fills the width, and one
+/// live region for all of its lamps.
 ///
 /// ```ignore
 /// <Annunciator label="Systems">

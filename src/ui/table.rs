@@ -23,7 +23,13 @@
 //! 0.11.0: a table without rows says so, as aba-ui's does: one `td.table-empty` across the
 //! columns, "Nothing to show" in the page's language ([`Table::lang`]) or the app's own words
 //! ([`Table::empty`]).
+//!
+//! 0.12.0, the same as aba-ui's `DataTable`: columns with a width in digits
+//! ([`Table::width_chars`]; with one the table has a fixed layout) and cells on one line
+//! ([`Table::one_line`], cut with an ellipsis; a cell that is a plain text carries it as its
+//! `title`).
 
+use aba_core::table::{least_class, width_chars, width_class};
 use aba_core::{Icon, texts};
 use maud::{Markup, PreEscaped, Render, html};
 
@@ -129,6 +135,8 @@ struct Col {
     row_header: bool,
     /// A server-sorted column: the link and the state.
     sort: Option<(String, Option<Sort>)>,
+    width: Option<u8>,
+    one_line: bool,
 }
 
 impl Col {
@@ -138,6 +146,8 @@ impl Col {
             numeric: false,
             row_header: false,
             sort: None,
+            width: None,
+            one_line: false,
         }
     }
 }
@@ -238,6 +248,39 @@ impl Table {
         column.numeric = true;
         column.sort = Some((href.into(), sort));
         self.columns.push(column);
+        self
+    }
+
+    /// The column added last has room for `chars` digits beside its padding, whatever is in it
+    /// (aba-ui's `Column::width_chars`): 0 counts as 1, more than 40 as 40. With a width on any
+    /// column the table has a fixed layout, in which the others share the rest. Before the first
+    /// column it does nothing.
+    ///
+    /// ```
+    /// use aba_kit::ui::Table;
+    /// use maud::Render;
+    ///
+    /// let table = Table::new("Fields")
+    ///     .row_header("Name").one_line()
+    ///     .numeric_column("Value").width_chars(9).one_line()
+    ///     .render()
+    ///     .into_string();
+    /// assert!(table.contains(r#"<colgroup><col><col class="ch-9"></colgroup>"#));
+    /// ```
+    pub fn width_chars(mut self, chars: u8) -> Table {
+        if let Some(column) = self.columns.last_mut() {
+            column.width = Some(width_chars(chars));
+        }
+        self
+    }
+
+    /// The cells of the column added last stay on one line (aba-ui's `Column::one_line`): what
+    /// does not fit ends in an ellipsis. A cell that is a plain text carries it as its `title`;
+    /// a cell of markup has none. Before the first column it does nothing.
+    pub fn one_line(mut self) -> Table {
+        if let Some(column) = self.columns.last_mut() {
+            column.one_line = true;
+        }
         self
     }
 
@@ -357,18 +400,24 @@ impl Table {
                 @let column = &self.columns[at];
                 @let class = class_list(
                     "",
-                    &[column.numeric.then_some("num"), cell.tone.map(CellTone::class)],
+                    &[
+                        column.numeric.then_some("num"),
+                        cell.tone.map(CellTone::class),
+                        column.one_line.then_some("one-line"),
+                    ],
                 );
                 @let class = (!class.is_empty()).then_some(class);
                 @let colspan = (span > 1).then(|| span.to_string());
                 @let label = labels.get(at).cloned().flatten();
+                @let title = column.one_line.then(|| plain_text(&cell.content)).flatten();
                 @if column.row_header {
-                    th scope="row" class=[class] colspan=[colspan] role=[role("rowheader")]
-                        data-label=[label] {
+                    th scope="row" class=[class] colspan=[colspan] title=[title]
+                        role=[role("rowheader")] data-label=[label] {
                         (cell.content)
                     }
                 } @else {
-                    td class=[class] colspan=[colspan] role=[role("cell")] data-label=[label] {
+                    td class=[class] colspan=[colspan] title=[title] role=[role("cell")]
+                        data-label=[label] {
                         (cell.content)
                     }
                 }
@@ -402,6 +451,13 @@ impl Table {
     }
 }
 
+/// A cell's content when it is a text and no markup, for its `title`. It is escaped already, as
+/// for a text; a quote that the page wrote unescaped must not end the attribute.
+fn plain_text(markup: &Markup) -> Option<PreEscaped<String>> {
+    let text = markup.0.as_str();
+    (!text.is_empty() && !text.contains('<')).then(|| PreEscaped(text.replace('"', "&quot;")))
+}
+
 /// The text of a piece of markup (its tags left out, its entities kept), for an attribute: a
 /// column title as a cell's `data-label`.
 fn text_of(markup: &Markup) -> PreEscaped<String> {
@@ -426,6 +482,13 @@ impl Render for Table {
             &[self.stacked.then_some("stacked"), self.class.as_deref()],
         );
         let role = |name: &'static str| self.stacked.then_some(name);
+        let fixed = self.columns.iter().any(|column| column.width.is_some());
+        let table_class = if fixed {
+            let least = least_class(self.columns.iter().map(|column| column.width));
+            format!("table fixed {least}")
+        } else {
+            "table".to_string()
+        };
         let labels: Vec<Option<PreEscaped<String>>> = self
             .columns
             .iter()
@@ -433,8 +496,15 @@ impl Render for Table {
             .collect();
         html! {
             div class=(class) role="region" aria-labelledby=(id) tabindex="0" {
-                table class="table" role=[role("table")] {
+                table class=(table_class) role=[role("table")] {
                     caption id=(id) class=[self.hidden_caption.then_some("sr-only")] { (self.caption) }
+                    @if fixed {
+                        colgroup {
+                            @for column in &self.columns {
+                                col class=[column.width.map(width_class)];
+                            }
+                        }
+                    }
                     thead role=[role("rowgroup")] {
                         tr role=[role("row")] {
                             @for column in &self.columns {
@@ -550,6 +620,31 @@ mod tests {
             .render()
             .into_string();
         assert!(html.contains(r#"<a href="/x">x &amp; y</a>"#), "{html}");
+    }
+
+    #[test]
+    fn a_one_line_cell_of_text_has_it_as_its_title_and_no_quote_ends_it() {
+        let html = Table::new("T")
+            .column("A")
+            .width_chars(4)
+            .one_line()
+            .row([PreEscaped("6\" pipe")])
+            .row([PreEscaped("")])
+            .render()
+            .into_string();
+        assert!(html.contains(r#"title="6&quot; pipe""#), "{html}");
+        assert_eq!(html.matches("title=").count(), 1, "{html}");
+        // Before the first column the two settings do nothing.
+        let none = Table::new("T")
+            .width_chars(4)
+            .one_line()
+            .column("A")
+            .row(["a"]);
+        let html = none.render().into_string();
+        assert!(
+            !html.contains("one-line") && !html.contains("colgroup"),
+            "{html}"
+        );
     }
 
     #[test]

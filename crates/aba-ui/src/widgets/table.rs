@@ -26,11 +26,18 @@
 //! 0.11.0: rows that keep their identity (`key`): a row's cells stay in the document through a
 //! sort, an insert and a live update and are changed in place, so the focus, a typed text or an
 //! open fold stays with its record; and an `id` for the caption.
+//!
+//! 0.12.0: columns that stand still. A column may have a width in digits
+//! ([`Column::width_chars`]); with a width on any column the table has a fixed layout
+//! (`table.fixed.least-N` and a `colgroup` with one `col.ch-N` per column that has a width), so
+//! what a cell holds no longer moves the columns. [`Column::one_line`] keeps a cell on one line
+//! and cuts what does not fit with an ellipsis (`.one-line`; fixture `widgets/table-fixed`).
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use aba_core::table::{least_class, width_chars, width_class};
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
@@ -116,6 +123,7 @@ type CellFn<R> = Arc<dyn Fn(&R) -> AnyView + Send + Sync>;
 type CompareFn<R> = Arc<dyn Fn(&R, &R) -> Ordering + Send + Sync>;
 type ToneFn<R> = Arc<dyn Fn(&R) -> Option<CellTone> + Send + Sync>;
 type WhenFn<R> = Arc<dyn Fn(&R) -> bool + Send + Sync>;
+type TextFn<R> = Arc<dyn Fn(&R) -> String + Send + Sync>;
 
 /// One column of a [`DataTable`]: its title, how a row's cell looks and, when the column can be
 /// sorted, how two rows compare.
@@ -134,6 +142,10 @@ pub struct Column<R> {
     span: Option<(usize, WhenFn<R>)>,
     cell: CellFn<R>,
     compare: Option<CompareFn<R>>,
+    /// The text of a text column's cell, for its `title` when it is cut.
+    text: Option<TextFn<R>>,
+    width: Option<u8>,
+    one_line: bool,
 }
 
 impl<R> Clone for Column<R> {
@@ -146,6 +158,9 @@ impl<R> Clone for Column<R> {
             span: self.span.clone(),
             cell: self.cell.clone(),
             compare: self.compare.clone(),
+            text: self.text.clone(),
+            width: self.width,
+            one_line: self.one_line,
         }
     }
 }
@@ -164,6 +179,9 @@ impl<R: 'static> Column<R> {
             span: None,
             cell: Arc::new(cell),
             compare: None,
+            text: None,
+            width: None,
+            one_line: false,
         }
     }
 
@@ -172,7 +190,11 @@ impl<R: 'static> Column<R> {
         title: impl Into<Signal<String>>,
         get: impl Fn(&R) -> String + Send + Sync + 'static,
     ) -> Self {
-        Column::new(title, move |row| view! { {get(row)} }.into_any())
+        let get: TextFn<R> = Arc::new(get);
+        let shown = get.clone();
+        let mut column = Column::new(title, move |row| view! { {shown(row)} }.into_any());
+        column.text = Some(get);
+        column
     }
 
     /// Numbers: the column is aligned to the right, with tabular figures.
@@ -206,6 +228,26 @@ impl<R: 'static> Column<R> {
         when: impl Fn(&R) -> bool + Send + Sync + 'static,
     ) -> Self {
         self.span = Some((columns.max(1), Arc::new(when)));
+        self
+    }
+
+    /// The column has room for `chars` digits beside its padding, whatever is in it (0.12.0):
+    /// 0 counts as 1, more than 40 as 40. With a width on any column the table has a fixed
+    /// layout: the columns with a width keep it, the others share the rest, and a new value
+    /// moves no column. A table that is narrower than its columns need scrolls sideways in its
+    /// frame. A value that is wider than its column wraps and so makes its row higher; with
+    /// [`one_line`](Column::one_line) it is cut instead.
+    pub fn width_chars(mut self, chars: u8) -> Self {
+        self.width = Some(width_chars(chars));
+        self
+    }
+
+    /// The cells of this column stay on one line (0.12.0): what does not fit ends in an
+    /// ellipsis. A [`Column::text`] then carries the whole text as the cell's `title`; a column
+    /// whose cell is a view has none. In a table without widths the column is as wide as the
+    /// longest text, so nothing is cut.
+    pub fn one_line(mut self) -> Self {
+        self.one_line = true;
         self
     }
 
@@ -466,6 +508,21 @@ where
         })
         .collect_view();
 
+    let fixed = columns.iter().any(|column| column.width.is_some());
+    let table_class = if fixed {
+        let least = least_class(columns.iter().map(|column| column.width));
+        format!("table fixed {least}")
+    } else {
+        "table".to_string()
+    };
+    let colgroup = fixed.then(|| {
+        let cols = columns
+            .iter()
+            .map(|column| view! { <col class=column.width.map(width_class) /> })
+            .collect_view();
+        view! { <colgroup>{cols}</colgroup> }
+    });
+
     let body_ref = NodeRef::<leptos::html::Tbody>::new();
     let empty_row = move || {
         view! {
@@ -602,10 +659,11 @@ where
             aria-labelledby=caption_id
             tabindex="0"
         >
-            <table class="table" role=role("table")>
+            <table class=table_class role=role("table")>
                 <caption id=caption_for class=hide_caption.then_some("sr-only")>
                     {move || caption.get()}
                 </caption>
+                {colgroup}
                 <thead role=role("rowgroup")>
                     <tr role=role("row")>{head}</tr>
                 </thead>
@@ -642,6 +700,7 @@ fn row_cells<R: 'static>(columns: &[Column<R>], row: &R, stacked: bool) -> impl 
                 .as_ref()
                 .and_then(|tone| tone(row))
                 .map(CellTone::class),
+            column.one_line.then_some("one-line"),
         ]
         .into_iter()
         .flatten()
@@ -649,6 +708,12 @@ fn row_cells<R: 'static>(columns: &[Column<R>], row: &R, stacked: bool) -> impl 
         .join(" ");
         let class = (!class.is_empty()).then_some(class);
         let colspan = span.map(|count| count.to_string());
+        let whole = column
+            .text
+            .as_ref()
+            .filter(|_| column.one_line)
+            .map(|text| text(row))
+            .filter(|text| !text.is_empty());
         let title = column.title;
         let label = move || stacked.then(|| title.get());
         cells.push(if column.row_header {
@@ -657,6 +722,7 @@ fn row_cells<R: 'static>(columns: &[Column<R>], row: &R, stacked: bool) -> impl 
                     scope="row"
                     class=class
                     colspan=colspan
+                    title=whole
                     role=stacked.then_some("rowheader")
                     data-label=label
                 >
@@ -669,6 +735,7 @@ fn row_cells<R: 'static>(columns: &[Column<R>], row: &R, stacked: bool) -> impl 
                 <td
                     class=class
                     colspan=colspan
+                    title=whole
                     role=stacked.then_some("cell")
                     data-label=label
                 >
