@@ -814,7 +814,14 @@ fn a_maud_row_posts_its_own_form_and_its_fold_opens_without_a_script() {
     let first = at("row-forms", "li.row:first-child");
     assert!(!s.exists(&format!("{first}.quiet")));
     s.click(&format!("{first} .row-actions button"));
-    s.wait_for(&at("row-forms", "li.row.quiet"), 5_000);
+    // The answer to the post is a new page: a click on one that is not loaded to its end can get lost.
+    s.wait_loaded(
+        &format!(
+            "document.querySelector({}) !== null",
+            js_string(&at("row-forms", "li.row.quiet"))
+        ),
+        5_000,
+    );
     assert_eq!(
         s.text(&format!("{first} .row-actions button")),
         "Open again"
