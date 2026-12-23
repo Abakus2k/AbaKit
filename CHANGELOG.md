@@ -7,6 +7,9 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
 ## Unreleased
 
+**Breaking**, the markup of a widget that was there: the copy button of `QrCode` has its label in
+`span.kept` (`tools/qr-code-copy`), so it is as wide as "Copied" from the start.
+
 - `Notice` takes `over` (maud `Notice::over()`): an urgent notice that lies over the page, over an
   open `Sheet` (also over a second one) and over the pictures' full screen, and moves nothing. It
   takes neither the focus nor a press beside its own box, closes no sheet, is announced once, and
@@ -41,6 +44,16 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   said with the word that shows; a maud panel takes it with `Annunciator::lamp(..)`.
 - `StatusLight` and `AnswerLight` have a size, `LampSize::Big` (maud `.big()`), read from a few
   metres beside large readouts.
+- `Badge` and `Button` take `widest_of` (maud `.widest_of(["ok", "caution"])`): every word they can
+  say. They are as wide and as high as the widest, the present word centred, so a new word moves
+  nothing; a screen reader has only the present word. A word that is not in the list and is wider is
+  shown whole and takes its room. A busy button without an icon spins in the middle of its word,
+  which is see-through meanwhile and still names it. Not on `LinkButton` and `IconButton`, and not
+  on a button whose face is the app's own content.
+- A busy `Button` with an icon no longer shrinks by 4 px: the spinner keeps the icon's width.
+- `QrCode` takes `size` (maud `.size(224.0)`): the drawn square with its quiet edge is exactly that
+  many px whatever the text, and an empty or too long text keeps the square, a dashed frame with the
+  message over it. A narrower place still makes it smaller, as a square.
 
 ### A live chart that fits its box, and a gauge icon
 

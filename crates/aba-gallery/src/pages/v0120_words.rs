@@ -57,7 +57,7 @@ fn kept(step: RwSignal<usize>, busy: RwSignal<bool>) -> impl IntoView {
     let copy = word(&COPIES, step);
     let run = word(&RUNS, step);
     let copy_icon = Signal::derive(move || {
-        Some(if step.get() % 2 == 0 {
+        Some(if step.get().is_multiple_of(2) {
             Icon::Copy
         } else {
             Icon::Check
@@ -101,7 +101,7 @@ fn kept(step: RwSignal<usize>, busy: RwSignal<bool>) -> impl IntoView {
 fn plain(step: RwSignal<usize>, busy: RwSignal<bool>) -> impl IntoView {
     let copy = word(&COPIES, step);
     let odd = Signal::derive(move || {
-        if step.get() % 2 == 0 {
+        if step.get().is_multiple_of(2) {
             "on".to_string()
         } else {
             "unavailable for now".to_string()

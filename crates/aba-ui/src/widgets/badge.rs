@@ -6,9 +6,9 @@
 //! badge's tooltip.
 //!
 //! `widest_of` keeps the room of the widest of the words the badge can say, so a status that changes
-//! moves nothing around it: the words lie hidden under the shown one (`span.kept > span.kept-size*
-//! + span.kept-now`), all in one grid place, the present one centred. A screen reader has only the
-//! present one. A word that is not in the list and is wider is shown whole and takes its room. A
+//! moves nothing around it: the words lie hidden under the shown one (in `span.kept`, each in a
+//! `span.kept-size`, the shown one in `span.kept-now`), all in one grid place, the present one
+//! centred. A screen reader has only the present one. A word that is not in the list and is wider is shown whole and takes its room. A
 //! badge's icons all have one size.
 
 use aba_core::kept::kept_words;
