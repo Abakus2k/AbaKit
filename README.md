@@ -7,7 +7,8 @@ crates are named:
   [aba-ui](#aba-ui-the-leptos-widgets-and-flows), including the maud twins of the widgets
   ([ui](#ui-the-maud-twins)).
 - `aba-core` (`crates/aba-core`): what both sides share: the language and the built-in German
-  and English texts, the icon drawings, the palettes, the token table, and the one Markdown
+  and English texts, the icon drawings, the palettes, the token table, the words, lines and rules
+  of the usage log (`uilog`), and the one Markdown
   renderer. It has no dependencies without features; its feature `markdown` adds pulldown-cmark
   (pure Rust), which aba-kit and aba-ui turn on.
 - `aba-ui` (`crates/aba-ui`, `aba_ui` in code): the Leptos widgets and flows of the client side,

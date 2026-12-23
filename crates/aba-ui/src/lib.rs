@@ -48,6 +48,7 @@ pub mod sheet;
 pub mod shell;
 pub mod stepper;
 pub mod toast;
+pub mod uilog;
 pub mod util;
 mod zoom;
 
@@ -81,6 +82,8 @@ pub use api::tools::*;
 pub use api::value::*;
 pub use api::widgets::*;
 
+pub use aba_core::ui_name;
+pub use aba_core::uilog::{UiName, UiRoutes};
 pub use aba_core::{check_entries, fill, plural, strings};
 pub use lang::{
     Lang, LangContext, Texts, in_lang, lang, provide_lang, text, text_or, texts, use_lang,

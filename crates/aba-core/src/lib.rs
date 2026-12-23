@@ -31,6 +31,7 @@
 //! | [`format`] | numbers, money, percent and durations as a page writes them, in both languages (0.6.0) |
 //! | `markdown` | `to_html` and `safe_url`: the Markdown renderer of both twins (feature `markdown`) |
 //! | `qr` | a text as the drawing of a QR code (feature `qr`, 0.10.0) |
+//! | [`uilog`] | the usage log: its words, its lines and its rules (0.13.0) |
 //!
 //! No dependencies without features: it builds for `wasm32-unknown-unknown` and for the host.
 //! The feature `markdown` adds pulldown-cmark, `qr` adds qrcode without its pictures (both pure
@@ -69,6 +70,7 @@ pub mod tiles;
 pub mod timeline;
 pub mod tokens;
 pub mod track;
+pub mod uilog;
 
 pub use icon::Icon;
 pub use lang::{Lang, check_entries, fill, placeholders, plural};

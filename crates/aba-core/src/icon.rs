@@ -342,6 +342,126 @@ impl Icon {
         Icon::Gauge,
     ];
 
+    /// The variant in kebab case, `dots-horizontal`: the icon's name where a text must say it (the
+    /// usage log, 0.13.0).
+    pub const fn name(self) -> &'static str {
+        match self {
+            Icon::Apple => "apple",
+            Icon::ArrowDown => "arrow-down",
+            Icon::ArrowDownToLines => "arrow-down-to-lines",
+            Icon::ArrowRightToBar => "arrow-right-to-bar",
+            Icon::ArrowUp => "arrow-up",
+            Icon::Back => "back",
+            Icon::Basket => "basket",
+            Icon::Bean => "bean",
+            Icon::Book => "book",
+            Icon::Bottle => "bottle",
+            Icon::Branch => "branch",
+            Icon::Broom => "broom",
+            Icon::Bulb => "bulb",
+            Icon::Cake => "cake",
+            Icon::Calendar => "calendar",
+            Icon::Camera => "camera",
+            Icon::Canister => "canister",
+            Icon::Carrot => "carrot",
+            Icon::Cart => "cart",
+            Icon::Check => "check",
+            Icon::ChevronDown => "chevron-down",
+            Icon::ChevronLeft => "chevron-left",
+            Icon::ChevronRight => "chevron-right",
+            Icon::ChevronsRight => "chevrons-right",
+            Icon::Clear => "clear",
+            Icon::Clock => "clock",
+            Icon::Close => "close",
+            Icon::CloudOff => "cloud-off",
+            Icon::Coffee => "coffee",
+            Icon::Copy => "copy",
+            Icon::Cup => "cup",
+            Icon::Database => "database",
+            Icon::DotsHorizontal => "dots-horizontal",
+            Icon::DotsVertical => "dots-vertical",
+            Icon::Download => "download",
+            Icon::Droplet => "droplet",
+            Icon::Drumstick => "drumstick",
+            Icon::Edit => "edit",
+            Icon::Egg => "egg",
+            Icon::External => "external",
+            Icon::Fish => "fish",
+            Icon::Flame => "flame",
+            Icon::Fridge => "fridge",
+            Icon::Gear => "gear",
+            Icon::Gem => "gem",
+            Icon::Heart => "heart",
+            Icon::IceCream => "ice-cream",
+            Icon::Image => "image",
+            Icon::Info => "info",
+            Icon::Leaf => "leaf",
+            Icon::Lock => "lock",
+            Icon::MapPin => "map-pin",
+            Icon::Maximize => "maximize",
+            Icon::Menu => "menu",
+            Icon::MessageCircle => "message-circle",
+            Icon::MessageSquare => "message-square",
+            Icon::Microphone => "microphone",
+            Icon::Milk => "milk",
+            Icon::Minimize => "minimize",
+            Icon::Minus => "minus",
+            Icon::Mushroom => "mushroom",
+            Icon::Nut => "nut",
+            Icon::Package => "package",
+            Icon::Pause => "pause",
+            Icon::Pen => "pen",
+            Icon::People => "people",
+            Icon::Person => "person",
+            Icon::Pin => "pin",
+            Icon::Play => "play",
+            Icon::Plus => "plus",
+            Icon::Pot => "pot",
+            Icon::Refresh => "refresh",
+            Icon::RefreshCheck => "refresh-check",
+            Icon::Sandwich => "sandwich",
+            Icon::Scale => "scale",
+            Icon::Search => "search",
+            Icon::Send => "send",
+            Icon::Shaker => "shaker",
+            Icon::ShieldCheck => "shield-check",
+            Icon::SkipBack => "skip-back",
+            Icon::SkipForward => "skip-forward",
+            Icon::Sliders => "sliders",
+            Icon::Snowflake => "snowflake",
+            Icon::SoundFile => "sound-file",
+            Icon::Soup => "soup",
+            Icon::Spark => "spark",
+            Icon::Speaker => "speaker",
+            Icon::Star => "star",
+            Icon::Stop => "stop",
+            Icon::Swap => "swap",
+            Icon::Timer => "timer",
+            Icon::Trash => "trash",
+            Icon::Trophy => "trophy",
+            Icon::Utensils => "utensils",
+            Icon::VolumeOff => "volume-off",
+            Icon::Warning => "warning",
+            Icon::WarningOctagon => "warning-octagon",
+            Icon::Wheat => "wheat",
+            Icon::Moon => "moon",
+            Icon::Sun => "sun",
+            Icon::SunBright => "sun-bright",
+            Icon::Gauge => "gauge",
+        }
+    }
+
+    /// The way back from [`name`](Self::name); `None` for any other text.
+    pub fn parse_name(name: &str) -> Option<Icon> {
+        Icon::ALL.into_iter().find(|icon| icon.name() == name)
+    }
+
+    /// The icon whose drawing is `paths`: all of them, in their order, since some icons share
+    /// their first path. `None` for another drawing.
+    pub fn from_paths(paths: &[&str]) -> Option<Icon> {
+        Icon::ALL.into_iter().find(|icon| icon.paths() == paths)
+    }
+
     /// The path data: one or more `d` values of `<path>` elements.
     pub fn paths(self) -> &'static [&'static str] {
         match self {
@@ -1261,5 +1381,52 @@ mod tests {
         ] {
             assert!(doc.contains(name), "the Feather list lost {name:?}");
         }
+    }
+
+    #[test]
+    fn every_icon_has_its_own_name_that_the_usage_log_can_write() {
+        let mut seen = BTreeSet::new();
+        for icon in Icon::ALL {
+            let name = icon.name();
+            assert!(seen.insert(name), "{name} twice");
+            assert!(
+                !name.is_empty()
+                    && name.len() <= 24
+                    && name
+                        .bytes()
+                        .all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'-')),
+                "{name}"
+            );
+            // The name says the variant: no arm of `name` can be another icon's.
+            let mut kebab = String::new();
+            for (i, c) in format!("{icon:?}").char_indices() {
+                if c.is_ascii_uppercase() && i > 0 {
+                    kebab.push('-');
+                }
+                kebab.push(c.to_ascii_lowercase());
+            }
+            assert_eq!(name, kebab);
+            assert_eq!(Icon::parse_name(name), Some(icon));
+        }
+        assert_eq!(Icon::DotsHorizontal.name(), "dots-horizontal");
+        assert_eq!(Icon::parse_name("Apple"), None);
+        assert_eq!(Icon::parse_name(""), None);
+    }
+
+    #[test]
+    fn an_icon_is_found_by_all_its_paths() {
+        for icon in Icon::ALL {
+            assert_eq!(Icon::from_paths(icon.paths()), Some(icon), "{icon:?}");
+        }
+        // Two pairs share their first path, so one path does not name an icon.
+        for (one, other) in [
+            (Icon::DotsHorizontal, Icon::DotsVertical),
+            (Icon::Speaker, Icon::VolumeOff),
+        ] {
+            assert_eq!(one.paths()[0], other.paths()[0]);
+            assert_eq!(Icon::from_paths(&other.paths()[..1]), None);
+        }
+        assert_eq!(Icon::from_paths(&[]), None);
+        assert_eq!(Icon::from_paths(&["M0 0"]), None);
     }
 }

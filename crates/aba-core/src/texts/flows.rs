@@ -71,6 +71,25 @@ crate::strings! {
         offline_line: "You are offline.", "Du bist offline.";
         /// What a screen reader hears when that line goes.
         online_again: "You are online again.", "Du bist wieder online.";
+        /// The usage log's section and page (0.13.0).
+        log_title: "Usage log", "Nutzungsprotokoll";
+        log_start: "Start recording", "Aufzeichnen starten";
+        log_stop: "Stop recording", "Aufzeichnen beenden";
+        log_where: "On this device, in every app here.", "Auf diesem Gerät, in jeder App hier.";
+        log_where_pc: "On this computer, in every app that runs on it.", "Auf diesem Computer, in jeder App, die darauf läuft.";
+        log_what: "Which buttons you press and where they are, which pages and windows open, how far you scroll, how long things take. Never what you type, never what stands on the screen.", "Welche Knöpfe du drückst und wo sie sind, welche Seiten und Fenster aufgehen, wie weit du scrollst, wie lange etwas dauert. Nie, was du tippst, nie, was auf dem Bildschirm steht.";
+        log_today: "{n} lines today", "{n} Zeilen heute";
+        log_last: "last at {time}", "zuletzt um {time}";
+        log_waiting: "{n} waiting", "{n} warten";
+        log_send: "Send now", "Jetzt senden";
+        log_sent: "Sent.", "Gesendet.";
+        log_kept: "No connection. The lines are kept.", "Keine Verbindung. Die Zeilen bleiben erhalten.";
+        log_page: "Log and export", "Protokoll und Export";
+        log_lines: "My last 50 lines", "Meine letzten 50 Zeilen";
+        log_delete_app: "Delete this app's log", "Protokoll dieser App löschen";
+        log_delete_all: "Delete the log of every app", "Protokoll aller Apps löschen";
+        log_elsewhere: "Recording is on. The switch is in another app on this device.", "Die Aufzeichnung ist an. Der Schalter ist in einer anderen App auf diesem Gerät.";
+        log_not_you: "Recording is not available for this account.", "Für dieses Konto gibt es keine Aufzeichnung.";
     }
 }
 

@@ -78,6 +78,15 @@ Rows of a status list. Additive: an app that changes nothing compiles and looks 
   document scroll; `main` holds them there.
 - Fixed: under a status strip `main` keeps the room for a floating button at its end again, so the
   button no longer covers the last lines of a long page.
+- **The words and lines of a usage log** (`aba_core::uilog`): what is pressed and what changes on the screen,
+  as short lines that cannot hold a text of a page: fixed words, numbers, route patterns, places
+  (`sheet1/form1/button2`) and names given by `ui_name!` (a literal of `a-z`, `0-9` and `-`, checked while
+  compiling; also `aba_ui::ui_name!`, `UiName` and `UiRoutes`). `Line::read` takes a line only in its one
+  written form, `Line::for_level` leaves out what a stricter level does not record, and the mark cookie is
+  read and written by `uilog::mark` and `mark_lines`. These are the pieces only: nothing records yet.
+- **An icon has a name:** `Icon::name` (`dots-horizontal`), `Icon::parse_name` and `Icon::from_paths`.
+- **Breaking** (only for code that builds the table by hand): `texts::flows::Flows` has the new public
+  fields `log_title` to `log_not_you`, the words of the usage log.
 
 ## 0.12.0 (2026-12-23)
 
