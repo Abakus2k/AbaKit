@@ -53,7 +53,11 @@ again gives exactly the received text.
   6 or 21, so a line does not tell which entry of a list was used.
 - **nokeys** is strict, and further: `keys` and `edit` lines go; `press`, `miss` and `scroll` with `by` key go; `close`
   with `how` escape goes; `size` with `k` keyboard goes; `r` live becomes change. A page at this level listens to no key
-  and no input.
+  and no input. A press on a text, number or date field takes no result and no `lag` from what follows: that may be
+  the typing.
+- **result and lag:** the recorder looks 600 ms after a press for what followed (`r`) and for the first change on the
+  screen. `lag` is written above 200 ms, so it lies between 201 and 600: a slower answer gives no `lag`; where the page
+  shows a busy state it is `r` `busy` and a `wait` line with its time.
 - **name:** what `ui_name!` allows (`a-z`, `0-9`, `-`, 1 to 24). **route:** a route pattern of at most 64 characters of
   `a-z0-9/:-`, or `nav<n>` / `nav<n>/:` in an app without patterns.
 
@@ -109,7 +113,7 @@ let app = Router::new().merge(uilog::router(log));   // inside the app's guard a
 | `GET /aba/log/state` | JSON, `no-store`; sets no cookie | person or local; else 403 `{"may":false}` |
 | `POST /aba/log/on` | sets both cookies, mark `on`; 303 to `/aba/log`, with `Accept: application/json` the state. With the form field `by=itself` the mark is `itself` (an `on` stays `on`), 409 without a cookie when the app has several people or the mark is `off` | person or local |
 | `POST /aba/log/off` | mark `off`, device cookie and device go; answers as `on` | person or local |
-| `GET /aba/log` | the page (switch, today, export, the last 50 lines, delete) | person or local; else a page that says so, 403 |
+| `GET /aba/log?back=/settings` | the page (switch, today, export, the last 50 lines, delete, and "Back" to `back`, a path of this app, else `/`) | person or local; else a page that says so, 403 |
 | `GET /aba/log/mine` | this app's lines as the file `usage-log-<app>.jsonl` | person or local |
 | `POST /aba/log/delete` | form field `what` = `app` or `all`; 303 to `/aba/log`, or the state | person or local |
 | `GET /aba/log/all?from=YYYY-MM-DD` | every app's lines, before each file `{"app":"pantry","day":"2026-12-24"}` | shared, the person, under the reader's app id; else 404 |
@@ -163,7 +167,7 @@ element it happened at, never a text.
 
 | Widget | Tells |
 |---|---|
-| `Spinner` | a wait of the page, from its mount to its end |
+| `Spinner` | a wait of the page, while it stands in the page. The fallback of a `<Suspense>` that is never shown is none, its wait ends when the data takes its place, and each showing is a wait of its own |
 | `Button`, `IconButton` | a wait of the button while `busy` |
 | `ErrorBox` | an error, when it is shown |
 | `Toasts::show` | an error for an error toast, else information; no place |
@@ -187,6 +191,13 @@ server, and with nothing below it nothing moves. It is headed "Usage log" and as
 | JSON with `may: true` | what is recorded; "Start recording" or "Stop recording" (by `on`) and where it counts; today's lines, the last one's time and what waits; the link to `/aba/log`; "Send now" while lines wait |
 | anything else, and the device records | that recording is on and the switch is in another app; what waits, with "Send now" |
 | anything else | nothing |
+
+**Nothing moves at the first paint of a device that records:** with `asks` the switch stands at its full height with
+its numbers still empty; without it (a public address, which only takes lines) the second row of the table stands from
+the start. So give `asks` wherever the address has the switch.
+
+The status line below "Send now" says "Sent.", that there is no connection, that the server takes nothing now, or that
+the switch did not switch. A device that was switched off in another app drops what waits here when the section opens.
 
 A press on the switch is a `POST` to `/on` (without `by`: the mark is `on`) or `/off`; "Stop recording" then removes
 everything the log keeps on the device at this address. Give `asks` only where every visitor is somebody the server

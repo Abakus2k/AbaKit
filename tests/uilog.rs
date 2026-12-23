@@ -570,6 +570,11 @@ fn a_strict_app_takes_the_strict_fields_out_of_a_full_line() {
         stored[0]
     );
     assert!(!stored[1].contains("\"ms\""), "{}", stored[1]);
+    // A start line that claims more than the app records is stored with the app's level.
+    assert_eq!(phone.lines(&[line("cccccc", 3, START)]).status, 204);
+    let text = self::stored(&server, "ledger").join("\n");
+    assert!(text.contains(r#""lv":"strict""#), "{text}");
+    assert!(!text.contains(r#""lv":"full""#), "{text}");
 }
 
 #[test]
@@ -634,6 +639,7 @@ fn an_app_without_keys_keeps_nothing_of_the_keyboard() {
         "keyboard",
         "live",
         "clip",
+        r#""lv":"full""#,
     ] {
         assert!(!text.contains(gone), "{gone}: {text}");
     }
@@ -1003,34 +1009,52 @@ fn a_day_holds_twenty_thousand_lines() {
     let mut phone = Device::gated(&server, "p1", "pantry");
     phone.start();
     let t = now_ms();
-    let mut lines: Vec<String> = Vec::new();
-    for session in 0..8 {
-        for n in 1..=2_500 {
-            lines.push(line_at(
-                t,
-                &format!("day{session:03}"),
-                n,
-                r#""e":"away","p":"/week","ms":6000"#,
-            ));
-        }
-    }
-    assert_eq!(lines.len(), 20_000);
-    for request in lines.chunks(400) {
+    let many = |t: u64, name: &str| -> Vec<String> {
+        (0..20_000)
+            .map(|i| {
+                line_at(
+                    t,
+                    &format!("{name}{:03}", i / 2_500),
+                    i % 2_500 + 1,
+                    r#""e":"away","p":"/week","ms":6000"#,
+                )
+            })
+            .collect()
+    };
+    let lines = many(t, "day");
+    let (most, rest) = lines.split_at(19_998);
+    for request in most.chunks(400) {
         assert_eq!(phone.lines(request).status, 204);
     }
+    // Four lines where two fit: the two are stored, and the page is told to stop.
+    let four: Vec<String> = rest
+        .iter()
+        .cloned()
+        .chain([away("over01", 1), away("over01", 2)])
+        .collect();
+    assert_eq!(phone.lines(&four).status, 429);
+    assert_eq!(stored(&server, "pantry").len(), 20_000);
     let last = [line("qqqqqq", 1, r#""e":"away","p":"/week","ms":6000"#)];
     assert_eq!(phone.lines(&last).status, 429);
     assert_eq!(stored(&server, "pantry").len(), 20_000);
     assert_eq!(phone.state()["full"], true);
     assert_eq!(phone.state()["today"], 20_000);
     // A line of a full day that is past would be sent for ever: it is dropped and counted.
+    let before = t - 24 * 60 * 60 * 1000;
+    for request in many(before, "old").chunks(400) {
+        assert_eq!(phone.lines(request).status, 204);
+    }
+    assert_eq!(stored(&server, "pantry").len(), 40_000);
+    let refused = phone.state()["refused"].as_u64().expect("a number");
     let yesterday = [line_at(
-        t - 24 * 60 * 60 * 1000,
+        before,
         "rrrrrr",
         1,
         r#""e":"away","p":"/week","ms":6000"#,
     )];
-    assert_eq!(phone.lines(&yesterday).status, 204, "another day has room");
+    assert_eq!(phone.lines(&yesterday).status, 204, "not to be sent again");
+    assert_eq!(stored(&server, "pantry").len(), 40_000);
+    assert_eq!(phone.state()["refused"], refused + 1);
     // Another app is not full.
     let mut vault = Device::gated(&server, "p1", "vault");
     vault.cookies = phone.cookies.clone();
@@ -1184,7 +1208,30 @@ fn the_page_speaks_the_persons_language_and_has_no_script() {
         .body;
     assert!(english.contains("<html lang=\"en\""), "{english}");
     assert!(english.contains("Stop recording"));
-    assert!(english.contains("1 lines today, last at "), "{english}");
+    assert!(english.contains("1 line today, last at "), "{english}");
+    // The box of lines scrolls: reached by keyboard and named; and a way back to the app.
+    assert!(
+        english.contains(
+            r#"<pre class="log-lines log-line" tabindex="0" role="region" aria-label="My last 50 lines">"#
+        ),
+        "{english}"
+    );
+    assert!(
+        english.contains(r#"<a class="btn" href="/">Back</a>"#),
+        "{english}"
+    );
+    for (asked, back) in [
+        ("/settings", "/settings"),
+        ("%2Fweek%3Fday%3D2", "/week?day=2"),
+        ("//elsewhere.example", "/"),
+        ("https%3A%2F%2Felsewhere.example", "/"),
+    ] {
+        let page = phone.get(&format!("/aba/log?back={asked}")).body;
+        assert!(
+            page.contains(&format!(r#"<a class="btn" href="{back}">"#)),
+            "{asked}: {page}"
+        );
+    }
     assert!(
         english.contains("&quot;away&quot;"),
         "the newest lines: {english}"

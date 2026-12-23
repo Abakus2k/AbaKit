@@ -5,7 +5,7 @@
 use std::{
     collections::{BTreeMap, HashMap, HashSet, VecDeque},
     fs,
-    io::{self, Write},
+    io::{self, Read, Write},
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -356,33 +356,32 @@ impl Store {
         Ok(lines.into())
     }
 
-    /// Every line of `app`, oldest day first.
-    pub(super) fn export(&self, app: &str) -> io::Result<Vec<u8>> {
-        let mut out = Vec::new();
+    /// The files with every line of `app`, oldest day first: the list only, for [`read_parts`].
+    pub(super) fn export(&self, app: &str) -> io::Result<Vec<Part>> {
+        let mut parts = Vec::new();
         for (_, path) in day_files(&self.root.join(app))? {
-            add_file(&mut out, &path)?;
+            parts.push(Part::of(Vec::new(), path)?);
         }
-        Ok(out)
+        Ok(parts)
     }
 
-    /// Every app's lines from the day `from`, each file after a line that names its app and day.
-    pub(super) fn export_all(&self, from: Option<NaiveDate>) -> io::Result<Vec<u8>> {
-        let mut out = Vec::new();
+    /// Every app's files from the day `from`, each after a line that names its app and day.
+    pub(super) fn export_all(&self, from: Option<NaiveDate>) -> io::Result<Vec<Part>> {
+        let mut parts = Vec::new();
         for app in apps(&self.root)? {
             for (day, path) in day_files(&self.root.join(&app))? {
                 if from.is_some_and(|from| day < from) {
                     continue;
                 }
                 // Both are of a checked alphabet: nothing to escape.
-                writeln!(
-                    out,
-                    "{{\"app\":\"{app}\",\"day\":\"{}\"}}",
+                let head = format!(
+                    "{{\"app\":\"{app}\",\"day\":\"{}\"}}\n",
                     time::format_day(day)
-                )?;
-                add_file(&mut out, &path)?;
+                );
+                parts.push(Part::of(head.into_bytes(), path)?);
             }
         }
-        Ok(out)
+        Ok(parts)
     }
 
     /// Whether another app than `app` has lines here.
@@ -425,7 +424,7 @@ impl Store {
         ids: impl Iterator<Item = &'a str>,
     ) -> io::Result<Option<(String, u16)>> {
         if local {
-            return Ok(ids.map(|id| (id.to_owned(), check(id))).next());
+            return Ok(ids.map(|id| (id.to_owned(), Device::from_id(id).0)).next());
         }
         let devices = self.devices()?;
         Ok(ids
@@ -544,14 +543,6 @@ impl Store {
     }
 }
 
-/// The check of the core's `ui_name!`, here for the short sign of a local device.
-fn check(id: &str) -> u16 {
-    let sum = id
-        .bytes()
-        .fold(7_u32, |sum, byte| (sum * 31 + u32::from(byte)) % 65_521);
-    sum as u16
-}
-
 /// 32 hex digits of the system's random numbers.
 fn new_id() -> io::Result<String> {
     let mut bytes = [0_u8; 16];
@@ -577,13 +568,38 @@ fn read_or_empty(path: &Path) -> io::Result<Vec<u8>> {
     }
 }
 
-/// Appends a file, with a line end where it has none.
-fn add_file(out: &mut Vec<u8>, path: &Path) -> io::Result<()> {
-    out.extend(read_or_empty(path)?);
-    if out.last().is_some_and(|b| *b != b'\n') {
-        out.push(b'\n');
+/// One day file of an export: what stands before it, and how long it was when it was listed.
+pub(super) struct Part {
+    head: Vec<u8>,
+    path: PathBuf,
+    len: u64,
+}
+
+impl Part {
+    fn of(head: Vec<u8>, path: PathBuf) -> io::Result<Part> {
+        let len = fs::metadata(&path)?.len();
+        Ok(Part { head, path, len })
     }
-    Ok(())
+}
+
+/// Reads what was listed, each file with a line end where it has none. The store is not locked
+/// meanwhile, so lines keep coming in: only the bytes that were there at the listing are taken (a
+/// write that runs gives no half line), and a file that went since is left out.
+pub(super) fn read_parts(parts: Vec<Part>) -> io::Result<Vec<u8>> {
+    let mut out = Vec::new();
+    for part in parts {
+        let file = match fs::File::open(&part.path) {
+            Ok(file) => file,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error),
+        };
+        out.extend_from_slice(&part.head);
+        file.take(part.len).read_to_end(&mut out)?;
+        if out.last().is_some_and(|b| *b != b'\n') {
+            out.push(b'\n');
+        }
+    }
+    Ok(out)
 }
 
 /// The folders of `root` that are app ids.
@@ -633,24 +649,34 @@ fn day_files(folder: &Path) -> io::Result<Vec<(NaiveDate, PathBuf)>> {
 }
 
 /// Removes the day files older than `keep` days, then the oldest ones while all of them are more than `total`
-/// bytes. A file that cannot be read or removed is left and logged.
+/// bytes. A file or a folder that cannot be read or removed is left and logged; the others are not held up by it.
 fn sweep(root: &Path, today: NaiveDate, keep: i64, total: u64) {
     let mut left = Vec::new();
-    let found = apps(root).and_then(|apps| {
-        for app in apps {
-            for (day, path) in day_files(&root.join(app))? {
-                let size = fs::metadata(&path)?.len();
-                if (today - day).num_days() > keep {
-                    fs::remove_file(path)?;
-                } else {
-                    left.push((day, path, size));
+    let found = apps(root).unwrap_or_else(|error| {
+        tracing::warn!("uilog: the old files cannot be looked for: {error}");
+        Vec::new()
+    });
+    for app in found {
+        let files = day_files(&root.join(app)).unwrap_or_else(|error| {
+            tracing::warn!("uilog: the files of an app cannot be listed: {error}");
+            Vec::new()
+        });
+        for (day, path) in files {
+            let size = match fs::metadata(&path) {
+                Ok(found) => found.len(),
+                Err(error) => {
+                    tracing::warn!("uilog: a file cannot be read: {error}");
+                    continue;
                 }
+            };
+            if (today - day).num_days() > keep {
+                if let Err(error) = fs::remove_file(&path) {
+                    tracing::warn!("uilog: an old file cannot be removed: {error}");
+                }
+            } else {
+                left.push((day, path, size));
             }
         }
-        Ok(())
-    });
-    if let Err(error) = found {
-        tracing::warn!("uilog: the old files cannot be removed: {error}");
     }
     left.sort();
     let mut all: u64 = left.iter().map(|(_, _, size)| size).sum();
@@ -708,6 +734,87 @@ mod tests {
         sweep(root, day("2026-12-23"), 90, TOTAL_BYTES);
         assert!(!gone.exists(), "91 days");
         assert!(kept.exists(), "90 days");
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_removed_holds_up_no_other() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let root = folder.path();
+        // Listed first, so it is met before the other app's file.
+        let stuck = put(root, "ledger", "2026-01-01.jsonl", 1);
+        let old = put(root, "pantry", "2026-01-01.jsonl", 1);
+        let big = put(root, "pantry", "2026-12-22.jsonl", 100);
+        #[cfg(windows)]
+        let held = {
+            use std::os::windows::fs::OpenOptionsExt;
+            // Shared for reading only: nobody can delete it while it is open.
+            fs::OpenOptions::new()
+                .read(true)
+                .share_mode(1)
+                .open(&stuck)
+                .expect("the file")
+        };
+        #[cfg(unix)]
+        let set = |mode: u32| {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(root.join("ledger"), fs::Permissions::from_mode(mode))
+                .expect("the folder's rights");
+        };
+        #[cfg(unix)]
+        set(0o500);
+        sweep(root, day("2026-12-23"), 90, 50);
+        let kept = stuck.exists();
+        #[cfg(windows)]
+        drop(held);
+        #[cfg(unix)]
+        set(0o700);
+        // Root removes it all the same; then there is nothing that could hold the others up.
+        assert!(kept || cfg!(unix));
+        assert!(!old.exists(), "the age limit went on");
+        assert!(!big.exists(), "the size limit went on");
+    }
+
+    #[test]
+    fn an_export_takes_what_was_there_when_it_was_listed() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let root = folder.path();
+        let first = put(root, "pantry", "2026-12-22.jsonl", 3);
+        let gone = put(root, "pantry", "2026-12-23.jsonl", 3);
+        let store = Store::new(root.to_path_buf());
+        let parts = store.export_all(None).expect("the list");
+        // While it is read, a line comes in and a day is deleted.
+        fs::write(&first, "xxxhalf a li").expect("a file");
+        fs::remove_file(gone).expect("removed");
+        let text = String::from_utf8(read_parts(parts).expect("read")).expect("text");
+        assert_eq!(text, "{\"app\":\"pantry\",\"day\":\"2026-12-22\"}\nxxx\n");
+    }
+
+    #[test]
+    fn a_day_file_holds_five_megabytes() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let root = folder.path();
+        let now = Now::read();
+        let line = format!(
+            r#"{{"t":{},"s":"k3f9a1","n":1,"e":"away","p":"/week","ms":6000}}"#,
+            now.ms
+        );
+        let day = DateTime::from_timestamp_millis(i64::try_from(now.ms).expect("a time"))
+            .expect("a time")
+            .with_timezone(&Local)
+            .date_naive();
+        // Room for less than the line.
+        let full = usize::try_from(DAY_BYTES).expect("a size") - line.len();
+        let path = put(root, "pantry", &file_name(day), full);
+        let mut store = Store::new(root.to_path_buf());
+        let taken = store.take(
+            "pantry",
+            Level::Full,
+            1,
+            line.as_bytes(),
+            Now { day, ..now },
+        );
+        assert!(matches!(taken, Ok(Taken::Full)));
+        assert_eq!(fs::metadata(path).expect("the file").len(), full as u64);
     }
 
     #[test]

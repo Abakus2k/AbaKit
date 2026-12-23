@@ -355,7 +355,18 @@ fn is_shown(node: &web_sys::HtmlElement) -> bool {
         .and_then(|w| w.get_computed_style(node).ok().flatten())
         .and_then(|style| style.get_property_value("visibility").ok())
         .is_some_and(|visibility| visibility != "visible" && !visibility.is_empty());
-    !unseen && (node.offset_width() != 0 || node.offset_height() != 0)
+    !unseen && (node.offset_width() != 0 || node.offset_height() != 0) && check_visibility(node)
+}
+
+/// The browser's `checkVisibility()`: false inside a closed `<details>`, whose content still has a
+/// size where the browser only skips drawing it. True where the browser has no such question.
+fn check_visibility(node: &web_sys::HtmlElement) -> bool {
+    js_sys::Reflect::get(node, &"checkVisibility".into())
+        .ok()
+        .and_then(|ask| ask.dyn_into::<js_sys::Function>().ok())
+        .and_then(|ask| ask.call0(node).ok())
+        .and_then(|answer| answer.as_bool())
+        .unwrap_or(true)
 }
 
 /// Whether the app put the button into a part of the page that takes no input. (What a modal dialog
@@ -649,7 +660,7 @@ impl Hold {
         };
         let (at, sheets, passing) = self.state.with_value(|s| (s.at, s.sheets, s.passing));
         let away = match by {
-            By::Pointer(_) => self.outside(at),
+            By::Pointer(_) => self.is_out_of_reach() || self.outside(at),
             By::Key(_) | By::PageKey(_) => self.is_out_of_reach(),
         };
         let shut = if passing {
@@ -1009,6 +1020,11 @@ impl Hold {
             return;
         }
         self.end_held();
+        // A finger or a mouse button that is down is told when it goes up, or the browser takes the
+        // pointer and says so.
+        if !matches!(self.hand(), Some(By::Key(_) | By::PageKey(_))) {
+            return;
+        }
         let (press, ev) = (self.press_now(), ev.clone());
         after(0, move || {
             // Where the page held it back, no menu opened, and the letting go will be told.

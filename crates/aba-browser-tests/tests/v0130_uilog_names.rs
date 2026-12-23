@@ -164,6 +164,26 @@ fn a_spinner_is_a_wait_of_the_page_while_it_is_there() {
 }
 
 #[test]
+fn a_spinner_of_a_suspense_waits_only_while_it_is_in_the_page() {
+    let s = open();
+    // Shown until the data came; the page and the `<Suspense>` stay.
+    press(&s, "suspense-slow");
+    let number = begins(&since(&s, 0, 1)[0], "page", "div.loading");
+    s.wait_for("#suspense-slow-done", 5_000);
+    assert_eq!(since(&s, 1, 1), [ended(&number)]);
+    // The same fallback shown again is a wait of its own.
+    press(&s, "suspense-again");
+    let number = begins(&since(&s, 2, 1)[0], "page", "div.loading");
+    assert_eq!(since(&s, 3, 1), [ended(&number)]);
+    // Built and never shown: nothing.
+    press(&s, "suspense-ready");
+    s.wait_for("#suspense-ready-done", 5_000);
+    s.sleep_ms(500);
+    assert_eq!(heard(&s).len(), 4, "{:?}", heard(&s));
+    s.assert_clean();
+}
+
+#[test]
 fn an_error_box_and_each_message_page_are_noted() {
     let s = open();
     press(&s, "error-toggle");

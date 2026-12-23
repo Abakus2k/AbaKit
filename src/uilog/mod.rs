@@ -669,11 +669,21 @@ async fn mine(State(log): State<Receiver>, caller: Caller) -> Response {
         Ok(ctx) => ctx,
         Err(code) => return turned_away(code),
     };
-    let lines = log.store(Now::read()).export(&ctx.app);
-    match lines {
+    // The lock is held for the list only, which the end of this line gives back.
+    let parts = log.store(Now::read()).export(&ctx.app);
+    match gathered(parts).await {
         Ok(lines) => file(lines, &format!("usage-log-{}.jsonl", ctx.app)),
         Err(error) => failed(error),
     }
+}
+
+/// Reads the listed files of an export off the runtime's threads and without the store's lock: there
+/// may be hundreds of megabytes, and lines of every app keep coming in meanwhile.
+async fn gathered(parts: std::io::Result<Vec<store::Part>>) -> std::io::Result<Vec<u8>> {
+    let parts = parts?;
+    tokio::task::spawn_blocking(move || store::read_parts(parts))
+        .await
+        .map_err(std::io::Error::other)?
 }
 
 /// `body` as a file of JSON lines.
@@ -748,8 +758,8 @@ async fn all(State(log): State<Receiver>, caller: Caller) -> Response {
             Err(_) => return status(StatusCode::BAD_REQUEST),
         },
     };
-    let lines = log.store(Now::read()).export_all(from);
-    match lines {
+    let parts = log.store(Now::read()).export_all(from);
+    match gathered(parts).await {
         Ok(lines) => file(lines, "usage-log.jsonl"),
         Err(error) => failed(error),
     }

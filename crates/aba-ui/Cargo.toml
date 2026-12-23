@@ -119,6 +119,6 @@ maud = "0.27.0"
 linker_messages = "allow"
 
 [features]
-# For the gallery only: `uilog::probe`, which hears what the widgets tell the usage log. No app turns
-# it on.
+# For the gallery only: `uilog::probe`, which hears what the widgets tell the usage log, and
+# `uilog::outbox::harness`, which drives what waits on the device. No app turns it on.
 uilog-probe = []

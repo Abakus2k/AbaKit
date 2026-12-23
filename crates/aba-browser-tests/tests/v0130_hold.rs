@@ -568,6 +568,8 @@ fn an_ended_hold_never_acts() {
     s.sleep_ms(700);
     lift(&s, at);
     by_page(&s, "pr-end");
+    // Ended by the program, not by the gap that runs out, which would write the same log.
+    assert_eq!(s.text("#pr-ended").trim(), "true");
     wait_log(&s, "pr", "start release off");
     press(&s, "#pr");
     wait_log(&s, "pr", "start release off start");
@@ -576,6 +578,8 @@ fn an_ended_hold_never_acts() {
     wait_log(&s, "pr", "start release off start release off");
     // While the sheet asks, with a yes in the same moment, before and after.
     let mut all = String::new();
+    // Behind the modal dialog the alert is not heard, so the reason is said once it has closed.
+    listen(&s, "[role=alert]");
     for (first, second, acts) in [("end", "yes", false), ("yes", "end", true)] {
         let at = press(&s, "#pa");
         dialogs(&s, 1);
@@ -595,6 +599,7 @@ fn an_ended_hold_never_acts() {
         stays(&s, "pa", all.trim(), 700);
     }
     assert_eq!(s.text("#pa-ended").trim(), "true false");
+    assert_eq!(said(&s), ["The drain is open"]);
     s.assert_clean();
 }
 
@@ -750,6 +755,18 @@ fn the_reason_stands_where_the_hint_was() {
             assert_eq!(shown(&s), hint);
             lift(&s, at);
             s.sleep_ms(100);
+            // And where nobody presses again, the usual hint comes back by itself.
+            let at = press(&s, "#pr");
+            by_page(&s, button);
+            lift(&s, at);
+            assert!(shown(&s).starts_with(text), "{}", shown(&s));
+            s.wait_until(
+                &format!(
+                    "document.querySelector('#pr-place .hold-now').textContent === {}",
+                    js_string(hint)
+                ),
+                4000,
+            );
             let layouts: Vec<String> =
                 s.eval("(() => { window.__watch.on = false; return [...window.__watch.seen]; })()");
             assert_eq!(layouts.len(), 1, "{font} {button}: {layouts:?}");
@@ -1193,6 +1210,16 @@ fn one_key_starts_one_hold() {
     s.sleep_ms(50);
     s.hold_key("t", 800);
     are(&s, once, once, once);
+    // The sheet's own button lacks the prop: the key is nobody's, it does not fall through to the
+    // covered buttons that have it.
+    s.press("Escape");
+    dialogs(&s, 0);
+    by_page(&s, "t1-off");
+    by_page(&s, "t2-off");
+    open_one(&s, "t-silent");
+    s.hold_key("t", 800);
+    are(&s, once, once, once);
+    assert_eq!(log(&s, "t4"), "");
     // The Space of the page goes to its button, not also to the one that has the focus.
     s.press("Escape");
     dialogs(&s, 0);
@@ -1252,6 +1279,84 @@ fn a_context_menu_elsewhere_ends_a_hold() {
     up(&s, "l");
     all.push_str(" off");
     wait_log(&s, "lg", &all);
+    // A finger that is still down is not off because a menu opened elsewhere.
+    let at = press(&s, "#lg");
+    all.push_str(" start");
+    wait_log(&s, "lg", &all);
+    menu(&s, "#lg-log", false);
+    all.push_str(" release");
+    wait_log(&s, "lg", &all);
+    stays(&s, "lg", &all, 1000);
+    lift(&s, at);
+    all.push_str(" off");
+    wait_log(&s, "lg", &all);
+    s.assert_clean();
+}
+
+/// A hold by the finger acts on what a person can see: a button that was hidden or shut off without
+/// moving does not act. A finger: a mouse is told that it left the button that went.
+#[test]
+fn a_button_that_went_out_of_reach_under_the_finger_does_not_act() {
+    let s = open();
+    let mut all = String::new();
+    for (away, back) in [
+        ("style.visibility = 'hidden'", "style.visibility = ''"),
+        ("inert = true", "inert = false"),
+    ] {
+        let at = s.middle("#lg");
+        s.touch(0, &[at]);
+        all.push_str(" start");
+        wait_log(&s, "lg", all.trim());
+        let set = |what: &str| format!("document.querySelector('#lg').parentElement.{what}");
+        run(&s, &set(away));
+        all.push_str(" release");
+        wait_log(&s, "lg", all.trim());
+        s.touch(1, &[]);
+        all.push_str(" off");
+        wait_log(&s, "lg", all.trim());
+        run(&s, &set(back));
+        s.sleep_ms(100);
+    }
+    s.assert_clean();
+}
+
+/// A button in a closed fold has a size in the browser and nobody sees it: its key is for the one that
+/// is seen.
+#[test]
+fn a_button_in_a_closed_fold_takes_no_key() {
+    let s = open();
+    s.hold_key("j", 800);
+    wait_log(&s, "fs", "start hold off");
+    assert_eq!(log(&s, "fd"), "");
+    // Open, it is the first of the two.
+    s.click("[data-state='folded'] summary");
+    s.sleep_ms(400);
+    s.hold_key("j", 800);
+    wait_log(&s, "fd", "start hold off");
+    assert_eq!(log(&s, "fs"), "start hold off");
+    s.assert_clean();
+}
+
+/// The `close` event of a dialog comes a task after its closing: a sheet that was opened again in
+/// between stays open.
+#[test]
+fn a_sheet_opened_again_before_its_close_event_stays() {
+    let s = open();
+    open_one(&s, "open-sheet");
+    // What Escape does, and the program opening it in the same task, before the event.
+    run(
+        &s,
+        "document.querySelector('dialog[open]').close(); \
+         document.getElementById('open-sheet').click()",
+    );
+    s.sleep_ms(300);
+    assert_eq!(s.count("dialog[open]"), 1, "closed by the late event");
+    // And it closes as before.
+    s.press("Escape");
+    dialogs(&s, 0);
+    open_one(&s, "open-sheet");
+    s.press("Escape");
+    dialogs(&s, 0);
     s.assert_clean();
 }
 

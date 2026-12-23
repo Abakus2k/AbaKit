@@ -97,6 +97,7 @@ pub struct Outbox {
 }
 
 // G2's capture is the first to use these; until then the gallery's test page does.
+#[cfg_attr(not(feature = "uilog-probe"), allow(dead_code))]
 impl Outbox {
     /// `None` without a mark that records, with `itself` and [`PRESS_KEY`], without
     /// `localStorage`, off a browser. A device that was switched off elsewhere since it last
@@ -108,9 +109,7 @@ impl Outbox {
             Some(Mark::Itself) if !needs_press(&store) => {}
             Some(Mark::Itself) => return None,
             Some(Mark::Off) | None => {
-                if store.get_item(DAY_KEY).ok().flatten().is_some() {
-                    forget();
-                }
+                forget_if_off();
                 return None;
             }
         }
@@ -281,9 +280,20 @@ pub fn forget() {
     });
 }
 
+/// A device that was switched off elsewhere since it last wrote here loses what waits
+/// ([`forget`]). The day's key says that something was written.
+pub(crate) fn forget_if_off() {
+    let off = matches!(device_mark(), Some(Mark::Off) | None);
+    let wrote = storage().is_some_and(|store| store.get_item(DAY_KEY).ok().flatten().is_some());
+    if off && wrote {
+        forget();
+    }
+}
+
 /// Asks [`STATE_PATH`] once, and switches the device on when the server says the app may by
 /// itself. `true`: lines of this device are taken here; [`PRESS_KEY`] is then gone. Everything
 /// else, and no answer, is `false`, and nothing is written. Only for an app that may ask.
+#[cfg_attr(not(feature = "uilog-probe"), allow(dead_code))]
 pub(crate) async fn ask() -> bool {
     let Some(store) = storage() else {
         return false;
@@ -771,6 +781,8 @@ async fn sleep(ms: i32) {
 }
 
 /// The outbox for the gallery's test page, so a browser test can drive what the capture will.
+/// Behind the feature `uilog-probe`, which no app turns on.
+#[cfg(feature = "uilog-probe")]
 #[doc(hidden)]
 pub mod harness {
     use std::cell::RefCell;

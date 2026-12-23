@@ -874,7 +874,7 @@ a plain text field.
   app's. The maud `Button` and `IconButton` have `.expanded(..)` and `.haspopup(..)`.
 - `IconLinkButton` (`aba_ui`, `aba_kit::ui`): an icon-only link that looks like `IconButton`
   (`a.icon-btn` with a name and the same text as tooltip), for a back arrow or a plus that goes to
-  a page.
+  a page. `ui=ui_name!("..")` (maud `.ui(..)`) names it for the usage log (0.13.0).
 - `FilePicker` (`aba_ui`, `aba_kit::ui`): a button-looking picker for files, with an icon,
   `accept`, `capture` (the front or the back camera), `multiple` and a busy state. The Leptos one
   gives `on_files` the `web_sys::File`s untouched; read them yourself, or use `FileDrop`, which
@@ -1058,8 +1058,8 @@ thing, the wire format and the rules: [docs/ui-log.md](docs/ui-log.md).
   `Button`, `IconButton` and `IconLinkButton` (`aba_kit::ui_name`, `aba_kit::ui::UiName`). It writes
   `data-ui="save-week.c9f0"`, the name and a check. The name is a literal of `a-z`, `0-9` and `-`, up to
   24 characters, checked while compiling: it cannot be made from data.
-- Some widgets tell a listening log what nobody sees from outside: a `Spinner` (from its mount to its
-  end) and a busy `Button` or `IconButton` are waits; an `ErrorBox`, a toast, a `Notice` with `announce`
+- Some widgets tell a listening log what nobody sees from outside: a `Spinner` (while it stands in the
+  page) and a busy `Button` or `IconButton` are waits; an `ErrorBox`, a toast, a `Notice` with `announce`
   (again each time its flash starts again), a `MessagePage` and the offline line coming are notes. Only
   the kind goes there, never a word of the page. Without a log this costs one read of a thread-local value
   per widget, and no markup changes.
@@ -1351,9 +1351,9 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `TextArea` | as NumberField without its own three, plus (`rows` 4, `grow`) | `textarea.input` (`.grow`) |
 | `Select<T>` | `label`, `options: Signal<Vec<(T, String)>>`, `bind: Bind<Option<T>>`, (`groups: Signal<Vec<OptionGroup<T>>>` as `optgroup`s after the options, `none`, `help`, `error`, `required`, `native_required`, `hide_label`, `autofocus`, `disabled`, `name`, `id`, `label_aside`) | `select.input` |
 | `Checkbox` | `label` or children (markup in the label: a formula with a subscript; one of the two must be there: without both the box has no accessible name), `bind: Bind<bool>`, (`switch`, `help`, `error`, `required`, `native_required`, `autofocus`, `disabled`, `name`, `id`) | `.check-line` (`.toggle`), `.toggle-track` |
-| `Button` | `label`, (`kind: ButtonKind` Default, Primary, Danger, Ghost, DangerText, Practice; `size` Normal, Big or Huge; `icon`, `submit`, `disabled`, `busy` (no press, the focus stays, 0.11.0), `pressed`, `on_click`, `id`, `aria_label` (a longer name that starts with the label: "Replace Tomato soup"), `title`, `widest_of` (0.12.0): every word the label can be, so the button keeps the widest one's room; maud `.widest_of([..])`) | `.btn` (+ kind), `.kept` |
-| `IconButton` | `icon`, `label` (its name and tooltip), (`submit`, `disabled`, `busy`, `badge`, `badge_label`, `description`, `pressed`, `on_click`, `id`) | `.icon-btn`, `.icon-badge` |
-| `LinkButton` | `href`, `label`, (`kind`, `size`, `icon`, `external`, `id`, `aria_label`, `title`, `on_click`: runs before the navigation and does not stop it; children: a face of its own, `label` is then the name, 0.11.0) | `a.btn` |
+| `Button` | `label`, (`kind: ButtonKind` Default, Primary, Danger, Ghost, DangerText, Practice; `size` Normal, Big or Huge; `icon`, `submit`, `disabled`, `busy` (no press, the focus stays, 0.11.0), `pressed`, `on_click`, `id`, `aria_label` (a longer name that starts with the label: "Replace Tomato soup"), `title`, `widest_of` (0.12.0): every word the label can be, so the button keeps the widest one's room; maud `.widest_of([..])`, `ui` (`ui_name!(..)`: `data-ui` for the usage log, 0.13.0; maud `.ui(..)`)) | `.btn` (+ kind), `.kept` |
+| `IconButton` | `icon`, `label` (its name and tooltip), (`submit`, `disabled`, `busy`, `badge`, `badge_label`, `description`, `pressed`, `on_click`, `id`, `ui` (as on `Button`, 0.13.0)) | `.icon-btn`, `.icon-badge` |
+| `LinkButton` | `href`, `label`, (`kind`, `size`, `icon`, `external`, `id`, `aria_label`, `title`, `on_click`: runs before the navigation and does not stop it; children: a face of its own, `label` is then the name, 0.11.0; `ui` as on `Button`, 0.13.0) | `a.btn` |
 | `ProgressBar` | `label`, (`value` none: indeterminate; `max` 100, `value_text`, `hide_value`, `hide_label`, `decorative` (inside a link that says the numbers), `announce` (the label is read when it changes), `tone: ProgressTone` Primary, Neutral, Warn; `thin`, `label_view` (the label with markup, `label` stays the name)); without a `value_text` the percentage | `.progress-row`, `.progress` (`.neutral`, `.warn`, `.thin`), `.progress-label`, `.progress-value` |
 | `Meter` | `label`, `value`, (`min`, `max` 100, `low`, `high`, `optimum`, `value_text`, `hide_value`, `hide_label`, `decorative`, `announce`, `label_view`); without a `value_text` the number in the language, at most two decimals | `.meter` in the same row |
 | `Chips` | `items: Signal<Vec<String>>`, (`label`) | `ul.chips`, `.chip` |

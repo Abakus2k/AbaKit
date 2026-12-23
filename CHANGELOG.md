@@ -12,7 +12,8 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   and without a script. `People::One` or `Several` per app (`set_people` while it runs) says whether a
   device may switch itself on. `aba_kit::ui_name!` is re-exported. An app that does not mount the router
   has no new route. See docs/ui-log.md. A new dependency of aba-kit (`getrandom`): an app that builds
-  with `--locked` updates its `Cargo.lock`.
+  with `--locked` updates its `Cargo.lock`. `tokio` (`rt`, in axum's tree already) is now a dependency of aba-kit
+  also without the feature `sqlite`: the page's export is read on it.
 - **The navigation has a settings entry.** `NavLink::settings()` (maud `NavItem::settings(lang)`):
   "Settings" or "Einstellungen" in the language of the frame or the page, the gear and `/settings`. It
   is drawn last wherever it stands in the list, with a line above it in the side navigation, and is the
@@ -82,6 +83,11 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   takes the key's letting go; a button that is hidden when the time is up does not act by a key.
 - Fixed: a hold whose letting go was lost went on when the same key or the same pointer went down again. It
   ends now, and the new press begins from zero.
+- Fixed: a `HoldButton` in a closed `Disclosure` counted as seen, so its `hold_key` held it unseen.
+- Fixed: a button that was hidden or made `inert` under a resting finger, without moving, acted when the time
+  was up. It does not.
+- Fixed: a `Sheet` that was closed by Escape and opened again before the browser had sent its `close` event was
+  closed again by that late event.
 
 Rows of a status list. Additive: an app that changes nothing compiles and looks as before.
 
@@ -118,20 +124,22 @@ Rows of a status list. Additive: an app that changes nothing compiles and looks 
   `KINDS`, `VARIANTS`, `LAYS`) says which element is which word. The rules are cases in
   `tests/contract/uilog/cases.json`, which a second implementation runs too.
 - **An icon has a name:** `Icon::name` (`dots-horizontal`), `Icon::parse_name` and `Icon::from_paths`.
-- **Breaking** (only for code that builds the table by hand): `texts::flows::Flows` has the new public
-  fields `log_title` to `log_not_you`, the words of the usage log.
+- **Breaking** (only for code that builds the table by hand): `texts::flows::Flows` has new public fields, the
+  words of the usage log: all whose names begin with `log_`.
 - **The settings section of the usage log:** `UiLogSection` (aba-ui), last on the settings page: what is
   recorded, the switch, today's count, what waits on the device with "Send now", and the way to
   `/aba/log`. With `asks` it asks the server whether this person records; without it, and on a device
   that does not record, it draws nothing and sends nothing. Where the server has no switch it says that
-  recording is on. Under it, what waits on the device and how it is sent (`aba_ui::uilog::outbox`:
+  recording is on. Give `asks` where the address has the switch: only then does the switch stand from the
+  first paint. Under it, what waits on the device and how it is sent (`aba_ui::uilog::outbox`:
   `waiting`, `send_now`, `forget`). Fixtures `flows/usage-log*`.
 - **A name for the usage log on a row and a sheet:** `ui=ui_name!("save-week")` on `Row` (its link or
   button) and `Sheet` (the `dialog`) writes `data-ui`. Without it nothing changes.
 - **A name on a button for the usage log.** `ui=ui_name!("save-week")` on aba-ui's `Button`, `IconButton`,
   `LinkButton` and `IconLinkButton`, `.ui(ui_name!("save-week"))` on the maud `Button`, `IconButton` and
   `IconLinkButton`: `data-ui` on the button or link, checked while compiling, never made from data.
-  Without it nothing changes. Spinners, busy buttons, error boxes, toasts, announced notices, message
+  Without it nothing changes. Spinners (only while they stand in the page: the fallback of a `<Suspense>`
+  that is never shown is no wait), busy buttons, error boxes, toasts, announced notices, message
   pages and the offline line tell a listening log what kind of thing was shown or waited for, never
   its words; without a log nothing is made for it and no markup changes. Fixture
   `widgets/button-ui-name`.

@@ -79,11 +79,15 @@ crate::strings! {
         log_where_pc: "On this computer, in every app that runs on it.", "Auf diesem Computer, in jeder App, die darauf läuft.";
         log_what: "Which buttons you press and where they are, which pages and windows open, how far you scroll, how long things take. Never what you type, never what stands on the screen.", "Welche Knöpfe du drückst und wo sie sind, welche Seiten und Fenster aufgehen, wie weit du scrollst, wie lange etwas dauert. Nie, was du tippst, nie, was auf dem Bildschirm steht.";
         log_today: "{n} lines today", "{n} Zeilen heute";
+        log_today_one: "{n} line today", "{n} Zeile heute";
         log_last: "last at {time}", "zuletzt um {time}";
         log_waiting: "{n} waiting", "{n} warten";
+        log_waiting_one: "{n} waiting", "{n} wartet";
         log_send: "Send now", "Jetzt senden";
         log_sent: "Sent.", "Gesendet.";
         log_kept: "No connection. The lines are kept.", "Keine Verbindung. Die Zeilen bleiben erhalten.";
+        log_off: "The server takes nothing now. The lines are kept.", "Der Server nimmt nichts an. Die Zeilen bleiben erhalten.";
+        log_not_switched: "Not switched. Nothing has changed.", "Nicht umgeschaltet. Nichts hat sich geändert.";
         log_page: "Log and export", "Protokoll und Export";
         log_lines: "My last 50 lines", "Meine letzten 50 Zeilen";
         log_delete_app: "Delete this app's log", "Protokoll dieser App löschen";

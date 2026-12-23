@@ -420,11 +420,9 @@ impl Event {
                     return None;
                 }
             }
-            Event::Start { .. }
-            | Event::Go { .. }
-            | Event::Fault { .. }
-            | Event::Away { .. }
-            | Event::End { .. } => {}
+            // The stored line must not claim more than what was kept of its session.
+            Event::Start { lv, .. } => *lv = (*lv).max(level),
+            Event::Go { .. } | Event::Fault { .. } | Event::Away { .. } | Event::End { .. } => {}
         }
         Some(self)
     }
@@ -1174,6 +1172,25 @@ mod tests {
 
     fn line(rest: &str) -> String {
         format!("{HEAD}{rest}}}")
+    }
+
+    #[test]
+    fn a_start_line_takes_the_stricter_of_its_level_and_the_one_given() {
+        for claimed in [Level::Full, Level::Strict, Level::NoKeys] {
+            for given in [Level::Full, Level::Strict, Level::NoKeys] {
+                let start = line(&format!(
+                    r#""e":"start","kit":"0.13.0","win":[390,844],"in":"touch","as":"app","how":"cold","lv":"{}""#,
+                    claimed.word()
+                ));
+                let kept = Line::read(&start)
+                    .expect("a line")
+                    .for_level(given)
+                    .expect("a start stays")
+                    .write();
+                let want = format!(r#""lv":"{}""#, claimed.max(given).word());
+                assert!(kept.contains(&want), "{claimed:?} {given:?}: {kept}");
+            }
+        }
     }
 
     /// One line of every kind, with every optional field and without.

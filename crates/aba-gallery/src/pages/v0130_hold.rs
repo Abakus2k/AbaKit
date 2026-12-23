@@ -77,6 +77,7 @@ fn hold_keys() -> AnyView {
         {state("one-key", one_key())}
         {state("cannot", cannot())}
         {state("escape", escape())}
+        {state("folded", folded())}
         {state("any", any())}
     }
     .into_any()
@@ -492,6 +493,8 @@ fn one_key() -> AnyView {
     let [first, second, inside] = logs;
     let off = [(); 3].map(|()| RwSignal::new(false));
     let sheet = RwSignal::new(false);
+    let silent = Log::new();
+    let silent_sheet = RwSignal::new(false);
     view! {
         <div class="btn-row">
             <HoldButton
@@ -527,7 +530,23 @@ fn one_key() -> AnyView {
             {act("t2-off", "Right off", flip(off[1]))}
             {act("t3-off", "The sheet's off", flip(off[2]))}
             {act("t-sheet", "Open the sheet", move || sheet.set(true))}
+            {act("t-silent", "Open the sheet without the key", move || silent_sheet.set(true))}
         </div>
+        {silent.view("t4-log")}
+        // Its button names the same key, but may not be held from under a sheet: the key is nobody's,
+        // also not that of the covered buttons which may.
+        <Sheet open=silent_sheet title="Pumps, without the key">
+            <HoldButton
+                id="t4"
+                label="Drain both"
+                hold_ms=500
+                hold_key="KeyT"
+                on_start=silent.say("start")
+                on_hold=silent.say("hold")
+                on_release=silent.released()
+                on_let_go=silent.say("off")
+            />
+        </Sheet>
         <Sheet open=sheet title="Pumps">
             <HoldButton
                 id="t3"
@@ -587,6 +606,38 @@ fn cannot() -> AnyView {
             {act("cn-fieldset", "Fieldset off", flip(fieldset))}
             {act("cn-shown", "Remove", flip(shown))}
         </div>
+    }
+    .into_any()
+}
+
+/// A button in a closed fold is not seen, so its key is for the one that is.
+fn folded() -> AnyView {
+    let (inside, outside) = (Log::new(), Log::new());
+    view! {
+        <Disclosure title="The second crane">
+            <HoldButton
+                id="fd"
+                label="Lower the second crane"
+                hold_ms=500
+                hold_key="KeyJ"
+                on_start=inside.say("start")
+                on_hold=inside.say("hold")
+                on_release=inside.released()
+                on_let_go=inside.say("off")
+            />
+        </Disclosure>
+        <HoldButton
+            id="fs"
+            label="Lower the first crane"
+            hold_ms=500
+            hold_key="KeyJ"
+            on_start=outside.say("start")
+            on_hold=outside.say("hold")
+            on_release=outside.released()
+            on_let_go=outside.say("off")
+        />
+        {inside.view("fd-log")}
+        {outside.view("fs-log")}
     }
     .into_any()
 }

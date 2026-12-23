@@ -2,7 +2,7 @@
 //! section 1 (`existing/spinner`, `existing/error-box`, `existing/error-box-details-retry`);
 //! aba-kit's maud twins render the same (their retry is a link, `maud/error-box-link`).
 
-use aba_core::uilog::{Note, Wait};
+use aba_core::uilog::Note;
 use leptos::prelude::*;
 
 use crate::icon::{Icon, icon};
@@ -10,8 +10,10 @@ use crate::lang::text_or;
 use crate::uilog::told;
 
 /// A spinner with a line of text, as a status the screen reader announces. The text is the
-/// built-in "Loading …" in the app's language unless the app passes its own. From its mount to its
-/// end it is a wait of the page in the usage log (0.13.0).
+/// built-in "Loading …" in the app's language unless the app passes its own. As long as it stands
+/// in the page it is a wait of the page in the usage log (0.13.0): the fallback of a `<Suspense>`
+/// that is never shown is none, the wait ends when the data takes its place, and a fallback that is
+/// shown again is a wait of its own.
 #[component]
 pub fn Spinner(
     /// What is loading; the built-in `existing.loading` by default.
@@ -20,9 +22,7 @@ pub fn Spinner(
 ) -> impl IntoView {
     let label = text_or(label, |t| t.existing.loading);
     let at = told::At::new();
-    if at.listens() {
-        told::waits(Wait::Page, Signal::stored(true), move || at.get());
-    }
+    told::page_waits(at);
     view! {
         <div class="loading" role="status" node_ref=at>
             <span class="spinner" aria-hidden="true"></span>

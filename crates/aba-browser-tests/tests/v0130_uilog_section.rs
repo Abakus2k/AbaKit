@@ -831,10 +831,8 @@ fn an_address_without_the_switch_says_where_it_is_and_still_sends() {
     );
     let text = parts(&s).join("|");
     assert!(text.contains("p:1 waiting"), "{text}");
-    assert!(
-        !text.contains("recording") || text.contains("Recording is on"),
-        "{text}"
-    );
+    assert_eq!(s.count(&format!("{LOG} [aria-disabled]")), 0, "{text}");
+    assert!(!text.contains("Stop recording"), "{text}");
     assert_eq!(
         s.count(&format!("{LOG} button")),
         1,
@@ -842,15 +840,53 @@ fn an_address_without_the_switch_says_where_it_is_and_still_sends() {
     );
     assert_eq!(s.count(&format!("{LOG} a")), 0);
     // An address that takes lines but has no switch: they go.
-    click_label(&s, "Send now");
-    s.wait_until(
-        "document.querySelector('[role=status][tabindex]').textContent === 'No connection. The lines are kept.'",
-        5000,
-    );
+    listen(&s);
+    let off = "The server takes nothing now. The lines are kept.";
+    for times in 1..=2 {
+        click_label(&s, "Send now");
+        // A second failure is said again.
+        s.wait_until(&format!("window.__said.length === {times}"), 5000);
+    }
+    assert_eq!(said(&s), [off, off]);
     assert_eq!(waiting(&s), [vec![1]]);
     answer(&s, "real");
+    s.offline(true);
+    click_label(&s, "Send now");
+    s.wait_until("window.__said.length === 3", 5000);
+    assert_eq!(said(&s)[2], "No connection. The lines are kept.");
+    s.offline(false);
     click_label(&s, "Send now");
     stored_when(&s, 1);
+}
+
+/// The status line has two lines and cuts what is longer: what it says now must fit.
+fn assert_whole(s: &Session, what: &str) {
+    let over: f64 = s.eval(
+        "(() => { const e = document.querySelector('[role=status][tabindex]'); \
+         return e.scrollHeight - e.clientHeight; })()",
+    );
+    assert!(over <= 1.0, "{what}: {over} px of the status are cut");
+}
+
+/// A font about as wide as the one of the Linux runners.
+fn widen(s: &Session) {
+    let _: bool = s.eval(
+        "(() => { for (const e of document.querySelectorAll('body, body *')) \
+         e.style.setProperty('font-family', 'Verdana', 'important'); return true; })()",
+    );
+}
+
+/// Notes what the status line at the end of the section is given to say.
+fn listen(s: &Session) {
+    let _: bool = s.eval(
+        "(() => { window.__said = []; const line = document.querySelector('[role=status][tabindex]'); \
+         new MutationObserver(() => { if (line.textContent) window.__said.push(line.textContent); }) \
+         .observe(line, { childList: true, characterData: true, subtree: true }); return true; })()",
+    );
+}
+
+fn said(s: &Session) -> Vec<String> {
+    s.eval("window.__said")
 }
 
 /// Holds the answer about the state back, so the first paint can be looked at.
@@ -865,6 +901,7 @@ fn nothing_moves_when_the_answer_the_lines_and_the_send_come() {
     s.open(SECTION, EN);
     record(&s);
     s.add_init_script(SLOW_STATE);
+    let page = format!("{SECTION}?asks=1");
     for view in [
         View::small_phone(),
         View::small_phone().lang("en"),
@@ -877,13 +914,9 @@ fn nothing_moves_when_the_answer_the_lines_and_the_send_come() {
                  `{\"t\":${Date.now()},\"s\":\"abc123\",\"n\":${Date.now() % 2999 + 1},\"e\":\"away\",\"p\":\"/week\",\"ms\":6000}\\n`); \
                  return true; })()",
             );
-            s.open(SECTION, view);
+            s.open(&page, view);
             if wide {
-                // A font about as wide as the one of the Linux runners.
-                let _: bool = s.eval(
-                    "(() => { for (const e of document.querySelectorAll('body, body *')) \
-                     e.style.setProperty('font-family', 'Verdana', 'important'); return true; })()",
-                );
+                widen(&s);
             }
             s.wait_for(LOG, 5000);
             let before = boxes(&s);
@@ -891,12 +924,10 @@ fn nothing_moves_when_the_answer_the_lines_and_the_send_come() {
             let german = view.lang == "de";
             let what = format!("{} {} wide={wide}", view.width, view.lang);
             // The first paint: the switch as the mark says it, the numbers still empty.
-            assert!(first.iter().any(|p| p == "p:"), "{what}: {first:?}");
-            let today = if german {
-                "Zeilen heute"
-            } else {
-                "lines today"
-            };
+            // The paragraph of the numbers, still empty.
+            assert_eq!(first[4], "p:", "{what}: {first:?}");
+            // "1 Zeile heute" after the first round: the word, not the number's form.
+            let today = if german { "heute" } else { "today" };
             s.wait_until(
                 &format!(
                     "document.querySelector({}).textContent.includes({})",
@@ -932,6 +963,125 @@ fn nothing_moves_when_the_answer_the_lines_and_the_send_come() {
         }
     }
     s.assert_clean();
+}
+
+/// The address that only takes lines: its state is 404. Nothing may change its height, and nothing
+/// of a switch may show on the way.
+#[test]
+fn nothing_moves_where_there_is_no_switch() {
+    let mut s = Session::new();
+    s.open(SECTION, EN);
+    record(&s);
+    answer(&s, "404");
+    s.add_init_script(SLOW_STATE);
+    for view in [View::small_phone(), View::small_phone().lang("en"), EN] {
+        for wide in [false, true] {
+            let _: bool = s.eval(
+                "(() => { localStorage.setItem('aba-uilog:abc123', \
+                 `{\"t\":${Date.now()},\"s\":\"abc123\",\"n\":1,\"e\":\"away\",\"p\":\"/week\",\"ms\":6000}\\n`); \
+                 return true; })()",
+            );
+            s.open(SECTION, view);
+            if wide {
+                widen(&s);
+            }
+            s.wait_for(LOG, 5000);
+            let german = view.lang == "de";
+            let what = format!("{} {} wide={wide}", view.width, view.lang);
+            let before = boxes(&s);
+            let first = parts(&s);
+            assert_eq!(first[2], "p:", "{what}: {first:?}");
+            let waits = if german { "1 wartet" } else { "1 waiting" };
+            s.wait_until(
+                &format!(
+                    "document.querySelector({}).textContent.includes({})",
+                    js_string(LOG),
+                    js_string(waits)
+                ),
+                5000,
+            );
+            assert_eq!(boxes(&s), before, "{what}: the answer");
+            assert_eq!(s.count(&format!("{LOG} button")), 1, "{what}");
+            // A send that the address does not take says so in the room kept for it.
+            click_label(&s, if german { "Jetzt senden" } else { "Send now" });
+            s.wait_until(
+                "document.querySelector('[role=status][tabindex]').textContent !== ''",
+                5000,
+            );
+            assert_eq!(boxes(&s), before, "{what}: after the send");
+            assert_whole(&s, &what);
+            s.assert_no_overflow();
+        }
+    }
+    for view in [View::small_phone(), View::small_phone().lang("en").dark()] {
+        s.open(SECTION, view);
+        let _: bool =
+            s.eval("(() => { document.documentElement.classList.add('legible'); return true; })()");
+        s.wait_for(LOG, 5000);
+        s.assert_no_overflow();
+        s.screenshot(&format!("uilog-elsewhere-{}", view.slug()));
+        s.forced_colors(true);
+        s.assert_no_overflow();
+        s.screenshot(&format!("uilog-elsewhere-forced-{}", view.slug()));
+        s.forced_colors(false);
+    }
+}
+
+#[test]
+fn a_switch_without_a_connection_changes_nothing_and_says_so() {
+    let mut s = Session::new();
+    s.open(&format!("{SECTION}?asks=1"), EN);
+    record(&s);
+    let _: bool =
+        s.eval("(() => { localStorage.setItem('aba-uilog:abc123', 'x\\n'); return true; })()");
+    s.open(&format!("{SECTION}?asks=1"), EN);
+    s.wait_until(&format!("!!{}", button("Stop recording")), 5000);
+    s.wait_until(
+        &format!(
+            "document.querySelector({}).textContent.includes('lines today')",
+            js_string(LOG)
+        ),
+        5000,
+    );
+    listen(&s);
+    s.offline(true);
+    for times in 1..=2 {
+        click_label(&s, "Stop recording");
+        s.wait_until(&format!("window.__said.length === {times}"), 5000);
+    }
+    s.offline(false);
+    assert_eq!(said(&s), ["Not switched. Nothing has changed."; 2]);
+    assert_whole(&s, "not switched");
+    assert!(cookies(&s).contains("aba_uilog=on"), "{}", cookies(&s));
+    assert_eq!(keys(&s), ["aba-uilog:abc123"]);
+    assert!(s.eval::<bool>(&format!("!!{}", button("Stop recording"))));
+}
+
+#[test]
+fn switched_off_in_another_app_nothing_waits_here_any_more() {
+    let mut s = Session::new();
+    s.open(&format!("{SECTION}?asks=1"), EN);
+    record(&s);
+    let _: bool = s.eval(
+        "(() => { localStorage.setItem('aba-uilog:abc123', 'x\\n'); \
+         localStorage.setItem('aba-uilog.day', '2000-01-01:1'); return true; })()",
+    );
+    // What "Stop recording" in another app of the device leaves here: the mark `off`.
+    let _: u16 = s.eval(
+        "fetch('/aba/log/off', {method: 'POST', headers: {'Accept': 'application/json', \
+         'Content-Type': 'application/x-www-form-urlencoded'}}).then(r => r.status)",
+    );
+    s.open(&format!("{SECTION}?asks=1"), EN);
+    s.wait_until(&format!("!!{}", button("Start recording")), 5000);
+    s.wait_until(
+        &format!(
+            "document.querySelector({}).textContent.includes('0 waiting')",
+            js_string(LOG)
+        ),
+        5000,
+    );
+    assert!(!s.eval::<bool>(&format!("!!{}", button("Send now"))));
+    assert_eq!(keys(&s), Vec::<String>::new());
 }
 
 #[test]

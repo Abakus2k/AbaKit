@@ -18,6 +18,7 @@ use leptos::tachys::html::node_ref::NodeRefContainer;
 use web_sys::Element;
 
 use crate::MessageKind;
+use crate::util::after;
 use crate::widgets::notice::NoticeKind;
 
 /// One thing a widget says.
@@ -79,9 +80,35 @@ pub(crate) fn waits(kind: Wait, busy: Signal<bool>, at: impl Fn() -> Option<Elem
     });
 }
 
-/// [`waits`] without its effect: what it does with each value of `busy`. The view's end is noticed
-/// here, by the owner the caller runs in.
-fn follow(kind: Wait, at: impl Fn() -> Option<Element> + 'static) -> impl FnMut(bool) + 'static {
+/// How often a spinner looks whether its element stands in the page.
+const LOOK_MS: u64 = 100;
+
+/// A wait of the page for as long as the element of `at` stands in the page: a spinner. A
+/// `<Suspense>` builds its fallback before it puts it there, keeps it when the data came and may
+/// show it again: each time it stands is one wait, and one that never stands tells nothing.
+pub(crate) fn page_waits(at: At) {
+    if !at.listens() {
+        return;
+    }
+    // Made here: the view's end is the end of the widget's owner.
+    let turn = follow(Wait::Page, move || at.get());
+    // Not an effect: the element is no signal, and a fallback may be built after its effects ran.
+    after(0, move || look(at, turn));
+}
+
+/// Tells `turn` whether the element of `at` stands in the page, again and again until the view ended.
+fn look(at: At, mut turn: impl FnMut(bool) -> bool + 'static) {
+    if turn(at.get().is_some_and(|element| element.is_connected())) {
+        after(LOOK_MS, move || look(at, turn));
+    }
+}
+
+/// [`waits`] without its effect: what it does with each value of `busy`, and whether the view still
+/// lives. The view's end is noticed here, by the owner the caller runs in.
+fn follow(
+    kind: Wait,
+    at: impl Fn() -> Option<Element> + 'static,
+) -> impl FnMut(bool) -> bool + 'static {
     // The number of the open wait, 0 without one, `GONE` after the view's end.
     const GONE: u64 = u64::MAX;
     let open = Arc::new(AtomicU64::new(0));
@@ -108,6 +135,7 @@ fn follow(kind: Wait, at: impl Fn() -> Option<Element> + 'static) -> impl FnMut(
             open.store(0, Ordering::Relaxed);
             tell(Told::Waited(id), None);
         }
+        id != GONE
     }
 }
 
@@ -304,7 +332,9 @@ mod tests {
     #[test]
     fn a_view_that_never_waited_ends_without_a_word() {
         let all = heard();
-        a_view(|| follow(Wait::Button, page)(false));
+        a_view(|| {
+            follow(Wait::Button, page)(false);
+        });
         assert!(all.borrow().is_empty());
     }
 
@@ -439,6 +469,7 @@ mod tests {
                     "At::new",
                     "note",
                     "waits",
+                    "page_waits",
                     "shown",
                     "each_time",
                     "toast_note",

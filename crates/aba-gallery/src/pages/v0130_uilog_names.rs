@@ -3,6 +3,8 @@
 //! test sees it come and go. Invented texts.
 
 use std::cell::Cell;
+use std::rc::Rc;
+use std::task::{Poll, Waker};
 use std::time::Duration;
 
 use aba_ui::uilog::probe;
@@ -60,6 +62,7 @@ fn tellers() -> AnyView {
         {state("named", named())}
         {state("busy", busy())}
         {state("spinner", spinner())}
+        {state("suspense", suspense())}
         {state("error", error())}
         {state("notices", notices())}
         {state("toasts", toast_buttons())}
@@ -135,6 +138,62 @@ fn spinner() -> impl IntoView {
         <Show when=move || shown.get()>
             <Spinner />
         </Show>
+    }
+}
+
+/// Done `ms` from now: what the resource of a `<Suspense>` waits for.
+fn later(ms: u64) -> impl Future<Output = ()> {
+    let done = Rc::new(Cell::new(false));
+    let waker = Rc::new(Cell::new(None::<Waker>));
+    let (set, wake) = (Rc::clone(&done), Rc::clone(&waker));
+    set_timeout(
+        move || {
+            set.set(true);
+            if let Some(waker) = wake.take() {
+                waker.wake();
+            }
+        },
+        Duration::from_millis(ms),
+    );
+    std::future::poll_fn(move |cx| {
+        if done.get() {
+            Poll::Ready(())
+        } else {
+            waker.set(Some(cx.waker().clone()));
+            Poll::Pending
+        }
+    })
+}
+
+/// A spinner as a `<Suspense>` fallback: one that is shown until the data came, again when they are
+/// loaded anew, and one that is built and never shown, with the page staying as it is.
+fn suspense() -> impl IntoView {
+    let slow = RwSignal::new(false);
+    let ready = RwSignal::new(false);
+    view! {
+        <div class="btn-row">
+            <Button id="suspense-slow" label="Load slowly" on_click=Callback::new(move |()| slow.set(true)) />
+            <Button id="suspense-ready" label="Load at once" on_click=Callback::new(move |()| ready.set(true)) />
+        </div>
+        <Show when=move || slow.get()>
+            <Slow />
+        </Show>
+        <Show when=move || ready.get()>
+            <Suspense fallback=|| view! { <Spinner /> }>
+                <p id="suspense-ready-done">"Nothing to wait for."</p>
+            </Suspense>
+        </Show>
+    }
+}
+
+#[component]
+fn Slow() -> impl IntoView {
+    let data = LocalResource::new(|| later(600));
+    view! {
+        <Button id="suspense-again" label="Load anew" on_click=Callback::new(move |()| data.refetch()) />
+        <Suspense fallback=|| view! { <Spinner /> }>
+            {move || data.get().map(|()| view! { <p id="suspense-slow-done">"Loaded."</p> })}
+        </Suspense>
     }
 }
 

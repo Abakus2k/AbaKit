@@ -1870,6 +1870,36 @@
    ]
   },
   {
+   "name": "without keys: a press on a slider ends the run that gave no line, and the next one counts",
+   "level": "nokeys",
+   "start": {"p":"/","win":[412,780],"in":"touch","as":"tab","how":"cold","kit":"0.13.0"},
+   "raw": [
+    [5000,"set",{"at":"main/slider1","k":"slider","to":2,"of":9}],
+    [5100,"press",{"at":"main/slider1","k":"slider","x":10,"y":20,"deep":0,"by":"touch"}],
+    [5200,"set",{"at":"main/slider1","k":"slider","to":3,"of":9}]
+   ],
+   "lines": [
+    "{\"e\":\"start\",\"kit\":\"0.13.0\",\"win\":[412,780],\"in\":\"touch\",\"as\":\"tab\",\"how\":\"cold\",\"lv\":\"nokeys\"}",
+    "{\"e\":\"press\",\"p\":\"/\",\"at\":\"main/slider1\",\"k\":\"slider\",\"x\":10,\"y\":20,\"deep\":0,\"by\":\"touch\",\"r\":\"change\"}",
+    "{\"e\":\"change\",\"p\":\"/\",\"at\":\"main/slider1\",\"k\":\"slider\",\"of\":9}"
+   ]
+  },
+  {
+   "name": "without keys: a box a key scrolled is where the next touch scroll starts",
+   "level": "nokeys",
+   "start": {"p":"/","win":[412,780],"in":"touch","as":"tab","how":"cold","kit":"0.13.0"},
+   "raw": [
+    [1000,"scrolled",{"at":"main","top":1500,"view":500,"full":4000,"by":"key"}],
+    [3000,"scrolled",{"at":"main","top":1550,"view":500,"full":4000,"by":"touch"}]
+   ],
+   "leave": 6000,
+   "lines": [
+    "{\"e\":\"start\",\"kit\":\"0.13.0\",\"win\":[412,780],\"in\":\"touch\",\"as\":\"tab\",\"how\":\"cold\",\"lv\":\"nokeys\"}",
+    "{\"e\":\"scroll\",\"p\":\"/\",\"in\":\"main\",\"a\":43,\"b\":44,\"scr\":0.1,\"ms\":0,\"v\":1,\"turn\":0,\"stop\":0,\"end\":0,\"by\":\"touch\"}",
+    "{\"e\":\"end\",\"p\":\"/\",\"ms\":6000,\"act\":0,\"press\":0}"
+   ]
+  },
+  {
    "name": "without keys: a press on a field takes nothing from what follows, which may be typing",
    "level": "nokeys",
    "start": {"p":"/","win":[412,780],"in":"touch","as":"tab","how":"cold","kit":"0.13.0"},

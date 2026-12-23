@@ -7,7 +7,7 @@
 //! | result of a press | the first of go, open, close, `Set` (change), busy within 600 ms; else a `Mutated` alone gives `change`, or `live` when the page had also changed in the second before the press; nothing gives `none`; a control that is off gives `off` |
 //! | order | a press waits for its result and its repeats, but every other line first sends it out |
 //! | repeats | presses on the same place, each within 1.5 s of the last, are one line: `rep`, and `ms` from first to last |
-//! | lag | from the press to the first change on the screen, only above 200 ms |
+//! | lag | from the press to the first change on the screen, only above 200 ms; looked for as long as the result, so a later change gives none |
 //! | scroll | one line per run in one place; it ends after 1 s of rest, or with a press, go, open or close |
 //! | slider, stepper | one `change` when it rests for 800 ms |
 //! | keys | one line per run; a press or 2 s of rest ends it |
@@ -383,6 +383,12 @@ fn percent(value: f64) -> u8 {
     value.round().clamp(0.0, 100.0) as u8
 }
 
+/// The top of a scrolling box within what it can scroll; `None` for numbers that say nothing.
+fn scroll_top(top: f64, view: f64, full: f64) -> Option<f64> {
+    (view > 0.0 && top.is_finite() && full.is_finite())
+        .then(|| top.clamp(0.0, (full - view).max(0.0)))
+}
+
 /// A decimal as tenths, rounded.
 fn tenths(value: f64) -> u16 {
     (value * 10.0).round().clamp(0.0, f64::from(TENTHS_MAX)) as u16
@@ -450,11 +456,21 @@ impl Recorder {
         self.tick(now, out);
         let no_keys = self.level == Level::NoKeys;
         match raw {
+            // Without keys a key scroll is nothing, but the box stands where it took it: the next
+            // movement by hand is measured from there.
+            Raw::Scrolled {
+                at,
+                top,
+                view,
+                full,
+                by: Some(By::Key),
+            } if no_keys => {
+                if let Some(top) = scroll_top(top, view, full) {
+                    self.stands_at(at, top);
+                }
+            }
             Raw::Press { by: By::Key, .. }
             | Raw::Miss { by: By::Key, .. }
-            | Raw::Scrolled {
-                by: Some(By::Key), ..
-            }
             | Raw::Key(_)
             | Raw::Edited { .. }
             | Raw::Clip { .. }
@@ -1108,11 +1124,10 @@ impl Recorder {
         by: Option<By>,
         out: &mut Vec<Line>,
     ) {
-        if !(view > 0.0 && top.is_finite() && full.is_finite()) {
+        let Some(top) = scroll_top(top, view, full) else {
             return;
-        }
+        };
         let range = (full - view).max(0.0);
-        let top = top.clamp(0.0, range);
         let along = |top: f64| {
             if range > 0.0 {
                 percent(top / range * 100.0)
@@ -1120,17 +1135,7 @@ impl Recorder {
                 0
             }
         };
-        // A box that was not seen yet stands at its top.
-        let before = match self.tops.iter_mut().find(|(place, _)| *place == at) {
-            Some(seen) => std::mem::replace(&mut seen.1, top),
-            None => {
-                if self.tops.len() == KEPT {
-                    self.tops.remove(0);
-                }
-                self.tops.push((at, top));
-                0.0
-            }
-        };
+        let before = self.stands_at(at, top);
         let delta = top - before;
         if delta == 0.0 {
             return;
@@ -1191,6 +1196,21 @@ impl Recorder {
             self.page_deep = self.page_deep.max(along(top));
         }
         self.act(now);
+    }
+
+    /// Notes where the box `at` stands now and gives where it stood; a box that was not seen yet
+    /// stood at its top.
+    fn stands_at(&mut self, at: Place, top: f64) -> f64 {
+        match self.tops.iter_mut().find(|(place, _)| *place == at) {
+            Some(seen) => std::mem::replace(&mut seen.1, top),
+            None => {
+                if self.tops.len() == KEPT {
+                    self.tops.remove(0);
+                }
+                self.tops.push((at, top));
+                0.0
+            }
+        }
     }
 
     /// Writes a line for `event`, which happened at `t`, unless the level leaves it out; the press

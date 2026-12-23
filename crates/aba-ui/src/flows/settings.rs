@@ -31,6 +31,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use aba_core::plural;
 use aba_core::uilog::{LOG_PATH, STATE_PATH};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -641,15 +642,25 @@ enum LogShape {
     Nothing,
 }
 
-/// A device that records sees the switch from the first paint, at its full height, until the
-/// answer says that there is none here.
-fn log_shape(answer: LogAnswer, records: bool) -> LogShape {
+/// Where the app has the switch (`asks`), a device that records sees it from the first paint, at
+/// its full height. Without `asks` there is none to expect, so the first paint says where it is,
+/// and an address that takes lines only never changes its height.
+fn log_shape(answer: LogAnswer, records: bool, asks: bool) -> LogShape {
     match answer {
         LogAnswer::Said(state) if state.may => LogShape::Switch,
-        LogAnswer::Asking if records => LogShape::Switch,
+        LogAnswer::Asking if records && asks => LogShape::Switch,
         _ if records => LogShape::Elsewhere,
         _ => LogShape::Nothing,
     }
+}
+
+/// What the status line at the end of the section says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LogSaid {
+    /// How "Send now" ended.
+    Sent(Sent),
+    /// The switch did not switch.
+    NotSwitched,
 }
 
 /// What the section shows.
@@ -657,18 +668,21 @@ fn log_shape(answer: LogAnswer, records: bool) -> LogShape {
 struct LogSignals {
     answer: RwSignal<LogAnswer>,
     records: RwSignal<bool>,
+    /// The app has given `asks`.
+    asks: bool,
     waiting: RwSignal<u32>,
-    sent: RwSignal<Option<Sent>>,
+    said: RwSignal<Option<LogSaid>>,
     busy: RwSignal<bool>,
 }
 
 impl LogSignals {
-    fn new(answer: LogAnswer, records: bool, waiting: u32) -> LogSignals {
+    fn new(answer: LogAnswer, records: bool, asks: bool, waiting: u32) -> LogSignals {
         LogSignals {
             answer: RwSignal::new(answer),
             records: RwSignal::new(records),
+            asks,
             waiting: RwSignal::new(waiting),
-            sent: RwSignal::new(None),
+            said: RwSignal::new(None),
             busy: RwSignal::new(false),
         }
     }
@@ -714,7 +728,7 @@ fn log_section(
     let lang = use_lang();
     let text =
         move |pick: fn(&'static Texts) -> &'static str| move || pick(aba_core::texts(lang.get()));
-    let shape = Memo::new(move |_| log_shape(log.answer.get(), log.records.get()));
+    let shape = Memo::new(move |_| log_shape(log.answer.get(), log.records.get(), log.asks));
     // Numbers only once the server has spoken, or where nobody is asked for them.
     let numbers = move || {
         let t = aba_core::texts(lang.get()).flows;
@@ -723,24 +737,27 @@ fn log_section(
         match log.answer.get() {
             LogAnswer::Asking => return String::new(),
             LogAnswer::Said(state) if here => {
-                parts.push(fill(t.log_today, &[("n", &state.today.to_string())]));
+                parts.push(plural(i64::from(state.today), t.log_today_one, t.log_today));
                 if let Some(last) = state.last {
                     parts.push(fill(t.log_last, &[("time", &clock(last))]));
                 }
             }
             LogAnswer::Said(_) | LogAnswer::Silent => {}
         }
-        parts.push(fill(
+        parts.push(plural(
+            i64::from(log.waiting.get()),
+            t.log_waiting_one,
             t.log_waiting,
-            &[("n", &log.waiting.get().to_string())],
         ));
         parts.join(" · ")
     };
     let said = move || {
         let t = aba_core::texts(lang.get()).flows;
-        match log.sent.get() {
-            Some(Sent::All) => t.log_sent,
-            Some(Sent::Kept | Sent::Off) => t.log_kept,
+        match log.said.get() {
+            Some(LogSaid::Sent(Sent::All)) => t.log_sent,
+            Some(LogSaid::Sent(Sent::Kept)) => t.log_kept,
+            Some(LogSaid::Sent(Sent::Off)) => t.log_off,
+            Some(LogSaid::NotSwitched) => t.log_not_switched,
             None => "",
         }
     };
@@ -840,13 +857,16 @@ fn log_section(
 ///
 /// `asks` is the same word as `AppFrame`'s: give it only where every visitor is somebody the server
 /// knows. Without it, and on a device that does not record, **nothing is drawn and no request is
-/// made**: a stranger on a public address sends nothing.
+/// made**: a stranger on a public address sends nothing. Where the address has the switch, give it:
+/// only then does the switch stand from the first paint.
 #[component]
 pub fn UiLogSection(
     /// The app may ask the server whether this person records. Off by default.
     #[prop(optional)]
     asks: bool,
 ) -> impl IntoView {
+    // Switched off in another app since this address last wrote: nothing waits here any more.
+    outbox::forget_if_off();
     let records = outbox::records();
     let ask = crate::util::in_browser() && (asks || records);
     let first = if ask {
@@ -854,7 +874,7 @@ pub fn UiLogSection(
     } else {
         LogAnswer::Silent
     };
-    let log = LogSignals::new(first, records, outbox::waiting());
+    let log = LogSignals::new(first, records, asks, outbox::waiting());
     let status = NodeRef::<leptos::html::P>::new();
     let send = NodeRef::<leptos::html::Button>::new();
     let read_state = move || async move {
@@ -887,6 +907,8 @@ pub fn UiLogSection(
             return;
         }
         log.busy.set(true);
+        // Emptied first, so the same words are said again.
+        log.said.set(None);
         let stop = untrack(|| log.on());
         spawn_local(async move {
             // A press, so no `by`: the mark becomes `on`, or `off`.
@@ -902,12 +924,11 @@ pub fn UiLogSection(
                     } else {
                         outbox::pressed();
                     }
-                    log.sent.try_set(None);
                     log.answer.try_set(LogAnswer::Said(state));
                     recount();
                 }
                 _ => {
-                    log.sent.try_set(Some(Sent::Kept));
+                    log.said.try_set(Some(LogSaid::NotSwitched));
                 }
             }
             log.busy.try_set(false);
@@ -918,11 +939,12 @@ pub fn UiLogSection(
             return;
         }
         log.busy.set(true);
+        log.said.set(None);
         spawn_local(async move {
             let sent = outbox::send_now().await;
             // With nothing left there is nothing to say when the server takes nothing.
-            log.sent
-                .try_set((sent != Sent::Off || outbox::waiting() > 0).then_some(sent));
+            let said = (sent != Sent::Off || outbox::waiting() > 0).then_some(LogSaid::Sent(sent));
+            log.said.try_set(said);
             recount();
             read_state().await;
             log.busy.try_set(false);
@@ -951,7 +973,7 @@ pub fn UiLogStill(
             last,
         })
     });
-    let log = LogSignals::new(answer, records || on == Some(true), waiting);
+    let log = LogSignals::new(answer, records || on == Some(true), true, waiting);
     log_section(
         log,
         false,
@@ -977,17 +999,29 @@ mod tests {
                 last: None,
             })
         };
-        for (answer, records, shape) in [
-            (said(true), false, LogShape::Switch),
-            (said(true), true, LogShape::Switch),
-            (said(false), true, LogShape::Elsewhere),
-            (said(false), false, LogShape::Nothing),
-            (LogAnswer::Silent, true, LogShape::Elsewhere),
-            (LogAnswer::Silent, false, LogShape::Nothing),
-            (LogAnswer::Asking, true, LogShape::Switch),
-            (LogAnswer::Asking, false, LogShape::Nothing),
-        ] {
-            assert_eq!(log_shape(answer, records), shape, "{answer:?} {records}");
+        for asks in [false, true] {
+            // What the first paint of a device that records shows depends on `asks` alone.
+            let first = if asks {
+                LogShape::Switch
+            } else {
+                LogShape::Elsewhere
+            };
+            for (answer, records, shape) in [
+                (said(true), false, LogShape::Switch),
+                (said(true), true, LogShape::Switch),
+                (said(false), true, LogShape::Elsewhere),
+                (said(false), false, LogShape::Nothing),
+                (LogAnswer::Silent, true, LogShape::Elsewhere),
+                (LogAnswer::Silent, false, LogShape::Nothing),
+                (LogAnswer::Asking, true, first),
+                (LogAnswer::Asking, false, LogShape::Nothing),
+            ] {
+                assert_eq!(
+                    log_shape(answer, records, asks),
+                    shape,
+                    "{answer:?} {records} {asks}"
+                );
+            }
         }
     }
 

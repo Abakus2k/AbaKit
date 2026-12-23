@@ -31,7 +31,7 @@ fn the_usage_log_s_section_in_its_three_states() {
         "Nutzungsprotokoll",
         "Aufzeichnen beenden",
         "2 Zeilen heute",
-        "1 warten",
+        "1 wartet",
         "Jetzt senden",
         "Protokoll und Export",
     ] {

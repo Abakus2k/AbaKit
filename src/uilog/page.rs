@@ -3,7 +3,7 @@
 
 use aba_core::theme::{Look, Palette};
 use aba_core::uilog::LOG_PATH;
-use aba_core::{fill, texts};
+use aba_core::{fill, plural, texts};
 use axum::{
     extract::State,
     http::{StatusCode, header},
@@ -11,13 +11,14 @@ use axum::{
 };
 use chrono::{DateTime, Local, NaiveDate};
 use maud::{DOCTYPE, Markup, PreEscaped, html};
+use percent_encoding::percent_decode_str;
 
 use super::{
     Caller, Context, Now, Receiver, context, device_ids, failed, no_store, state_of, turned_away,
 };
 use crate::{
     Lang,
-    theme::{ThemeCookie, current_look, themed_head},
+    theme::{ThemeCookie, current_look, safe_back, themed_head},
     ui::{Button, disclosure},
 };
 
@@ -45,15 +46,23 @@ pub(super) async fn show(State(log): State<Receiver>, caller: Caller) -> Respons
         Err(code) => return turned_away(code),
     };
     let lang = language(&caller);
+    let back = way_back(&caller);
     let look = current_look()
         .unwrap_or_else(|| ThemeCookie::from_headers(&caller.headers).look(Palette::default()));
     if !ctx.may {
         let t = texts(lang).flows;
-        let body = html! { h1 { (t.log_title) } p { (t.log_not_you) } };
+        let body = html! {
+            h1 { (t.log_title) }
+            p { (t.log_not_you) }
+            (back_link(lang, &back))
+        };
         return answer(StatusCode::FORBIDDEN, page(lang, look, body));
     }
     match view(&log, &ctx, &caller) {
-        Ok(view) => answer(StatusCode::OK, page(lang, look, content(lang, &view))),
+        Ok(view) => {
+            let body = html! { (content(lang, &view)) (back_link(lang, &back)) };
+            answer(StatusCode::OK, page(lang, look, body))
+        }
         Err(error) => failed(error),
     }
 }
@@ -73,6 +82,21 @@ fn view(log: &Receiver, ctx: &Context, caller: &Caller) -> std::io::Result<View>
         lines: store.newest(&ctx.app, SHOWN)?,
         others: !ctx.local || store.has_others(&ctx.app)?,
     })
+}
+
+/// Where "Back" goes, as on `/aba/theme`: `?back=` when it is a path of this app, else the app's
+/// start. In an installed app without the browser's bar this page has no other way out.
+fn way_back(caller: &Caller) -> String {
+    let named = caller
+        .uri
+        .query()
+        .and_then(|query| super::field(query.as_bytes(), "back"))
+        .map(|value| percent_decode_str(value).decode_utf8_lossy().into_owned());
+    safe_back(named.as_deref()).to_owned()
+}
+
+fn back_link(lang: Lang, back: &str) -> Markup {
+    html! { p { a class="btn" href=(back) { (texts(lang).themes.back) } } }
 }
 
 /// The `?lang=`, else the first language of `Accept-Language` the kit speaks, else German, as `/aba/theme`.
@@ -130,7 +154,8 @@ fn when(ms: u64, today: NaiveDate) -> Option<String> {
 
 fn content(lang: Lang, view: &View) -> Markup {
     let t = texts(lang).flows;
-    let mut counts = fill(t.log_today, &[("n", &view.today.to_string())]);
+    let today = i64::try_from(view.today).unwrap_or(i64::MAX);
+    let mut counts = plural(today, t.log_today_one, t.log_today);
     if let Some(time) = view.last.and_then(|ms| when(ms, Local::now().date_naive())) {
         counts.push_str(", ");
         counts.push_str(&fill(t.log_last, &[("time", &time)]));
@@ -163,7 +188,10 @@ fn content(lang: Lang, view: &View) -> Markup {
                 .download(format!("usage-log-{}.jsonl", view.app)))
         }
         (disclosure(t.log_lines, false, html! {
-            pre class="log-lines log-line" { (view.lines.join("\n")) }
+            // A box that scrolls: reached by keyboard in every browser, and named.
+            pre class="log-lines log-line" tabindex="0" role="region" aria-label=(t.log_lines) {
+                (view.lines.join("\n"))
+            }
         }))
         (delete(t.log_delete_app, "app"))
         @if view.others { (delete(t.log_delete_all, "all")) }

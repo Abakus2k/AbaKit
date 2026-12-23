@@ -228,6 +228,12 @@ pub fn Sheet(
             // Closed through `open` (the effect below).
             return;
         }
+        if dialog.get_untracked().is_some_and(|d| d.open()) {
+            // The `close` event comes later than the closing: this one is of a sheet that was opened
+            // again meanwhile, and it stays.
+            reopen.set_value(false);
+            return;
+        }
         let held = reopen.get_value() || guard.holds();
         reopen.set_value(false);
         if held {
@@ -236,9 +242,7 @@ pub fn Sheet(
                 over::modal_opened(&d);
             }
         } else {
-            if let Some(d) = dialog.get_untracked()
-                && !d.open()
-            {
+            if let Some(d) = dialog.get_untracked() {
                 over::modal_closed(&d);
             }
             open.set(false);
