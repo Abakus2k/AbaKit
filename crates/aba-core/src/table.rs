@@ -1,6 +1,7 @@
 //! The classes of a table with fixed columns (0.12.0), which both table twins write and the
 //! stylesheet has a rule for each of. A column with a width has room for that many digits beside
-//! its padding, whatever is in it; a column without one shares what is left.
+//! its padding, whatever is in it; a column without one shares what is left. And (0.13.0) the class
+//! of a text of a fixed number of lines, which a table's column and a row's second line share.
 
 /// The widest a column can be, in digits.
 pub const MOST_CHARS: u8 = 40;
@@ -16,6 +17,21 @@ const PADDING_CHARS: u32 = 3;
 
 /// The steps of the least width: the lowest, the highest and the step between them.
 const LEAST: (u32, u32, u32) = (16, 200, 8);
+
+/// The most lines a text of fixed lines has (0.13.0).
+pub const MOST_LINES: u8 = 4;
+
+/// The class of a text of a fixed number of lines (0.13.0), `lines-1` to `lines-4`: 0 is "not
+/// given" (no class), more than [`MOST_LINES`] counts as that.
+pub fn lines_class(lines: u8) -> Option<&'static str> {
+    match lines.min(MOST_LINES) {
+        1 => Some("lines-1"),
+        2 => Some("lines-2"),
+        3 => Some("lines-3"),
+        4 => Some("lines-4"),
+        _ => None,
+    }
+}
 
 /// A width in digits as the stylesheet has it: 0 counts as 1, more than [`MOST_CHARS`] as that.
 pub fn width_chars(chars: u8) -> u8 {
@@ -60,6 +76,14 @@ mod tests {
         assert_eq!(width_class(9), "ch-9");
         assert_eq!(width_class(40), "ch-40");
         assert_eq!(width_class(255), "ch-40");
+    }
+
+    #[test]
+    fn a_text_has_one_to_four_lines_or_none_given() {
+        assert_eq!(lines_class(0), None);
+        assert_eq!(lines_class(1), Some("lines-1"));
+        assert_eq!(lines_class(4), Some("lines-4"));
+        assert_eq!(lines_class(255), Some("lines-4"));
     }
 
     #[test]

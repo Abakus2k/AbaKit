@@ -397,6 +397,11 @@ from when it goes with the focus in it.
 | AppFrame with `offline_note` | `flows/offline-line-frame` | `div.frame-note > div.offline-note.one-line`, the first child of `main`; not in a `full_screen` view |
 | AppFrame with `one_screen` | `flows/app-frame-one-screen` | the class `one-screen` on the shell, not beside `full-screen`; no other change |
 | The start | (README, "The start") | `div#aba-start.frame-start[role=status]` in the app's `index.html`, inside it the spinner's two spans; AppFrame removes it. With `ready` false `main` holds `existing/spinner` in place of the children |
+| StatusLight, AnswerLight with `href` | `live/lamp-link` | the root is `a.lamp[.answer].STATE[.big][href][aria-label]` with the spans of a lamp inside; `aria-label` is "label, shown word" (`aba_core::live::press_name`), without the time. A Leptos lamp with `announce` and no panel around it: `div.lamp-row > a.lamp + span.sr-only[role=status]`, never the region in the link (without `href` the region is the block's last child). The name stands still while the link holds the focus |
+| StatusLight, AnswerLight `bare` | `live/lamp-bare` | `span.lamp[.answer].bare.STATE` with the spans of a lamp, its `span.lamp-age` `aria-hidden`; no size class, no role, no region. `href` wins over `bare` |
+| Disclosure with a lamp as its line | `widgets/disclosure-lamp` | `details.disclosure > summary > [h2 to h6 >] span.lamp.bare...`: phrasing content only (Leptos `title_view`; maud `Disclosure::new` takes any `Render`) |
+| Row with `meta_lines` | `widgets/row-lines` | `span.row-meta.lines-N[title]`, N from 1 to 4, there also without a text (then without a `title`); the title is the text of the markup |
+| DataTable, Table with `lines` | `widgets/table-lines` | `td` (or the row header's `th`) `> span.lines-N[title]`; the cell keeps its class, role and `data-label`. A text cell has the `title`, an empty one and a Leptos view column's none; a maud cell of markup has its text. `one_line` and `lines` take each other's place, and `lines-1` looks as `.one-line` |
 
 Behaviour (browser tests, `v0130_head.rs`, `v0130_one_screen.rs`): the actions stand in the same column
 whatever the title's length, and nothing moves when an action, the line below or the offline line comes;
@@ -440,6 +445,7 @@ between strip and bar and starts at its top after a navigation.
 | picture strip (0.10.0, maud only) | `maud/picture-strip` |
 | event timeline (0.10.0) | `live/timeline` |
 | status light, annunciator (0.10.0), answer light and the big size (0.12.0) | `live/lamps`, `live/lamp-answer`, `live/lamp-big` |
+| lamps as links and without a box, a lamp as the line of a fold, rows and cells of fixed lines (0.13.0) | `live/lamp-link`, `live/lamp-bare`, `widgets/disclosure-lamp`, `widgets/row-lines`, `widgets/table-lines` |
 | gauge (0.10.0) | `live/gauge`, `live/gauge-arc`, `live/gauge-no-data` |
 | row body, disclosure line, card without a cover, Stat link, colour key, field pair (0.11.0) | `widgets/row-body`, `widgets/disclosure-line`, `widgets/tile-detailed`, `data/stat-link`, `widgets/color-key`, `widgets/field-pair` |
 | side view (0.11.0) | `sideview/sideview`, `sideview/sideview-lying`, `sideview/sideview-standing`, `sideview/sideview-empty` |

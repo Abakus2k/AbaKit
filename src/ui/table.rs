@@ -29,7 +29,9 @@
 //! ([`Table::one_line`], cut with an ellipsis; a cell that is a plain text carries it as its
 //! `title`).
 
-use aba_core::table::{column_width, least_class, width_chars, width_class};
+use aba_core::table::{
+    MOST_LINES, column_width, least_class, lines_class, width_chars, width_class,
+};
 use aba_core::{Icon, texts};
 use maud::{Markup, PreEscaped, Render, html};
 
@@ -137,6 +139,8 @@ struct Col {
     sort: Option<(String, Option<Sort>)>,
     width: Option<u8>,
     one_line: bool,
+    /// The number of lines of its cells (0 for none given).
+    lines: u8,
 }
 
 impl Col {
@@ -148,6 +152,7 @@ impl Col {
             sort: None,
             width: None,
             one_line: false,
+            lines: 0,
         }
     }
 
@@ -282,10 +287,45 @@ impl Table {
 
     /// The cells of the column added last stay on one line (aba-ui's `Column::one_line`): what
     /// does not fit ends in an ellipsis. A cell that is a plain text carries it as its `title`;
-    /// a cell of markup has none. Before the first column it does nothing.
+    /// a cell of markup has none. Before the first column it does nothing. It takes the place of
+    /// [`lines`](Table::lines).
     pub fn one_line(mut self) -> Table {
         if let Some(column) = self.columns.last_mut() {
             column.one_line = true;
+            column.lines = 0;
+        }
+        self
+    }
+
+    /// The cells of the column added last have `lines` lines (0.13.0, aba-ui's `Column::lines`),
+    /// 1 to 4: what does not fit is cut with an ellipsis, and the room of all of them is kept for a
+    /// shorter and an empty text, so a new value moves no row. 0 is none given, more than 4 counts
+    /// as 4; `lines(1)` looks as [`one_line`](Table::one_line) does, whose place it takes. The text
+    /// stands in a `span` inside the cell and whole in its `title` (of markup: its text). Nobody
+    /// reads a `title` on a phone, and what is cut cannot be reached: what matters stands in the
+    /// first line (or the row leads to the detail), and links and buttons do not belong in such a
+    /// cell. Without a [`width`](Table::width_chars) the column is as wide as its longest text
+    /// asks, and a new value may move the columns. Before the first column it does nothing.
+    ///
+    /// ```
+    /// use aba_kit::ui::Table;
+    /// use maud::Render;
+    ///
+    /// let table = Table::new("Checks")
+    ///     .column("Detail").lines(2)
+    ///     .row(["The last copy is 30 hours old."])
+    ///     .render()
+    ///     .into_string();
+    /// assert!(table.contains(
+    ///     r#"<td><span class="lines-2" title="The last copy is 30 hours old.">The last copy is 30 hours old.</span></td>"#
+    /// ));
+    /// ```
+    pub fn lines(mut self, lines: u8) -> Table {
+        if let Some(column) = self.columns.last_mut() {
+            column.lines = lines.min(MOST_LINES);
+            if column.lines > 0 {
+                column.one_line = false;
+            }
         }
         self
     }
@@ -416,15 +456,16 @@ impl Table {
                 @let colspan = (span > 1).then(|| span.to_string());
                 @let label = labels.get(at).cloned().flatten();
                 @let title = column.one_line.then(|| plain_text(&cell.content)).flatten();
+                @let content = in_lines(column.lines, &cell.content);
                 @if column.row_header {
                     th scope="row" class=[class] colspan=[colspan] title=[title]
                         role=[role("rowheader")] data-label=[label] {
-                        (cell.content)
+                        (content)
                     }
                 } @else {
                     td class=[class] colspan=[colspan] title=[title] role=[role("cell")]
                         data-label=[label] {
-                        (cell.content)
+                        (content)
                     }
                 }
             }
@@ -457,6 +498,18 @@ impl Table {
     }
 }
 
+/// A cell's content in its `span` of a fixed number of lines, with its whole text as the title;
+/// as it is without one.
+fn in_lines(lines: u8, content: &Markup) -> Markup {
+    match lines_class(lines) {
+        Some(class) => {
+            let whole = Some(text_of(content)).filter(|text| !text.0.is_empty());
+            html! { span class=(class) title=[whole] { (content) } }
+        }
+        None => content.clone(),
+    }
+}
+
 /// A cell's content when it is a text and no markup, for its `title`. It is escaped already, as
 /// for a text; a quote that the page wrote unescaped must not end the attribute.
 fn plain_text(markup: &Markup) -> Option<PreEscaped<String>> {
@@ -465,8 +518,9 @@ fn plain_text(markup: &Markup) -> Option<PreEscaped<String>> {
 }
 
 /// The text of a piece of markup (its tags left out, its entities kept), for an attribute: a
-/// column title as a cell's `data-label`.
-fn text_of(markup: &Markup) -> PreEscaped<String> {
+/// column title as a cell's `data-label`, a text of fixed lines as its `title`. A quote that the
+/// page wrote unescaped must not end the attribute.
+pub(super) fn text_of(markup: &Markup) -> PreEscaped<String> {
     let mut text = String::new();
     let mut in_tag = false;
     for c in markup.0.chars() {
@@ -477,7 +531,8 @@ fn text_of(markup: &Markup) -> PreEscaped<String> {
             _ => {}
         }
     }
-    PreEscaped(text.split_whitespace().collect::<Vec<_>>().join(" "))
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    PreEscaped(text.replace('"', "&quot;"))
 }
 
 impl Render for Table {

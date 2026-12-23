@@ -81,6 +81,8 @@ mod v0110_rows;
 // 0.11.0: meters without a value text, keyed rows, a table without rows.
 #[path = "contract_widgets/v0110_data.rs"]
 mod v0110_data;
+#[path = "contract_widgets/v0130_rows.rs"]
+mod v0130_rows;
 // 0.12.0: the notice over everything.
 #[path = "contract_widgets/v0120_over.rs"]
 mod v0120_over;
@@ -1070,6 +1072,7 @@ fn every_fixture_is_compared() {
         .chain(buttons::TESTED)
         .chain(v0120_words::TESTED)
         .chain(v0130_head::TESTED)
+        .chain(v0130_rows::TESTED)
         .copied()
         .collect();
     aba_contract::assert_every_fixture_tested("widgets", &tested);

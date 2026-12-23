@@ -19,6 +19,10 @@
 //! (`span.disclosure-line`, after the title and the count, outside the heading element; fixture
 //! `widgets/disclosure-line`); and when the app closes it through `bind` while the focus is inside
 //! it, the focus goes to the summary instead of being lost.
+//!
+//! 0.13.0: `title_view`, markup of the app's own as the summary's line in place of the title's
+//! text: a lamp without its box ([`StatusLight`](crate::StatusLight) `bare`; fixture
+//! `widgets/disclosure-lamp`). The maud twin's `Disclosure::new` takes any `Render` as it is.
 
 use aba_core::fill;
 use leptos::prelude::*;
@@ -71,6 +75,11 @@ fn keep_focus(details: &web_sys::Element) {
 /// <Disclosure title="Filters" count=2_u32 count_label="{n} active filters">
 ///     <FilterForm />
 /// </Disclosure>
+/// // A lamp as the line of the fold (0.13.0):
+/// <Disclosure title="Backup" id="backup"
+///     title_view=move || view! { <StatusLight label="Backup" state=state bare=true /> }>
+///     <Checks />
+/// </Disclosure>
 /// // What is inside, on a second line that shows while it is closed:
 /// <Disclosure title="Nutrients" summary_line=summary>
 ///     <NutrientTable />
@@ -85,6 +94,12 @@ pub fn Disclosure(
     /// The summary's text.
     #[prop(into)]
     title: Signal<String>,
+    /// Drawn in the summary in place of the title's text (0.13.0; inside the heading with
+    /// `heading`): a lamp without its box. It must be phrasing content with nothing to click or
+    /// focus (it stands in the `summary`), and no live region. `title` stays what the widget
+    /// uses where it needs words.
+    #[prop(optional, into)]
+    title_view: Option<ViewFn>,
     /// Starts open (without `bind`).
     #[prop(optional)]
     open: bool,
@@ -129,7 +144,11 @@ pub fn Disclosure(
         Some(bind) => bind.value.get(),
         None => open,
     };
-    let label = move || title.get();
+    let label = move || match &title_view {
+        // Drawn in a place of its own, so what it reads redraws it and not the summary.
+        Some(view) => view.run(),
+        None => title.get().into_any(),
+    };
     let summary_text = match heading.map(heading_level) {
         Some(3) => view! { <h3>{label}</h3> }.into_any(),
         Some(4) => view! { <h4>{label}</h4> }.into_any(),

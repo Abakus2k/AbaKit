@@ -20,6 +20,8 @@ pub(super) const TESTED: &[&str] = &[
     "live/lamps",
     "live/lamp-answer",
     "live/lamp-big",
+    "live/lamp-link",
+    "live/lamp-bare",
     "maud/picture-strip",
     "live/timeline",
     "live/timeline-problem",
@@ -647,5 +649,65 @@ fn a_live_chart_without_its_head() {
             .head(false)
             .id("c1")
             .render(),
+    );
+}
+
+// ---- lamps as a link and without a box (0.13.0) ----------------------------------------------
+
+#[test]
+fn a_linked_lamp_is_one_named_link() {
+    let none: [StatusLight; 0] = [];
+    check(
+        "live/lamp-link",
+        Annunciator::new("Areas", none)
+            .lamp(
+                StatusLight::new(EN, "Backup", LampState::Caution)
+                    .age(72)
+                    .href("/areas/backup"),
+            )
+            .lamp(
+                AnswerLight::new(EN, "Door", Some(true))
+                    .words("shut", "open", "no signal")
+                    .href("/areas/door"),
+            )
+            .render(),
+    );
+}
+
+#[test]
+fn a_bare_lamp_is_phrasing_content_and_a_link_wins_over_it() {
+    check(
+        "live/lamp-bare",
+        html! {
+            (StatusLight::new(EN, "Radio link", LampState::Ok).state_text("Connected").age(12).bare())
+            (AnswerLight::new(EN, "Back door", Some(false)).words("shut", "open", "no signal").bare())
+        },
+    );
+    let both = StatusLight::new(EN, "Backup", LampState::Ok)
+        .bare()
+        .big()
+        .href("/x")
+        .render()
+        .into_string();
+    assert!(
+        both.starts_with(r#"<a class="lamp ok big" href="/x""#),
+        "{both}"
+    );
+    let german = StatusLight::new(Lang::German, "Pumpe", LampState::Warning)
+        .href("/p")
+        .render()
+        .into_string();
+    assert!(
+        german.contains(r#"aria-label="Pumpe, Warnung""#),
+        "{german}"
+    );
+    // A name and an address of the page's own are escaped.
+    let odd = StatusLight::new(EN, r#"A "quoted" <b>"#, LampState::Ok)
+        .href(r#"/a?x="1"&y=2"#)
+        .render()
+        .into_string();
+    assert!(
+        !odd.contains("<b>") && odd.contains("&quot;quoted&quot;"),
+        "{odd}"
     );
 }

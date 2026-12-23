@@ -26,6 +26,8 @@ const TESTED: &[&str] = &[
     "live/lamps",
     "live/lamp-answer",
     "live/lamp-big",
+    "live/lamp-link",
+    "live/lamp-bare",
     "live/timeline",
     "live/timeline-problem",
     "live/readout",
@@ -873,4 +875,93 @@ fn a_live_chart_that_fills_its_box() {
             />
         }
     });
+}
+
+// ---- lamps as a link and without a box (0.13.0) ----------------------------------------------
+
+#[test]
+fn a_linked_lamp_is_one_named_link() {
+    check("live/lamp-link", || {
+        view! {
+            <Annunciator label="Areas" announce=false>
+                <StatusLight
+                    label="Backup"
+                    state=LampState::Caution
+                    changed_at=-72_900.0
+                    href="/areas/backup"
+                />
+                <AnswerLight
+                    label="Door"
+                    answer=Some(true)
+                    yes_word="shut"
+                    no_word="open"
+                    unknown_word="no signal"
+                    href="/areas/door"
+                />
+            </Annunciator>
+        }
+    });
+}
+
+#[test]
+fn a_bare_lamp_is_phrasing_content() {
+    check("live/lamp-bare", || {
+        view! {
+            <StatusLight
+                label="Radio link"
+                state=LampState::Ok
+                state_text="Connected"
+                changed_at=-12_000.0
+                bare=true
+            />
+            <AnswerLight
+                label="Back door"
+                answer=Some(false)
+                yes_word="shut"
+                no_word="open"
+                unknown_word="no signal"
+                bare=true
+            />
+        }
+    });
+}
+
+#[test]
+fn a_link_wins_over_bare_and_an_announcing_lamp_has_its_region_beside_the_link() {
+    let region = r#"role="status""#;
+    let link = render(Lang::English, || {
+        view! { <StatusLight label="Backup" state=LampState::Ok href="/x" bare=true announce=true /> }
+    });
+    assert!(link.starts_with(r#"<div class="lamp-row"><a "#), "{link}");
+    assert!(!link.contains("bare"), "{link}");
+    let (before, after) = link.split_once("</a>").expect("a link");
+    assert!(!before.contains(region) && after.contains(region), "{link}");
+    assert_eq!(link.matches(region).count(), 1, "{link}");
+
+    // Without a link the region stands in the block; a bare lamp never has one.
+    let block = render(Lang::English, || {
+        view! { <AnswerLight label="Door" answer=None announce=true /> }
+    });
+    assert!(
+        block.starts_with("<div") && block.contains(region),
+        "{block}"
+    );
+    let bare = render(Lang::English, || {
+        view! { <StatusLight label="Backup" state=LampState::Ok bare=true announce=true /> }
+    });
+    assert!(
+        bare.starts_with("<span") && !bare.contains(region),
+        "{bare}"
+    );
+
+    // In a panel the panel says it: one region, and no box of its own around the link.
+    let panel = render(Lang::English, || {
+        view! {
+            <Annunciator label="Areas">
+                <StatusLight label="Backup" state=LampState::Ok href="/x" announce=true />
+            </Annunciator>
+        }
+    });
+    assert_eq!(panel.matches(region).count(), 1, "{panel}");
+    assert!(!panel.contains("lamp-row"), "{panel}");
 }

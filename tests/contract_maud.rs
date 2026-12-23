@@ -77,8 +77,11 @@ mod v0110_rows;
 #[path = "contract_maud/buttons.rs"]
 mod buttons;
 // 0.11.0: meters and bars without a value text, a table without rows, Markdown's row headers.
+// 0.13.0: a lamp as the line of a fold, texts of a fixed number of lines.
 #[path = "contract_maud/v0110_data.rs"]
 mod v0110_data;
+#[path = "contract_maud/v0130_rows.rs"]
+mod v0130_rows;
 // 0.12.0: the notice over the page.
 #[path = "contract_maud/v0120_over.rs"]
 mod v0120_over;
@@ -128,6 +131,7 @@ fn all_tested() -> Vec<&'static str> {
         .chain(v0120_words::TESTED)
         .chain(v0130_live_parts::TESTED)
         .chain(v0130_head::TESTED)
+        .chain(v0130_rows::TESTED)
         .copied()
         .collect()
 }

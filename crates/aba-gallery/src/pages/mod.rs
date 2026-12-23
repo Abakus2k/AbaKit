@@ -81,6 +81,8 @@ pub mod v0130_head;
 pub mod v0130_one_screen;
 // Since 0.13.0 `v0130_layout.rs` holds the layout check's demo app and its wrong screen.
 pub mod v0130_layout;
+// Since 0.13.0 `v0130_rows.rs` shows lamps as links and in folds, and texts of fixed lines.
+pub mod v0130_rows;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -179,6 +181,7 @@ impl Area {
         pages.extend(v0130_head::pages(self));
         pages.extend(v0130_one_screen::pages(self));
         pages.extend(v0130_layout::pages(self));
+        pages.extend(v0130_rows::pages(self));
         pages
     }
 }

@@ -37,7 +37,9 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use aba_core::table::{column_width, least_class, width_chars, width_class};
+use aba_core::table::{
+    MOST_LINES, column_width, least_class, lines_class, width_chars, width_class,
+};
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
@@ -146,6 +148,8 @@ pub struct Column<R> {
     text: Option<TextFn<R>>,
     width: Option<u8>,
     one_line: bool,
+    /// The number of lines of its cells (0 for none given).
+    lines: u8,
 }
 
 impl<R> Clone for Column<R> {
@@ -161,6 +165,7 @@ impl<R> Clone for Column<R> {
             text: self.text.clone(),
             width: self.width,
             one_line: self.one_line,
+            lines: self.lines,
         }
     }
 }
@@ -182,6 +187,7 @@ impl<R: 'static> Column<R> {
             text: None,
             width: None,
             one_line: false,
+            lines: 0,
         }
     }
 
@@ -246,9 +252,28 @@ impl<R: 'static> Column<R> {
     /// The cells of this column stay on one line (0.12.0): what does not fit ends in an
     /// ellipsis. A [`Column::text`] then carries the whole text as the cell's `title`; a column
     /// whose cell is a view has none. In a table without widths the column is as wide as the
-    /// longest text, so nothing is cut.
+    /// longest text, so nothing is cut. It takes the place of [`lines`](Column::lines).
     pub fn one_line(mut self) -> Self {
         self.one_line = true;
+        self.lines = 0;
+        self
+    }
+
+    /// The cells of this column have `lines` lines (0.13.0), 1 to 4: what does not fit is cut
+    /// with an ellipsis, and the room of all of them is kept for a shorter and an empty text, so a
+    /// new value moves no row. 0 is none given, more than 4 counts as 4; `lines(1)` looks as
+    /// [`one_line`](Column::one_line) does, whose place it takes. The cell's content stands in a
+    /// `span`, so the cell keeps its role and its `data-label`; a [`Column::text`] carries the
+    /// whole text as that span's `title`, a column whose cell is a view has none. Nobody reads a
+    /// `title` on a phone, and what is cut cannot be reached: what matters stands in the first
+    /// line (or the row leads to the detail), and links and buttons do not belong in such a cell.
+    /// Without a [`width_chars`](Column::width_chars) the column is as wide as its longest text
+    /// asks, and a new value may move the columns.
+    pub fn lines(mut self, lines: u8) -> Self {
+        self.lines = lines.min(MOST_LINES);
+        if self.lines > 0 {
+            self.one_line = false;
+        }
         self
     }
 
@@ -721,6 +746,22 @@ fn row_cells<R: 'static>(columns: &[Column<R>], row: &R, stacked: bool) -> impl 
             .filter(|text| !text.is_empty());
         let title = column.title;
         let label = move || stacked.then(|| title.get());
+        let content = match lines_class(column.lines) {
+            Some(lines) => {
+                let whole = column
+                    .text
+                    .as_ref()
+                    .map(|text| text(row))
+                    .filter(|text| !text.is_empty());
+                view! {
+                    <span class=lines title=whole>
+                        {(column.cell)(row)}
+                    </span>
+                }
+                .into_any()
+            }
+            None => (column.cell)(row),
+        };
         cells.push(if column.row_header {
             view! {
                 <th
@@ -731,7 +772,7 @@ fn row_cells<R: 'static>(columns: &[Column<R>], row: &R, stacked: bool) -> impl 
                     role=stacked.then_some("rowheader")
                     data-label=label
                 >
-                    {(column.cell)(row)}
+                    {content}
                 </th>
             }
             .into_any()
@@ -744,7 +785,7 @@ fn row_cells<R: 'static>(columns: &[Column<R>], row: &R, stacked: bool) -> impl 
                     role=stacked.then_some("cell")
                     data-label=label
                 >
-                    {(column.cell)(row)}
+                    {content}
                 </td>
             }
             .into_any()

@@ -1,0 +1,11 @@
+<!-- widgets/table-lines: a table column of a fixed number of lines (`lines`): the class and the title are on a span inside the cell, so the cell keeps its role and data-label when stacked; an empty cell has the span without a title. Twin (0.13.0, `.lines(n)`). -->
+<div class="table-wrap stacked" role="region" aria-labelledby="{{t}}" tabindex="0">
+  <table class="table" role="table">
+    <caption id="{{t}}">Checks</caption>
+    <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">Detail</th><th scope="col" role="columnheader">Note</th></tr></thead>
+    <tbody role="rowgroup">
+      <tr role="row"><th scope="row" role="rowheader" data-label="Name">db-3</th><td role="cell" data-label="Detail"><span class="lines-2" title="The last copy is 30 hours old.">The last copy is 30 hours old.</span></td><td role="cell" data-label="Note"><span class="lines-1" title="ok">ok</span></td></tr>
+      <tr role="row"><th scope="row" role="rowheader" data-label="Name">db-4</th><td role="cell" data-label="Detail"><span class="lines-2"></span></td><td role="cell" data-label="Note"><span class="lines-1"></span></td></tr>
+    </tbody>
+  </table>
+</div>

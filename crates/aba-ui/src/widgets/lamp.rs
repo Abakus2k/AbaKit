@@ -11,6 +11,14 @@
 //! - [`Annunciator`]: a named grid of them. It is also the one voice of its lamps: when lamps
 //!   change, a screen reader hears the changes of a second together ("Pump: Warning. Battery:
 //!   Caution"), and nothing when a lamp only flickered and is back where it was.
+//!
+//! **A link, a fold, a voice of its own (0.13.0).** With `href` a lamp is one link
+//! (`a.lamp[href]`), named "Backup, Caution": the time is not in the name, because it counts, and
+//! the name stands still while the link holds the focus (the rule of a pressable
+//! [`Readout`](crate::Readout)). With `bare` it has no box (`span.lamp.bare`, phrasing content
+//! only) and may be the line of a [`Disclosure`](crate::Disclosure) (`title_view`). With
+//! `announce` a lamp that has no panel around it says its changes itself, through a region beside
+//! the link (`div.lamp-row`), never inside it; a bare lamp never does.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -18,13 +26,14 @@ use std::time::Duration;
 use aba_core::answer::{self, Words};
 use aba_core::fill;
 use aba_core::format::duration;
+use aba_core::live::press_name;
 use leptos::prelude::*;
 
 pub use aba_core::answer::LampSize;
 pub use aba_core::live::LampState;
 
 use super::common::{class_attr, join_class};
-use super::live::SETTLE_MS;
+use super::live::{Called, SETTLE_MS};
 use crate::icon::icon as draw;
 use crate::lang::{lang, texts};
 use crate::util::{after, in_browser, now_ms};
@@ -116,6 +125,10 @@ impl Voice {
 /// ```ignore
 /// <StatusLight label="Pump" state=pump />
 /// <StatusLight label="Radio link" state=link state_text=link_word changed_at=link_since />
+/// // The whole lamp leads somewhere, and says a change of itself (0.13.0):
+/// <StatusLight label="Backup" state=backup href="/areas/backup" announce=true />
+/// // The line of a fold (0.13.0):
+/// <Disclosure title="Backup" title_view=move || view! { <StatusLight label="Backup" state=backup bare=true /> }>
 /// ```
 #[component]
 pub fn StatusLight(
@@ -133,6 +146,21 @@ pub fn StatusLight(
     /// least 16 rem of width.
     #[prop(optional)]
     size: LampSize,
+    /// The whole lamp is one link to here (0.13.0), at least 44 px high, named by its name and
+    /// its shown word; the time is not in the name. While the link holds the focus the name
+    /// stands still and is made current as the focus goes.
+    #[prop(optional, into)]
+    href: MaybeProp<String>,
+    /// Without its box (0.13.0): only phrasing content, for the line of a fold or beside a text.
+    /// It has one size, its time is for the eye only (it would rename what it stands in) and it
+    /// never announces by itself. `href` wins: a link in the line of a fold would be two targets
+    /// in one.
+    #[prop(optional)]
+    bare: bool,
+    /// Tells a screen reader when the state changes (0.13.0), for a lamp with no
+    /// [`Annunciator`] around it (a panel says its lamps' changes itself). A bare one never does.
+    #[prop(optional)]
+    announce: bool,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     let state = Memo::new(move |_| state.get());
@@ -142,11 +170,12 @@ pub fn StatusLight(
             .filter(|text| !text.trim().is_empty())
             .unwrap_or_else(|| state.get().word(lang()).to_string())
     });
-    let age = lamp_changes(state, label, changed_at, |state| {
+    let own = own_voice(announce);
+    let age = lamp_changes(state, label, changed_at, own, |state| {
         state.word(lang()).to_string()
     });
-    view! {
-        <div class=move || lamp_class("lamp", state.get(), size, class.get())>
+    let inside = move |hidden: Option<&'static str>| {
+        view! {
             <span class="lamp-light" aria-hidden="true">
                 {move || draw(state.get().icon())}
             </span>
@@ -154,10 +183,19 @@ pub fn StatusLight(
             <span class="lamp-state">{move || word.get()}</span>
             {move || {
                 age.with(Option::is_some)
-                    .then(|| view! { <span class="lamp-age">{move || age.get()}</span> })
+                    .then(|| {
+                        view! {
+                            <span class="lamp-age" aria-hidden=hidden>
+                                {move || age.get()}
+                            </span>
+                        }
+                    })
             }}
-        </div>
-    }
+        }
+        .into_any()
+    };
+    let classes = move |bare: bool| lamp_class("lamp", bare, state.get(), size, class.get());
+    lamp_root(label, word.into(), href, bare, own, classes, inside)
 }
 
 /// A light for an answer (0.12.0): yes, no or not known. A tick, a cross and a third sign tell
@@ -205,6 +243,16 @@ pub fn AnswerLight(
     /// When the answer last changed, in milliseconds since 1970 (`Date.now()`).
     #[prop(optional, into)]
     changed_at: MaybeProp<f64>,
+    /// The whole light is one link to here (0.13.0), as [`StatusLight`]'s `href`.
+    #[prop(optional, into)]
+    href: MaybeProp<String>,
+    /// Without its box (0.13.0), as [`StatusLight`]'s `bare`; the room of all three words is
+    /// still kept.
+    #[prop(optional)]
+    bare: bool,
+    /// Tells a screen reader when the answer changes (0.13.0), as [`StatusLight`]'s `announce`.
+    #[prop(optional)]
+    announce: bool,
     #[prop(optional, into)] class: MaybeProp<String>,
 ) -> impl IntoView {
     let answer = Memo::new(move |_| answer.get());
@@ -216,12 +264,14 @@ pub fn AnswerLight(
             unknown_word.get().as_deref(),
         )
     });
-    let age = lamp_changes(answer, label, changed_at, move |answer| {
+    let own = own_voice(announce);
+    let age = lamp_changes(answer, label, changed_at, own, move |answer| {
         words.with_untracked(|words| words.of(*answer).to_string())
     });
-    let state = move || answer::state(answer.get(), yes, no);
-    view! {
-        <div class=move || lamp_class("lamp answer", state(), size, class.get())>
+    let word: Signal<String> =
+        Signal::derive(move || words.with(|words| words.of(answer.get()).to_string()));
+    let inside = move |hidden: Option<&'static str>| {
+        view! {
             <span class="lamp-light" aria-hidden="true">
                 {move || draw(answer::icon(answer.get()))}
             </span>
@@ -243,21 +293,98 @@ pub fn AnswerLight(
                             .into_iter()
                             .collect_view()
                     }}
-                    <span class="lamp-word">
-                        {move || words.with(|words| words.of(answer.get()).to_string())}
-                    </span>
+                    <span class="lamp-word">{move || word.get()}</span>
                 </span>
             </span>
             // Always there: the place of the time is kept from the start.
-            <span class="lamp-age">{move || age.get()}</span>
-        </div>
+            <span class="lamp-age" aria-hidden=hidden>
+                {move || age.get()}
+            </span>
+        }
+        .into_any()
+    };
+    let classes = move |bare: bool| {
+        let state = answer::state(answer.get(), yes, no);
+        lamp_class("lamp answer", bare, state, size, class.get())
+    };
+    lamp_root(label, word, href, bare, own, classes, inside)
+}
+
+/// The voice of a lamp that announces by itself: none inside a panel, which says it.
+fn own_voice(announce: bool) -> Option<Voice> {
+    (announce && use_context::<Voice>().is_none()).then(Voice::new)
+}
+
+/// What both lights are drawn into (0.13.0): the block with its edge, one link (`href` wins over
+/// `bare`), or phrasing content without a box. `inside` makes the parts, with the `aria-hidden`
+/// of the time; `classes` the root's classes; `own` the voice of a lamp that announces by itself.
+fn lamp_root(
+    label: Signal<String>,
+    word: Signal<String>,
+    href: MaybeProp<String>,
+    bare: bool,
+    own: Option<Voice>,
+    classes: impl Fn(bool) -> String + Clone + Send + Sync + 'static,
+    inside: impl Fn(Option<&'static str>) -> AnyView + Send + 'static,
+) -> impl IntoView {
+    // Only whether there is a link decides what the lamp is, so a changing address keeps the
+    // element and the focus on it.
+    let linked = Memo::new(move |_| href.with(Option::is_some));
+    let region = move || {
+        own.map(|voice| {
+            view! {
+                <span class="sr-only" role="status">
+                    {move || voice.said.get()}
+                </span>
+            }
+        })
+    };
+    move || {
+        let classes = classes.clone();
+        if linked.get() {
+            let name: Signal<String> = Memo::new(move |_| {
+                let word = word.get();
+                press_name(lang(), &label.get(), None, None, None, None, Some(&word))
+            })
+            .into();
+            let called = Called::new(name, label);
+            let link = view! {
+                <a
+                    class=move || classes(false)
+                    href=move || href.get()
+                    aria-label=move || called.said.get()
+                    on:focus=move |_| called.focus(true)
+                    on:blur=move |_| called.focus(false)
+                >
+                    {inside(None)}
+                </a>
+            };
+            // The region stands beside the link: inside it, it would say nothing.
+            match own {
+                Some(_) => view! { <div class="lamp-row">{link}{region()}</div> }.into_any(),
+                None => link.into_any(),
+            }
+        } else if bare {
+            // The time would rename the line of the fold it stands in, every second.
+            view! { <span class=move || classes(true)>{inside(Some("true"))}</span> }.into_any()
+        } else {
+            view! { <div class=move || classes(false)>{inside(None)}{region()}</div> }.into_any()
+        }
     }
 }
 
-/// The classes of a lamp's root: its own, its state, its size, then the app's.
-fn lamp_class(own: &str, state: LampState, size: LampSize, extra: Option<String>) -> String {
-    let mut classes = format!("{own} {}", state.class());
-    if !size.class().is_empty() {
+/// The classes of a lamp's root: its own, `bare`, its state, its size (a bare lamp has one), then
+/// the app's.
+fn lamp_class(
+    own: &str,
+    bare: bool,
+    state: LampState,
+    size: LampSize,
+    extra: Option<String>,
+) -> String {
+    let bare_class = if bare { " bare" } else { "" };
+    let mut classes = format!("{own}{bare_class} {}", state.class());
+    if !bare && !size.class().is_empty() {
         classes = format!("{classes} {}", size.class());
     }
     join_class(&classes, extra)
@@ -270,6 +397,7 @@ fn lamp_changes<T>(
     shown: Memo<T>,
     label: Signal<String>,
     changed_at: MaybeProp<f64>,
+    own: Option<Voice>,
     said: impl Fn(&T) -> String + Send + Sync + 'static,
 ) -> Memo<Option<String>>
 where
@@ -294,7 +422,7 @@ where
         ) {
             on_cleanup(move || clock.clear());
         }
-        let voice = use_context::<Voice>();
+        let voice = use_context::<Voice>().or(own);
         let me = next_lamp();
         Effect::new(move |before: Option<T>| {
             let current = shown.get();

@@ -22,11 +22,13 @@
 //! ([`Tile::heading`], [`Tile::badges`], [`Tile::body`]; `widgets/tile-detailed`) and two fields
 //! side by side ([`field_pair`]; `widgets/field-pair`).
 
+use aba_core::table::lines_class;
 use aba_core::{Icon, Lang, fill, texts};
 use maud::{Markup, Render, html};
 
 use super::badge::BadgeKind;
 use super::icon::icon;
+use super::table::text_of;
 use super::util::{class_list, rendered, uid};
 
 // ---- card head --------------------------------------------------------------------------------
@@ -82,6 +84,7 @@ pub struct Row {
     tone: BadgeKind,
     end: Option<(Icon, String)>,
     body: Option<Markup>,
+    meta_lines: u8,
 }
 
 /// The whole row as one link ([`Row::link`]).
@@ -119,6 +122,7 @@ impl Row {
             tone: BadgeKind::Neutral,
             end: None,
             body: None,
+            meta_lines: 0,
         }
     }
 
@@ -168,6 +172,25 @@ impl Row {
     /// A second, quieter line under the title.
     pub fn meta(mut self, meta: impl Render) -> Row {
         self.meta = Some(rendered(meta));
+        self
+    }
+
+    /// The second line has `lines` lines (0.13.0), 1 to 4: what does not fit is cut with an
+    /// ellipsis, and the room of all of them is kept for a shorter and for an empty text, so a
+    /// new text moves no row. It is drawn also without a [`meta`](Row::meta). 0 is none given, more
+    /// than 4 counts as 4. The whole text is the line's `title` and stands in the page, so a
+    /// screen reader hears all of it; nobody reads a `title` on a phone, and what is cut cannot be
+    /// reached: what matters stands in the first line, or the row leads to the detail, and no
+    /// link or button belongs in it. Twin of aba-ui's `Row` with `meta_lines`.
+    ///
+    /// ```
+    /// use aba_kit::ui::{Row, rows};
+    ///
+    /// let list = rows([Row::titled("db-3").meta("Disk 91 % full").meta_lines(2)]).into_string();
+    /// assert!(list.contains(r#"<span class="row-meta lines-2" title="Disk 91 % full">"#), "{list}");
+    /// ```
+    pub fn meta_lines(mut self, lines: u8) -> Row {
+        self.meta_lines = lines;
         self
     }
 
@@ -221,6 +244,20 @@ impl Row {
     }
 }
 
+/// A row's second line: there with a text, or with a number of lines, whose room it keeps.
+fn second_line(meta: Option<&Markup>, lines: u8) -> Markup {
+    html! {
+        @if let Some(class) = lines_class(lines) {
+            @let whole = meta.map(text_of).filter(|text| !text.0.is_empty());
+            span class={ "row-meta " (class) } title=[whole] {
+                @if let Some(meta) = meta { (meta) }
+            }
+        } @else if let Some(meta) = meta {
+            span class="row-meta" { (meta) }
+        }
+    }
+}
+
 /// A list of rows (`ul.rows > li.row`): the set of an exercise, a line of a plan, a total.
 ///
 /// ```
@@ -246,7 +283,7 @@ pub fn rows(items: impl IntoIterator<Item = Row>) -> Markup {
                         @if let Some(lead) = &row.lead { span class="row-lead" { (lead) } }
                         span class="row-title" { (row.title) }
                         @if let Some(body) = &row.body { div class="row-body" { (body) } }
-                        @if let Some(meta) = &row.meta { span class="row-meta" { (meta) } }
+                        (second_line(row.meta.as_ref(), row.meta_lines))
                     };
                     @match &row.link {
                         Some(RowLink { href, external_hint: Some(hint) }) => {

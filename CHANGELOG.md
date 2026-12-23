@@ -56,6 +56,25 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   stand and that nothing scrolls sideways. Exceptions carry a reason; one that is not needed fails.
   `aba-contract` is now a normal dependency of `aba-browser-tests`.
 
+Rows of a status list. Additive: an app that changes nothing compiles and looks as before.
+
+- **A lamp that is a link.** `href` on `StatusLight` and `AnswerLight` (maud `.href(url)`): the whole
+  lamp is one `a.lamp`, at least 44 px high, with a hover tone and a focus ring, named by its name
+  and its shown word ("Backup, Caution"; the time is not in the name). While the link holds the
+  focus the name stands still, as a pressable readout's does.
+- **A lamp that says its own changes** (Leptos): `announce` on both lights, for a lamp with no
+  `Annunciator` around it. A linked one then stands in `div.lamp-row` with its region beside the
+  link.
+- **A lamp as the line of a fold.** `bare` on both lights (maud `.bare()`): `span.lamp.bare`, no box,
+  phrasing content only. Its time is for the eye only. aba-ui's `Disclosure` gets `title_view`, drawn
+  in place of the title's text; maud's `Disclosure::new` takes a bare lamp as it is.
+- **A text of a fixed number of lines.** `Row` `meta_lines` (maud `.meta_lines(n)`) and a table
+  column's `lines` (aba-ui `Column::lines(n)`, maud `Table::lines(n)`), 1 to 4: cut with an ellipsis,
+  the room of all lines kept for a shorter and an empty text, the whole text as `title`.
+  `aba_core::table::lines_class` and `MOST_LINES`.
+- A quote that a page wrote unescaped in markup no longer ends a `data-label` of a stacked maud
+  table.
+
 ## 0.12.0 (2026-12-23)
 
 Nothing on a screen moves as data comes in: readouts, badges, buttons, table columns, lights, codes

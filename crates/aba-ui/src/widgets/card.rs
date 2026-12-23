@@ -34,7 +34,11 @@
 //! a heading, markup for its name, badges and content of its own (`.tile.detailed`; fixture
 //! `widgets/tile-detailed`); [`FieldPair`], two fields side by side (`div.field-pair`; fixture
 //! `widgets/field-pair`).
+//!
+//! 0.13.0: a second line of a fixed number of lines (`meta_lines`: `span.row-meta.lines-N`, the
+//! whole text as its `title`, the room of all lines kept; fixture `widgets/row-lines`).
 
+use aba_core::table::lines_class;
 use leptos::prelude::*;
 
 use super::badge::BadgeKind;
@@ -127,6 +131,14 @@ pub fn Row(
     /// A second, quieter line under the title.
     #[prop(optional, into)]
     meta: MaybeProp<String>,
+    /// The second line has this many lines (0.13.0), 1 to 4: what does not fit is cut with an
+    /// ellipsis, and the room of all of them is kept for a shorter and for an empty text, so a
+    /// new text moves no row. It is drawn also without a `meta`. 0 is none given, more than 4
+    /// counts as 4. The whole text is the line's `title` and stands in the page, so a screen
+    /// reader hears all of it; nobody reads a `title` on a phone, and what is cut cannot be
+    /// reached: what matters stands in the first line, or the row leads to the detail.
+    #[prop(optional)]
+    meta_lines: u8,
     /// The number (or short text) on the right; one too long to stand beside the title goes
     /// onto a line of its own under it.
     #[prop(optional, into)]
@@ -234,7 +246,24 @@ pub fn Row(
                     // (which keeps the focus).
                     view! { <div class="row-body">{move || body.run()}</div> }
                 })}
-            {move || meta.get().map(|line| view! { <span class="row-meta">{line}</span> })}
+            {match lines_class(meta_lines) {
+                Some(lines) => {
+                    // Always there: the room of its lines is kept.
+                    view! {
+                        <span
+                            class=format!("row-meta {lines}")
+                            title=move || meta.get().filter(|line| !line.is_empty())
+                        >
+                            {move || meta.get()}
+                        </span>
+                    }
+                        .into_any()
+                }
+                None => {
+                    (move || meta.get().map(|line| view! { <span class="row-meta">{line}</span> }))
+                        .into_any()
+                }
+            }}
         }
     };
     let main = move || match (link.get(), on_click) {

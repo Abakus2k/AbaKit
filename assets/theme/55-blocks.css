@@ -107,6 +107,18 @@
   margin-top: -0.05em;
 }
 
+/* A lamp as the line of a fold (0.13.0, title_view): it takes the line's room, so the mark stays
+   at the end whatever the state's word is. */
+.disclosure > summary > .lamp.bare,
+.disclosure > summary > :is(h2, h3, h4, h5, h6):has(> .lamp.bare) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.disclosure > summary > :is(h2, h3, h4, h5, h6) > .lamp.bare {
+  display: grid;
+}
+
 /* Notice: an inline note with a kind (the icon says it as well as the colour), a title, text
    and actions; it wraps its actions under the text on a narrow screen. */
 
@@ -374,6 +386,54 @@
 .row-meta {
   color: var(--muted);
   font-size: 0.875rem;
+}
+
+/* A text of a fixed number of lines (0.13.0: a row's meta_lines, a column's lines): cut with an
+   ellipsis after that many, and the room of all of them is kept for a shorter and for an empty
+   text. The height in em is for a browser without `lh`; with the line height here both are the
+   same. One line is cut where the letters end, as a one-line cell is (below). */
+.lines-1,
+.lines-2,
+.lines-3,
+.lines-4 {
+  display: block;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.lines-2,
+.lines-3,
+.lines-4 {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+}
+
+.lines-1 {
+  height: 1.4em;
+  height: 1lh;
+}
+
+.lines-2 {
+  height: 2.8em;
+  height: 2lh;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.lines-3 {
+  height: 4.2em;
+  height: 3lh;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.lines-4 {
+  height: 5.6em;
+  height: 4lh;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
 }
 
 .row-value {
@@ -1204,7 +1264,8 @@ img.avatar.whole {
 /* A cell on one line: what does not fit ends in an ellipsis. In a table without widths the column
    is as wide as the text, so nothing is cut. */
 .table th.one-line,
-.table td.one-line {
+.table td.one-line,
+.lines-1 {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

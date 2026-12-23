@@ -306,18 +306,19 @@ fn kept_number(
     .into()
 }
 
-/// The name of a pressable readout as its button says it (the rule is in the module's doc).
+/// The name of a pressable readout as its button says it (the rule is in the module's doc). A
+/// lamp that is a link is named by the same rule.
 #[derive(Clone, Copy)]
-struct Called {
+pub(super) struct Called {
     /// The name as it would be now.
     name: Signal<String>,
     /// The name as it is written.
-    said: RwSignal<String>,
+    pub(super) said: RwSignal<String>,
     focused: StoredValue<bool>,
 }
 
 impl Called {
-    fn new(name: Signal<String>, label: Signal<String>) -> Called {
+    pub(super) fn new(name: Signal<String>, label: Signal<String>) -> Called {
         let called = Called {
             name,
             said: RwSignal::new(name.get_untracked()),
@@ -352,7 +353,7 @@ impl Called {
     }
 
     /// The focus came or went: the name is current at that moment.
-    fn focus(self, on: bool) {
+    pub(super) fn focus(self, on: bool) {
         self.focused.try_set_value(on);
         self.refresh();
     }
