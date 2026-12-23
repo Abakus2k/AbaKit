@@ -306,15 +306,15 @@ fn a_fold_with_a_lamp_opens_by_press_enter_and_space_and_stays_open() {
             open(&mut s, page, view);
             for id in ["fold-backup", "fold-gate"] {
                 let summary = format!("#{id} > summary");
-                assert!(!is_open(&mut s, id));
+                assert!(!is_open(&s, id));
                 // A press on the lamp itself, not only beside it.
                 s.click(&format!("{summary} .lamp-state"));
-                assert!(is_open(&mut s, id), "{page}: a press opens {id}");
+                assert!(is_open(&s, id), "{page}: a press opens {id}");
                 s.focus(&summary);
                 s.press("Enter");
-                assert!(!is_open(&mut s, id), "{page}: Enter closes {id}");
+                assert!(!is_open(&s, id), "{page}: Enter closes {id}");
                 s.press(" ");
-                assert!(is_open(&mut s, id), "{page}: Space opens {id}");
+                assert!(is_open(&s, id), "{page}: Space opens {id}");
                 for high in each::<bool>(&s, &summary, "e.getBoundingClientRect().height >= 44") {
                     assert!(high, "{id}: the line is below 44 px");
                 }
@@ -330,7 +330,7 @@ fn a_fold_with_a_lamp_opens_by_press_enter_and_space_and_stays_open() {
                 for _ in 0..3 {
                     press(&s, &at("lamp-folds", ".next"));
                     s.sleep_ms(100);
-                    assert!(is_open(&mut s, "fold-backup") && is_open(&mut s, "fold-gate"));
+                    assert!(is_open(&s, "fold-backup") && is_open(&s, "fold-gate"));
                 }
             }
             s.assert_clean();
