@@ -95,12 +95,13 @@ fn Links() -> impl IntoView {
     }
 }
 
-/// A lamp that leads somewhere and says its changes itself.
+/// A lamp that leads somewhere (to another address with every state) and says its changes itself.
 #[component]
 fn Announced() -> impl IntoView {
     let feed = Feed::new();
+    let to = Signal::derive(move || format!("#led-to-pump-{}", feed.step.get()));
     view! {
-        <StatusLight label="Pump" state=feed.state() href="#led-to-pump" announce=true />
+        <StatusLight label="Pump" state=feed.state() href=to announce=true />
         {feed.button()}
         <p class="below">"Below the pump."</p>
     }

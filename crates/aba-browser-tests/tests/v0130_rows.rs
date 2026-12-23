@@ -271,6 +271,27 @@ fn an_announcing_linked_lamp_says_a_change_once_beside_the_link() {
     }
 }
 
+#[test]
+fn a_linked_lamp_whose_address_changes_stays_the_same_element_with_the_focus() {
+    let mut s = Session::new();
+    s.open(PAGE, PHONE);
+    let link = at("lamp-announce", "a.lamp");
+    assert_eq!(s.attr(&link, "href").as_deref(), Some("#led-to-pump-0"));
+    s.focus(&link);
+    run(&s, "window.__link = document.activeElement");
+    press(&s, &at("lamp-announce", ".next"));
+    s.wait_until(
+        &format!(
+            "document.querySelector({}).getAttribute('href') === '#led-to-pump-1'",
+            js_string(&link)
+        ),
+        3000,
+    );
+    let same: bool = s.eval("window.__link === document.activeElement");
+    assert!(same, "the link was drawn anew and lost the focus");
+    s.assert_clean();
+}
+
 // ---- a lamp as the line of a fold ---------------------------------------------------------------
 
 fn is_open(s: &Session, id: &str) -> bool {
