@@ -7,6 +7,22 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
 ## Unreleased
 
+- **The navigation has a settings entry.** `NavLink::settings()` (maud `NavItem::settings(lang)`):
+  "Settings" or "Einstellungen" in the language of the frame or the page, the gear and `/settings`. It
+  is drawn last wherever it stands in the list, with a line above it in the side navigation, and is the
+  last tab or, when anything is behind More, the last line behind More. Of two the first counts.
+- **At most five places in a phone's bar** by a call: `five_places(links)` (aba-ui), `.five_places()` on
+  a maud `DenseShell`. With more than five the first four entries stay and the rest go behind More;
+  up to five nothing changes. The rule is `aba_core::nav`, the one both twins use.
+- **Icons on server pages:** `NavItem::icon(..)` draws the sign as the Leptos frame does, the More tab
+  gets its three dots, and `DenseShell::brand_icon(..)` puts the app's sign before its name.
+- **Breaking:** `aba_ui::NavLink` has a new public field `settings`, `aba_kit::theme::NavItem` two new ones,
+  `icon` and `settings` (only for code that builds them field by field; the builders are unchanged);
+  `texts::existing::Existing` has `nav_settings` (only for code that builds it by hand).
+- Fixed: a long More list is never higher than the room above the bar (it scrolls by itself; it ran off
+  the top of a phone on its side), and in forced colours the More tab is underlined while the current
+  entry is behind it.
+
 ## 0.12.0 (2026-12-23)
 
 Nothing on a screen moves as data comes in: readouts, badges, buttons, table columns, lights, codes

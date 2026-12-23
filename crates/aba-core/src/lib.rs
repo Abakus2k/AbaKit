@@ -23,6 +23,7 @@
 //! | [`timeline`] | the steps of an expected sequence and where it stands (0.10.0) |
 //! | [`live`] | the states of a live value, their words and icons (0.10.0) |
 //! | [`meter`] | what a progress bar and a meter of both twins share: harmless numbers and the value text (0.11.0) |
+//! | [`nav`] | where the entries of the navigation go: settings last, at most five places (0.13.0) |
 //! | [`tiles`] | places on the earth, and which map tiles lie under a plan view (0.10.0) |
 //! | [`track`] | the geometry of a plan view in metres around an origin (0.10.0) |
 //! | [`answer`] | an answer as a light: yes, no or not known, its sign, state and word (0.12.0) |
@@ -55,6 +56,7 @@ pub mod live;
 #[cfg(feature = "markdown")]
 pub mod markdown;
 pub mod meter;
+pub mod nav;
 pub mod picture;
 #[cfg(feature = "qr")]
 pub mod qr;

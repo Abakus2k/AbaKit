@@ -73,6 +73,8 @@ pub mod v0120_fill;
 pub mod v0120_fixed;
 // `v0120_words.rs` shows the badge and the button that keep their size, and the fixed QR code.
 pub mod v0120_words;
+// Since 0.13.0 `v0130_nav.rs` shows the settings entry and five places in a phone's bar.
+pub mod v0130_nav;
 
 /// An area of the gallery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -167,6 +169,7 @@ impl Area {
         pages.extend(v0120_fill::pages(self));
         pages.extend(v0120_fixed::pages(self));
         pages.extend(v0120_words::pages(self));
+        pages.extend(v0130_nav::pages(self));
         pages
     }
 }

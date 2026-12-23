@@ -88,7 +88,8 @@ use axum::{
 use maud::{DOCTYPE, Markup, PreEscaped, html};
 use serde::Deserialize;
 
-use crate::{Language, language::KitTexts};
+use crate::{Language, language::KitTexts, ui::Icon};
+use aba_core::nav::{Entry, Place, SETTINGS_PATH, places};
 
 // How much a page shows per screen (0.6.0): `Shell::density` writes `data-density` on `<html>`.
 pub use crate::ui::Density;
@@ -625,19 +626,41 @@ fn nav_active(href: &str, path: &str) -> bool {
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
-/// One entry of a navigation with sections and a "More" tab ([`Shell::menu`], 0.6.0): the
+/// One entry of a navigation with sections, icons and a "More" tab ([`Shell::menu`], 0.6.0): the
 /// builder methods are `const`, so a menu is a `const` as the shell is. The Leptos twin is
 /// `aba_ui::NavLink`.
 ///
+/// Icons (0.13.0) are written as the Leptos frame draws them, so a server app shows the same
+/// sign and word: `NavItem::new("/", "Today").icon(Icon::Calendar)`. As soon as one entry has one,
+/// the More tab gets three dots. The settings entry is [`NavItem::settings`]; it is drawn last,
+/// with a line above it in the side navigation, and is the last tab or the last line behind More.
+/// [`DenseShell::five_places`] keeps a phone's bar to five places.
+///
 /// ```
-/// use aba_kit::theme::NavItem;
+/// use aba_kit::{Language, theme::{Density, NavItem, Shell}, ui::Icon};
+/// use maud::{PreEscaped, html};
 ///
 /// const MENU: &[NavItem] = &[
-///     NavItem::new("/", "Today"),
-///     NavItem::new("/lists", "Lists").heading("Planning"),
-///     NavItem::new("/archive", "Archive").separator().in_more(),
+///     NavItem::new("/", "Today").icon(Icon::Calendar),
+///     NavItem::new("/lists", "Lists").icon(Icon::Check).heading("Planning"),
+///     NavItem::new("/archive", "Archive").icon(Icon::Clock).separator().in_more(),
+///     NavItem::settings(Language::English),
 /// ];
 /// assert!(MENU[2].more);
+///
+/// // `.menu(..)` keeps the normal density; `.five_places()` and `.brand_icon(..)` follow it.
+/// let shell = Shell { app: "Planner", nav: &[], head: PreEscaped("") }
+///     .menu(MENU)
+///     .five_places()
+///     .brand_icon(Icon::Book);
+/// let page = shell.page_in(Language::English, "Today", "/", html! {}).into_string();
+/// assert!(page.contains(r#"href="/settings""#) && !page.contains("data-density"));
+///
+/// // A shell without a menu gets a brand icon by naming its density.
+/// let plain = Shell { app: "Planner", nav: &[], head: PreEscaped("") }
+///     .density(Density::Comfortable)
+///     .brand_icon(Icon::Book);
+/// # let _ = plain;
 /// ```
 #[derive(Debug, Clone, Copy)]
 pub struct NavItem<'a> {
@@ -656,6 +679,11 @@ pub struct NavItem<'a> {
     /// The entry's own rule for being the current one, given the request's path; it replaces the
     /// prefix rule and `under` for this entry (a nav that keeps its query).
     pub current: Option<fn(&str) -> bool>,
+    /// The sign above the text on a phone, before it on a wide screen ([`NavItem::icon`], 0.13.0).
+    pub icon: Option<Icon>,
+    /// The settings entry ([`NavItem::settings`], 0.13.0): the shell draws it last and writes
+    /// the word of the page's language.
+    pub settings: bool,
 }
 
 impl<'a> NavItem<'a> {
@@ -669,7 +697,29 @@ impl<'a> NavItem<'a> {
             more: false,
             under: &[],
             current: None,
+            icon: None,
+            settings: false,
         }
+    }
+
+    /// The entry for the app's settings (0.13.0): the word "Settings" or "Einstellungen", the
+    /// gear, `/settings`, current also below it. It is drawn last wherever it stands in the list;
+    /// of two the first counts. `label` holds the word in `language` for whatever reads the
+    /// field; a page writes the word of its own language, as it does for the More tab.
+    pub const fn settings(language: Language) -> Self {
+        let label = match language {
+            Language::German => aba_core::texts::existing::DE.nav_settings,
+            Language::English => aba_core::texts::existing::EN.nav_settings,
+        };
+        let mut item = NavItem::new(SETTINGS_PATH, label).icon(Icon::Gear);
+        item.settings = true;
+        item
+    }
+
+    /// The same entry with a sign (0.13.0).
+    pub const fn icon(mut self, icon: Icon) -> Self {
+        self.icon = Some(icon);
+        self
     }
 
     /// The same entry with a section heading before it.
@@ -717,12 +767,21 @@ impl<'a> From<NavLink<'a>> for NavItem<'a> {
     }
 }
 
-/// One entry's link: `a.nav-link`, `aria-current="page"` while it is the current entry.
-fn nav_anchor(item: &NavItem, path: &str) -> Markup {
+/// One entry's link: `a.nav-link` with its sign and word, `aria-current="page"` while it is the
+/// current entry. The settings entry says the word of the page's language.
+fn nav_anchor(item: &NavItem, path: &str, language: Language) -> Markup {
+    let label = if item.settings {
+        aba_core::texts(language).existing.nav_settings
+    } else {
+        item.label
+    };
     html! {
         a class="nav-link" href=(item.href)
             aria-current=[item.is_current(path).then_some("page")] {
-            span class="nav-label" { (item.label) }
+            @if let Some(icon) = item.icon {
+                (crate::ui::icon(icon))
+            }
+            span class="nav-label" { (label) }
         }
     }
 }
@@ -730,30 +789,49 @@ fn nav_anchor(item: &NavItem, path: &str) -> Markup {
 /// The navigation's list (docs/markup-contract.md, section 1, Shell). An entry behind "More"
 /// is listed in place for the side navigation (`li.nav-extra`) and again in the list of the last
 /// tab, `li.nav-more > details > summary.nav-link + ul.nav-more-list` (a phone's bar); the
-/// stylesheet shows one of the two.
-fn nav_list(items: &[NavItem], path: &str, language: Language) -> Markup {
-    let more: Vec<&NavItem> = items.iter().filter(|item| item.more).collect();
+/// stylesheet shows one of the two. Where each entry goes is decided by `aba_core::nav`.
+fn nav_list(items: &[NavItem], path: &str, language: Language, five: bool) -> Markup {
+    let entries: Vec<Entry> = items
+        .iter()
+        .map(|item| Entry {
+            more: item.more,
+            settings: item.settings,
+        })
+        .collect();
+    let drawn: Vec<(&NavItem, Place)> = places(&entries, five)
+        .into_iter()
+        .map(|place| (&items[place.index], place))
+        .collect();
+    let more: Vec<&NavItem> = drawn
+        .iter()
+        .filter(|(_, place)| place.more)
+        .map(|(item, _)| *item)
+        .collect();
+    let with_icons = drawn.iter().any(|(item, _)| item.icon.is_some());
     html! {
         ul class="nav-list" {
-            @for item in items {
-                @if item.separator {
+            @for (item, place) in &drawn {
+                @if item.separator || place.line {
                     li class="nav-sep" role="separator" aria-hidden="true" {}
                 }
                 @if let Some(heading) = item.heading {
                     li class="nav-section" { span class="nav-heading" { (heading) } }
                 }
-                li class=[item.more.then_some("nav-extra")] { (nav_anchor(item, path)) }
+                li class=[place.more.then_some("nav-extra")] { (nav_anchor(item, path, language)) }
             }
             @if !more.is_empty() {
                 li class="nav-more" {
                     details class="nav-more-menu" {
                         summary class="nav-link"
                             aria-current=[more.iter().any(|item| item.is_current(path)).then_some("true")] {
+                            @if with_icons {
+                                (crate::ui::icon(Icon::DotsHorizontal))
+                            }
                             span class="nav-label" { (aba_core::texts(language).existing.nav_more) }
                         }
                         ul class="nav-more-list" {
                             @for item in more {
-                                li { (nav_anchor(item, path)) }
+                                li { (nav_anchor(item, path, language)) }
                             }
                         }
                     }
@@ -789,6 +867,8 @@ impl<'a> Shell<'a> {
             shell: self,
             density,
             menu: None,
+            brand: None,
+            five_places: false,
         }
     }
 
@@ -803,6 +883,8 @@ impl<'a> Shell<'a> {
             shell: self,
             density: Density::Comfortable,
             menu: Some(menu),
+            brand: None,
+            five_places: false,
         }
     }
 
@@ -852,7 +934,12 @@ impl<'a> Shell<'a> {
         path: &str,
         content: Markup,
     ) -> Markup {
-        let Variant { density, menu } = variant;
+        let Variant {
+            density,
+            menu,
+            brand,
+            five_places,
+        } = variant;
         let full_title = format!("{title} · {}", self.app);
         let items: Vec<NavItem> = match menu {
             Some(menu) => menu.to_vec(),
@@ -889,9 +976,12 @@ impl<'a> Shell<'a> {
                     div class="shell" {
                         nav class="nav" aria-label=(language.nav_label()) {
                             a class="brand" href="/" {
+                                @if let Some(icon) = brand {
+                                    (crate::ui::icon(icon))
+                                }
                                 span { (self.app) }
                             }
-                            (nav_list(&items, path, language))
+                            (nav_list(&items, path, language, five_places))
                         }
                         main id="main" class="main" tabindex="-1" {
                             div class="page" { (content) }
@@ -908,6 +998,8 @@ impl<'a> Shell<'a> {
 struct Variant<'s, 'a> {
     density: Density,
     menu: Option<&'s [NavItem<'a>]>,
+    brand: Option<Icon>,
+    five_places: bool,
 }
 
 impl Variant<'_, '_> {
@@ -915,6 +1007,8 @@ impl Variant<'_, '_> {
     const PLAIN: Self = Variant {
         density: Density::Comfortable,
         menu: None,
+        brand: None,
+        five_places: false,
     };
 }
 
@@ -926,6 +1020,8 @@ pub struct DenseShell<'a> {
     shell: Shell<'a>,
     density: Density,
     menu: Option<&'a [NavItem<'a>]>,
+    brand: Option<Icon>,
+    five_places: bool,
 }
 
 impl<'a> DenseShell<'a> {
@@ -933,7 +1029,27 @@ impl<'a> DenseShell<'a> {
         Variant {
             density: self.density,
             menu: self.menu,
+            brand: self.brand,
+            five_places: self.five_places,
         }
+    }
+
+    /// The app's sign before its name in the side navigation (0.13.0), as `AppFrame`'s
+    /// `brand_icon`. A shell without a menu gets one with
+    /// `.density(Density::Comfortable).brand_icon(..)`, which keeps the normal density.
+    pub const fn brand_icon(mut self, icon: Icon) -> Self {
+        self.brand = Some(icon);
+        self
+    }
+
+    /// At most five places in a phone's bar (0.13.0): with more than five entries the first
+    /// four stay and every other one goes behind "More", the settings entry as its last line; an
+    /// entry marked [`NavItem::in_more`] stays behind More. A wide screen lists all of them. The
+    /// Leptos twin is `aba_ui::five_places`. It is a call, not a default, so no app loses a tab
+    /// unasked.
+    pub const fn five_places(mut self) -> Self {
+        self.five_places = true;
+        self
     }
 
     /// The same shell in `density` ([`Shell::density`]); keeps its [`Shell::menu`].
@@ -2232,6 +2348,58 @@ mod tests {
             assert_eq!(nav.matches("aria-current").count(), 1, "{path}");
         }
         assert!(!menu_nav(CURRENT, "/archived").contains("aria-current"));
+    }
+
+    #[test]
+    fn settings_five_places_and_icons_are_the_fixtures() {
+        fn nav(shell: DenseShell, path: &str) -> String {
+            let page = shell
+                .page_in(Language::English, "T", path, html! { "x" })
+                .into_string();
+            nav_of(&page).to_string()
+        }
+        const SHELL: Shell = Shell {
+            app: "Planner",
+            nav: &[],
+            head: PreEscaped(""),
+        };
+        const SETTINGS: &[NavItem] = &[
+            NavItem::new("/", "Today"),
+            NavItem::settings(Language::English),
+            NavItem::new("/lists", "Lists").heading("Planning"),
+            NavItem::new("/notes", "Notes"),
+        ];
+        check_nav(
+            "existing/shell-nav-settings",
+            &nav(SHELL.menu(SETTINGS), "/settings/theme"),
+        );
+        const FIVE: &[NavItem] = &[
+            NavItem::new("/", "Today"),
+            NavItem::new("/lists", "Lists"),
+            NavItem::new("/archive", "Archive").in_more(),
+            NavItem::new("/recipes", "Recipes"),
+            NavItem::new("/shop", "Shop"),
+            NavItem::new("/stock", "Stock"),
+            NavItem::settings(Language::English),
+        ];
+        check_nav(
+            "existing/shell-nav-five",
+            &nav(SHELL.menu(FIVE).five_places(), "/stock"),
+        );
+        // Without the call the app's list stays as it wrote it, the settings entry behind More
+        // because Archive is.
+        let open = nav(SHELL.menu(FIVE), "/stock");
+        assert_eq!(open.matches("class=\"nav-extra\"").count(), 2, "{open}");
+        const ICONS: &[NavItem] = &[
+            NavItem::new("/", "Today").icon(Icon::Calendar),
+            NavItem::new("/tasks", "Tasks").icon(Icon::Check),
+            NavItem::new("/notes", "Notes").icon(Icon::Book).in_more(),
+            NavItem::settings(Language::English),
+        ];
+        check_nav(
+            "existing/shell-nav-icons",
+            &nav(SHELL.menu(ICONS).brand_icon(Icon::Pot), "/tasks"),
+        );
     }
 
     #[test]

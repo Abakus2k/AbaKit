@@ -20,6 +20,8 @@ crate::strings! {
         skip_to_content: "Skip to content", "Zum Inhalt springen";
         main_navigation: "Main navigation", "Hauptnavigation";
         nav_more: "More", "Mehr";
+        /// The word of the settings entry (0.13.0).
+        nav_settings: "Settings", "Einstellungen";
         tab_marked: "(marked)", "(markiert)";
         whole_number: "Enter a whole number, without a comma or point.", "Bitte eine ganze Zahl eingeben, ohne Komma oder Punkt.";
         range_between: "Between {min} and {max}.", "Zwischen {min} und {max}.";

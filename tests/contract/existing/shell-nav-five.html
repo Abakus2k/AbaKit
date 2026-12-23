@@ -1,0 +1,24 @@
+<!-- existing/shell-nav-five: at most five places (0.13.0; English, current /stock). Seven entries, one of them (Archive) marked behind More by the app: the first four others stay, the rest are behind More in the list's order, settings as the last line. The side navigation lists all seven. -->
+<nav class="nav" aria-label="Main navigation">
+  <a class="brand" href="/"><span>Planner</span></a>
+  <ul class="nav-list">
+    <li><a class="nav-link" href="/"><span class="nav-label">Today</span></a></li>
+    <li><a class="nav-link" href="/lists"><span class="nav-label">Lists</span></a></li>
+    <li class="nav-extra"><a class="nav-link" href="/archive"><span class="nav-label">Archive</span></a></li>
+    <li><a class="nav-link" href="/recipes"><span class="nav-label">Recipes</span></a></li>
+    <li><a class="nav-link" href="/shop"><span class="nav-label">Shop</span></a></li>
+    <li class="nav-extra"><a class="nav-link" href="/stock" aria-current="page"><span class="nav-label">Stock</span></a></li>
+    <li class="nav-sep" role="separator" aria-hidden="true"></li>
+    <li class="nav-extra"><a class="nav-link" href="/settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span class="nav-label">Settings</span></a></li>
+    <li class="nav-more">
+      <details class="nav-more-menu">
+        <summary class="nav-link" aria-current="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span class="nav-label">More</span></summary>
+        <ul class="nav-more-list">
+          <li><a class="nav-link" href="/archive"><span class="nav-label">Archive</span></a></li>
+          <li><a class="nav-link" href="/stock" aria-current="page"><span class="nav-label">Stock</span></a></li>
+          <li><a class="nav-link" href="/settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span class="nav-label">Settings</span></a></li>
+        </ul>
+      </details>
+    </li>
+  </ul>
+</nav>

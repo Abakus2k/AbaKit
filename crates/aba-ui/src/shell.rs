@@ -18,14 +18,20 @@
 //! script) and is an ordinary entry of the side navigation from 900 px, so a wide screen lists
 //! every entry. Without such an entry the markup is what it was.
 //!
+//! Settings and at most five places (0.13.0): [`NavLink::settings`] is the entry for the app's
+//! settings, with the kit's word, the gear and `/settings`; it is always drawn last.
+//! [`five_places`] puts what does not fit a phone's bar behind More. Where each entry goes is
+//! decided by `aba_core::nav`, for both twins.
+//!
 //! The maud shell wraps the content in `<div class="page">`; here each page does that itself with
 //! [`Page`], because a Leptos app swaps pages inside `<main>` and some page needs its own frame.
 //! `<Shell ..><Page>{content}</Page></Shell>` is the maud shell's body, element for element.
 
+use aba_core::nav::{Entry, Place, SETTINGS_PATH, places};
 use leptos::prelude::*;
 
 use crate::icon::{Icon, icon};
-use crate::lang::{text_or, use_lang};
+use crate::lang::{Lang, LangContext, text_or, use_lang};
 use crate::util::{document_of_page, on_size, root_element};
 
 /// One entry of the navigation.
@@ -33,9 +39,9 @@ use crate::util::{document_of_page, on_size, root_element};
 pub struct NavLink {
     /// Where it leads, for example `/tasks`.
     pub href: String,
-    /// The text of the tab.
+    /// The text of the tab. Empty on the settings entry, whose word the shell writes.
     pub label: Signal<String>,
-    /// A sign above the text on a phone, before it on a wide screen; the maud shell has none.
+    /// A sign above the text on a phone, before it on a wide screen.
     pub icon: Option<Icon>,
     /// A section heading before this entry, in the side navigation only.
     pub heading: Option<Signal<String>>,
@@ -48,6 +54,9 @@ pub struct NavLink {
     /// The entry's own rule for being the current one ([`NavLink::current_when`]); it wins over
     /// the shell's rule and over `under`.
     pub current: Option<fn(&str) -> bool>,
+    /// The settings entry ([`NavLink::settings`], 0.13.0): the shell writes its word in the app's
+    /// language and draws it last.
+    pub settings: bool,
 }
 
 impl NavLink {
@@ -61,6 +70,32 @@ impl NavLink {
             more: false,
             under: Vec::new(),
             current: None,
+            settings: false,
+        }
+    }
+
+    /// The entry for the app's settings (0.13.0): "Settings" or "Einstellungen" (the language of
+    /// the frame, also after a switch), the gear, `/settings`, current also below it. It is drawn
+    /// last wherever it stands in the list, with a line above it in the side navigation; on a
+    /// phone it is the last tab, or the last line behind "More". Of two the first counts.
+    ///
+    /// ```
+    /// use aba_ui::{Icon, NavLink, five_places};
+    /// use leptos::prelude::*;
+    ///
+    /// Owner::new().with(|| {
+    ///     let nav = five_places(vec![
+    ///         NavLink::new("/", "Today").with_icon(Icon::Calendar),
+    ///         NavLink::settings(),
+    ///     ]);
+    ///     assert_eq!(nav[1].href, "/settings");
+    /// });
+    /// ```
+    pub fn settings() -> Self {
+        NavLink {
+            icon: Some(Icon::Gear),
+            settings: true,
+            ..NavLink::new(SETTINGS_PATH, String::new())
         }
     }
 
@@ -125,6 +160,41 @@ pub(crate) fn entry_active(link: &NavLink, rule: fn(&str, &str) -> bool, path: &
     rule(&link.href, path) || link.under.iter().any(|under| nav_active(under, path))
 }
 
+/// What `aba_core::nav` needs to know of each entry.
+fn entries(links: &[NavLink]) -> Vec<Entry> {
+    links
+        .iter()
+        .map(|link| Entry {
+            more: link.more,
+            settings: link.settings,
+        })
+        .collect()
+}
+
+/// The same entries with at most five places in a phone's bar (0.13.0): with more than five, the
+/// first four stay and every other one goes behind "More" ([`NavLink::in_more`]), the settings
+/// entry as its last line. An entry the app marked itself stays behind More. The side navigation
+/// lists all of them as before. Up to five places nothing changes, so five entries stay five tabs.
+///
+/// It is a call, not a default, so no app loses a tab unasked: `nav=five_places(links)`; with a
+/// signal, `Signal::derive(move || five_places(links.get()))`.
+pub fn five_places(mut links: Vec<NavLink>) -> Vec<NavLink> {
+    for place in places(&entries(&links), true) {
+        links[place.index].more = place.more;
+    }
+    links
+}
+
+/// The text of an entry: its label, or for the settings entry the kit's word in `lang`. Every
+/// place that reads a label goes through this.
+fn entry_label(link: &NavLink, lang: impl FnOnce() -> Lang) -> String {
+    if link.settings {
+        aba_core::texts(lang()).existing.nav_settings.to_string()
+    } else {
+        link.label.get()
+    }
+}
+
 /// The label of the first entry that is the current one for `path`: the document's title when the
 /// app gives none ([`AppFrame`](crate::AppFrame)).
 pub(crate) fn current_label(
@@ -132,9 +202,11 @@ pub(crate) fn current_label(
     rule: fn(&str, &str) -> bool,
     path: &str,
 ) -> Option<String> {
+    // The frame provides the language above the shell; the settings entry's word follows it.
+    let lang = || use_context::<LangContext>().map_or_else(Lang::default, |c| c.0.get());
     nav.iter()
         .find(|link| entry_active(link, rule, path))
-        .map(|link| link.label.get())
+        .map(|link| entry_label(link, lang))
 }
 
 /// The document's title for a page: `<title> · <app>` as the maud shell writes it, or the app's
@@ -261,12 +333,21 @@ pub fn Shell(
     };
     let entries = move || {
         let links = nav.get();
-        let more_links: Vec<NavLink> = links.iter().filter(|l| l.more).cloned().collect();
-        let with_icons = links.iter().any(|l| l.icon.is_some());
-        let items = links
+        // The entries in the order they are drawn, each in the bar or behind More.
+        let drawn: Vec<(NavLink, Place)> = places(&entries(&links), false)
             .into_iter()
-            .map(|link| {
-                let separator = link.separator.then(|| {
+            .map(|place| (links[place.index].clone(), place))
+            .collect();
+        let more_links: Vec<NavLink> = drawn
+            .iter()
+            .filter(|(_, place)| place.more)
+            .map(|(link, _)| link.clone())
+            .collect();
+        let with_icons = drawn.iter().any(|(link, _)| link.icon.is_some());
+        let items = drawn
+            .into_iter()
+            .map(|(link, place)| {
+                let separator = (link.separator || place.line).then(|| {
                     view! { <li class="nav-sep" role="separator" aria-hidden="true"></li> }
                 });
                 let heading = link.heading.map(|heading| {
@@ -278,8 +359,8 @@ pub fn Shell(
                 });
                 // An entry behind "More" is listed here as well, for the side navigation; the
                 // phone's stylesheet hides it there.
-                let more = link.more;
-                let anchor = nav_anchor(link, current, path);
+                let more = place.more;
+                let anchor = nav_anchor(link, current, path, lang);
                 let item = if more {
                     view! { <li class="nav-extra">{anchor}</li> }.into_any()
                 } else {
@@ -305,7 +386,7 @@ pub fn Shell(
             };
             let panel = more_links
                 .into_iter()
-                .map(|link| view! { <li>{nav_anchor(link, current, path)}</li> })
+                .map(|link| view! { <li>{nav_anchor(link, current, path, lang)}</li> })
                 .collect_view();
             let sign = with_icons.then(|| icon(Icon::DotsHorizontal));
             let on_toggle = move |ev: leptos::ev::Event| {
@@ -401,15 +482,19 @@ fn nav_anchor(
     link: NavLink,
     rule: fn(&str, &str) -> bool,
     path: Signal<String>,
+    lang: Signal<Lang>,
 ) -> impl IntoView + use<> {
-    let label = link.label;
     let sign = link.icon.map(icon);
     let href = link.href.clone();
+    let label = {
+        let link = link.clone();
+        move || entry_label(&link, || lang.get())
+    };
     let is_current = move || entry_active(&link, rule, &path.get()).then_some("page");
     view! {
         <a class="nav-link" href=href aria-current=is_current>
             {sign}
-            <span class="nav-label">{move || label.get()}</span>
+            <span class="nav-label">{label}</span>
         </a>
     }
 }
@@ -525,6 +610,21 @@ mod tests {
             // No entry is current: no title (the document keeps its own).
             assert_eq!(label("/elsewhere"), None);
             assert_eq!(current_label(&[], nav_active, "/"), None);
+        });
+    }
+
+    #[test]
+    fn the_settings_entry_names_its_page_in_the_frames_language() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let nav = vec![NavLink::new("/", "Today"), NavLink::settings()];
+            // Without a provider the language is German, as everywhere in the kit.
+            let title = current_label(&nav, nav_active, "/settings/theme");
+            assert_eq!(title.as_deref(), Some("Einstellungen"));
+            let lang = RwSignal::new(Lang::English);
+            crate::lang::provide_lang(lang);
+            let title = current_label(&nav, nav_active, "/settings");
+            assert_eq!(title.as_deref(), Some("Settings"));
         });
     }
 

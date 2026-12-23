@@ -1,0 +1,20 @@
+<!-- existing/shell-nav-icons: entries with icons and a brand icon (0.13.0; English, current /tasks), as a server page and a client page draw them: the sign before the word, three dots on the More tab. -->
+<nav class="nav" aria-label="Main navigation">
+  <a class="brand" href="/"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span>Planner</span></a>
+  <ul class="nav-list">
+    <li><a class="nav-link" href="/"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span class="nav-label">Today</span></a></li>
+    <li><a class="nav-link" href="/tasks" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span class="nav-label">Tasks</span></a></li>
+    <li class="nav-extra"><a class="nav-link" href="/notes"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span class="nav-label">Notes</span></a></li>
+    <li class="nav-sep" role="separator" aria-hidden="true"></li>
+    <li class="nav-extra"><a class="nav-link" href="/settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span class="nav-label">Settings</span></a></li>
+    <li class="nav-more">
+      <details class="nav-more-menu">
+        <summary class="nav-link"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span class="nav-label">More</span></summary>
+        <ul class="nav-more-list">
+          <li><a class="nav-link" href="/notes"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span class="nav-label">Notes</span></a></li>
+          <li><a class="nav-link" href="/settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{*}}</svg><span class="nav-label">Settings</span></a></li>
+        </ul>
+      </details>
+    </li>
+  </ul>
+</nav>

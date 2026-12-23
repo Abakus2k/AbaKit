@@ -38,6 +38,7 @@
 //! | `/maud/v0110-buttons` | the 0.11.0 count badge, link face, disabled link button and menu choices (src/maud_pages/v0110_buttons.rs) |
 //! | `/maud/v0120-words` | `widest_of` of badge and button, a QR code of a fixed size (src/maud_pages/v0120_words.rs) |
 //! | `/maud/v090-chips`, `v090-more*`, `v090-pager-1` to `-5` | the 0.9.0 chips with icons, the end-of-list link and the pager (src/maud_pages/v090_maud.rs) |
+//! | `/maud/v0130-nav` | the 0.13.0 navigation, a page with its own shell (src/maud_pages/v0130_nav.rs) |
 //! | `/maud/v0120-press` | the 0.12.0 readouts that are links, in every size and state, and that keep the room of words and units (src/maud_pages/v0120_press.rs) |
 //!
 //! Two more switches belong to the 0.6.0 pages: `?density=compact` writes the data apps' compact
@@ -289,6 +290,8 @@ mod v0120_press;
 mod v0120_fixed;
 // The kept size of words and the QR code of a fixed size.
 mod v0120_words;
+// The 0.13.0 navigation: settings and five places, a page with a shell of its own.
+mod v0130_nav;
 
 /// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
@@ -333,6 +336,7 @@ where
         .route("/maud", get(index))
         .route("/maud/gallery.css", get(gallery_css))
         .route("/maud/{slug}", get(page).post(post_page))
+        .merge(v0130_nav::router())
 }
 
 async fn gallery_css() -> Response {

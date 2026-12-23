@@ -1157,6 +1157,28 @@ rule for the current entry), `class`, `full_screen` (a `Signal<bool>` for a view
 composer: no tab bar on a phone, the shell one screen high, `main` scrolls by itself; the view
 fills it with `height: 100%`).
 
+**Settings and five places (0.13.0).** `NavLink::settings()` is the entry for the app's settings:
+the kit's word in the frame's language, the gear, `/settings` (current also below it). It is drawn last
+wherever it stands in the list, with a line above it in the side navigation; on a phone it is the last
+tab, or the last line behind "More". `nav=five_places(links)` keeps a phone's bar to five places: with
+more than five entries the first four stay and every other one goes behind "More", settings last;
+entries marked `in_more()` stay there; up to five nothing changes. It is a call, so no app loses a tab
+unasked (with a signal: `Signal::derive(move || five_places(links.get()))`). A server page does the
+same with `NavItem`: `.icon(..)` for the signs, `NavItem::settings(lang)`, `.menu(MENU).five_places()`
+and `.brand_icon(..)` on the `DenseShell` ([theme](#theme-one-look-five-palettes)).
+
+```rust
+const MENU: &[NavItem] = &[
+    NavItem::new("/", "Today").icon(Icon::Calendar),
+    NavItem::new("/lists", "Lists").icon(Icon::Check),
+    NavItem::settings(Language::English),
+];
+const SHELL: DenseShell = Shell { app: "Planner", nav: &[], head: PreEscaped("") }
+    .menu(MENU)          // normal density
+    .five_places()
+    .brand_icon(Icon::Book);
+```
+
 Services the app sets up before the frame that show toasts: `provide_context(Toasts::new())`
 first; the frame shows those toasts in its area (its `toasts` prop still wins).
 
@@ -1242,7 +1264,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `DataTable<R>` | `caption`, `columns: Vec<Column<R>>` (`Column::text(title, cell)`, `Column::new(title, view)`, `.numeric()`, `.sortable(compare)`, `.sortable_by(key)`, `.width_chars(n)` 0.12.0: the column has room for n digits and the table a fixed layout, so a new value moves no column; `.one_line()`: no wrap, an ellipsis, the text as `title`), `rows: Signal<Vec<R>>`, (`sort`, `hide_caption`, `empty` built-in, `footer: Signal<Vec<R>>` (a `tfoot`, never sorted), `row_class: Callback<R, String>`, `stacked` (below 700 px each row a block of labelled cells), `key: Callback<R, String>` (a row keeps its element through a sort, an insert and a live update: focus, typed text and open folds stay with their record; give it wherever rows can move; a removed row passes its focus on), `version: Callback<R, String>` (with `key`: a row's cells are drawn again only when this text changes, so an open menu or an armed confirm in another row stays; `DayGroupList` has `key` and `version` too), `id` (of the caption)) | `.table-wrap` (`.stacked`), `.table` (`.fixed`, `.least-N`), `col.ch-N`, `.num`, `.one-line`, `.th-sort` |
 | `ThemePicker` | (`back`, `scheme_label`, `palette_label` built-in, `schemes`, `palettes`, `state`, `on_change`): the scheme as a segmented control (one Tab stop, the arrow keys choose), the palettes as swatches; a tap stores the cookie and changes `<html>` in place | `.theme-picker`, `.swatches`, `.swatch` |
 | `ThemeSwitch` | `storage_key` (0.3's key, moved into the cookie once), (`fallback`, `choices`, `label`, `system_label`, `light_label`, `dark_label` built-in, `hide_label`): 0.3's scheme switch | the segmented control's |
-| `Shell`, `Page` | see above; `NavLink::new(href, label)` with `.with_icon(icon)`, `.with_heading(text)` (a section heading before it), `.with_separator()`; `Page` takes `class` (one screen's own styles) | `.skip-link`, `.shell`, `.nav`, `.brand`, `.nav-list`, `.nav-link`, `.nav-label`, `.nav-section`, `.nav-heading`, `.nav-sep`, `.main`, `.page` |
+| `Shell`, `Page` | see above; `NavLink::new(href, label)` with `.with_icon(icon)`, `.with_heading(text)` (a section heading before it), `.with_separator()`, `.in_more()`; `NavLink::settings()` is the settings entry and `five_places(links)` keeps a phone's bar to five places (see "Settings and five places"); `Page` takes `class` (one screen's own styles) | `.skip-link`, `.shell`, `.nav`, `.brand`, `.nav-list`, `.nav-link`, `.nav-label`, `.nav-section`, `.nav-heading`, `.nav-sep`, `.main`, `.page` |
 
 ### The flows
 

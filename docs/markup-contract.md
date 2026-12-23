@@ -385,6 +385,12 @@ closes no sheet; it is said once, also when a sheet opens or closes under it (a 
 for less than half a second before is said again in the new place); the focus goes back where it came
 from when it goes with the focus in it.
 
+## 5n. Added in 0.13.0
+
+| Piece | Fixtures | Notes |
+|---|---|---|
+| Navigation: the settings entry, five places, icons | `existing/shell-nav-settings`, `shell-nav-five`, `shell-nav-icons` (both twins) | the settings entry is drawn last, whatever its place in the app's list, with `li.nav-sep` above it; it has the gear and the word of the frame's (maud: the page's) language. `aba_core::nav` decides for both twins which entries are `li.nav-extra` and listed again behind More: the app's own marks, with five places (`five_places(links)`, `.five_places()`) every entry after the first four of the others when there are more than five places, and the settings entry whenever anything else is behind More. An entry with an icon has `svg.icon` before `span.nav-label`; with any icon the More summary has `Icon::DotsHorizontal`; `brand_icon` puts `svg.icon` in `a.brand` before the app's name |
+
 ## 6. Which fixture each maud twin matches
 
 | Twin | Fixtures |

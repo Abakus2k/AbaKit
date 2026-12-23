@@ -402,6 +402,27 @@ fn the_more_tab_is_the_fixture_and_only_exists_with_an_entry_behind_it() {
 }
 
 #[test]
+fn the_settings_word_follows_the_language() {
+    let owner = Owner::new();
+    owner.with(|| {
+        let lang = RwSignal::new(Lang::German);
+        provide_lang(lang);
+        let render = || {
+            view! {
+                <Shell app="Planner" nav=vec![NavLink::settings()] path="/".to_string()>
+                    <Page>"x"</Page>
+                </Shell>
+            }
+            .into_view()
+            .to_html()
+        };
+        assert!(render().contains(">Einstellungen</span>"));
+        lang.set(Lang::English);
+        assert!(render().contains(">Settings</span>"));
+    });
+}
+
+#[test]
 fn an_entry_takes_a_parent_path_or_a_rule_of_its_own() {
     fn view_b(path: &str) -> bool {
         path == "/stonks?view=b"
@@ -496,6 +517,261 @@ fn both_twins_write_the_navigation_alike_in_both_languages() {
             "English, {path}"
         );
     }
+    the_settings_entry_is_written_alike();
+    five_places_are_written_alike();
+    icons_are_written_alike();
+}
+
+/// A maud shell with the menu `menu`, and `five` of [`maud_theme::DenseShell::five_places`].
+fn maud_menu(
+    menu: &'static [maud_theme::NavItem<'static>],
+    five: bool,
+) -> maud_theme::DenseShell<'static> {
+    let shell = maud_theme::Shell {
+        app: "Planner",
+        nav: &[],
+        head: maud::PreEscaped(""),
+    }
+    .menu(menu);
+    if five { shell.five_places() } else { shell }
+}
+
+/// The body of `shell`'s page at `path` is what `leptos` renders, in both languages, at each path.
+#[track_caller]
+fn assert_twins(
+    shell: maud_theme::DenseShell,
+    paths: &[&'static str],
+    leptos: impl Fn(&'static str) -> Vec<NavLink> + Copy + Send + Sync + 'static,
+    brand: Option<Icon>,
+) {
+    for &path in paths {
+        let view = move || {
+            let nav = leptos(path);
+            match brand {
+                Some(brand) => view! {
+                    <Shell app="Planner" nav=nav path=path.to_string() brand_icon=brand>
+                        <Page>"x"</Page>
+                    </Shell>
+                }
+                .into_any(),
+                None => view! {
+                    <Shell app="Planner" nav=nav path=path.to_string()>
+                        <Page>"x"</Page>
+                    </Shell>
+                }
+                .into_any(),
+            }
+        };
+        let content = || maud::html! { "x" };
+        let german = shell.page("T", path, content()).into_string();
+        assert_eq!(html(view), norm(maud_body(&german)), "German, {path}");
+        let english = shell
+            .page_in(Language::English, "T", path, content())
+            .into_string();
+        assert_eq!(html_en(view), norm(maud_body(&english)), "English, {path}");
+    }
+}
+
+fn the_settings_entry_is_written_alike() {
+    use maud_theme::NavItem;
+    // The word of the entry is the page's, not the one the constant was built with.
+    const MENU: &[NavItem] = &[
+        NavItem::new("/", "Today"),
+        NavItem::settings(Language::English),
+        NavItem::new("/lists", "Lists").heading("Planning"),
+        NavItem::settings(Language::German),
+    ];
+    assert_twins(
+        maud_menu(MENU, false),
+        &["/", "/settings", "/settings/theme", "/lists"],
+        |_| {
+            vec![
+                NavLink::new("/", "Today"),
+                NavLink::settings(),
+                NavLink::new("/lists", "Lists").with_heading("Planning"),
+                NavLink::settings(),
+            ]
+        },
+        None,
+    );
+}
+
+/// Six entries, nine entries and nine with one marked by the app: the same five places.
+fn five_places_are_written_alike() {
+    use maud_theme::NavItem;
+    const SIX: &[NavItem] = &[
+        NavItem::new("/", "A"),
+        NavItem::new("/b", "B"),
+        NavItem::new("/c", "C"),
+        NavItem::new("/d", "D"),
+        NavItem::new("/e", "E"),
+        NavItem::settings(Language::English),
+    ];
+    const NINE: &[NavItem] = &[
+        NavItem::settings(Language::English),
+        NavItem::new("/", "A"),
+        NavItem::new("/b", "B"),
+        NavItem::new("/c", "C"),
+        NavItem::new("/d", "D"),
+        NavItem::new("/e", "E"),
+        NavItem::new("/f", "F"),
+        NavItem::new("/g", "G"),
+        NavItem::new("/h", "H"),
+    ];
+    const MARKED: &[NavItem] = &[
+        NavItem::new("/", "A"),
+        NavItem::new("/b", "B").in_more(),
+        NavItem::new("/c", "C"),
+        NavItem::new("/d", "D"),
+        NavItem::new("/e", "E"),
+        NavItem::new("/f", "F"),
+        NavItem::new("/g", "G"),
+        NavItem::new("/h", "H"),
+        NavItem::settings(Language::English),
+    ];
+    fn named(path: &str, name: &'static str) -> NavLink {
+        NavLink::new(path, name)
+    }
+    let six = |_: &str| {
+        five_places(vec![
+            named("/", "A"),
+            named("/b", "B"),
+            named("/c", "C"),
+            named("/d", "D"),
+            named("/e", "E"),
+            NavLink::settings(),
+        ])
+    };
+    let nine = |_: &str| {
+        let mut nav = vec![NavLink::settings(), named("/", "A")];
+        nav.extend(
+            [
+                ("/b", "B"),
+                ("/c", "C"),
+                ("/d", "D"),
+                ("/e", "E"),
+                ("/f", "F"),
+                ("/g", "G"),
+                ("/h", "H"),
+            ]
+            .map(|(path, name)| named(path, name)),
+        );
+        five_places(nav)
+    };
+    let marked = |_: &str| {
+        let mut nav = vec![named("/", "A"), named("/b", "B").in_more()];
+        nav.extend(
+            [
+                ("/c", "C"),
+                ("/d", "D"),
+                ("/e", "E"),
+                ("/f", "F"),
+                ("/g", "G"),
+                ("/h", "H"),
+            ]
+            .map(|(path, name)| named(path, name)),
+        );
+        nav.push(NavLink::settings());
+        five_places(nav)
+    };
+    let paths = ["/", "/e", "/settings", "/nowhere"];
+    assert_twins(maud_menu(SIX, true), &paths, six, None);
+    assert_twins(maud_menu(NINE, true), &paths, nine, None);
+    assert_twins(maud_menu(MARKED, true), &paths, marked, None);
+    // The rule did something: without the wish all six are tabs.
+    let open = maud_menu(SIX, false).page("T", "/", maud::html! {});
+    assert!(!open.into_string().contains("nav-more"));
+}
+
+fn icons_are_written_alike() {
+    use maud_theme::NavItem;
+    const MENU: &[NavItem] = &[
+        NavItem::new("/", "Today").icon(Icon::Calendar),
+        NavItem::new("/tasks", "Tasks").icon(Icon::Check),
+        NavItem::new("/notes", "Notes").icon(Icon::Book).in_more(),
+        NavItem::settings(Language::English),
+    ];
+    let leptos = |_: &str| {
+        vec![
+            NavLink::new("/", "Today").with_icon(Icon::Calendar),
+            NavLink::new("/tasks", "Tasks").with_icon(Icon::Check),
+            NavLink::new("/notes", "Notes")
+                .with_icon(Icon::Book)
+                .in_more(),
+            NavLink::settings(),
+        ]
+    };
+    assert_twins(
+        maud_menu(MENU, false).brand_icon(Icon::Pot),
+        &["/", "/tasks", "/notes", "/settings"],
+        leptos,
+        Some(Icon::Pot),
+    );
+}
+
+#[test]
+fn the_navigation_with_a_settings_entry_is_the_fixture() {
+    let nav = shell_nav_en(
+        vec![
+            NavLink::new("/", "Today"),
+            NavLink::settings(),
+            NavLink::new("/lists", "Lists").with_heading("Planning"),
+            NavLink::new("/notes", "Notes"),
+        ],
+        "/settings/theme",
+    );
+    aba_contract::assert_fixture("existing/shell-nav-settings", &nav);
+    aba_contract::assert_csp_clean(&nav);
+    aba_contract::assert_styled(&nav, maud_theme::CSS, &[]);
+    // The gear itself (the fixture leaves the paths open).
+    assert!(
+        nav.contains(Icon::Gear.paths()[0]) && nav.contains(Icon::Gear.paths()[1]),
+        "{nav}"
+    );
+}
+
+#[test]
+fn the_navigation_with_five_places_is_the_fixture() {
+    let nav = shell_nav_en(
+        five_places(vec![
+            NavLink::new("/", "Today"),
+            NavLink::new("/lists", "Lists"),
+            NavLink::new("/archive", "Archive").in_more(),
+            NavLink::new("/recipes", "Recipes"),
+            NavLink::new("/shop", "Shop"),
+            NavLink::new("/stock", "Stock"),
+            NavLink::settings(),
+        ]),
+        "/stock",
+    );
+    aba_contract::assert_fixture("existing/shell-nav-five", &nav);
+    aba_contract::assert_csp_clean(&nav);
+    aba_contract::assert_styled(&nav, maud_theme::CSS, &[]);
+}
+
+#[test]
+fn the_navigation_with_icons_is_the_fixture() {
+    let page = raw_en(|| {
+        view! {
+            <Shell
+                app="Planner"
+                nav=vec![
+                    NavLink::new("/", "Today").with_icon(Icon::Calendar),
+                    NavLink::new("/tasks", "Tasks").with_icon(Icon::Check),
+                    NavLink::new("/notes", "Notes").with_icon(Icon::Book).in_more(),
+                    NavLink::settings(),
+                ]
+                path="/tasks".to_string()
+                brand_icon=Icon::Pot
+            >
+                <Page>"x"</Page>
+            </Shell>
+        }
+    });
+    let nav = aba_contract::norm(&nav_of(&page));
+    aba_contract::assert_fixture("existing/shell-nav-icons", &nav);
+    aba_contract::assert_csp_clean(&nav);
+    aba_contract::assert_styled(&nav, maud_theme::CSS, &[]);
 }
 
 #[test]
@@ -1890,6 +2166,9 @@ fn every_fixture_of_the_existing_widgets_is_compared() {
             "existing/shell-nav-current",
             "existing/shell-nav-more",
             "existing/shell-nav-sections",
+            "existing/shell-nav-five",
+            "existing/shell-nav-icons",
+            "existing/shell-nav-settings",
             "existing/spinner",
             "existing/toast-area",
         ],
