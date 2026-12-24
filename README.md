@@ -1051,6 +1051,23 @@ let app = Router::new().merge(uilog::router(log)); // inside the app's guard and
 Only a checked line is ever stored, never a text of a page. Nothing changes in an app that does not mount it. The whole
 thing, the wire format and the rules: [docs/ui-log.md](docs/ui-log.md).
 
+## The usage log on server pages (0.13.0)
+
+An app with `theme::with_look` needs nothing else: while a device records, its `Shell` pages load
+`/aba/aba-log.js` (served by `theme::router()`), which records what is pressed and what changes, never a text, and
+sends it to `/aba/log`. Without the device's mark a page is byte for byte what it was.
+
+```rust
+// Only for an app that strangers cannot open: a device without a mark asks whether it may start by itself.
+let app = app.layer(middleware::from_fn(theme::log_asks));
+// Last on the settings page: the link to /aba/log, where the switch is.
+html! { (ui::ui_log_section(lang, true)) }
+// A part the log leaves out, a number pad say.
+html! { (ui::quiet(pad)) }
+```
+
+See docs/ui-log.md, "On server pages".
+
 ## Names for the usage log, and what widgets tell it (0.13.0)
 
 - A button or link can have a name of its own in the usage log: `ui=ui_name!("save-week")` on aba-ui's

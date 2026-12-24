@@ -27,6 +27,7 @@
 //! | [`Field`] | `field` | `TextField`, `NumberField`, `Select`, `TextArea`, `Checkbox` | `existing/field-*`, `maud/field-file` |
 //! | [`Markdown`], [`markdown`] | `markdown` | `Markdown` | `flows/markdown*` |
 //! | [`settings_section`], [`theme_section`] | `settings` | `SettingsSection`, `ThemeSection` | `flows/settings-section`, `flows/settings-theme`, `maud/settings-theme-german` |
+//! | [`ui_log_section`], [`quiet`] | `settings` | `UiLogSection` (without the switch: the page `/aba/log` has it), `Quiet` | `maud/usage-log`, `flows/usage-log-elsewhere` |
 //! | [`theme_picker`] | `theme_picker` | `ThemePicker` | `themes/theme-picker` |
 //! | [`FloatingButton`], [`Dock`] ([`DockSide`]) | `dock` | `FloatingButton`, `Dock` (0.7.0) | `dock/*` |
 //! | [`Tooltip`] ([`TipPlace`]), [`FactList`] ([`Fact`]) | `tooltip` | `Tooltip`, `FactList` (0.8.0) | `widgets/tooltip*`, `widgets/fact-list*` |

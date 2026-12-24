@@ -9,6 +9,7 @@
 //! a section it does not show, and lays its sections out with its own wrapper.
 
 use aba_core::theme::Look;
+use aba_core::uilog::LOG_PATH;
 use aba_core::{Lang, texts};
 use maud::{Markup, Render, html};
 
@@ -54,6 +55,59 @@ pub fn theme_section(lang: Lang, back: &str, look: Look) -> Markup {
     settings_section(
         texts(lang).themes.theme,
         theme_picker(lang, back, look.scheme, look.palette),
+    )
+}
+
+/// A part of a page that the usage log records nothing of (0.13.0): no press, no change, no typing
+/// inside `content` (a number pad, say). It draws no box of its own, `div.ui-quiet` with
+/// `display: contents`, the class of aba-ui's `Quiet`. Password fields are never recorded anyway.
+///
+/// ```
+/// use aba_kit::ui::quiet;
+/// use maud::html;
+///
+/// let html = quiet(html! { button type="button" { "7" } }).into_string();
+/// assert!(html.starts_with(r#"<div class="ui-quiet"><button"#), "{html}");
+/// ```
+pub fn quiet(content: Markup) -> Markup {
+    html! { div class="ui-quiet" { (content) } }
+}
+
+/// The usage log's section of a server page's settings (0.13.0, docs/ui-log.md): the maud twin of
+/// aba-ui's `UiLogSection`, without its switch (a server page has none of its own). Put it last,
+/// after About: with nothing below it nothing moves.
+///
+/// With `page` (the address has the receiver and its page) it is always drawn, with the link to
+/// `/aba/log`, which has the switch, also after "off". Without `page` (an address where the
+/// receiver only takes lines, for an app with one person) it is drawn only while the device
+/// records ([`theme::current_log`](crate::theme::current_log), so it needs
+/// [`theme::with_look`](crate::theme::with_look)) and says that the switch is in another app; else
+/// it is nothing at all.
+///
+/// ```
+/// use aba_kit::Lang;
+/// use aba_kit::ui::ui_log_section;
+///
+/// let html = ui_log_section(Lang::English, true).into_string();
+/// assert!(html.contains(r#"<a class="btn" href="/aba/log">Log and export</a>"#), "{html}");
+/// assert_eq!(ui_log_section(Lang::English, false).into_string(), "");
+/// ```
+pub fn ui_log_section(lang: Lang, page: bool) -> Markup {
+    if !page && crate::theme::current_log().is_none() {
+        return html! {};
+    }
+    let t = texts(lang).flows;
+    settings_section(
+        t.log_title,
+        html! {
+            @if page {
+                div class="btn-row" {
+                    a class="btn" href=(LOG_PATH) { (t.log_page) }
+                }
+            } @else {
+                p { (t.log_elsewhere) }
+            }
+        },
     )
 }
 

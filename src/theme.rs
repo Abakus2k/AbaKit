@@ -3,7 +3,8 @@
 //!
 //! - [`router`] serves the stylesheet at [`CSS_PATH`], the boot script at [`BOOT_PATH`] and the
 //!   chart script at [`CHART_PATH`], the number script at [`NUMBER_PATH`], the more script at
-//!   [`MORE_PATH`], the pager script at [`PAGER_PATH`], the live script at [`LIVE_PATH`], and
+//!   [`MORE_PATH`], the pager script at [`PAGER_PATH`], the live script at [`LIVE_PATH`], the
+//!   usage log's script at [`LOG_JS_PATH`], and
 //!   answers [`THEME_PATH`]: `POST` stores the person's theme (the form of the theme picker, with
 //!   no script) and `GET` is a theme page every app gets. A Leptos app links the stylesheet and
 //!   the boot script from its `index.html`; a maud app gets both from [`Shell::page`].
@@ -21,6 +22,10 @@
 //!   cookie over the app's default): [`current_look`] reads it and [`Shell::page_current`] writes
 //!   it, so a page built where no request is at hand (an error or a refusal in `IntoResponse`, a
 //!   fallback) shows the person's theme too.
+//! - The usage log on server pages (0.13.0, docs/ui-log.md, "On server pages"): [`with_look`] also
+//!   keeps whether the device records, and a page of a [`Shell`] then loads the script
+//!   [`LOG_JS_PATH`] ([`current_log`]). [`log_asks`] is a second layer for an app that only its own
+//!   people can open. Without the device's mark and without that layer a page is as it was.
 //!
 //! ```
 //! use aba_kit::{
@@ -79,7 +84,7 @@ use std::task::{Context, Poll};
 
 use axum::{
     Form, Router,
-    extract::{FromRequestParts, Query, Request, State},
+    extract::{FromRequestParts, MatchedPath, Query, Request, State},
     http::{HeaderMap, HeaderValue, StatusCode, Uri, header, request::Parts},
     middleware::Next,
     response::{IntoResponse, Response},
@@ -90,6 +95,7 @@ use serde::Deserialize;
 
 use crate::{Language, language::KitTexts, ui::Icon};
 use aba_core::nav::{Entry, Place, SETTINGS_PATH, places};
+use aba_core::uilog::{Mark, Route, mark as log_mark, mark_lines};
 
 // How much a page shows per screen (0.6.0): `Shell::density` writes `data-density` on `<html>`.
 pub use crate::ui::Density;
@@ -162,6 +168,16 @@ pub const LIVE_JS: &str = include_str!("../assets/aba-live.js");
 /// Where [`router`] serves [`LIVE_JS`].
 pub const LIVE_PATH: &str = "/aba/aba-live.js";
 
+/// The script of the usage log for server pages (0.13.0): it records what is pressed and what
+/// changes on the screen, never a text, and sends the lines to `/aba/log` (the rules of
+/// `aba_core::uilog`, the waiting lines as a browser app keeps them; docs/ui-log.md, "On server
+/// pages"). A page of a [`Shell`] loads it only while the device records or behind [`log_asks`];
+/// an app writes no tag itself.
+pub const LOG_JS: &str = include_str!("../assets/aba-log.js");
+
+/// Where [`router`] serves [`LOG_JS`].
+pub const LOG_JS_PATH: &str = "/aba/aba-log.js";
+
 /// Changes with the stylesheet, so a browser revalidates with one cheap request.
 static ETAG: LazyLock<String> = LazyLock::new(|| format!("\"{:016x}\"", fnv1a(CSS.as_bytes())));
 
@@ -189,6 +205,10 @@ static PAGER_ETAG: LazyLock<String> =
 static LIVE_ETAG: LazyLock<String> =
     LazyLock::new(|| format!("\"{:016x}\"", fnv1a(LIVE_JS.as_bytes())));
 
+/// The same for the usage log's script.
+static LOG_ETAG: LazyLock<String> =
+    LazyLock::new(|| format!("\"{:016x}\"", fnv1a(LOG_JS.as_bytes())));
+
 /// FNV-1a, 64 bit: a content hash for the ETag (not for anything security related).
 fn fnv1a(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
@@ -199,7 +219,7 @@ fn fnv1a(bytes: &[u8]) -> u64 {
 /// `GET /aba/aba-theme.css` (the stylesheet), `GET /aba/aba-boot.js` (the boot script) and
 /// `GET /aba/aba-chart.js` (the chart script), `GET /aba/aba-number.js` (the number script),
 /// `GET /aba/aba-more.js` (the more script), `GET /aba/aba-pager.js` (the pager script),
-/// `GET /aba/aba-live.js` (the live script), each
+/// `GET /aba/aba-live.js` (the live script), `GET /aba/aba-log.js` (the usage log's script), each
 /// `Cache-Control: no-cache` with an ETag (the browser asks every time and gets a 304 while the
 /// file is the same), and [`THEME_PATH`]: `POST` stores the person's theme in the `aba_theme`
 /// cookie and answers `303 See Other` back to the form's `back` (a path of this app); `GET` is a
@@ -217,6 +237,7 @@ where
         .route(MORE_PATH, get(more_js))
         .route(PAGER_PATH, get(pager_js))
         .route(LIVE_PATH, get(live_js))
+        .route(LOG_JS_PATH, get(log_js))
         .route(THEME_PATH, get(theme_page).post(store_theme))
 }
 
@@ -266,6 +287,15 @@ async fn live_js(headers: HeaderMap) -> Response {
         LIVE_ETAG.as_str(),
         "text/javascript; charset=utf-8",
         LIVE_JS,
+    )
+}
+
+async fn log_js(headers: HeaderMap) -> Response {
+    revalidated(
+        &headers,
+        LOG_ETAG.as_str(),
+        "text/javascript; charset=utf-8",
+        LOG_JS,
     )
 }
 
@@ -353,6 +383,49 @@ where
 thread_local! {
     /// The look of the request whose future runs on this thread right now ([`LookScope`]).
     static REQUEST_LOOK: Cell<Option<Look>> = const { Cell::new(None) };
+    /// What the same request means for the usage log.
+    static REQUEST_LOG: Cell<Option<PageLog>> = const { Cell::new(None) };
+}
+
+/// The usage log's view of a request: the device's mark, the page's route and whether the app may
+/// ask ([`log_asks`]).
+#[derive(Debug, Clone, Copy)]
+struct PageLog {
+    mark: Option<Mark>,
+    route: Route,
+    asks: bool,
+}
+
+impl PageLog {
+    fn of(request: &Request, asks: bool) -> PageLog {
+        let cookies: Vec<&str> = request
+            .headers()
+            .get_all(header::COOKIE)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .collect();
+        // A fallback has no matched pattern: its route is `/:`, as no part of its address is a
+        // fixed word of this app.
+        let pattern = request
+            .extensions()
+            .get::<MatchedPath>()
+            .map_or(":", MatchedPath::as_str);
+        PageLog {
+            mark: log_mark(&cookies.join("; ")),
+            route: Route::from_matched(pattern),
+            asks,
+        }
+    }
+
+    fn records(self) -> bool {
+        matches!(self.mark, Some(Mark::Itself | Mark::Pressed))
+    }
+
+    /// Whether a page gets the script: the device records, or the app may ask and the device has
+    /// no mark yet.
+    fn tagged(self) -> bool {
+        self.records() || (self.asks && self.mark.is_none())
+    }
 }
 
 /// Middleware: the person's look (the request's `aba_theme` cookie over the app's `default`) for
@@ -386,9 +459,70 @@ thread_local! {
 /// [`current_look`] answers while the request's own future runs (a task-local, kept on each
 /// poll, as tokio's `task_local!` does without needing tokio): not in a task the handler spawns,
 /// nor in a `Db` closure (which runs on a blocking thread).
+///
+/// The same layer keeps what the usage log needs (0.13.0, [`current_log`]): whether the device
+/// records and the route of the request, from axum's `MatchedPath`. Put it on with `Router::layer`
+/// after the routes (a layer added that way sees the path that matched; a fallback has none, its
+/// route is `/:`). While the device records, a page of a [`Shell`] carries `data-route` on
+/// `<html>` and loads [`LOG_JS_PATH`]; without the mark a page is byte for byte what it was. Such
+/// an answer depends on a cookie: an app that caches its pages for several people must vary the
+/// cache by cookie.
 pub async fn with_look(State(default): State<Look>, request: Request, next: Next) -> Response {
     let look = ThemeCookie::from_headers(request.headers()).look(default);
-    LookScope::new(look, next.run(request)).await
+    let log = PageLog::of(&request, false);
+    LookScope::new(Some(look), log, next.run(request)).await
+}
+
+/// The route of the page being answered while the device records, inside [`with_look`] (or
+/// [`log_asks`]); `None` without the mark (also with `off`) and outside those layers. The route
+/// holds no id: `/recipes/:`.
+pub fn current_log() -> Option<Route> {
+    REQUEST_LOG
+        .get()
+        .filter(|log| log.records())
+        .map(|log| log.route)
+}
+
+/// Middleware for an app that **only its own people can open** (behind the sign-on proxy, or on
+/// the person's own computer): a device without a mark gets the usage log's script too, which
+/// asks the receiver once per tab and records only when it says that this person's device may
+/// start by itself (0.13.0, docs/ui-log.md). With the mark `off` no script is written, and the
+/// layer renews that cookie on a page it answers, so that "off" does not run out.
+///
+/// **Do not put it on an address that strangers can open:** every visitor's browser would ask, and
+/// one that the receiver takes would record. It works on either side of [`with_look`], and also
+/// alone; put it on with `Router::layer`, as [`with_look`].
+///
+/// ```
+/// use aba_kit::theme::{self, Look};
+/// use axum::{Router, middleware};
+///
+/// let app: Router = Router::new()
+///     .layer(middleware::from_fn_with_state(Look::default(), theme::with_look))
+///     .layer(middleware::from_fn(theme::log_asks));
+/// ```
+pub async fn log_asks(request: Request, next: Next) -> Response {
+    let log = PageLog::of(&request, true);
+    let named = request_host(request.headers());
+    let host = match request.uri().authority() {
+        Some(authority) if named.is_empty() => authority.to_string(),
+        _ => named,
+    };
+    let secure = came_over_https(request.headers(), &host);
+    let mut response = LookScope::new(None, log, next.run(request)).await;
+    let page = response
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.starts_with("text/html"));
+    if page && log.mark == Some(Mark::Off) {
+        for line in mark_lines(Mark::Off, &host, secure) {
+            if let Ok(value) = HeaderValue::from_str(&line) {
+                response.headers_mut().append(header::SET_COOKIE, value);
+            }
+        }
+    }
+    response
 }
 
 /// The look of the request being answered: the person's cookie over the app's default, inside
@@ -397,28 +531,32 @@ pub fn current_look() -> Option<Look> {
     REQUEST_LOOK.get()
 }
 
-/// A future that runs `inner` with [`current_look`] answering `look`: on each poll the look is
-/// put in place and the one before is put back afterwards (also when `inner` panics).
+/// A future that runs `inner` with [`current_look`] answering `look` (`None`: as before) and the
+/// usage log's view in place: on each poll they are set and what was there before is put back
+/// afterwards (also when `inner` panics).
 struct LookScope<F> {
-    look: Look,
+    look: Option<Look>,
+    log: PageLog,
     inner: Pin<Box<F>>,
 }
 
 impl<F: Future> LookScope<F> {
-    fn new(look: Look, inner: F) -> LookScope<F> {
+    fn new(look: Option<Look>, log: PageLog, inner: F) -> LookScope<F> {
         LookScope {
             look,
+            log,
             inner: Box::pin(inner),
         }
     }
 }
 
-/// Puts the look before back when dropped.
-struct RestoreLook(Option<Look>);
+/// Puts the look and the log's view from before back when dropped.
+struct RestoreLook(Option<Look>, Option<PageLog>);
 
 impl Drop for RestoreLook {
     fn drop(&mut self) {
         REQUEST_LOOK.set(self.0);
+        REQUEST_LOG.set(self.1);
     }
 }
 
@@ -426,7 +564,14 @@ impl<F: Future> Future for LookScope<F> {
     type Output = F::Output;
 
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<F::Output> {
-        let _restore = RestoreLook(REQUEST_LOOK.replace(Some(self.look)));
+        let (look, mut log) = (REQUEST_LOOK.get(), REQUEST_LOG.get());
+        let _restore = RestoreLook(look, log);
+        REQUEST_LOOK.set(self.look.or(look));
+        // A layer outside may have said that the app asks: that holds for the whole request.
+        let asks = log.take().is_some_and(|before| before.asks);
+        let mut here = self.log;
+        here.asks |= asks;
+        REQUEST_LOG.set(Some(here));
         self.inner.as_mut().poll(cx)
     }
 }
@@ -965,6 +1110,9 @@ impl<'a> Shell<'a> {
             five_places,
         } = variant;
         let full_title = format!("{title} · {}", self.app);
+        // The usage log's script and the page's route, only while the device records or the app
+        // may ask (`log_asks`).
+        let log = REQUEST_LOG.get().filter(|log| log.tagged());
         let items: Vec<NavItem> = match menu {
             Some(menu) => menu.to_vec(),
             None => self.nav.iter().copied().map(NavItem::from).collect(),
@@ -987,12 +1135,17 @@ impl<'a> Shell<'a> {
             (DOCTYPE)
             html lang=(language.html_lang()) data-palette=[look.map(|l| l.palette.name())]
                 data-theme=[look.and_then(|l| l.scheme.attribute())]
-                data-density=[density.attribute()] {
+                data-density=[density.attribute()]
+                data-route=[log.as_ref().map(|log| log.route.as_str())] {
                 head {
                     (head)
                     (self.head)
                     @if !names_an_icon(self.head.0) {
                         (NO_ICON)
+                    }
+                    @if let Some(log) = log {
+                        script src=(LOG_JS_PATH) defer data-kit=(env!("CARGO_PKG_VERSION"))
+                            data-asks[log.asks] {}
                     }
                 }
                 body {
@@ -1534,6 +1687,7 @@ mod tests {
             (MORE_PATH, MORE_JS),
             (PAGER_PATH, PAGER_JS),
             (LIVE_PATH, LIVE_JS),
+            (LOG_JS_PATH, LOG_JS),
         ] {
             let get = |etag: Option<String>| async move {
                 let mut request = Request::builder().uri(path);
@@ -2195,33 +2349,50 @@ mod tests {
         assert_eq!(current_look(), None);
         let ember = Look::palette(Palette::Ember);
         let plum = Look::new(Scheme::Dark, Palette::Plum);
+        // The log's view travels with it: here each look has a route of its own.
+        let scope = |look: Look| {
+            let path = if look == ember { "/ember" } else { "/plum" };
+            let log = PageLog {
+                mark: Some(Mark::Pressed),
+                route: Route::from_matched(path),
+                asks: false,
+            };
+            (Some(look), log)
+        };
+        let now = || (current_look(), current_log());
         // Two requests on one thread, each giving the other a turn halfway: each sees its own.
         let seen = |look: Look| {
-            LookScope::new(look, async move {
-                let first = current_look();
+            let (look, log) = scope(look);
+            LookScope::new(look, log, async move {
+                let before = now();
                 tokio::task::yield_now().await;
-                (first, current_look())
+                (before, now())
             })
         };
         let (a, b) = tokio::join!(seen(ember), seen(plum));
-        assert_eq!(a, (Some(ember), Some(ember)));
-        assert_eq!(b, (Some(plum), Some(plum)));
-        assert_eq!(current_look(), None, "put back after the request");
+        let of_ember = (Some(ember), Some(Route::from_matched("/ember")));
+        let of_plum = (Some(plum), Some(Route::from_matched("/plum")));
+        assert_eq!(a, (of_ember, of_ember));
+        assert_eq!(b, (of_plum, of_plum));
+        assert_eq!(now(), (None, None), "put back after the request");
         // A scope inside a scope, and the outer one again after it.
-        let nested = LookScope::new(ember, async move {
-            let inner = LookScope::new(plum, async { current_look() }).await;
-            (inner, current_look())
+        let (look, log) = scope(ember);
+        let nested = LookScope::new(look, log, async move {
+            let (look, log) = scope(plum);
+            let inner = LookScope::new(look, log, async move { now() }).await;
+            (inner, now())
         })
         .await;
-        assert_eq!(nested, (Some(plum), Some(ember)));
-        // A panic in the request leaves no look behind on the thread.
+        assert_eq!(nested, (of_plum, of_ember));
+        // A panic in the request leaves neither behind on the thread.
         let panicked = std::panic::catch_unwind(|| {
-            let mut scope = std::pin::pin!(LookScope::new(plum, async { panic!("boom") }));
+            let (look, log) = scope(plum);
+            let mut scope = std::pin::pin!(LookScope::new(look, log, async { panic!("boom") }));
             let waker = std::task::Waker::noop();
             let _ = scope.as_mut().poll(&mut Context::from_waker(waker));
         });
         assert!(panicked.is_err());
-        assert_eq!(current_look(), None);
+        assert_eq!(now(), (None, None));
     }
 
     async fn get_theme_page(uri: &str, headers: &[(&str, &str)]) -> String {
@@ -2462,5 +2633,287 @@ mod tests {
             dense.contains(r#"href="/""#) && dense.contains("Today"),
             "{dense}"
         );
+    }
+
+    // ---- the usage log on server pages (0.13.0) --------------------------------------------
+
+    /// The pairs `["word","selectors"]` of a table of aba-log.js, one per selector.
+    fn script_table(name: &str) -> Vec<(String, String)> {
+        let start = LOG_JS
+            .find(&format!("var {name} = [["))
+            .unwrap_or_else(|| panic!("no table {name}"));
+        let body = &LOG_JS[start..];
+        let body = &body[body.find('[').unwrap() + 1..body.find("]];").unwrap() + 1];
+        let mut found = Vec::new();
+        for pair in body.split("],[") {
+            let texts: Vec<&str> = pair.split('"').skip(1).step_by(2).collect();
+            let [word, selectors] = texts[..] else {
+                panic!("{name}: {pair}");
+            };
+            for selector in selectors.split(',') {
+                found.push((selector.to_string(), word.to_string()));
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn the_log_scripts_tables_are_the_rust_ones() {
+        use aba_core::uilog::{BLOCKS, KINDS, LAYS, SIDE_FROM, VARIANTS, ZONES};
+        fn pairs<T: Copy>(
+            table: &[(&str, T)],
+            word: fn(T) -> &'static str,
+        ) -> Vec<(String, String)> {
+            table
+                .iter()
+                .map(|(selector, w)| (selector.to_string(), word(*w).to_string()))
+                .collect()
+        }
+        assert_eq!(script_table("ZONES"), pairs(ZONES, |w| w.word()));
+        assert_eq!(script_table("BLOCKS"), pairs(BLOCKS, |w| w.word()));
+        assert_eq!(script_table("KINDS"), pairs(KINDS, |w| w.word()));
+        assert_eq!(script_table("VARIANTS"), pairs(VARIANTS, |w| w.word()));
+        assert_eq!(script_table("LAYS"), pairs(LAYS, |w| w.word()));
+        assert!(LOG_JS.contains(&format!("var SIDE_FROM = {SIDE_FROM};")));
+    }
+
+    #[test]
+    fn the_log_script_does_not_grow_unnoticed_and_runs_no_text_as_code() {
+        let code: usize = LOG_JS
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.starts_with("//"))
+            .map(|line| line.len() + 1)
+            .sum();
+        assert!(
+            code <= 36_000,
+            "{code} bytes without comments and indentation"
+        );
+        // A strict policy allows no WebAssembly; the script needs none.
+        assert!(!LOG_JS.contains("WebAssembly"));
+    }
+
+    #[test]
+    fn the_log_scripts_words_keys_and_limits_are_the_rust_ones() {
+        use aba_core::uilog as log;
+        for wanted in [
+            format!("LOG = \"{}\"", log::LOG_PATH),
+            format!("WAITING = \"{}\"", log::WAITING_PREFIX),
+            format!("DAY = \"{}\"", log::DAY_KEY),
+            format!("PRESS = \"{}\"", log::PRESS_KEY),
+            format!("{}=(itself|on|off)", log::MARK_COOKIE),
+            format!("i < {} && i < {}", "e.a.length", log::SEND_LINES),
+            format!("bytes > {}", log::SEND_BYTES),
+            format!("total <= {}", log::WAITING_BYTES),
+            format!("count >= {}e4", log::DAY_LINES / 10_000),
+            format!("s.n >= {}", log::SESSION_LINES),
+        ] {
+            assert!(LOG_JS.contains(&wanted), "{wanted}");
+        }
+        assert_eq!(format!("{}/state", log::LOG_PATH), log::STATE_PATH);
+        // The same three words of the mark, and no other.
+        let marks: Vec<&str> = log::Mark::ALL.iter().map(|m| m.word()).collect();
+        assert_eq!(marks, ["itself", "on", "off"]);
+    }
+
+    const LOG_LOOK: Look = Look::palette(Palette::Ocean);
+
+    /// A page with no generated ids, so that two renders can be compared byte for byte.
+    fn log_page() -> Markup {
+        SHELL.page_current(
+            Language::English,
+            "Tasks",
+            "/aufgaben",
+            html! { h1 { "Tasks" } },
+        )
+    }
+
+    struct LogRefused;
+
+    impl IntoResponse for LogRefused {
+        fn into_response(self) -> Response {
+            (StatusCode::FORBIDDEN, log_page()).into_response()
+        }
+    }
+
+    /// An app with a page, a page under `{id}`, a refusal, a nested router, a fallback and a
+    /// JSON answer; `with` puts the two layers on, the second one outside or inside the first.
+    fn log_app(asks: Option<bool>) -> Router {
+        let nested: Router = Router::new().route("/step/{n}", get(|| async { log_page() }));
+        let app: Router = Router::new()
+            .route("/aufgaben", get(|| async { log_page() }))
+            .route("/aufgaben/{id}", get(|| async { log_page() }))
+            .route("/refused", get(|| async { LogRefused }))
+            .route("/seen", get(|| async { format!("{:?}", current_log()) }))
+            .nest("/week/{day}", nested)
+            .fallback(|| async { (StatusCode::NOT_FOUND, log_page()) });
+        match asks {
+            None => app.layer(middleware::from_fn_with_state(LOG_LOOK, with_look)),
+            // `log_asks` outside `with_look`.
+            Some(true) => app
+                .layer(middleware::from_fn_with_state(LOG_LOOK, with_look))
+                .layer(middleware::from_fn(log_asks)),
+            // Inside it.
+            Some(false) => app
+                .layer(middleware::from_fn(log_asks))
+                .layer(middleware::from_fn_with_state(LOG_LOOK, with_look)),
+        }
+    }
+
+    async fn log_get(app: Router, uri: &str, cookie: Option<&str>) -> (Vec<String>, String) {
+        let mut request = Request::builder()
+            .uri(uri)
+            .header("host", "box.example.net");
+        if let Some(cookie) = cookie {
+            request = request.header(header::COOKIE, cookie);
+        }
+        let response = app
+            .oneshot(request.body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let cookies = response
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .map(|value| value.to_str().unwrap().to_owned())
+            .collect();
+        (cookies, body_string(response).await)
+    }
+
+    /// The attribute and the tag of a page on `route`.
+    fn log_parts(route: &str, asks: bool) -> (String, String) {
+        let asks = if asks { " data-asks" } else { "" };
+        (
+            format!(" data-route=\"{route}\""),
+            format!(
+                "<script src=\"/aba/aba-log.js\" defer data-kit=\"{}\"{asks}></script>",
+                env!("CARGO_PKG_VERSION")
+            ),
+        )
+    }
+
+    /// `page` has exactly the attribute and the tag more than `plain`.
+    #[track_caller]
+    fn with_log(plain: &str, page: &str, route: &str, asks: bool) {
+        let (attribute, tag) = log_parts(route, asks);
+        assert_eq!(page.matches(&attribute).count(), 1, "{page}");
+        assert_eq!(page.matches(&tag).count(), 1, "{page}");
+        assert_eq!(page.replace(&attribute, "").replace(&tag, ""), plain);
+    }
+
+    #[tokio::test]
+    async fn only_a_device_that_records_gets_the_script_and_the_route_and_nothing_else_changes() {
+        let pages = [
+            ("/aufgaben", "/aufgaben"),
+            ("/aufgaben/42", "/aufgaben/:"),
+            ("/refused", "/refused"),
+            ("/week/12/step/3", "/week/:/step/:"),
+            ("/nowhere/at/all", "/:"),
+        ];
+        for (uri, route) in pages {
+            let (_, plain) = log_get(log_app(None), uri, None).await;
+            assert!(
+                !plain.contains("aba-log") && !plain.contains("data-route"),
+                "{plain}"
+            );
+            // No mark, "off" and a value that is none: the page as it was, and no cookie.
+            for cookie in ["aba_uilog=off", "aba_uilog=yes", "aba_uilog_id=1", "a=b"] {
+                let (cookies, page) = log_get(log_app(None), uri, Some(cookie)).await;
+                assert_eq!(page, plain, "{uri} {cookie}");
+                assert!(cookies.is_empty(), "{cookies:?}");
+            }
+            for cookie in ["aba_uilog=on", "aba_uilog=itself", "a=b; aba_uilog=on"] {
+                let (cookies, page) = log_get(log_app(None), uri, Some(cookie)).await;
+                with_log(&plain, &page, route, false);
+                assert!(cookies.is_empty(), "{cookies:?}");
+            }
+        }
+        // Without the layers no page changes, whatever the cookie.
+        let app = Router::new().route("/aufgaben", get(|| async { log_page() }));
+        let (_, page) = log_get(app, "/aufgaben", Some("aba_uilog=on")).await;
+        assert!(
+            !page.contains("aba-log") && !page.contains("data-route"),
+            "{page}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_app_that_asks_writes_the_script_without_a_mark_and_renews_an_off() {
+        let off = vec!["aba_uilog=off; Path=/; Max-Age=31536000; SameSite=Lax".to_string()];
+        for outside in [true, false] {
+            for (uri, route) in [
+                ("/aufgaben/42", "/aufgaben/:"),
+                ("/refused", "/refused"),
+                ("/nowhere", "/:"),
+                ("/week/12/step/3", "/week/:/step/:"),
+            ] {
+                let (_, plain) = log_get(log_app(None), uri, None).await;
+                for cookie in [None, Some("aba_uilog=on"), Some("aba_uilog=itself")] {
+                    let (cookies, page) = log_get(log_app(Some(outside)), uri, cookie).await;
+                    with_log(&plain, &page, route, true);
+                    assert!(cookies.is_empty(), "{cookies:?}");
+                }
+                let (cookies, page) =
+                    log_get(log_app(Some(outside)), uri, Some("aba_uilog=off")).await;
+                assert_eq!(page, plain, "{outside} {uri}");
+                assert_eq!(cookies, off, "{outside} {uri}");
+            }
+            // An answer that is no page gets no cookie.
+            let (cookies, _) =
+                log_get(log_app(Some(outside)), "/seen", Some("aba_uilog=off")).await;
+            assert!(cookies.is_empty(), "{cookies:?}");
+        }
+        // Alone, without `with_look`: the page's own look, with the script and the route.
+        let app = Router::new()
+            .route("/r/{id}", get(|| async { log_page() }))
+            .layer(middleware::from_fn(log_asks));
+        let (_, page) = log_get(app, "/r/9", None).await;
+        let (attribute, tag) = log_parts("/r/:", true);
+        assert!(page.contains(&attribute) && page.contains(&tag), "{page}");
+    }
+
+    #[tokio::test]
+    async fn current_log_is_the_route_while_the_device_records() {
+        for (cookie, seen) in [
+            (None, "None"),
+            (Some("aba_uilog=off"), "None"),
+            (Some("aba_uilog=on"), "Some(Route(/seen))"),
+            (Some("aba_uilog=itself"), "Some(Route(/seen))"),
+        ] {
+            for app in [log_app(None), log_app(Some(true)), log_app(Some(false))] {
+                assert_eq!(log_get(app, "/seen", cookie).await.1, seen, "{cookie:?}");
+            }
+        }
+        assert_eq!(current_log(), None);
+    }
+
+    #[tokio::test]
+    async fn the_log_section_stands_without_the_page_only_while_the_device_records() {
+        use crate::ui::ui_log_section;
+        let app = || {
+            Router::new()
+                .route(
+                    "/s",
+                    get(|| async { ui_log_section(Language::English, false) }),
+                )
+                .route(
+                    "/p",
+                    get(|| async { ui_log_section(Language::English, true) }),
+                )
+                .layer(middleware::from_fn_with_state(LOG_LOOK, with_look))
+        };
+        for cookie in [None, Some("aba_uilog=off"), Some("aba_uilog=yes")] {
+            assert_eq!(log_get(app(), "/s", cookie).await.1, "", "{cookie:?}");
+            assert!(log_get(app(), "/p", cookie).await.1.contains("/aba/log"));
+        }
+        // The part it shares with aba-ui's section where the switch is at another address.
+        let fixture = aba_contract::fixture("flows/usage-log-elsewhere");
+        let sentence = "another app on this device.</p>";
+        let until = fixture.find(sentence).expect("the sentence") + sentence.len();
+        let pattern = format!("{}</section>", &fixture[..until]);
+        for cookie in ["aba_uilog=on", "aba_uilog=itself"] {
+            let (_, part) = log_get(app(), "/s", Some(cookie)).await;
+            aba_contract::assert_matches(&pattern, &part);
+        }
     }
 }

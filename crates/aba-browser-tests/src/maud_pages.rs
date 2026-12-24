@@ -306,6 +306,8 @@ pub mod v0130_layout;
 mod v0130_rows;
 // The 0.13.0 buttons with a name for the usage log.
 mod v0130_uilog_names;
+// The 0.13.0 usage log on server pages.
+mod v0130_uilog_maud;
 
 /// Every page: the ones above, then those of 0.5.0, then 0.5.2's, then 0.6.0's.
 fn all_pages() -> impl Iterator<Item = &'static Page> {
@@ -343,6 +345,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
         .chain(v0130_head::PAGES)
         .chain(v0130_rows::PAGES)
         .chain(v0130_uilog_names::PAGES)
+        .chain(v0130_uilog_maud::PAGES)
 }
 
 /// The routes of the maud gallery (absolute paths, merged into the test server).
@@ -356,6 +359,7 @@ where
         .merge(v0130_live_parts::router())
         .route("/maud/{slug}", get(page).post(post_page))
         .merge(v0130_nav::router())
+        .merge(v0130_uilog_maud::router())
 }
 
 async fn gallery_css() -> Response {

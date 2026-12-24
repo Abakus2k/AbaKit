@@ -11016,6 +11016,12 @@ html:has(.fab) {
   min-height: 44px;
 }
 
+/* 0.13.0: a part the usage log records nothing of (ui::quiet, aba-ui's Quiet) draws no box of
+   its own. */
+.ui-quiet {
+  display: contents;
+}
+
 /* Owner: widgets. The layer over everything and the notices in it (0.12.0). */
 
 /* aba-ui keeps one layer per page and moves it into the open sheet: a manual popover, so it lies in

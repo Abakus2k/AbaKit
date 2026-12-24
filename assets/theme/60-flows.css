@@ -694,3 +694,9 @@ html:has(.fab) {
 .uilog-send {
   min-height: 44px;
 }
+
+/* 0.13.0: a part the usage log records nothing of (ui::quiet, aba-ui's Quiet) draws no box of
+   its own. */
+.ui-quiet {
+  display: contents;
+}

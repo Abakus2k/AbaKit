@@ -82,6 +82,9 @@ mod buttons;
 mod v0110_data;
 #[path = "contract_maud/v0130_rows.rs"]
 mod v0130_rows;
+// 0.13.0: the usage log's section.
+#[path = "contract_maud/v0130_uilog.rs"]
+mod v0130_uilog;
 // 0.12.0: the notice over the page.
 #[path = "contract_maud/v0120_over.rs"]
 mod v0120_over;
@@ -132,6 +135,7 @@ fn all_tested() -> Vec<&'static str> {
         .chain(v0130_live_parts::TESTED)
         .chain(v0130_head::TESTED)
         .chain(v0130_rows::TESTED)
+        .chain(v0130_uilog::TESTED)
         .copied()
         .collect()
 }

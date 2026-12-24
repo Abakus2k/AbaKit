@@ -7,6 +7,12 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
 ## Unreleased
 
+- **The usage log on server pages:** the script `/aba/aba-log.js` (`theme::LOG_JS`, `LOG_JS_PATH`) records
+  what is pressed and what changes, by the rules of `aba_core::uilog`, and sends it to `/aba/log`. An app with
+  `theme::with_look` gets it without a change of its own: while a device records, a `Shell` page has
+  `data-route` on `<html>` and the script tag; without the mark it is unchanged. New: `theme::current_log()`,
+  the layer `theme::log_asks` for an app only its own people can open, `ui::ui_log_section(lang, page)` and
+  `ui::quiet(content)` with the class `.ui-quiet`. See docs/ui-log.md, "On server pages".
 - **The usage log's receiver:** `aba_kit::uilog` (`Receiver::shared`, `Receiver::local`, `uilog::router`)
   takes, checks, keeps and shows the lines of the usage log, with a page `/aba/log` in both languages
   and without a script. `People::One` or `Several` per app (`set_people` while it runs) says whether a

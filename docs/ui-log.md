@@ -149,6 +149,70 @@ refused since the server started.
 
 ## On server pages
 
+A server page records through a script of the kit, `/aba/aba-log.js` (`theme::LOG_JS`, `LOG_JS_PATH`, served with an
+ETag by `theme::router()`). An app writes no tag itself. It needs the layer `theme::with_look` (as for the person's
+look), put on with `Router::layer` after its routes, and pages drawn by a `Shell`:
+
+```rust
+let app = Router::new()
+    .route("/recipes/{id}", get(recipe))
+    .merge(theme::router())
+    .merge(uilog::router(log))
+    .layer(middleware::from_fn_with_state(Look::default(), theme::with_look));
+```
+
+While the device records (the mark is `itself` or `on`) a page carries `data-route="/recipes/:"` on `<html>` and
+`<script src="/aba/aba-log.js" defer data-kit="..">` in its head. **Without the mark, and with `off`, a page is byte for
+byte what it was:** no tag, no request, nothing stored. Such an answer depends on a cookie: an app that caches its
+pages for several people varies the cache by cookie.
+
+- The route is axum's matched pattern, so it holds no id. A fallback has none, its route is `/:`. A pattern of a
+  `nest` is its whole path (`/week/:/step/:`).
+- `theme::current_log()` is that route inside the layer while the device records, else `None`.
+- A page that no `Shell` draws (the app's own `<html>`) is not recorded, and neither is the receiver's page.
+
+### An app that only its own people can open
+
+`theme::log_asks` is a second layer, for an app behind the sign-on proxy or on the person's own computer. A page for a
+device **without** a mark gets the tag too, with `data-asks`; the script then asks `GET /aba/log/state` once per tab
+and starts only when the answer says that this device may start by itself (one person, see the table above). With the
+mark `off` no page gets the tag, and the layer sets that cookie again on the page it answers, so that it does not run
+out. It works on either side of `with_look`, and alone.
+
+**Never put it on an address that strangers can open:** every visitor's browser would ask, and one that the receiver
+takes would record.
+
+```rust
+.layer(middleware::from_fn(theme::log_asks))
+```
+
+### What the script records, and what differs from a browser app
+
+The rules are the ones of `aba_core::uilog` (the script runs the same cases, `tests/contract/uilog/cases.json`), the
+places are found by the same tables, and what waits is kept and sent as above.
+
+- **A page change is a page load.** Session, line number, the last route and the times live in `sessionStorage`. A new
+  page writes `go`: how from the last press (`bar`, `side`: `tab`; `more`; else `link`), `back` for the browser's back
+  and forward, `code` without a press. The same route again (a form that comes back, a reload) is no `go`.
+- `start` comes once per tab, with the first eight digits of `git_sha` from `/api/version` when the app has it. `end`
+  is written only when a tab rested 30 minutes and is used again; closing a tab writes none.
+- What a page shows as it loads is a `note` (a toast, a `.notice`, an `.error-box`). There are no `wait` lines and no
+  `i` (icon) field on a server page.
+- A part that `aba-live.js` replaces changes by itself: it writes nothing, and a press near it ends `live`.
+- Nothing inside `ui::quiet(..)` and no password field is recorded.
+- **Level:** a server page does not know the person's level. It always writes `full`; the receiver takes out what the
+  level of the app does not keep before it stores a line. So the promises of `nokeys` about what leaves the device hold
+  only in a browser app.
+- Without `fetch`, `sessionStorage` or `MutationObserver` the script does nothing. An error in it switches it off.
+- The script is about 35 KB without its comment lines (about 12 KB compressed, when the server compresses), loaded
+  only by a device that records.
+
+### The settings section of a server page
+
+`ui::ui_log_section(lang, page)`, last on the settings page. With `page` (the address has `uilog::router`) it is the
+heading and the link to `/aba/log`, which has the switch. Without `page` it draws nothing unless the device records, and
+then says that the switch is in another app. `ui::quiet(content)` wraps a part that the log leaves out.
+
 ## Names
 
 A button or link can have a name of its own, which the line of a press carries: `ui=ui_name!("save-week")` on
