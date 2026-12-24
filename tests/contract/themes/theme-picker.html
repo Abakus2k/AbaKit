@@ -1,4 +1,4 @@
-<!-- themes/theme-picker: ThemePicker, English, with ember and dark chosen, on /settings: one form, the same with and without a script (each button posts to /aba/theme; the Leptos picker handles the submit in place). Twin (W4). -->
+<!-- themes/theme-picker: ThemePicker, English, with ember and dark chosen, on /settings: one form, the same with and without a script (each button posts to /aba/theme; the Leptos picker handles the submit in place). The switch "Override the Aba theme" is off. Twin (W4). -->
 <form class="theme-picker" method="post" action="/aba/theme">
   <input type="hidden" name="back" value="/settings">
   <fieldset class="segmented">
@@ -17,4 +17,9 @@
     <button class="swatch" type="submit" name="palette" value="plum" data-palette="plum" aria-pressed="false"><span class="swatch-colors" aria-hidden="true"></span><span>Plum</span></button>
     <button class="swatch" type="submit" name="palette" value="contrast" data-palette="contrast" aria-pressed="false"><span class="swatch-colors" aria-hidden="true"></span><span>High contrast</span></button>
   </fieldset>
+  <div class="theme-own">
+    <input type="hidden" name="shown" value="scheme=dark&amp;palette=ember">
+    <button class="theme-own-switch" id="{{own}}" type="submit" name="own" value="on" role="switch" aria-checked="false" aria-describedby="{{note}}"><span class="toggle-track" aria-hidden="true"></span><span>Override the Aba theme</span></button>
+    <p class="theme-own-note"><span id="{{note}}" role="status">All Aba apps share this theme.</span><span class="theme-own-room" aria-hidden="true">Only this app. The others keep the Aba theme.</span></p>
+  </div>
 </form>

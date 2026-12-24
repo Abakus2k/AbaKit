@@ -1,16 +1,18 @@
 //! The theme picker: the scheme as a segmented control and the palettes as a group of
 //! swatches, in the same form markup as its maud twin (a form that posts to `/aba/theme`; here
-//! the submit is handled in place: the cookie, `<html>`, no reload).
+//! the submit is handled in place: the cookie, `<html>`, no reload). Below them the switch that
+//! gives this app a theme of its own.
 //!
-//! Markup: docs/markup-contract.md, section 4 (Themes); fixture `themes/theme-picker`.
+//! Markup: docs/markup-contract.md, section 4 (Themes); fixtures `themes/theme-picker` (with the
+//! switch off), `themes/theme-picker-own` (on) and `themes/theme-picker-plain` (without it).
 
-use aba_core::theme::{Look, Palette, Scheme, THEME_PATH};
+use aba_core::theme::{Look, Palette, Scheme, THEME_PATH, ThemeChoice};
 use leptos::prelude::*;
 
 use super::state::{ThemeState, use_theme};
 use crate::choice::{focus_sibling, index_in_parent};
 use crate::lang::{text_or, use_lang};
-use crate::util::{in_browser, roving_target};
+use crate::util::{in_browser, roving_target, uid};
 
 /// The page the browser shows (path and query): where a post without a script comes back to.
 fn current_page() -> String {
@@ -23,12 +25,13 @@ fn current_page() -> String {
         .unwrap_or_else(|| "/".to_string())
 }
 
-/// The person's theme: the scheme (system, light, dark) as a segmented control and the
-/// palettes as swatches, each drawn in its own colours. A tap stores the choice in the
-/// `aba_theme` cookie (for every app under abaserver.net), puts it on `<html>` at once and keeps
-/// the focus where it is. Every prop is optional: `<ThemePicker/>` edits the app's theme
-/// ([`provide_theme`](super::provide_theme)), or without one the cookie over what `<html>`
-/// shows.
+/// The person's theme: the scheme (system, light, dark) as a segmented control and the palettes
+/// as swatches, each drawn in its own colours. A tap stores the choice in the `aba_theme` cookie
+/// (for every app under abaserver.net), puts it on `<html>` at once and keeps the focus where it
+/// is. The switch "Override the Aba theme" below gives this app a theme of its own
+/// ([`ThemeState::set_own`]): a pick then changes this app only. Every prop is optional:
+/// `<ThemePicker/>` edits the app's theme ([`provide_theme`](super::provide_theme)), or without
+/// one the cookie over what `<html>` shows.
 ///
 /// The markup is a form that posts to `/aba/theme` (aba-kit's endpoint sets the cookie and comes
 /// back), so the server-rendered twin works without a script; here every button handles its tap
@@ -55,6 +58,9 @@ pub fn ThemePicker(
     /// The theme it edits: the provided one (or the cookie's) by default.
     #[prop(optional)]
     state: Option<ThemeState>,
+    /// Whether the switch "Override the Aba theme" is there: `own_switch=false` leaves it out.
+    #[prop(default = true)]
+    own_switch: bool,
     /// Runs after a tap changed the theme, with the new look.
     #[prop(optional)]
     on_change: Option<Callback<Look>>,
@@ -157,6 +163,58 @@ pub fn ThemePicker(
                 <legend>{move || palette_label.get()}</legend>
                 {swatches}
             </fieldset>
+            {own_switch.then(|| view! { <OwnSwitch state changed=Callback::new(move |()| changed()) /> })}
         </form>
+    }
+}
+
+/// The switch "Override the Aba theme" and the line that says what a pick changes now. The line
+/// keeps the room of the longer of its two texts, so pressing the switch moves nothing.
+#[component]
+fn OwnSwitch(state: ThemeState, changed: Callback<()>) -> impl IntoView {
+    let lang = use_lang();
+    let text = move |own: bool| {
+        let t = aba_core::texts(lang.get()).themes;
+        if own { t.own_on } else { t.own_off }
+    };
+    let id = uid("theme-own");
+    let note = format!("{id}-note");
+    view! {
+        <div class="theme-own">
+            <input
+                type="hidden"
+                name="shown"
+                value=move || ThemeChoice::from(state.look()).cookie_value()
+            />
+            <button
+                class="theme-own-switch"
+                id=id
+                type="submit"
+                name="own"
+                value=move || if state.is_own() { "off" } else { "on" }
+                role="switch"
+                aria-checked=move || state.is_own().to_string()
+                aria-describedby=note.clone()
+                on:click=move |ev| {
+                    ev.prevent_default();
+                    let before = state.look_untracked();
+                    state.set_own(!state.own_untracked());
+                    if state.look_untracked() != before {
+                        changed.run(());
+                    }
+                }
+            >
+                <span class="toggle-track" aria-hidden="true"></span>
+                <span>{move || aba_core::texts(lang.get()).themes.own}</span>
+            </button>
+            <p class="theme-own-note">
+                <span id=note role="status">
+                    {move || text(state.is_own())}
+                </span>
+                <span class="theme-own-room" aria-hidden="true">
+                    {move || text(!state.is_own())}
+                </span>
+            </p>
+        </div>
     }
 }

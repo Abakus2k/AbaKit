@@ -26,6 +26,31 @@ fn the_picker_with_ember_and_dark_chosen() {
 }
 
 #[test]
+fn the_picker_with_a_theme_of_its_own_and_without_the_switch() {
+    let look = Look::new(Scheme::Dark, Palette::Ember);
+    let html = in_lang(Lang::English, || {
+        view! { <ThemePicker back="/settings" state=ThemeState::new_own(look) /> }.to_html()
+    });
+    aba_contract::assert_fixture("themes/theme-picker-own", &html);
+    aba_contract::assert_csp_clean(&html);
+    aba_contract::assert_styled(&html, aba_kit::theme::CSS, &[]);
+    let html = in_lang(Lang::English, || {
+        let state = ThemeState::new(Look::default(), look.into());
+        view! { <ThemePicker back="/settings" state own_switch=false /> }.to_html()
+    });
+    aba_contract::assert_fixture("themes/theme-picker-plain", &html);
+    // The section passes the prop on.
+    let section = |own_switch: bool| {
+        in_lang(Lang::German, || {
+            view! { <ThemeSection own_switch /> }.to_html()
+        })
+    };
+    assert!(section(true).contains("Aba-Darstellung überschreiben"));
+    assert!(section(true).contains("Alle Aba-Apps teilen diese Darstellung."));
+    assert!(!section(false).contains("role=\"switch\""));
+}
+
+#[test]
 fn the_picker_takes_the_provided_theme_and_its_default() {
     // Nothing picked: the app's default (plum, the system's scheme) is what is pressed.
     let html = in_lang(Lang::English, || {
@@ -88,5 +113,12 @@ fn the_picker_renders_without_a_single_prop() {
 
 #[test]
 fn every_fixture_is_compared() {
-    aba_contract::assert_every_fixture_tested("themes", &["themes/theme-picker"]);
+    aba_contract::assert_every_fixture_tested(
+        "themes",
+        &[
+            "themes/theme-picker",
+            "themes/theme-picker-own",
+            "themes/theme-picker-plain",
+        ],
+    );
 }

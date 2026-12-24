@@ -10,7 +10,8 @@
 //! - [`provide_theme`] (once, at the app's root; `AppFrame` does it) gives the app its
 //!   [`ThemeState`]: the cookie's choice over the app's default look;
 //! - [`ThemePicker`] shows and changes it: the scheme as a segmented control, the palettes as
-//!   swatches, the same form as aba-kit's maud twin;
+//!   swatches, the same form as aba-kit's maud twin; its switch gives this app a theme of its own
+//!   ([`ThemeState::set_own`]), a second cookie for this address alone;
 //! - [`migrate_legacy_theme`] moves 0.3's `localStorage` word into the cookie once.
 //!
 //! A pick also rewrites the page's `theme-color` metas ([`apply_theme_color`], 0.9.0), so the

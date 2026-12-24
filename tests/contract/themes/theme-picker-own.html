@@ -1,0 +1,25 @@
+<!-- themes/theme-picker-own: ThemePicker as in themes/theme-picker with the switch on: this app has a theme of its own. The line under the switch keeps the room of both texts. Twin. -->
+<form class="theme-picker" method="post" action="/aba/theme">
+  <input type="hidden" name="back" value="/settings">
+  <fieldset class="segmented">
+    <legend>Scheme</legend>
+    <div class="segmented-options">
+      <button type="submit" name="scheme" value="system" aria-pressed="false">System</button>
+      <button type="submit" name="scheme" value="light" aria-pressed="false">Light</button>
+      <button type="submit" name="scheme" value="dark" aria-pressed="true">Dark</button>
+    </div>
+  </fieldset>
+  <fieldset class="swatches">
+    <legend>Colours</legend>
+    <button class="swatch" type="submit" name="palette" value="aba" data-palette="aba" aria-pressed="false"><span class="swatch-colors" aria-hidden="true"></span><span>Green</span></button>
+    <button class="swatch" type="submit" name="palette" value="ember" data-palette="ember" aria-pressed="true"><span class="swatch-colors" aria-hidden="true"></span><span>Ember</span></button>
+    <button class="swatch" type="submit" name="palette" value="ocean" data-palette="ocean" aria-pressed="false"><span class="swatch-colors" aria-hidden="true"></span><span>Ocean</span></button>
+    <button class="swatch" type="submit" name="palette" value="plum" data-palette="plum" aria-pressed="false"><span class="swatch-colors" aria-hidden="true"></span><span>Plum</span></button>
+    <button class="swatch" type="submit" name="palette" value="contrast" data-palette="contrast" aria-pressed="false"><span class="swatch-colors" aria-hidden="true"></span><span>High contrast</span></button>
+  </fieldset>
+  <div class="theme-own">
+    <input type="hidden" name="shown" value="scheme=dark&amp;palette=ember">
+    <button class="theme-own-switch" id="{{own}}" type="submit" name="own" value="off" role="switch" aria-checked="true" aria-describedby="{{note}}"><span class="toggle-track" aria-hidden="true"></span><span>Override the Aba theme</span></button>
+    <p class="theme-own-note"><span id="{{note}}" role="status">Only this app. The others keep the Aba theme.</span><span class="theme-own-room" aria-hidden="true">All Aba apps share this theme.</span></p>
+  </div>
+</form>

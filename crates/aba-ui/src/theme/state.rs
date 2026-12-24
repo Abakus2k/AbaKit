@@ -1,12 +1,12 @@
-//! The app's theme state: the person's choice (the `aba_theme` cookie) over the app's
-//! default look, put on `<html>` (`data-theme`, `data-palette`). An app provides it once at its
-//! root ([`provide_theme`]); the [`ThemePicker`](super::ThemePicker) and anything else that
-//! shows or changes the theme reads it with [`use_theme`].
+//! The app's theme state: the person's choice (this app's own theme, else the shared `aba_theme`
+//! cookie) over the app's default look, put on `<html>` (`data-theme`, `data-palette`). An app
+//! provides it once at its root ([`provide_theme`]); the [`ThemePicker`](super::ThemePicker) and
+//! anything else that shows or changes the theme reads it with [`use_theme`].
 
-use aba_core::theme::{Look, Palette, Scheme, ThemeChoice};
+use aba_core::theme::{Look, Palette, Scheme, StoredTheme, ThemeChoice};
 use leptos::prelude::*;
 
-use super::cookie::{read_theme_cookie, write_theme_cookie};
+use super::cookie::{read_stored_theme, write_own_theme, write_shared_theme};
 use crate::util::{in_browser, root_element};
 
 /// Puts `look` on `<html>`: `data-theme` (removed for the system's scheme) and `data-palette`.
@@ -94,9 +94,14 @@ pub fn document_look() -> Look {
 pub struct ThemeState {
     choice: RwSignal<ThemeChoice>,
     default: RwSignal<Look>,
-    /// What the cookie held at the last read or write: a change by another app or tab is a
-    /// cookie that differs from it.
-    seen: StoredValue<Option<ThemeChoice>>,
+    /// Whether this app has a theme of its own; `choice` is then that one, both parts picked.
+    own: RwSignal<bool>,
+    /// The choice every app shares, as this page knew it last: what shows again when the own
+    /// theme goes, also in a browser that refuses cookies.
+    shared: StoredValue<ThemeChoice>,
+    /// What the cookies held at the last read or write (`None`: never read): a change by another
+    /// app or tab is a cookie that differs from it.
+    seen: StoredValue<Option<StoredTheme>>,
 }
 
 impl ThemeState {
@@ -105,19 +110,33 @@ impl ThemeState {
         ThemeState {
             choice: RwSignal::new(choice),
             default: RwSignal::new(default.into()),
+            own: RwSignal::new(false),
+            shared: StoredValue::new(choice),
             seen: StoredValue::new(None),
         }
     }
 
-    /// The cookie's choice over `default`.
-    pub fn from_cookie(default: impl Into<Look>) -> ThemeState {
-        let cookie = read_theme_cookie();
-        let state = ThemeState::new(default, cookie.unwrap_or_default());
-        state.seen.set_value(cookie);
+    /// An app whose own theme is `look`, while the shared one is the kit's default; reads and
+    /// writes nothing (a gallery or a test).
+    pub fn new_own(look: Look) -> ThemeState {
+        let state = ThemeState::new(Look::default(), look.into());
+        state.own.set(true);
+        state.shared.set_value(ThemeChoice::NONE);
         state
     }
 
-    /// What the person picked (tracked).
+    /// The choice in the cookies (this app's own theme, else the shared one) over `default`.
+    pub fn from_cookie(default: impl Into<Look>) -> ThemeState {
+        let stored = read_stored_theme();
+        let state = ThemeState::new(default, stored.choice().unwrap_or_default());
+        state.own.set(stored.is_own());
+        state.shared.set_value(stored.shared.unwrap_or_default());
+        state.seen.set_value(Some(stored));
+        state
+    }
+
+    /// What the person picked: for this app when it has a theme of its own, else for every app
+    /// (tracked).
     pub fn choice(&self) -> ThemeChoice {
         self.choice.get()
     }
@@ -151,16 +170,67 @@ impl ThemeState {
         self.changed();
     }
 
-    /// The person picks the parts `choice` picks: stored in the cookie (for every app), put on
-    /// `<html>`, and the state follows.
+    /// The person picks the parts `choice` picks: stored (for every app, or for this one alone
+    /// while it has its own theme), put on `<html>`, and the state follows.
     pub fn pick(&self, choice: ThemeChoice) {
-        let next = self.choice.get_untracked().merged(choice);
+        if self.seen.get_value().is_some() {
+            // Another tab of this app may have pressed the switch meanwhile.
+            self.refresh();
+        } else if read_stored_theme().is_own() {
+            self.own.set(true);
+        }
+        let mut next = self.choice.get_untracked().merged(choice);
+        let own = self.own.get_untracked();
+        if own {
+            next = next.look(self.default.get_untracked()).into();
+        } else {
+            self.shared.set_value(next);
+        }
         self.choice.set(next);
         if in_browser() {
-            write_theme_cookie(next);
-            self.seen.set_value(read_theme_cookie());
+            if own {
+                write_own_theme(Some(self.look_untracked()));
+            } else {
+                write_shared_theme(next);
+            }
+            self.seen.set_value(Some(read_stored_theme()));
         }
         self.changed();
+    }
+
+    /// Whether this app has a theme of its own (tracked).
+    pub fn is_own(&self) -> bool {
+        self.own.get()
+    }
+
+    /// [`ThemeState::is_own`], untracked.
+    pub(crate) fn own_untracked(&self) -> bool {
+        self.own.get_untracked()
+    }
+
+    /// Gives this app a theme of its own (`true`), or takes it away. On: nothing changes on the
+    /// screen, the own theme starts as the look shown now, and from then on a pick changes this app
+    /// only. Off: the shared theme shows at once.
+    pub fn set_own(&self, own: bool) {
+        if own == self.own.get_untracked() {
+            return;
+        }
+        let look = self.look_untracked();
+        self.own.set(own);
+        if own {
+            self.choice.set(look.into());
+            write_own_theme(Some(look));
+        } else {
+            write_own_theme(None);
+            let shared = read_stored_theme().shared;
+            let shared = shared.unwrap_or_else(|| self.shared.get_value());
+            self.shared.set_value(shared);
+            self.choice.set(shared);
+            self.changed();
+        }
+        if in_browser() {
+            self.seen.set_value(Some(read_stored_theme()));
+        }
     }
 
     /// The person picks a scheme.
@@ -185,16 +255,26 @@ impl ThemeState {
         apply_theme_color(self.look_untracked());
     }
 
-    /// Reads the cookie again: when another app or tab changed it, the state and `<html>`
-    /// follow. A cookie the browser refused leaves the state as it is.
+    /// Reads the cookies again: when another app or tab changed them, the state and `<html>`
+    /// follow. An app with its own theme follows only another tab of itself. Cookies the browser
+    /// refused leave the state as it is.
     pub fn refresh(&self) {
-        let now = read_theme_cookie();
-        if now != self.seen.get_value() {
-            self.seen.set_value(now);
-            if let Some(choice) = now {
-                self.choice.set(choice);
-                self.changed();
-            }
+        let now = read_stored_theme();
+        let before = self.seen.get_value();
+        if before == Some(now) || (before.is_none() && now == StoredTheme::default()) {
+            return;
+        }
+        self.seen.set_value(Some(now));
+        if let Some(shared) = now.shared {
+            self.shared.set_value(shared);
+        }
+        let choice = now.choice().unwrap_or_else(|| self.shared.get_value());
+        if self.own.get_untracked() != now.is_own() {
+            self.own.set(now.is_own());
+        }
+        if self.choice.get_untracked() != choice {
+            self.choice.set(choice);
+            self.changed();
         }
     }
 }
@@ -215,9 +295,17 @@ pub fn provide_theme(default: impl Into<Look>) -> ThemeState {
 }
 
 /// The provided theme; without a provider, one from the cookie over what `<html>` shows (its
-/// attributes are the app's default where the person picked nothing).
+/// attributes are the app's default where the person picked nothing; an own theme names both, so
+/// there the kit's default stands for the app's).
 pub fn use_theme() -> ThemeState {
-    use_context::<ThemeState>().unwrap_or_else(|| ThemeState::from_cookie(document_look()))
+    use_context::<ThemeState>().unwrap_or_else(|| {
+        let own = read_stored_theme().is_own();
+        ThemeState::from_cookie(if own {
+            Look::default()
+        } else {
+            document_look()
+        })
+    })
 }
 
 #[cfg(test)]
@@ -256,6 +344,39 @@ mod tests {
                 look.get_untracked(),
                 Look::new(Scheme::System, Palette::Ocean)
             );
+        });
+    }
+
+    #[test]
+    fn an_own_theme_starts_as_the_look_shown_and_gives_the_shared_one_back() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let shared = ThemeChoice::NONE.with_scheme(Scheme::Dark);
+            let state = ThemeState::new(Palette::Ember, shared);
+            let shown = state.look_untracked();
+            state.set_own(true);
+            assert!(state.own_untracked());
+            assert_eq!(state.look_untracked(), shown);
+            // Both parts are its own now, also the one the person never picked.
+            assert_eq!(state.choice.get_untracked(), shown.into());
+            state.set_default(Palette::Aba);
+            assert_eq!(state.look_untracked(), shown);
+            state.pick_palette(Palette::Plum);
+            assert_eq!(
+                state.look_untracked(),
+                Look::new(Scheme::Dark, Palette::Plum)
+            );
+            // Off: the shared choice, over the app's default.
+            state.set_own(false);
+            assert!(!state.own_untracked());
+            assert_eq!(state.choice.get_untracked(), shared);
+            assert_eq!(
+                state.look_untracked(),
+                Look::new(Scheme::Dark, Palette::Aba)
+            );
+            // Again to the state it has: nothing.
+            state.set_own(false);
+            assert_eq!(state.choice.get_untracked(), shared);
         });
     }
 

@@ -88,13 +88,17 @@ pub fn SettingsSection(
     }
 }
 
-/// The theme: the scheme and the palette ([`ThemePicker`]), under "Theme".
+/// The theme: the scheme, the palette and the switch that gives this app a theme of its own
+/// ([`ThemePicker`]), under "Theme". `own_switch=false` leaves the switch out.
 #[component]
-pub fn ThemeSection(#[prop(optional, into)] title: MaybeProp<String>) -> impl IntoView {
+pub fn ThemeSection(
+    #[prop(optional, into)] title: MaybeProp<String>,
+    #[prop(default = true)] own_switch: bool,
+) -> impl IntoView {
     let title = text_or(title, |t| t.themes.theme);
     view! {
         <SettingsSection title>
-            <ThemePicker />
+            <ThemePicker own_switch />
         </SettingsSection>
     }
 }
