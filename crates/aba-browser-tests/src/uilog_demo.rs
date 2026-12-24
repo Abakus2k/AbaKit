@@ -5,6 +5,7 @@
 //! |---|---|
 //! | `POST /__harness/uilog/people?n=one\|several` | how many people the app has; the demo starts with `several`, so no other test records by accident |
 //! | `POST /__harness/uilog/answer?status=204\|403\|404\|409\|429\|500\|html\|real` | what `/aba/log` and `/aba/log/state` answer from now on; `html` is a 200 with a web page, as a static app gives, `real` the receiver again; with `&once=1` only the next `POST /aba/log` gets it |
+//! | `POST /__harness/uilog/hold?ms=<n>` | from now on the answer of every `POST /aba/log` leaves the server `n` ms after the receiver has it; 0 is at once again. With it a test sees what a page does before it has heard the answer |
 //! | `GET /__harness/uilog/stored` | the lines the receiver keeps, one per text line |
 //! | `GET /__harness/uilog/sends` | how many `POST /aba/log` have arrived |
 //!
@@ -15,8 +16,9 @@ use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
 
 use aba_kit::uilog::{self, Level, People, Receiver};
 use axum::{
@@ -37,6 +39,8 @@ struct Demo {
     /// The next send only.
     once: Mutex<Option<String>>,
     sends: AtomicU32,
+    /// How long the answer of a send is held back, in ms.
+    hold: AtomicU64,
 }
 
 /// The receiver's routes and the harness's own for it.
@@ -52,23 +56,37 @@ where
         answer: Mutex::new(None),
         once: Mutex::new(None),
         sends: AtomicU32::new(0),
+        hold: AtomicU64::new(0),
     });
     let receiver = uilog::router::<Arc<Demo>>(log)
         .route_layer(middleware::from_fn_with_state(demo.clone(), answered));
     Router::new()
         .route("/__harness/uilog/people", post(set_people))
         .route("/__harness/uilog/answer", post(set_answer))
+        .route("/__harness/uilog/hold", post(set_hold))
         .route("/__harness/uilog/stored", get(lines))
         .route("/__harness/uilog/sends", get(count))
         .merge(receiver)
         .with_state(demo)
 }
 
-/// Counts the sends and, while an answer is set, gives it instead of the receiver.
+/// Counts the sends and, while an answer is set, gives it instead of the receiver. Holds the answer
+/// of a send back as long as it is asked to.
 async fn answered(State(demo): State<Arc<Demo>>, request: Request, next: Next) -> Response {
+    let send = request.uri().path() == "/aba/log" && request.method() == Method::POST;
+    let response = answer(&demo, send, request, next).await;
+    let hold = demo.hold.load(Ordering::SeqCst);
+    if send && hold > 0 {
+        tokio::time::sleep(Duration::from_millis(hold)).await;
+    }
+    response
+}
+
+/// The receiver's answer, or the one that is set.
+async fn answer(demo: &Demo, send: bool, request: Request, next: Next) -> Response {
     let path = request.uri().path();
     let mut once = None;
-    if path == "/aba/log" && request.method() == Method::POST {
+    if send {
         demo.sends.fetch_add(1, Ordering::SeqCst);
         once = demo
             .once
@@ -129,6 +147,14 @@ async fn set_answer(State(demo): State<Arc<Demo>>, request: Request) -> StatusCo
         &demo.answer
     };
     *place.lock().unwrap_or_else(PoisonError::into_inner) = (status != "real").then_some(status);
+    StatusCode::NO_CONTENT
+}
+
+async fn set_hold(State(demo): State<Arc<Demo>>, request: Request) -> StatusCode {
+    let Some(ms) = query(&request, "ms").and_then(|ms| ms.parse().ok()) else {
+        return StatusCode::BAD_REQUEST;
+    };
+    demo.hold.store(ms, Ordering::SeqCst);
     StatusCode::NO_CONTENT
 }
 

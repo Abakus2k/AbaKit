@@ -3,7 +3,8 @@ name: CI
 # Formatting, lints and tests of every crate on every push to main and every pull request:
 # the host crates (job check: aba-kit, aba-core, aba-ui's markup tests, aba-contract, xtask, the
 # browser-test crate's build), the wasm32 builds the apps make (job ui: aba-core, aba-ui, the
-# gallery), the gallery in headless Chrome under the production CSP (job browser), and aba-kit on
+# gallery), the gallery in headless Chrome under the production CSP (jobs "browser part 1" to
+# "browser part 4" and job browser, which is green when all of them are), and aba-kit on
 # Windows. The apps pin a tag, so this is what stands behind a tag: cut one only on a green run.
 #
 # The repo is public, so its hosted minutes are free; the guards stay anyway:
@@ -119,11 +120,21 @@ jobs:
         run: cargo clippy -p aba-core -p aba-ui -p aba-gallery --target wasm32-unknown-unknown --locked -- -D warnings
 
   # The gallery built with trunk and every browser test in headless Chrome (preinstalled on the
-  # runner) under the production CSP. The screenshots are kept as an artifact when a test fails.
-  browser:
+  # runner) under the production CSP, in four parts side by side. The lists of the parts and what
+  # happens to a failing test (it is run once more alone) are in crates/xtask/src/browser.rs.
+  # Every part builds for itself: the gallery takes about 2.5 minutes and the test programs 20
+  # seconds with the cache, so a build job of its own would only make the parts wait for it and
+  # for the upload and download of what it built. The screenshots are kept as an artifact when a
+  # part is red or has an unsteady test.
+  browser-part:
+    name: browser part ${{ matrix.part }}
     runs-on: ubuntu-latest
-    # Up to 55 minutes since 0.10.0 (every page in every view).
-    timeout-minutes: 90
+    # A part takes about 15 minutes.
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v5
 
@@ -145,7 +156,11 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/trunk" --version
 
+      # One cache for the four parts, written by the first.
       - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          shared-key: browser
+          save-if: ${{ matrix.part == 1 }}
 
       - name: Build the gallery
         working-directory: crates/aba-gallery
@@ -159,21 +174,36 @@ jobs:
           CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: "true"
 
       - name: Browser tests
+        id: tests
         run: |
           export ABA_CHROME="$(command -v google-chrome || command -v google-chrome-stable)"
           "$ABA_CHROME" --version
-          cargo test -p aba-browser-tests --locked --no-fail-fast
+          cargo run --quiet --locked --package xtask -- browser-tests --part ${{ matrix.part }}
         env:
           ABA_GALLERY_DIST: ${{ github.workspace }}/crates/aba-gallery/dist
 
       - name: Keep the screenshots
-        if: failure()
+        if: failure() || (steps.tests.outputs.unsteady && steps.tests.outputs.unsteady != '0')
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.part }}
           path: target/aba-screens
           retention-days: 7
           if-no-files-found: ignore
+
+  # The one name for "the browser tests are green".
+  browser:
+    needs: browser-part
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part is green
+        env:
+          PARTS: ${{ needs.browser-part.result }}
+        run: |
+          echo "the browser parts: $PARTS"
+          test "$PARTS" = success
 
   # One test exists only on Windows (sqlite: restore_over_damaged puts back what it set aside,
   # because Windows refuses to move a file another handle holds open), and a Windows app

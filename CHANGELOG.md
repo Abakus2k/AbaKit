@@ -7,7 +7,7 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
 ## Unreleased
 
-## 0.13.0 (2026-12-24)
+## 0.13.0 (2026-12-25)
 
 One layout for every app: a head for every screen, a settings entry, five places in a phone's bar, an offline
 line and a start in the frame, a page exactly one screen high, and a check an app runs. Server pages keep their

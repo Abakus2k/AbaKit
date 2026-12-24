@@ -66,6 +66,41 @@ fn sent(s: &Session) -> u32 {
     sends(&s.url(""))
 }
 
+// The server has a send's lines, and has counted it, before the page has its answer. Until the
+// page has it, it takes no line off and starts no second request. A test that goes on to act
+// waits for what the answer does, not only for what the server saw.
+
+/// Waits until the page has taken what a send delivered: `left` lines wait then.
+#[track_caller]
+fn heard(s: &Session, left: usize) {
+    s.wait_until(
+        &format!(
+            "Object.keys(localStorage).filter(k => k.startsWith('aba-uilog:')) \
+             .flatMap(k => localStorage.getItem(k).split('\\n').filter(Boolean)).length === {left}"
+        ),
+        10_000,
+    );
+}
+
+/// Waits until this page has the answers to `sends` of its sends: for an error answer, which takes
+/// no line and changes nothing the page shows. The browser lists a request once its answer is there.
+#[track_caller]
+fn answers_heard(s: &Session, sends: u32) {
+    s.wait_until(
+        &format!(
+            "performance.getEntriesByType('resource')\
+             .filter(e => e.name.endsWith('/aba/log')).length === {sends}"
+        ),
+        10_000,
+    );
+}
+
+/// Holds the answers of the sends from now on back, so that a test that does not wait for one
+/// fails every time, not once in many runs.
+fn hold_answers(s: &Session, ms: u32) {
+    post(s, &format!("/__harness/uilog/hold?ms={ms}"));
+}
+
 /// The number of a stored line.
 fn n_of(line: &str) -> u32 {
     let rest = line.split_once("\"n\":").expect("a line").1;
@@ -169,8 +204,10 @@ fn a_204_takes_exactly_the_sent_lines_and_a_line_that_comes_meanwhile_stays() {
     assert_eq!(sent(&s), 0);
     // The fourth line is written while the three are on their way.
     set(&s, "ob-ahead", 31_000);
+    hold_answers(&s, 500);
     press(&s, "ob-tick-push");
     stored_when(&s, 3);
+    heard(&s, 1);
     s.sleep_ms(300);
     assert_eq!(waiting(&s), [vec![4]]);
     assert_eq!(sent(&s), 1);
@@ -198,12 +235,15 @@ fn fifty_lines_go_at_once_and_a_request_holds_fifty() {
     s.sleep_ms(300);
     assert_eq!(sent(&s), 0);
     // The fiftieth sends at once, without a tick.
+    hold_answers(&s, 500);
     push(&s, 1);
     stored_when(&s, 50);
     assert_eq!(sent(&s), 1);
+    heard(&s, 0);
     // 120 more in one go: fifty leave with the fiftieth, the rest waits for the next send.
     push(&s, 120);
     stored_when(&s, 100);
+    heard(&s, 70);
     s.sleep_ms(300);
     assert_eq!(sent(&s), 2);
     assert_eq!(waiting(&s)[0].len(), 70);
@@ -238,12 +278,15 @@ fn a_403_and_an_address_without_a_receiver_end_sending_and_keep_the_lines() {
         push(&s, 2);
         answer(&s, status);
         let before = sent(&s);
+        hold_answers(&s, 500);
         tick(&s, 31_000);
         until(&s, "the send", || sent(&s) == before + 1);
-        s.sleep_ms(300);
-        press(&s, "ob-read");
+        // The page says how it ended once it has the answer; it shows that when it is asked.
         let why = if status == "403" { "unknown" } else { "ended" };
-        wait_out(&s, "ended", why);
+        until(&s, why, || {
+            press(&s, "ob-read");
+            out(&s, "ended") == why
+        });
         assert_eq!(waiting(&s), [vec![1, 2]], "{status}");
         // No further send from this page.
         tick(&s, 700_000);
@@ -271,9 +314,10 @@ fn a_500_keeps_the_lines_and_tries_again_later_and_later() {
     let s = recording();
     push(&s, 2);
     answer(&s, "500");
+    hold_answers(&s, 500);
     tick(&s, 31_000);
     until(&s, "the first try", || sent(&s) == 1);
-    s.sleep_ms(300);
+    answers_heard(&s, 1);
     assert_eq!(waiting(&s), [vec![1, 2]]);
     press(&s, "ob-read");
     wait_out(&s, "ended", "");
@@ -284,14 +328,14 @@ fn a_500_keeps_the_lines_and_tries_again_later_and_later() {
     // (The tick's clock runs ahead of the page's, so each try asks further ahead.)
     tick(&s, 62_000);
     until(&s, "the second try", || sent(&s) == 2);
-    s.sleep_ms(300);
+    answers_heard(&s, 2);
     // The third not before 2 minutes, however often the outbox is asked.
     tick(&s, 100_000);
     s.sleep_ms(300);
     assert_eq!(sent(&s), 2);
     tick(&s, 121_000);
     until(&s, "the third try", || sent(&s) == 3);
-    s.sleep_ms(300);
+    answers_heard(&s, 3);
     // Then every 5 minutes.
     tick(&s, 290_000);
     s.sleep_ms(300);
@@ -310,9 +354,10 @@ fn a_429_stops_until_the_date_changes() {
     let s = recording();
     push(&s, 2);
     answer(&s, "429");
+    hold_answers(&s, 500);
     tick(&s, 31_000);
     until(&s, "the send", || sent(&s) == 1);
-    s.sleep_ms(300);
+    answers_heard(&s, 1);
     answer(&s, "real");
     // Nothing is written and nothing sent for the rest of the day.
     push(&s, 1);

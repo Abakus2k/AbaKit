@@ -18,7 +18,7 @@ crates are named:
 Four more crates are for working on the kit, not for apps: `crates/aba-gallery` (every widget and
 flow in every state), `crates/aba-browser-tests` (the gallery in headless Chrome under the
 production CSP), `crates/aba-contract` (the markup contract's compare) and `crates/xtask`
-(`cargo xtask css`).
+(`cargo xtask css`, and `cargo xtask browser-tests`).
 
 The pieces a small Rust web app behind a sign-on proxy needs, so that the next app does not write
 them again. The server side was taken out of an existing app's server (axum, maud, SQLite), not
@@ -1552,7 +1552,16 @@ and in a fold, fixed lines), `v0130_layout.rs` (the layout check on two demo app
 program ends, the keys that pass a sheet) and, for the usage log, `v0130_uilog.rs` (the capture in a browser app: no
 text of a page reaches a line), `v0130_uilog_maud.rs` (the script of server pages), `v0130_uilog_page.rs`,
 `v0130_uilog_section.rs` and `v0130_uilog_names.rs`. A page load that never finishes fails after 30 s with its address
-instead of hanging the run. The helpers are
+instead of hanging the run.
+
+CI runs the files in four parts side by side (`cargo xtask browser-tests --part <1 to 4>`, the lists
+are in `crates/xtask/src/browser.rs`; a new test file goes into one of them, else a test of `xtask`
+fails). A test that fails is run once more alone, in a fresh browser. When it passes then, the part
+stays green and names it as **unsteady** in its log and in the job's summary; more than three in one
+part make the part red, and so does a test that fails twice. An unsteady test is a task: find what
+it races.
+
+The helpers are
 in docs/conventions.md, section 10. Since 0.5.1 a click lands only on the element it names: one
 that something else covers (a phone's fixed tab bar) is scrolled to the middle of the window first,
 and when it is still covered the test fails and names the cover; since 0.5.2 a hit inside a form
@@ -1570,6 +1579,7 @@ In the repository's folder (PowerShell; a shared `CARGO_TARGET_DIR` is fine, car
 ```powershell
 cd crates/aba-gallery; trunk build; cd ../..   # optional: the tests build it when it is stale
 cargo test -p aba-browser-tests                   # every file; one file: --test w3_flows
+cargo xtask browser-tests --part 3                # one part as CI runs it, the second runs included
 cargo run -p aba-browser-tests --bin aba-gallery-serve -- 0   # serves the gallery, prints the URL
 ```
 

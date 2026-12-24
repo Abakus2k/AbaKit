@@ -15,7 +15,7 @@ markup; docs/themes.md the theme system; docs/adopt-v0.4.md how an app moves ont
 | `crates/aba-gallery` | wasm32 (trunk) | every widget and flow in every state |
 | `crates/aba-browser-tests` | host | the test server and the headless-Chrome harness, the maud gallery pages |
 | `crates/aba-contract` | host (tests only) | the HTML normaliser and the fixture compare |
-| `crates/xtask` | host | `cargo xtask css` |
+| `crates/xtask` | host | `cargo xtask css`, `cargo xtask browser-tests` |
 
 Section 12 maps each area (the widgets of 0.3, the new widgets, the flows, the maud twins, the
 themes) to its files. A change to one widget touches the files of its area: its code, its texts,
@@ -378,7 +378,7 @@ every area adds to is split into one file per area and joined by the code, not b
 | the maud contract tests | `tests/contract_maud/<area>.rs` | `all_tested()`: the `maud/` folder coverage and the section-6 check |
 | the gallery pages | `crates/aba-gallery/src/pages/<area>.rs`: `pages(area)` | `Area::pages()` appends them |
 | the maud gallery pages | `crates/aba-browser-tests/src/maud_pages/<area>.rs`: `PAGES` | `all_pages()`: index and routes |
-| the browser tests | `tests/v05_<area>.rs` | a test binary each (CI runs them all) |
+| the browser tests | `tests/v05_<area>.rs` | a test binary each; CI runs them all, in parts: a new file goes into one of `PARTS` in `crates/xtask/src/browser.rs` |
 
 A change edits the files of its own area and creates new files only in its own folder. A change to
 a shared file (section 12) is one commit of its own, made before the others start.

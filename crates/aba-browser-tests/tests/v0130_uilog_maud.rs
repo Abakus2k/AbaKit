@@ -330,6 +330,19 @@ fn answer(s: &Session, status: &str) {
     assert_eq!(fetch(s, "POST", &path).0, 204);
 }
 
+/// Counts in `window.__heard` the sends whose answer the page has, for an answer that leaves nothing
+/// else to see. The count moves a task after the answer came, so the script has dealt with it.
+const HEARD: &str = r#"
+(() => {
+  const real = window.fetch.bind(window);
+  window.__heard = 0;
+  window.fetch = (path, init) => real(path, init).then(answer => {
+    if (path === '/aba/log') setTimeout(() => window.__heard++);
+    return answer;
+  });
+})();
+"#;
+
 /// Leaves the tab as a new one would be: nothing waits, a new session. (The page it does this on
 /// has no log script.)
 fn fresh(s: &mut Session) {
@@ -379,9 +392,11 @@ fn offline_and_the_receivers_other_answers_are_kept_to() {
     fresh(&mut s);
     answer(&s, "html");
     let sends = uilog_demo::sends(&s.url("/"));
+    // The page is told late, so that a press before it knows would show every time.
+    assert_eq!(fetch(&s, "POST", "/__harness/uilog/hold?ms=500").0, 204);
+    s.add_init_script(HEARD);
     s.open_page("/uilog/start", PHONE());
-    s.wait_until("!!localStorage.getItem('aba-uilog.day')", 10_000);
-    s.sleep_ms(500);
+    s.wait_until("window.__heard === 1", 10_000);
     assert_eq!(uilog_demo::sends(&s.url("/")), sends + 1);
     miss(&s);
     assert_eq!(uilog_demo::sends(&s.url("/")), sends + 1);

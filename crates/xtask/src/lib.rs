@@ -1,4 +1,5 @@
-//! AbaKit's build tasks (`cargo xtask css`), as a library so their tests can call them.
+//! AbaKit's build tasks (`cargo xtask css`, `cargo xtask browser-tests`), as a library so their tests
+//! can call them.
 //!
 //! The stylesheet is written from ordered partials, one per area (docs/conventions.md, "CSS"):
 //!
@@ -26,6 +27,8 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+
+pub mod browser;
 
 /// The comment at the top of the generated stylesheet.
 pub const HEADER: &str = "\

@@ -192,13 +192,23 @@ fn from_900_px_the_button_stands_at_the_bottom_edge_and_the_start_corner_beside_
     s.assert_clean();
 }
 
+/// Waits for a toast that stands still: it slides in from 8 px below, as far as the room between
+/// it and the button.
+fn toast_stands(s: &Session) {
+    s.wait_for(".toasts .toast", 3000);
+    s.wait_until(
+        "document.querySelector('.toasts .toast').getAnimations().length === 0",
+        3000,
+    );
+}
+
 #[test]
 fn toasts_stand_above_the_button_and_never_cover_it() {
     let mut s = Session::new();
     for view in [PHONE, DESKTOP] {
         s.open(PAGE, view);
         s.click("#t-toast");
-        s.wait_for(".toasts .toast", 3000);
+        toast_stands(&s);
         let toast = rect(&s, ".toasts .toast");
         let fab = rect(&s, ".fab");
         assert!(
@@ -222,7 +232,7 @@ fn toasts_stand_above_the_button_and_never_cover_it() {
             3000,
         );
         s.click("#t-toast");
-        s.wait_for(".toasts .toast", 3000);
+        toast_stands(&s);
         let toast = rect(&s, ".toasts .toast");
         let fab = rect(&s, ".fab");
         assert!(
