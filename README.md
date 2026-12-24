@@ -33,6 +33,8 @@ redesigned.
 | `telemetry` | the `tracing` setup |
 | `sqlite` | the data layer: open and migrate a database, the `Db` handle, backup and restore ([Data: one way](#data-one-way)); feature `sqlite`, on by default ([Features](#features-a-server-without-a-database-from-050)) |
 | `time` | instants as UTC RFC 3339 text, calendar days as `YYYY-MM-DD` |
+| `pwa` | the manifest, head tags, service worker and register script of an installable app ([docs/pwa.md](docs/pwa.md)) |
+| `uilog` | the receiver of the usage log and its page `/aba/log` ([docs/ui-log.md](docs/ui-log.md)), 0.13.0 |
 | `Language` / `Lang` (crate root) | German (the default) or English for the texts aba-kit writes itself |
 
 **The rule for this repo:** an app owns no widget of its own. Every widget and every workflow that
@@ -45,12 +47,14 @@ change, [docs/adopt-v0.6.md](docs/adopt-v0.6.md) onto the 0.6.0 charts and data 
 [docs/adopt-v0.8.md](docs/adopt-v0.8.md) onto the 0.8.0 tips, facts and browse widgets,
 [docs/adopt-v0.9.md](docs/adopt-v0.9.md) onto the 0.9.0 widgets,
 [docs/adopt-v0.10.md](docs/adopt-v0.10.md) onto the 0.10.0 live displays and tools,
-[docs/adopt-v0.11.md](docs/adopt-v0.11.md) onto 0.11.0, with what each of its Breaking lines means, and
-[docs/adopt-v0.12.md](docs/adopt-v0.12.md) onto 0.12.0, where nothing moves as data comes in
+[docs/adopt-v0.11.md](docs/adopt-v0.11.md) onto 0.11.0, with what each of its Breaking lines means,
+[docs/adopt-v0.12.md](docs/adopt-v0.12.md) onto 0.12.0, where nothing moves as data comes in, and
+[docs/adopt-v0.13.md](docs/adopt-v0.13.md) onto 0.13.0: one layout for every app, server pages that
+refresh in place, and the usage log
 ([docs/kit-requests.md](docs/kit-requests.md) says how an app asks for a kit change);
 [docs/conventions.md](docs/conventions.md) is the rule book for a widget,
 [docs/markup-contract.md](docs/markup-contract.md) its markup, [docs/themes.md](docs/themes.md)
-the theme system.
+the theme system, [docs/layout.md](docs/layout.md) the one layout and [docs/ui-log.md](docs/ui-log.md) the usage log.
 
 Built and tested with stable Rust 1.97.1 (edition 2024; `rust-toolchain.toml`), Leptos 0.8 and
 trunk 0.22.1.
@@ -68,7 +72,7 @@ check) are under Feather's MIT licence; its copyright line and permission notice
 
 ```toml
 [dependencies]
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.12.0" }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.13.0" }
 ```
 
 A Leptos client takes `aba-ui` from the same tag in its own crate (see
@@ -94,17 +98,18 @@ when it uses `time`, `chrono` (0.4) as aba-kit, because their types cross the AP
 ### Features: a server without a database (from 0.5.0)
 
 aba-kit has one Cargo feature, `sqlite`, on by default: the data layer (`aba_kit::sqlite`), which
-compiles SQLite from C (rusqlite's `bundled`), and the tokio runtime only it uses. An app that
+compiles SQLite from C (rusqlite's `bundled`). An app that
 names no feature gets everything, as before. A server that keeps no database, above all one built
 for musl without a C toolchain (a gate, a static site's server), leaves it out:
 
 ```toml
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.12.0", default-features = false }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.13.0", default-features = false }
 ```
 
 What stays is pure Rust: identity (the id rule, `AbaUser`), http (security headers, the CSRF
 guard, `/healthz` and `/api/version` with `VersionInfo`), theme (stylesheet, boot script, maud
-`Shell`, `ThemeCookie`), the maud twins (`ui`), telemetry, time and the language. CI builds this for
+`Shell`, `ThemeCookie`), the maud twins (`ui`), the usage log's receiver (`uilog`), telemetry, time and
+the language. CI builds this for
 `x86_64-unknown-linux-musl` on a runner without a musl C compiler, and runs clippy and the tests
 both with and without the feature.
 
@@ -1071,7 +1076,8 @@ See docs/ui-log.md, "On server pages".
 ## The usage log in a browser app (0.13.0)
 
 `AppFrame` starts it; there is nothing to call. It records only on a device that was switched on, and without that it adds
-no listener, sends no request and stores nothing.
+no listener, sends no request and stores nothing. The code itself is in every app with `AppFrame`, also in one that
+says `UiLog::Off`: about 90 KB of WebAssembly, 44 KB of them gzipped.
 
 - `ui_routes=UiRoutes::new(&["/", "/recipes/:id"])`: the app's patterns, so that a line names a page `/recipes/:` and never
   an id. Without them a page is the number of its navigation entry.
@@ -1213,7 +1219,7 @@ tag and serves `/aba/` (`theme::router()`, under "theme" above):
 
 ```toml
 [dependencies]
-aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.12.0" }
+aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.13.0" }
 leptos = { version = "0.8.23", features = ["csr"] }
 ```
 
@@ -1539,8 +1545,13 @@ Those of 0.11.0: `v0110_hold.rs` (every way a held button ends, its key, its gap
 `v0120_over.rs` (the notice over everything), `v0120_press.rs` (the readout that is pressed,
 the room for words and units), `v0120_words.rs` (badges, buttons and codes that keep their size),
 `v0120_fixed.rs` (table columns that stand still, the light for an answer) and `v0120_fill.rs` (a
-live chart that fits its box). Of 0.13.0: `v0130_hold.rs` (when the finger is off, a hold that the
-program ends, the keys that pass a sheet). A page load that never finishes fails after 30 s with its address
+live chart that fits its box). Those of 0.13.0: `v0130_head.rs`, `v0130_one_screen.rs` and `v0130_nav.rs` (a
+screen's head, the offline line and the start, a page one screen high, the settings entry and five
+places), `v0130_live_parts.rs` (parts of a server page that refresh in place), `v0130_rows.rs` (lamps as links
+and in a fold, fixed lines), `v0130_layout.rs` (the layout check on two demo apps), `v0130_hold.rs` (when the finger is off, a hold that the
+program ends, the keys that pass a sheet) and, for the usage log, `v0130_uilog.rs` (the capture in a browser app: no
+text of a page reaches a line), `v0130_uilog_maud.rs` (the script of server pages), `v0130_uilog_page.rs`,
+`v0130_uilog_section.rs` and `v0130_uilog_names.rs`. A page load that never finishes fails after 30 s with its address
 instead of hanging the run. The helpers are
 in docs/conventions.md, section 10. Since 0.5.1 a click lands only on the element it names: one
 that something else covers (a phone's fixed tab bar) is scrolled to the middle of the window first,

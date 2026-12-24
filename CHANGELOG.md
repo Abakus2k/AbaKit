@@ -7,25 +7,46 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
 ## Unreleased
 
-- **The usage log on server pages:** the script `/aba/aba-log.js` (`theme::LOG_JS`, `LOG_JS_PATH`) records
-  what is pressed and what changes, by the rules of `aba_core::uilog`, and sends it to `/aba/log`. An app with
-  `theme::with_look` gets it without a change of its own: while a device records, a `Shell` page has
-  `data-route` on `<html>` and the script tag; without the mark it is unchanged. New: `theme::current_log()`,
-  the layer `theme::log_asks` for an app only its own people can open, `ui::ui_log_section(lang, page)` and
-  `ui::quiet(content)` with the class `.ui-quiet`. See docs/ui-log.md, "On server pages".
-- **The usage log's receiver:** `aba_kit::uilog` (`Receiver::shared`, `Receiver::local`, `uilog::router`)
-  takes, checks, keeps and shows the lines of the usage log, with a page `/aba/log` in both languages
-  and without a script. `People::One` or `Several` per app (`set_people` while it runs) says whether a
-  device may switch itself on. `aba_kit::ui_name!` is re-exported. An app that does not mount the router
-  has no new route. See docs/ui-log.md. A new dependency of aba-kit (`getrandom`): an app that builds
-  with `--locked` updates its `Cargo.lock`. `tokio` (`rt`, in axum's tree already) is now a dependency of aba-kit
-  also without the feature `sqlite`: the page's export is read on it.
-- **The usage log in a browser app:** `AppFrame` starts it. On a device that is not switched on nothing changes: no
-  listener, no timer, no request, nothing stored. `ui_routes=UiRoutes::new(&["/", "/recipes/:id"])` names the pages,
-  `ui_log=UiLog::Strict` (also `NoKeys`, `Off`) says how much may be recorded, `ui_log_asks=true` lets the app ask its
-  own server once per start whether the device records by itself (only where every visitor is known to it). `<Quiet>`
-  keeps what is inside it out of the log, as a password field always is. An app without the frame calls
-  `aba_ui::uilog::start`. No text of a page can reach the log. See docs/ui-log.md, "In a browser app".
+## 0.13.0 (2026-12-24)
+
+One layout for every app: a head for every screen, a settings entry, five places in a phone's bar, an offline
+line and a start in the frame, a page exactly one screen high, and a check an app runs. Server pages keep their
+values up to date in place. A held button can be ended by the program and says when the finger is off. And the
+usage log: what is pressed and what changes, never a text, off until a device is switched on.
+Additive but for the short Breaking lists. Moving an app: docs/adopt-v0.13.md.
+
+**Size:** the capture of the usage log is in every browser app that uses `AppFrame`, also with
+`ui_log=UiLog::Off`: about 90 KB more WebAssembly (44 KB of them gzipped), twice what was aimed at. The script of
+server pages is 36 KB (12 KB gzipped) and is loaded only on a device that records.
+
+**Breaking**, only for code that builds these types field by field (the builders are unchanged):
+
+- `aba_ui::NavLink` has a new public field `settings`, `aba_kit::theme::NavItem` two, `icon` and `settings`, and
+  `Shortcut` has `over_sheets`.
+- The tables of texts have new public fields: `texts::existing::Existing` `nav_settings`; `texts::widgets::Widgets`
+  `back_to`; `texts::live::Live` `hold_over`; `texts::maud::Maud` `page_stale`; `texts::flows::Flows`
+  `offline_line`, `online_again` and the words of the usage log, all whose names begin with `log_`.
+
+**Breaking**, the behaviour or the look of a widget that was there:
+
+- `HoldButton`: `hold_key="Escape"` is no key (Escape ends a hold); of several buttons with one `hold_key` only
+  one is held by a press, in the uppermost open sheet that shows one, else in the page, the first that is not off
+  (all of them were); a context menu that is opened elsewhere ends a hold, because it takes the key's letting go; a
+  button that is hidden when the time is up does not act.
+- Under a status strip `main` has more room at its end when the page has a floating button (it was missing there).
+
+**Dependencies:** `getrandom` is new in aba-kit, and `tokio` (`rt`, in axum's tree already) is now a dependency also
+without the feature `sqlite`; both are for the usage log's receiver. An app that builds with `--locked` updates its
+`Cargo.lock`. `aba-contract` is now a normal dependency of `aba-browser-tests`.
+
+### Added: one layout for every app
+
+- **`PageHead`** (aba-ui and `aba_kit::ui`): one head for every screen. A way back above the title (the
+  parent's name and address, an ordinary link that says "Back to Recipes"), the one `h1`, a line below,
+  and a place for the screen's actions: under 480 px below the title, from there right of it in a column
+  of their own, never moved by the title's length; `actions_beside` keeps one to three icon buttons right of it everywhere,
+  `hide_title` is for a live dashboard. Room is kept from the start for a title, a line and actions
+  that come later. `.page-head` written by hand stays as it was. Fixtures `widgets/page-head*`.
 - **The navigation has a settings entry.** `NavLink::settings()` (maud `NavItem::settings(lang)`):
   "Settings" or "Einstellungen" in the language of the frame or the page, the gear and `/settings`. It
   is drawn last wherever it stands in the list, with a line above it in the side navigation, and is the
@@ -35,28 +56,6 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   up to five nothing changes. The rule is `aba_core::nav`, the one both twins use.
 - **Icons on server pages:** `NavItem::icon(..)` draws the sign as the Leptos frame does, the More tab
   gets its three dots, and `DenseShell::brand_icon(..)` puts the app's sign before its name.
-- **Breaking:** `aba_ui::NavLink` has a new public field `settings`, `aba_kit::theme::NavItem` two new ones,
-  `icon` and `settings` (only for code that builds them field by field; the builders are unchanged);
-  `texts::existing::Existing` has `nav_settings` (only for code that builds it by hand).
-- Fixed: a long More list is never higher than the room above the bar (it scrolls by itself; it ran off
-  the top of a phone on its side), and in forced colours the More tab is underlined while the current
-  entry is behind it.
-- Server pages whose values change keep them up to date in place: `aba_kit::ui::LivePage` once on
-  the page, `LivePart::new(key, content)` round each piece that changes, and the script
-  `/aba/aba-live.js` (`theme::LIVE_PATH`, `theme::LIVE_JS`, served with an ETag like the others).
-  The script asks for the page again every 30 s, replaces only what the server changed, holds a
-  part back while the person is in it, keeps folds and sideways scroll, reloads once when the parts
-  are others, and says when the page is old. Maud only; fixtures `maud/live-page`, `maud/live-part`.
-- **Breaking** (only for code that builds the table by hand): `texts::maud::Maud` has a new public
-  field, `page_stale`.
-- **Breaking:** the tables of texts have new public fields, `texts::widgets::Widgets` `back_to`,
-  `texts::flows::Flows` `offline_line` and `online_again` (only for code that builds them by hand).
-- **`PageHead`** (aba-ui and `aba_kit::ui`): one head for every screen. A way back above the title (the
-  parent's name and address, an ordinary link that says "Back to Recipes"), the one `h1`, a line below,
-  and a place for the screen's actions: under 480 px below the title, from there right of it in a column
-  of their own, never moved by the title's length; `actions_beside` keeps one to three icon buttons right of it everywhere,
-  `hide_title` is for a live dashboard. Room is kept from the start for a title, a line and actions
-  that come later. `.page-head` written by hand stays as it was. Fixtures `widgets/page-head*`.
 - **The offline line of the app frame**: `AppFrame offline_note=true` keeps a line of 44 px at the top of
   every page and says there that the device is offline (`offline`, `offline_text`, `on_reconnect`);
   nothing moves, a screen reader hears it once and once that the app is online again. `OfflineNote` has the
@@ -73,7 +72,33 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   (`assert_page`, `assert_nav`); `aba_browser_tests::layout::assert_layout` opens every address at
   390 x 844 and 1280 x 800, reads it the same way and adds where the bar, the title and the back link
   stand and that nothing scrolls sideways. Exceptions carry a reason; one that is not needed fails.
-  `aba-contract` is now a normal dependency of `aba-browser-tests`.
+
+### Added: server pages that stay up to date, and rows of a status list
+
+- **Parts of a server page refresh in place** (maud only): `aba_kit::ui::LivePage` once on
+  the page, `LivePart::new(key, content)` round each piece that changes, and the script
+  `/aba/aba-live.js` (`theme::LIVE_PATH`, `theme::LIVE_JS`, served with an ETag like the others).
+  The script asks for the page again every 30 s, replaces only what the server changed, holds a
+  part back while the person is in it, keeps folds and sideways scroll, reloads once when the parts
+  are others, and says when the page is old. Fixtures `maud/live-page`, `maud/live-part`.
+- **A lamp that is a link.** `href` on `StatusLight` and `AnswerLight` (maud `.href(url)`): the whole
+  lamp is one `a.lamp`, at least 44 px high, with a hover tone and a focus ring, named by its name
+  and its shown word ("Backup, Caution"; the time is not in the name). While the link holds the
+  focus the name stands still, as a pressable readout's does. Fixture `live/lamp-link`.
+- **A lamp that says its own changes** (Leptos): `announce` on both lights, for a lamp with no
+  `Annunciator` around it. A linked one then stands in `div.lamp-row` with its region beside the
+  link.
+- **A lamp as the line of a fold.** `bare` on both lights (maud `.bare()`): `span.lamp.bare`, no box,
+  phrasing content only, on a line of its own. Its time is for the eye only. aba-ui's `Disclosure` gets
+  `title_view`, drawn in place of the title's text; maud's `Disclosure::new` takes a bare lamp as it is.
+  Fixtures `live/lamp-bare`, `widgets/disclosure-lamp`.
+- **A text of a fixed number of lines.** `Row` `meta_lines` (maud `.meta_lines(n)`) and a table
+  column's `lines` (aba-ui `Column::lines(n)`, maud `Table::lines(n)`), 1 to 4: cut with an ellipsis,
+  the room of all lines kept for a shorter and an empty text, the whole text as `title`.
+  `aba_core::table::lines_class` and `MOST_LINES`. Fixtures `widgets/row-lines`, `widgets/table-lines`.
+
+### Added: the held button
+
 - **A held button says when the finger is off.** `on_let_go` on `HoldButton` runs once per press, after its
   `on_hold` or `on_release` and before the next `on_start`: when the finger, the mouse or the key goes up, and
   when nobody would tell later (the window loses the focus, the tab goes to the background, the button goes).
@@ -87,74 +112,73 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   `HoldButton` and `Shortcut::over_sheets()`. They pass every dialog the kit opened itself, not an app's own
   `<dialog>`; only letters, 1 to 9 and F1 to F24 do. While a sheet covers the held button, a sign over it shows
   the hold and how it ended. `use_keys_reach_over_sheets()` says whether such a key works now.
-- **Breaking** (only for code that builds the types field by field): `Shortcut` has a new public field
-  `over_sheets`, `texts::live::Live` has `hold_over`.
-- **Breaking** (behaviour of `HoldButton`): `hold_key="Escape"` is no key (Escape ends a hold); of several buttons
-  with one `hold_key` only one is held by a press, in the uppermost open sheet that shows one, else in the page,
-  the first that is not off (all of them were); a context menu that is opened elsewhere ends a hold, because it
-  takes the key's letting go; a button that is hidden when the time is up does not act by a key.
-- Fixed: a hold whose letting go was lost went on when the same key or the same pointer went down again. It
-  ends now, and the new press begins from zero.
-- Fixed: a `HoldButton` in a closed `Disclosure` counted as seen, so its `hold_key` held it unseen.
-- Fixed: a button that was hidden or made `inert` under a resting finger, without moving, acted when the time
-  was up. It does not.
-- Fixed: a `Sheet` that was closed by Escape and opened again before the browser had sent its `close` event was
-  closed again by that late event.
 
-Rows of a status list. Additive: an app that changes nothing compiles and looks as before.
+### Added: the usage log
 
-- **A lamp that is a link.** `href` on `StatusLight` and `AnswerLight` (maud `.href(url)`): the whole
-  lamp is one `a.lamp`, at least 44 px high, with a hover tone and a focus ring, named by its name
-  and its shown word ("Backup, Caution"; the time is not in the name). While the link holds the
-  focus the name stands still, as a pressable readout's does.
-- **A lamp that says its own changes** (Leptos): `announce` on both lights, for a lamp with no
-  `Annunciator` around it. A linked one then stands in `div.lamp-row` with its region beside the
-  link.
-- **A lamp as the line of a fold.** `bare` on both lights (maud `.bare()`): `span.lamp.bare`, no box,
-  phrasing content only. Its time is for the eye only. aba-ui's `Disclosure` gets `title_view`, drawn
-  in place of the title's text; maud's `Disclosure::new` takes a bare lamp as it is.
-- **A text of a fixed number of lines.** `Row` `meta_lines` (maud `.meta_lines(n)`) and a table
-  column's `lines` (aba-ui `Column::lines(n)`, maud `Table::lines(n)`), 1 to 4: cut with an ellipsis,
-  the room of all lines kept for a shorter and an empty text, the whole text as `title`.
-  `aba_core::table::lines_class` and `MOST_LINES`.
-- A quote that a page wrote unescaped in markup no longer ends a `data-label` of a stacked maud
-  table.
-- Fixed: words hidden far down a full-screen view (`.sr-only`, a hidden legend) no longer make the
-  document scroll; `main` holds them there.
-- Fixed: under a status strip `main` keeps the room for a floating button at its end again, so the
-  button no longer covers the last lines of a long page.
-- **The words and lines of a usage log** (`aba_core::uilog`): what is pressed and what changes on the screen,
-  as short lines that cannot hold a text of a page: fixed words, numbers, route patterns, places
-  (`sheet1/form1/button2`) and names given by `ui_name!` (a literal of `a-z`, `0-9` and `-`, checked while
-  compiling; also `aba_ui::ui_name!`, `UiName` and `UiRoutes`). `Line::read` takes a line only in its one
-  written form, `Line::for_level` leaves out what a stricter level does not record, and the mark cookie is
-  read and written by `uilog::mark` and `mark_lines`. These are the pieces only: nothing records yet.
-- **The rules of the usage log** (`uilog::Recorder`): facts go in with their time (a press, a scroll, a layer
-  that opens, the page that changes), lines come out: one line for a press and what followed it, repeats
-  and scroll runs gathered, a budget a minute and a session with the dropped lines counted, and a level
-  `NoKeys` at which nothing tells what was typed. The kit's markup as tables (`uilog::ZONES`, `BLOCKS`,
-  `KINDS`, `VARIANTS`, `LAYS`) says which element is which word. The rules are cases in
-  `tests/contract/uilog/cases.json`, which a second implementation runs too.
-- **An icon has a name:** `Icon::name` (`dots-horizontal`), `Icon::parse_name` and `Icon::from_paths`.
-- **Breaking** (only for code that builds the table by hand): `texts::flows::Flows` has new public fields, the
-  words of the usage log: all whose names begin with `log_`.
-- **The settings section of the usage log:** `UiLogSection` (aba-ui), last on the settings page: what is
+What is pressed and what changes on the screen, as short lines that cannot hold a text of a page, so that a
+program can find long ways in an app. The tag alone switches nothing on. docs/ui-log.md is the whole of it.
+
+- **In a browser app:** `AppFrame` starts it. On a device that is not switched on nothing changes: no
+  listener, no timer, no request, nothing stored. `ui_routes=UiRoutes::new(&["/", "/recipes/:id"])` names the pages,
+  `ui_log=UiLog::Strict` (also `NoKeys`, `Off`) says how much may be recorded, `ui_log_asks=true` lets the app ask its
+  own server once per start whether the device records by itself (only where every visitor is known to it). `<Quiet>`
+  keeps what is inside it out of the log, as a password field always is. An app without the frame calls
+  `aba_ui::uilog::start`.
+- **On server pages:** the script `/aba/aba-log.js` (`theme::LOG_JS`, `LOG_JS_PATH`), by the same rules. An app with
+  `theme::with_look` gets it without a change of its own: while a device records, a `Shell` page has
+  `data-route` on `<html>` and the script tag; without the mark it is unchanged. `theme::current_log()`,
+  the layer `theme::log_asks` for an app only its own people can open, `ui::ui_log_section(lang, page)` and
+  `ui::quiet(content)` with the class `.ui-quiet`.
+- **The receiver:** `aba_kit::uilog` (`Receiver::shared`, `Receiver::local`, `uilog::router`)
+  takes, checks, keeps and shows the lines, with a page `/aba/log` in both languages and without a script.
+  `People::One` or `Several` per app (`set_people` while it runs) says whether a device may switch itself on. An app
+  that does not mount the router has no new route.
+- **The settings section:** `UiLogSection` (aba-ui), last on the settings page: what is
   recorded, the switch, today's count, what waits on the device with "Send now", and the way to
   `/aba/log`. With `asks` it asks the server whether this person records; without it, and on a device
   that does not record, it draws nothing and sends nothing. Where the server has no switch it says that
-  recording is on. Give `asks` where the address has the switch: only then does the switch stand from the
-  first paint. Under it, what waits on the device and how it is sent (`aba_ui::uilog::outbox`:
+  recording is on. Under it, what waits on the device and how it is sent (`aba_ui::uilog::outbox`:
   `waiting`, `send_now`, `forget`). Fixtures `flows/usage-log*`.
-- **A name for the usage log on a row and a sheet:** `ui=ui_name!("save-week")` on `Row` (its link or
-  button) and `Sheet` (the `dialog`) writes `data-ui`. Without it nothing changes.
-- **A name on a button for the usage log.** `ui=ui_name!("save-week")` on aba-ui's `Button`, `IconButton`,
-  `LinkButton` and `IconLinkButton`, `.ui(ui_name!("save-week"))` on the maud `Button`, `IconButton` and
-  `IconLinkButton`: `data-ui` on the button or link, checked while compiling, never made from data.
-  Without it nothing changes. Spinners (only while they stand in the page: the fallback of a `<Suspense>`
+- **Names:** `ui=ui_name!("save-week")` on aba-ui's `Button`, `IconButton`, `LinkButton`, `IconLinkButton`, `Row` (its
+  link or button) and `Sheet` (the `dialog`), `.ui(ui_name!("save-week"))` on the maud `Button`, `IconButton` and
+  `IconLinkButton`: `data-ui`, a literal of `a-z`, `0-9` and `-` checked while compiling, never made from data. Without
+  it nothing changes. Fixture `widgets/button-ui-name`.
+- **What widgets tell it:** spinners (only while they stand in the page: the fallback of a `<Suspense>`
   that is never shown is no wait), busy buttons, error boxes, toasts, announced notices, message
   pages and the offline line tell a listening log what kind of thing was shown or waited for, never
-  its words; without a log nothing is made for it and no markup changes. Fixture
-  `widgets/button-ui-name`.
+  its words; without a log nothing is made for it and no markup changes.
+- **The words, lines and rules** (`aba_core::uilog`): `Line::read` takes a line only in its one written form,
+  `Line::for_level` leaves out what a stricter level does not record, the mark cookie is read and written by `mark`
+  and `mark_lines`, and `Recorder` makes lines from facts: one line for a press and what followed it, repeats and scroll
+  runs gathered, a budget with the dropped lines counted, and a level `NoKeys` at which nothing tells what was typed. The
+  kit's markup as tables (`ZONES`, `BLOCKS`, `KINDS`, `VARIANTS`, `LAYS`) says which element is which word. The rules are
+  cases in `tests/contract/uilog/cases.json`, which the script of server pages passes too.
+- `Icon::name` (`dots-horizontal`), `Icon::parse_name` and `Icon::from_paths`.
+
+### Fixed
+
+- A long More list is never higher than the room above the bar (it scrolls by itself; it ran off the top of a phone on
+  its side), and in forced colours the More tab is underlined while the current entry is behind it.
+- Words hidden far down a full-screen view (`.sr-only`, a hidden legend) no longer make the document scroll; `main` holds
+  them there.
+- Under a status strip `main` keeps the room for a floating button at its end again, so the button no longer covers the
+  last lines of a long page.
+- A hold whose letting go was lost went on when the same key or the same pointer went down again. It
+  ends now, and the new press begins from zero.
+- A `HoldButton` in a closed `Disclosure` counted as seen, so its `hold_key` held it unseen.
+- A button that was hidden or made `inert` under a resting finger, without moving, acted when the time
+  was up. It does not.
+- A `Sheet` that was closed by Escape and opened again before the browser had sent its `close` event was
+  closed again by that late event.
+- A quote that a page wrote unescaped in markup no longer ends a `data-label` of a stacked maud table.
+
+### Tests and docs
+
+- Browser tests `v0130_head.rs`, `v0130_one_screen.rs`, `v0130_nav.rs`, `v0130_live_parts.rs`, `v0130_rows.rs`,
+  `v0130_layout.rs`, `v0130_hold.rs`, `v0130_uilog.rs`, `v0130_uilog_maud.rs`, `v0130_uilog_page.rs`,
+  `v0130_uilog_section.rs` and `v0130_uilog_names.rs`.
+- docs/adopt-v0.13.md, docs/layout.md and docs/ui-log.md (new), docs/testing-an-app.md (the layout check),
+  docs/conventions.md, docs/markup-contract.md (section 5n), README.
 
 ## 0.12.0 (2026-12-23)
 

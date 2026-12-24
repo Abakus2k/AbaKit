@@ -18,9 +18,9 @@
 //! a maud page can use has the same markup as its aba-ui twin (docs/markup-contract.md).
 //!
 //! Features: `sqlite` (default) is the data layer, the one part that needs a C compiler
-//! (rusqlite's bundled SQLite) and the tokio runtime. With `default-features = false` the crate is
+//! (rusqlite's bundled SQLite). With `default-features = false` the crate is
 //! pure Rust and builds for `x86_64-unknown-linux-musl` without a C toolchain: identity, http,
-//! theme, the maud twins, telemetry, time and the language stay.
+//! theme, the maud twins, the usage log's receiver, telemetry, time and the language stay.
 //!
 //! The six texts aba-kit writes itself (three in the page shell, three JSON error messages) are
 //! German unless the app sets a [`Language`] ([`Lang`], the same type aba-ui provides to its

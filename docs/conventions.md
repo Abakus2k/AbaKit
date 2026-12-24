@@ -149,6 +149,15 @@ its partial, its fixtures, its gallery page and its browser tests.
 - A new control in a sheet that uses a letter, a digit from 1 to 9 or a function key takes it with
   `prevent_default` and is named in `flows::keys::passes_sheets`, the one function that says which keys pass a
   sheet (0.13.0).
+- A lamp, a row's second line or a cell whose text changes keeps its room (0.13.0): `meta_lines`, `lines`, and a
+  `bare` lamp on a line of its own. A screen has one head, `PageHead`, with the room of what comes later, and an
+  action that cannot be used yet is there and disabled, never missing.
+- A new widget that can be pressed, or that is a part of a page of its own, gets its line in the tables of
+  `aba_core::uilog` (`ZONES`, `BLOCKS`, `KINDS`), which the script of server pages copies (0.13.0). One that waits
+  or shows an error tells the usage log its kind through `uilog::told`, never its words. A name (`ui`) comes from
+  `ui_name!` only. See [ui-log.md](ui-log.md).
+- A maud twin that counts its ids (`ui::uid`) uses a prefix that `assets/aba-live.js` knows (`KIT_ID`; a host test
+  compares them, 0.13.0), or every refresh of a live part draws it again.
 
 ### Tips: `title`, `Tooltip`, `FactList` and a row's tone (0.8.0)
 
