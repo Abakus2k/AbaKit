@@ -442,12 +442,12 @@ fn a_hold_button_acts_after_the_time_and_not_before() {
     s.sleep_ms(900);
     assert_eq!(counted(&s, "held"), 0, "let go early");
     assert!(s.attr(&hint, "class").unwrap_or_default().contains("again"));
-    // Leaving the button ends it.
+    // Leaving the button ends it (a mouse is pointer 1; another pointer's way says nothing).
     s.mouse_button("left", at_button, true);
     s.sleep_ms(200);
     s.eval_json(
         "document.querySelector('#hold').dispatchEvent(new PointerEvent('pointermove', \
-         { bubbles: true, isPrimary: true, clientX: 1, clientY: 1 }))",
+         { bubbles: true, isPrimary: true, pointerId: 1, buttons: 1, clientX: 1, clientY: 1 }))",
     );
     s.sleep_ms(1100);
     s.mouse_button("left", at_button, false);
