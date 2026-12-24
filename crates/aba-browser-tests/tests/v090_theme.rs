@@ -118,6 +118,11 @@ fn the_action_button_of_a_toast_is_44_px_high() {
     s.open("/existing/toasts", EN);
     s.click("[data-show=undo]");
     s.wait_for(".toasts .toast .toast-action", 3_000);
+    // A size read while the toast still slides in is rounded on its way: 43.99994 px.
+    s.wait_until(
+        "document.querySelector('.toasts .toast').getAnimations().length === 0",
+        3_000,
+    );
     let [_, _, _, height] = rect(&s, ".toast-action");
     assert!(height >= 44.0, "the action is {height} px high");
     s.screenshot("toast-action-44");
