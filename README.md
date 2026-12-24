@@ -235,6 +235,9 @@ Router::new()
   API answer) as an `<img>` or `<script>` and learn from it, and a page it opens could reach back
   into it. An app that wants another app's page to embed one of its answers cannot do that with
   this layer; none does (each app's CSP allows its own origin only).
+  An answer of the API (a path under `/api`, or a JSON body) that has none of `Cache-Control`, `ETag` and
+  `Last-Modified` also gets `Cache-Control: private, no-store`: it is about one person. An app that
+  wants one kept sets the header itself; a page (HTML) about one person sets its own `no-store`.
 - **`reject_cross_site_writes`** is the CSRF guard. **It is a rule, not an option**, for every app
   that takes its user from `identity`: the identity comes from the network, so without the guard
   any web page the user opens could change the app's state. Every method but GET, HEAD and
@@ -839,6 +842,7 @@ server):
 | CSRF guard, `Sec-Fetch-Site` against `Origin` | A foreign `Origin` (`null` included) is refused whatever `Sec-Fetch-Site` says, so a plain form POST of its own page (`Origin: null` under `no-referrer`) would be refused; its client writes with `fetch()` in `cors` mode, which sends the real origin, so it is not hit | `Sec-Fetch-Site` decides first: `same-origin` and `none` pass whatever `Origin` says, `cross-site`, `same-site` and any other value are refused; only without `Sec-Fetch-Site` does `Origin` decide (`null` refused). Changed because the old rule refused every plain form POST of a maud app |
 | `/healthz`, `/api/version` | `no-store` from the cache middleware | They set `no-store` themselves. Give `health_router` the app's `method_not_allowed_fallback` and merge it outside the request log, so a wrong method keeps its JSON 405 and `/healthz` is not logged (under http, `health_router`) |
 | The version body | `VersionInfo` only | `health_router` takes any `Serialize + Clone` body, so an app with more to say (`personal_data`) flattens `VersionInfo` into its own struct instead of copying the router |
+| Caching of API answers | `no-store` from the cache middleware | The header layer's default is `private, no-store`, for an answer that says nothing itself |
 | Cross-origin headers | None | `Cross-Origin-Resource-Policy: same-origin` and `Cross-Origin-Opener-Policy: same-origin` on every response: another site's page cannot load an answer as a subresource or share a window with a page |
 | Links to the stylesheet and the boot script | The plain addresses | With `?v=` and `theme::files_version()`, so the previous build's service worker does not answer them |
 | Navigation columns | Six, fixed | One per tab, all of one width where the words fit; a label of several words wraps inside its tab, and a word stays whole: a tab is at least as wide as its longest word (`minmax(min-content, 1fr)`, since 0.5.1; 0.4.1 to 0.5.0 broke a long word inside its tab) |

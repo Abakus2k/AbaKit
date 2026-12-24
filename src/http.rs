@@ -16,7 +16,8 @@
 //!     .layer(middleware::from_fn(http::security_headers));
 //! ```
 //!
-//! - [`security_headers`]: the Content-Security-Policy and six more headers on every response.
+//! - [`security_headers`]: the Content-Security-Policy and six more headers on every response, and
+//!   `Cache-Control: private, no-store` on an answer of the API that says nothing itself.
 //! - [`reject_cross_site_writes`]: the CSRF guard. It is a rule, not an option, for every app
 //!   that takes its user from [`crate::identity`]: the identity comes from the network, so
 //!   without the guard any web page the user opens could change the app's state. Its 403
@@ -97,21 +98,52 @@ const NO_STORE: [(HeaderName, &str); 1] = [(header::CACHE_CONTROL, "no-store")];
 
 /// Middleware (`axum::middleware::from_fn`): the security headers on every response, whatever
 /// its status. Put it outermost, so that it also covers what other layers answer.
+///
+/// An answer of the API (a path under `/api`, or a JSON body) that has none of `Cache-Control`,
+/// `ETag` and `Last-Modified` gets `Cache-Control: private, no-store`: it is about one person,
+/// and no browser or proxy keeps it for the next one. An app that wants an answer kept says so
+/// with one of the three.
 pub async fn security_headers(request: Request, next: Next) -> Response {
+    let api = is_api(request.uri().path());
     let response = next.run(request).await;
-    with_security_headers(response, CONTENT_SECURITY_POLICY)
+    with_security_headers(response, CONTENT_SECURITY_POLICY, api)
 }
 
 /// [`security_headers`] with [`CONTENT_SECURITY_POLICY_STRICT`]: the middleware of an app that
 /// runs no WebAssembly (`axum::middleware::from_fn(security_headers_strict)`).
 pub async fn security_headers_strict(request: Request, next: Next) -> Response {
+    let api = is_api(request.uri().path());
     let response = next.run(request).await;
-    with_security_headers(response, CONTENT_SECURITY_POLICY_STRICT)
+    with_security_headers(response, CONTENT_SECURITY_POLICY_STRICT, api)
 }
 
-/// The security headers of both middlewares, `csp` being the policy.
-fn with_security_headers(mut response: Response, csp: &'static str) -> Response {
+/// `/api` or below it.
+fn is_api(path: &str) -> bool {
+    path == "/api" || path.starts_with("/api/")
+}
+
+/// Whether the body is JSON (`application/json`, with or without a charset).
+fn is_json(headers: &HeaderMap) -> bool {
+    headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .is_some_and(|value| value.trim().eq_ignore_ascii_case("application/json"))
+}
+
+/// The security headers of both middlewares, `csp` being the policy, and the default for the
+/// caching of an answer of the API (`api`: by its path).
+fn with_security_headers(mut response: Response, csp: &'static str, api: bool) -> Response {
     let headers = response.headers_mut();
+    let says_itself = [header::CACHE_CONTROL, header::ETAG, header::LAST_MODIFIED]
+        .iter()
+        .any(|name| headers.contains_key(name));
+    if !says_itself && (api || is_json(headers)) {
+        headers.insert(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("private, no-store"),
+        );
+    }
     headers.insert(
         header::CONTENT_SECURITY_POLICY,
         HeaderValue::from_static(csp),
@@ -586,6 +618,64 @@ mod tests {
         let refused = send(Method::POST, "/form", &[("sec-fetch-site", "cross-site")]).await;
         assert_eq!(refused.status(), StatusCode::FORBIDDEN);
         assert_security_headers(&refused);
+    }
+
+    /// An answer of the API is about one person: kept nowhere, unless the app says otherwise.
+    #[tokio::test]
+    async fn an_api_answer_is_not_stored_unless_the_app_says_so() {
+        let app = |strict: bool| {
+            let app = Router::new()
+                .route("/", get(|| async { "a page" }))
+                .route("/api", get(|| async { "text" }))
+                .route("/api/picture", get(|| async { [0_u8; 4] }))
+                .route("/data", get(|| async { Json(1) }))
+                .route("/apis", get(|| async { "not the API" }))
+                .route(
+                    "/api/kept",
+                    get(|| async { ([(header::CACHE_CONTROL, "max-age=60")], Json(1)) }),
+                )
+                .route(
+                    "/api/tagged",
+                    get(|| async { ([(header::ETAG, "\"a\"")], Json(1)) }),
+                )
+                .route(
+                    "/file.json",
+                    get(|| async {
+                        let dated = [(header::LAST_MODIFIED, "Thu, 24 Dec 2026 12:00:00 GMT")];
+                        (dated, Json(1))
+                    }),
+                )
+                .merge(health_router(version()));
+            if strict {
+                app.layer(middleware::from_fn(security_headers_strict))
+            } else {
+                app.layer(middleware::from_fn(security_headers))
+            }
+        };
+        for strict in [false, true] {
+            for (uri, want) in [
+                ("/api", Some("private, no-store")),
+                ("/api/picture", Some("private, no-store")),
+                ("/api/nowhere", Some("private, no-store")),
+                ("/data", Some("private, no-store")),
+                ("/api/kept", Some("max-age=60")),
+                ("/api/tagged", None),
+                ("/file.json", None),
+                ("/api/version", Some("no-store")),
+                ("/", None),
+                ("/apis", None),
+            ] {
+                let response = send_to(app(strict), Method::GET, uri, &[]).await;
+                let found = response
+                    .headers()
+                    .get(header::CACHE_CONTROL)
+                    .map(|value| value.to_str().unwrap());
+                assert_eq!(found, want, "{uri}, strict: {strict}");
+            }
+        }
+        // Also what the guard answers in the app's place.
+        let refused = send(Method::POST, "/form", &[("sec-fetch-site", "cross-site")]).await;
+        assert_eq!(header_of(&refused, "cache-control"), "private, no-store");
     }
 
     /// A page from another site cannot make the browser change state: a form POST needs no

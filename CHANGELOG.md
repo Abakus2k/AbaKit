@@ -14,12 +14,10 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   most four files. Nothing to change in an app.
 - Fixed: two programs that open the same old database at once (a server and one of its commands) run a
   migration once. The second one looks at the version again when it has the write lock.
-
 - Fixed: **the usage log records only the person who switched the device on.** While somebody else is signed
   in on that device, `POST /aba/log` keeps nothing and answers 204, so their page drops its lines. An
   address where nobody signs in works as before. Nothing to change in an app; it takes effect with
   the server that holds the receiver.
-
 - Fixed: **the first page after a deploy has its own stylesheet.** The service worker that was still in charge
   answered `/aba/aba-theme.css` from its cache, so new markup stood under the old rules until the next page.
   Every page of a `Shell`, the theme page and the page of the usage log now link the stylesheet and the boot
@@ -31,6 +29,11 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   - **An app with an `index.html` of its own** (a Leptos client) and a service worker writes
     `theme::files_version()` into its two links when it serves the page. An app that already does so with a
     function of its own (FNV-1a over both files, a zero byte between) gets the same digits and drops it.
+- **An answer of the API is kept nowhere by default.** `http::security_headers` and `security_headers_strict` add
+  `Cache-Control: private, no-store` to an answer under `/api`, or with a JSON body, that has none of
+  `Cache-Control`, `ETag` and `Last-Modified`. An app that sets one of them, or has a cache layer inside
+  this one, sees no change. An answer that should be kept says so itself. Pages (HTML) get no
+  default: an app sets `no-store` on them as before.
 
 ## Unreleased
 
