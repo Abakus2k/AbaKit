@@ -11310,16 +11310,22 @@ html:has(.fab) {
   background: var(--surface-2);
 }
 
-/* Picked: a thicker edge and a check mark, not the colour alone. */
+/* Picked: a thicker edge and a check mark, not the colour alone. Every swatch keeps the mark's
+   room, so a pick (or the switch below) never moves the others. */
 .swatch[aria-pressed="true"] {
   border-color: var(--primary);
   box-shadow: inset 0 0 0 1px var(--primary);
 }
 
-.swatch[aria-pressed="true"]::after {
+.swatch::after {
   content: "\2713" / "";
+  visibility: hidden;
   color: var(--primary);
   font-weight: 700;
+}
+
+.swatch[aria-pressed="true"]::after {
+  visibility: visible;
 }
 
 .swatch-colors {
@@ -11329,6 +11335,58 @@ html:has(.fab) {
   border: 1px solid var(--control-border);
   border-radius: 50%;
   background: linear-gradient(135deg, var(--primary) 0 50%, var(--bg) 50% 100%);
+}
+
+/* The switch that gives this app a theme of its own, and the line under it. A button, because it
+   posts without a script; the track is the switch's of 40-existing.css. A page that comes back to
+   it (#theme-own) shows it in the middle of the window. */
+
+.theme-own {
+  min-width: 0;
+}
+
+.theme-own-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  scroll-margin-block: 45vh;
+}
+
+.theme-own-switch[aria-checked="true"] > .toggle-track {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.theme-own-switch[aria-checked="true"] > .toggle-track::after {
+  background: var(--on-primary);
+  transform: translateX(18px);
+}
+
+/* Both texts lie in one place, the one that is not said now unseen: the line is always as high as
+   the longer one. */
+.theme-own-note {
+  display: grid;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.theme-own-note > span {
+  grid-area: 1 / 1;
+}
+
+.theme-own-note > .theme-own-room {
+  visibility: hidden;
 }
 
 /* Theme preview: a block in another palette or scheme than the page (div.theme-preview with
@@ -11369,12 +11427,14 @@ html:has(.fab) {
     background: CanvasText;
   }
 
-  .check-line.toggle input:checked + .toggle-track {
+  .check-line.toggle input:checked + .toggle-track,
+  .theme-own-switch[aria-checked="true"] > .toggle-track {
     border-color: Highlight;
     background: Highlight;
   }
 
-  .check-line.toggle input:checked + .toggle-track::after {
+  .check-line.toggle input:checked + .toggle-track::after,
+  .theme-own-switch[aria-checked="true"] > .toggle-track::after {
     background: HighlightText;
   }
 
