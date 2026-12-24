@@ -1,5 +1,6 @@
 // aba-boot.js (aba-kit 0.4.0): puts the person's theme on <html> (data-theme, data-palette)
-// before the first paint, from the aba_theme cookie that every app shares. An external file,
+// before the first paint, from the aba_theme cookie that every app shares, or from this app's own
+// cookie (aba_theme_app) when the person overrode the shared theme here. An external file,
 // because the apps' CSP allows no inline script. Served at /aba/aba-boot.js by aba-kit's theme
 // router; a static app copies it next to aba-theme.css. Load it in <head>, before the
 // stylesheet, without async or defer:
@@ -11,9 +12,14 @@
 // localStorage key of 0.3's ThemeSwitch, read once when no cookie exists yet and moved into it.
 // A part the person never picked is left as the page has it. The same rules in Rust:
 // aba_core::theme (docs/themes.md). It also offers window.abaTheme for a page's own script:
-// read(), set({ scheme, palette }), apply({ scheme, palette }), domain(host).
+//   read()                    the choice that counts here (the app's own, else the shared one), or null
+//   set({ scheme, palette })  picks: for this app only while it has its own theme, else for every app
+//   own()                     whether this app has its own theme
+//   setOwn(true | false)      gives it one (it starts as the look shown now) or takes it away
+//   apply({ scheme, palette }), domain(host), ownName(host)
+// set and setOwn answer true when the browser kept the cookie.
 //
-// A change at run time (set, apply) also rewrites the page's meta[name=theme-color] entries to the
+// A change at run time (set, setOwn, apply) also rewrites the page's meta[name=theme-color] entries to the
 // bar colour of the new look, as the server's pages write them (the accent in light, the page in
 // dark; one entry for a picked scheme, a light and a dark one for the system's), so the browser
 // bar follows the picker without a reload. A page without such a meta keeps none, and the first
@@ -21,6 +27,7 @@
 (function () {
   "use strict";
   var NAME = "aba_theme";
+  var OWN = "aba_theme_app";
   var MAX_AGE = 31536000;
   var SHARED = "abaserver.net";
   var SCHEMES = ["system", "light", "dark"];
@@ -66,14 +73,35 @@
     return parts.join("&");
   }
 
-  // The cookie's choice, or null when there is no cookie.
-  function read() {
+  // The name of this app's own cookie. Cookies do not separate ports, so the port is part of it;
+  // 80 and 443 count as none, because a browser leaves them out and a proxy may write them.
+  function ownName(host) {
+    var found = /^(?:\[[^\]]*\]|[^:\[\]]*):([0-9]+)$/.exec(String(host || "").trim());
+    var port = found ? Number(found[1]) : 0;
+    return port > 0 && port <= 65535 && port !== 80 && port !== 443 ? OWN + "_" + port : OWN;
+  }
+
+  var MINE = ownName(location.host);
+
+  // The choice in the cookie of that name, or null when there is no such cookie.
+  function find(name) {
     var pairs = document.cookie ? document.cookie.split(";") : [];
     for (var i = 0; i < pairs.length; i++) {
       var pair = pairs[i].replace(/^\s+/, "");
-      if (pair.indexOf(NAME + "=") === 0) return parse(pair.slice(NAME.length + 1));
+      if (pair.indexOf(name + "=") === 0) return parse(pair.slice(name.length + 1));
     }
     return null;
+  }
+
+  // This app's own theme; null while it follows the shared one (or when nothing in it is readable).
+  function mine() {
+    var choice = find(MINE);
+    return choice && (choice.scheme || choice.palette) ? choice : null;
+  }
+
+  // The choice that counts here, or null when there is no cookie.
+  function read() {
+    return mine() || find(NAME);
   }
 
   // The Domain of the cookie on this host: abaserver.net for every app under it, else none.
@@ -82,19 +110,29 @@
     return name === SHARED || /^[^.].*\.abaserver\.net$/.test(name) ? SHARED : null;
   }
 
-  // Stores a choice; true when the browser kept it.
-  function write(choice) {
-    var attrs = "; Path=/; Max-Age=" + MAX_AGE + "; SameSite=Lax";
-    if (location.protocol === "https:") attrs += "; Secure";
-    var shared = domain(location.hostname);
-    if (shared) {
-      // A host-only cookie of the same name would shadow the shared one.
-      document.cookie = NAME + "=; Path=/; Max-Age=0; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
-      attrs += "; Domain=" + shared;
-    }
-    document.cookie = NAME + "=" + format(choice) + attrs;
-    var back = read();
+  // The attributes of a cookie line that lives for `age` seconds.
+  function attributes(age) {
+    return "; Path=/; Max-Age=" + age + "; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
+  }
+
+  function kept(name, choice) {
+    var back = find(name);
     return back !== null && format(back) === format(choice);
+  }
+
+  // Stores a choice for every app; true when the browser kept it.
+  function write(choice) {
+    var shared = domain(location.hostname);
+    // A host-only cookie of the same name would shadow the shared one.
+    if (shared) document.cookie = NAME + "=" + attributes(0);
+    document.cookie = NAME + "=" + format(choice) + attributes(MAX_AGE) + (shared ? "; Domain=" + shared : "");
+    return kept(NAME, choice);
+  }
+
+  // Stores this app's own theme, both parts; never with a Domain. True when the browser kept it.
+  function writeMine(choice) {
+    document.cookie = MINE + "=" + format(choice) + attributes(MAX_AGE);
+    return kept(MINE, choice);
   }
 
   // Puts what a look names on <html>: data-theme (removed for "system") and data-palette.
@@ -150,13 +188,35 @@
     };
   }
 
+  // The look <html> shows now, both parts named.
+  function shown() {
+    return {
+      scheme: known(SCHEMES, root.getAttribute("data-theme")) || "system",
+      palette: known(PALETTES, root.getAttribute("data-palette")) || "aba"
+    };
+  }
+
   function set(changes) {
-    var choice = read() || {};
+    var own = mine();
+    var choice = own || find(NAME) || {};
     if (known(SCHEMES, changes.scheme)) choice.scheme = changes.scheme;
     if (known(PALETTES, changes.palette)) choice.palette = changes.palette;
-    var kept = write(choice);
+    if (own) {
+      // An own theme always holds both parts.
+      var now = shown();
+      choice = { scheme: choice.scheme || now.scheme, palette: choice.palette || now.palette };
+    }
+    var stored = own ? writeMine(choice) : write(choice);
     apply(look(choice));
-    return kept;
+    return stored;
+  }
+
+  function setOwn(on) {
+    if (on) return mine() !== null || writeMine(shown());
+    document.cookie = MINE + "=" + attributes(0);
+    var back = look(find(NAME));
+    apply({ scheme: back.scheme || "system", palette: back.palette || "aba" });
+    return mine() === null;
   }
 
   try {
@@ -177,5 +237,15 @@
     // The page shows its default look; a broken cookie must not stop it.
   }
 
-  window.abaTheme = { read: read, set: set, apply: apply, domain: domain };
+  window.abaTheme = {
+    read: read,
+    set: set,
+    own: function () {
+      return mine() !== null;
+    },
+    setOwn: setOwn,
+    apply: apply,
+    domain: domain,
+    ownName: ownName
+  };
 })();
