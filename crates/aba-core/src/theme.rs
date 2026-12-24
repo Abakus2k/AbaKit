@@ -14,6 +14,9 @@
 //! from the request, aba-ui reads and writes `document.cookie`, and `aba-boot.js` (the same rules
 //! in JavaScript) applies it before the first paint. docs/themes.md is the whole picture.
 //!
+//! One app may have a theme of its own instead: a second cookie for its address only
+//! ([`own_cookie_name`]), read before the shared one ([`StoredTheme`]).
+//!
 //! ```
 //! use aba_core::theme::{Look, Palette, Scheme, ThemeChoice};
 //!
@@ -255,12 +258,22 @@ impl ThemeChoice {
     }
 }
 
+/// A look with both parts picked.
+impl From<Look> for ThemeChoice {
+    fn from(look: Look) -> ThemeChoice {
+        ThemeChoice::new(look.scheme, look.palette)
+    }
+}
+
 /// The cookie that holds the person's theme for every app.
 pub const COOKIE_NAME: &str = "aba_theme";
 
 /// Where the theme picker's form posts (aba-kit's theme router stores the choice and comes back;
 /// `GET` is aba-kit's theme page).
 pub const THEME_PATH: &str = "/aba/theme";
+
+/// The start of the name of the cookie that holds one app's own theme ([`own_cookie_name`]).
+pub const OWN_COOKIE_NAME: &str = "aba_theme_app";
 
 /// How long the cookie lives, in seconds (`Max-Age`): one year, renewed with every choice.
 pub const COOKIE_MAX_AGE: u32 = 365 * 24 * 60 * 60;
@@ -288,19 +301,125 @@ pub fn cookie_domain(host: &str) -> Option<&'static str> {
     shared.then_some(SHARED_DOMAIN)
 }
 
+/// The port in `host` (`127.0.0.1:8329`, `[::1]:8080`); `None` without one, for anything that is
+/// no address with a port, and for 80 and 443: a browser leaves the usual port out, and a proxy may
+/// write it.
+fn named_port(host: &str) -> Option<u16> {
+    let host = host.trim();
+    let port = match host.strip_prefix('[') {
+        Some(ipv6) => ipv6.split_once(']')?.1.strip_prefix(':')?,
+        None => {
+            host.split_once(':')
+                .filter(|(name, _)| !name.contains(['[', ']']))?
+                .1
+        }
+    };
+    // Digits only: `parse` alone takes a sign, and an IPv6 address without brackets has no port.
+    if port.is_empty() || !port.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    port.parse()
+        .ok()
+        .filter(|port| !matches!(port, 0 | 80 | 443))
+}
+
+/// The name of the cookie that holds the own theme of the app at `host` (the `Host` header, or
+/// `location.host`): [`OWN_COOKIE_NAME`], and with a port that port after it. Cookies do not
+/// separate ports, so without it all apps on `127.0.0.1` would share one "own" theme.
+///
+/// ```
+/// use aba_core::theme::own_cookie_name;
+///
+/// assert_eq!(own_cookie_name("app.abaserver.net"), "aba_theme_app");
+/// assert_eq!(own_cookie_name("127.0.0.1:8329"), "aba_theme_app_8329");
+/// ```
+pub fn own_cookie_name(host: &str) -> String {
+    match named_port(host) {
+        Some(port) => format!("{OWN_COOKIE_NAME}_{port}"),
+        None => OWN_COOKIE_NAME.to_string(),
+    }
+}
+
+/// The value of the cookie `wanted`; the first one wins.
+fn find_named<'a>(cookies: &'a str, wanted: &str) -> Option<&'a str> {
+    cookies.split(';').find_map(|pair| {
+        let (name, value) = pair.trim().split_once('=')?;
+        (name.trim() == wanted).then_some(value.trim())
+    })
+}
+
 /// The value of the [`COOKIE_NAME`] cookie in a `Cookie:` request header or in
 /// `document.cookie` (both are `name=value` pairs separated by `;`); the first one wins.
 pub fn find_cookie(cookies: &str) -> Option<&str> {
-    cookies.split(';').find_map(|pair| {
-        let (name, value) = pair.trim().split_once('=')?;
-        (name.trim() == COOKIE_NAME).then_some(value.trim())
-    })
+    find_named(cookies, COOKIE_NAME)
 }
 
 /// The choice a `Cookie:` header or `document.cookie` holds ([`ThemeChoice::NONE`] without the
 /// cookie).
 pub fn choice_from_cookies(cookies: &str) -> ThemeChoice {
     find_cookie(cookies).map_or(ThemeChoice::NONE, ThemeChoice::parse)
+}
+
+/// What a browser keeps of the theme for one app: the choice all apps share, and the app's own
+/// theme when the person gave it one ("Override the Aba theme"). The own one wins.
+///
+/// ```
+/// use aba_core::theme::{Palette, Scheme, StoredTheme, ThemeChoice};
+///
+/// let cookies = "aba_theme=scheme=light; aba_theme_app_8329=scheme=dark&palette=plum";
+/// let here = StoredTheme::from_cookies(cookies, "127.0.0.1:8329");
+/// assert_eq!(here.choice(), Some(ThemeChoice::new(Scheme::Dark, Palette::Plum)));
+/// // The app on the next port has none of its own.
+/// let there = StoredTheme::from_cookies(cookies, "127.0.0.1:8330");
+/// assert!(!there.is_own());
+/// assert_eq!(there.choice(), Some(ThemeChoice::NONE.with_scheme(Scheme::Light)));
+/// ```
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct StoredTheme {
+    /// The [`COOKIE_NAME`] cookie; `None` without one.
+    pub shared: Option<ThemeChoice>,
+    /// The app's own theme ([`own_cookie_name`]); `None` while the app follows the shared one, and
+    /// also when no part of the cookie can be read.
+    pub own: Option<ThemeChoice>,
+}
+
+impl StoredTheme {
+    /// Reads both from a `Cookie:` header or `document.cookie`, for the app at `host` (the `Host`
+    /// header or `location.host`, with its port).
+    pub fn from_cookies(cookies: &str, host: &str) -> StoredTheme {
+        StoredTheme {
+            shared: find_cookie(cookies).map(ThemeChoice::parse),
+            own: find_named(cookies, &own_cookie_name(host))
+                .map(ThemeChoice::parse)
+                .filter(|own| !own.is_empty()),
+        }
+    }
+
+    /// Whether the app has a theme of its own.
+    pub const fn is_own(self) -> bool {
+        self.own.is_some()
+    }
+
+    /// The choice that counts in this app: its own, else the shared one. A part an own theme does
+    /// not name (a word of a newer kit) shows the app's default, never the shared part.
+    pub fn choice(self) -> Option<ThemeChoice> {
+        self.own.or(self.shared)
+    }
+}
+
+/// The cookie line that gives the app at `host` the theme `own` (both parts, always), or takes it
+/// away (`None`): one `Set-Cookie` header, or one assignment to `document.cookie`. It never has a
+/// `Domain`, so no other host sees it; the shared cookie is not touched.
+pub fn own_cookie_header(own: Option<Look>, host: &str, secure: bool) -> String {
+    let name = own_cookie_name(host);
+    let secure = if secure { "; Secure" } else { "" };
+    match own {
+        Some(look) => format!(
+            "{name}={}; Path=/; Max-Age={COOKIE_MAX_AGE}; SameSite=Lax{secure}",
+            ThemeChoice::from(look).cookie_value()
+        ),
+        None => format!("{name}=; Path=/; Max-Age=0; SameSite=Lax{secure}"),
+    }
 }
 
 /// The cookie lines that store `choice` for a page on `host`, in order: each is the value of
@@ -592,6 +711,121 @@ mod tests {
                 "aba_theme=scheme=dark&palette=ember; Path=/; Max-Age=31536000; SameSite=Lax; Secure; Domain=abaserver.net",
             ]
         );
+    }
+
+    #[test]
+    fn the_own_cookies_name_carries_the_port() {
+        for (host, name) in [
+            // What a browser sends and what `location.host` says.
+            ("abaserver.net", "aba_theme_app"),
+            ("app.abaserver.net", "aba_theme_app"),
+            ("127.0.0.1", "aba_theme_app"),
+            ("127.0.0.1:8329", "aba_theme_app_8329"),
+            ("localhost:8080", "aba_theme_app_8080"),
+            ("app.abaserver.net:8443", "aba_theme_app_8443"),
+            ("127.0.0.1:65535", "aba_theme_app_65535"),
+            ("[::1]", "aba_theme_app"),
+            ("[::1]:8080", "aba_theme_app_8080"),
+            ("[fe80::1%25eth0]:8080", "aba_theme_app_8080"),
+            // The usual ports: a proxy may write what the browser leaves out.
+            ("app.abaserver.net:443", "aba_theme_app"),
+            ("127.0.0.1:80", "aba_theme_app"),
+            ("[::1]:443", "aba_theme_app"),
+            // Missing or odd: never a broken cookie name.
+            ("", "aba_theme_app"),
+            (":", "aba_theme_app"),
+            (":8329", "aba_theme_app_8329"),
+            ("::1", "aba_theme_app"),
+            ("::1:8080", "aba_theme_app"),
+            ("127.0.0.1:", "aba_theme_app"),
+            ("127.0.0.1:0", "aba_theme_app"),
+            ("127.0.0.1:65536", "aba_theme_app"),
+            ("127.0.0.1:99999999999999999999", "aba_theme_app"),
+            ("127.0.0.1:+80", "aba_theme_app"),
+            ("127.0.0.1:-1", "aba_theme_app"),
+            ("127.0.0.1:80a", "aba_theme_app"),
+            ("127.0.0.1:8329; x=1", "aba_theme_app"),
+            ("127.0.0.1:08329", "aba_theme_app_8329"),
+            (" 127.0.0.1:8329 ", "aba_theme_app_8329"),
+            ("[::1:8080", "aba_theme_app"),
+            ("::1]:8080", "aba_theme_app"),
+            ("[::1]x:8080", "aba_theme_app"),
+        ] {
+            assert_eq!(own_cookie_name(host), name, "{host:?}");
+        }
+    }
+
+    #[test]
+    fn an_own_theme_wins_in_its_own_app_only() {
+        let shared = ThemeChoice::NONE.with_scheme(Scheme::Light);
+        let own = ThemeChoice::new(Scheme::Dark, Palette::Plum);
+        let cookies = "a=1; aba_theme=scheme=light; aba_theme_app_8329=scheme=dark&palette=plum";
+        for (host, want) in [
+            ("127.0.0.1:8329", Some(own)),
+            ("127.0.0.1:8330", None),
+            ("127.0.0.1", None),
+            ("", None),
+        ] {
+            let stored = StoredTheme::from_cookies(cookies, host);
+            assert_eq!(stored.shared, Some(shared), "{host}");
+            assert_eq!((stored.own, stored.is_own()), (want, want.is_some()));
+            assert_eq!(stored.choice(), Some(want.unwrap_or(shared)), "{host}");
+        }
+        // The shared cookie is none of the own ones, and an old kit reads only the shared one.
+        let only_own = "aba_theme_app=scheme=dark&palette=plum";
+        assert_eq!(find_cookie(only_own), None);
+        assert_eq!(choice_from_cookies(cookies), shared);
+        let stored = StoredTheme::from_cookies(only_own, "app.abaserver.net");
+        assert_eq!((stored.shared, stored.own), (None, Some(own)));
+        assert_eq!(StoredTheme::from_cookies("", "x"), StoredTheme::default());
+        assert_eq!(StoredTheme::default().choice(), None);
+    }
+
+    #[test]
+    fn an_own_theme_is_read_leniently() {
+        let read = |value: &str| {
+            let cookies = format!("aba_theme=palette=ocean; aba_theme_app={value}");
+            StoredTheme::from_cookies(&cookies, "app.abaserver.net")
+        };
+        // A newer kit's palette: the app's default shows for it, not the shared pick.
+        let newer = read("scheme=dark&palette=neon&density=compact");
+        assert_eq!(newer.own, Some(ThemeChoice::NONE.with_scheme(Scheme::Dark)));
+        assert_eq!(
+            newer.choice().unwrap().look(Palette::Ember),
+            Look::new(Scheme::Dark, Palette::Ember)
+        );
+        // Nothing readable: no own theme.
+        for junk in ["", "on", "scheme=neon", "&&"] {
+            let stored = read(junk);
+            assert!(!stored.is_own(), "{junk}");
+            assert_eq!(
+                stored.choice(),
+                Some(ThemeChoice::NONE.with_palette(Palette::Ocean))
+            );
+        }
+    }
+
+    #[test]
+    fn the_own_cookie_never_names_a_domain_and_holds_both_parts() {
+        let look = Look::palette(Palette::Ember);
+        for (host, secure, name, end) in [
+            ("app.abaserver.net", true, "aba_theme_app", "; Secure"),
+            ("127.0.0.1:8329", false, "aba_theme_app_8329", ""),
+        ] {
+            assert_eq!(
+                own_cookie_header(Some(look), host, secure),
+                format!(
+                    "{name}=scheme=system&palette=ember; Path=/; Max-Age=31536000; SameSite=Lax{end}"
+                )
+            );
+            assert_eq!(
+                own_cookie_header(None, host, secure),
+                format!("{name}=; Path=/; Max-Age=0; SameSite=Lax{end}")
+            );
+        }
+        // Nor does a shared write touch it.
+        let shared = set_cookie_headers(ThemeChoice::from(look), "app.abaserver.net", true);
+        assert!(shared.iter().all(|line| !line.contains(OWN_COOKIE_NAME)));
     }
 
     #[test]

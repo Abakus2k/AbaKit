@@ -17,8 +17,14 @@ crate::strings! {
         palette_ocean: "Ocean", "Ozean";
         palette_plum: "Plum", "Pflaume";
         palette_contrast: "High contrast", "Hoher Kontrast";
-        /// The line under the theme page's heading.
-        applies_everywhere: "The choice applies to every app in this browser.", "Die Wahl gilt für jede App in diesem Browser.";
+        /// A line an app may write over its picker; true whether or not the app has a theme of its own.
+        applies_everywhere: "The Aba theme applies to every app in this browser that has none of its own.", "Die Aba-Darstellung gilt für jede App in diesem Browser, die keine eigene hat.";
+        /// The picker's switch: this app gets a theme of its own.
+        own: "Override the Aba theme", "Aba-Darstellung überschreiben";
+        /// What a pick changes while the switch is off.
+        own_off: "All Aba apps share this theme.", "Alle Aba-Apps teilen diese Darstellung.";
+        /// What a pick changes while the switch is on.
+        own_on: "Only this app. The others keep the Aba theme.", "Nur diese App. Die anderen behalten die Aba-Darstellung.";
         /// The theme page's way back to the page it was opened from.
         back: "Back", "Zurück";
     }
