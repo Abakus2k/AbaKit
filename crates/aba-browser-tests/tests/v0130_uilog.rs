@@ -12,6 +12,7 @@ use aba_core::uilog::Line;
 use chromiumoxide::cdp::browser_protocol::input::{
     DispatchMouseEventParams, DispatchMouseEventType,
 };
+use chromiumoxide::cdp::js_protocol::heap_profiler::CollectGarbageParams;
 use serde_json::Value;
 
 const EN: View = View::phone().lang("en");
@@ -1398,12 +1399,31 @@ fn a_refused_send_that_the_question_does_not_lift_ends_the_log() {
     answer(&s, "real");
 }
 
-/// Also that the log leaves nothing behind for which Chrome drops the page (a dead closure per
-/// timer did).
+/// Chrome cleans up what the page has let go of so far, and has told the page so.
+fn swept(s: &Session) {
+    let _: bool = s.eval(
+        "(window.__swept = false, window.__broom = new FinalizationRegistry(() => { window.__swept = true; }), \
+         window.__broom.register({}, 1), true)",
+    );
+    for _ in 0..100 {
+        s.block_on(s.page().execute(CollectGarbageParams::default()))
+            .expect("the garbage collection");
+        if s.eval("window.__swept") {
+            return;
+        }
+        s.sleep_ms(50);
+    }
+    panic!("the clean-up was never told");
+}
+
+/// Also that the log lets go of nothing while the page goes: the clean-up of a dead closure is a
+/// script, and Chrome drops a page out of its page cache when a script runs in it. What the page let
+/// go of earlier is swept before, or it would do the same at a moment nobody knows.
 #[test]
 fn a_page_out_of_the_page_cache_begins_a_new_session() {
     let s = recording("/?demo=uilog&page-cache", EN);
     after(&s, || tap(&s, "#count"));
+    swept(&s);
     let _: bool =
         s.eval("(window.__kept = true, location.assign('/flows/usage-log-outbox'), true)");
     s.wait_until("location.pathname === '/flows/usage-log-outbox'", 10_000);
