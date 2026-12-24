@@ -231,23 +231,37 @@ const PLANT: &str = r#"
 "#;
 
 /// Where the next control that was not pressed yet can be pressed (`null` when there is none),
-/// whether the last press went into a field, and whether it opened a layer.
+/// whether the last press went into a field, and whether what is open has to be left. While a
+/// sheet or a menu is open its own controls come first, so that what is in it is pressed too.
 const NEXT_CONTROL: &str = r#"(() => {
   const typed = document.activeElement?.matches("input, textarea") ?? false;
-  if (document.querySelector("dialog[open], .menu-list:not([hidden])") && !window.__left) {
-    window.__left = true;
-    return [null, typed, true];
-  }
-  window.__left = false;
-  const all = document.querySelectorAll("button, a, summary, select, input, textarea, label, [role=button]");
+  const layer = [...document.querySelectorAll(
+    "dialog[open], .menu-list:not([hidden]), .nav-more-menu[open] .nav-more-list")]
+    .filter(l => !l.__left && l.checkVisibility()).at(-1);
+  const all = (layer || document).querySelectorAll(
+    "button, a, summary, select, input, textarea, label, [role=button], [role^=menuitem]");
+  const place = (e) => {
+    const way = [e.className, e.type];
+    for (let n = e; n && n !== document.body; n = n.parentElement) {
+      way.push(n.tagName + [...n.parentElement.children].indexOf(n));
+    }
+    return way.join("/");
+  };
+  window.__pressed = window.__pressed || new Set();
   for (const e of all) {
-    if (e.__done || !e.checkVisibility()) continue;
-    e.__done = true;
+    if (!e.checkVisibility() || window.__pressed.has(place(e))) continue;
+    window.__pressed.add(place(e));
     e.scrollIntoView({ block: "center" });
     const b = e.getBoundingClientRect();
     const x = b.left + b.width / 2, y = b.top + b.height / 2;
     if (b.width < 1 || x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+    if (layer) window.__inside = (window.__inside || 0) + 1;
     return [[x, y], typed, false];
+  }
+  if (layer) {
+    // Everything in it was pressed. One that Escape does not close is left alone from now on.
+    layer.__left = true;
+    return [null, typed, true];
   }
   return [null, typed, false];
 })()"#;
@@ -266,9 +280,9 @@ fn holds_marker(text: &str) -> bool {
 }
 
 /// Presses, types and scrolls on every gallery page whose number leaves `part` when divided by
-/// `of`. At most `PRESSES` controls per page.
-fn slip(part: usize, of: usize) {
-    const PRESSES: usize = 45;
+/// `of`, in `view`. A page with more than `PRESSES` controls fails the test.
+fn slip(part: usize, of: usize, view: View) {
+    const PRESSES: usize = 160;
     /// Page loads per session: Chrome keeps 50.
     const LOADS: usize = 36;
     let mut s = Session::new();
@@ -284,15 +298,18 @@ fn slip(part: usize, of: usize) {
     assert!(pages.len() > 60, "the gallery's pages: {}", pages.len());
     let own: Vec<String> = pages.into_iter().skip(part).step_by(of).collect();
     let mut presses = 0;
+    let mut inside = 0;
     let mut silent = Vec::new();
+    let mut left_over = Vec::new();
     for some in own.chunks(LOADS) {
         let mut s = Session::new();
-        s.open(PLAIN, WIDE);
+        s.open(PLAIN, view);
         switch(&s, "on");
         s.add_init_script(PLANT);
         for page in some {
-            s.open(&format!("{page}?capture=1"), WIDE);
+            s.open(&format!("{page}?capture=1"), view);
             assert!(s.eval::<bool>("window.__plant()"), "{page}: no marker");
+            let mut all_pressed = false;
             for _ in 0..PRESSES {
                 let (at, typed, layer): (Option<(f64, f64)>, bool, bool) = s.eval(NEXT_CONTROL);
                 if typed {
@@ -303,12 +320,17 @@ fn slip(part: usize, of: usize) {
                     continue;
                 }
                 let Some(at) = at else {
+                    all_pressed = true;
                     break;
                 };
                 s.mouse_button("left", at, true);
                 s.mouse_button("left", at, false);
                 presses += 1;
             }
+            if !all_pressed {
+                left_over.push(page.clone());
+            }
+            inside += s.eval::<usize>("window.__inside || 0");
             // A key first: what scrolls without a person's input is no line.
             let _: bool = s.eval("(document.activeElement?.blur(), true)");
             s.press("PageDown");
@@ -328,7 +350,7 @@ fn slip(part: usize, of: usize) {
             }
         }
         // The last page's lines go out with it.
-        s.open(PLAIN, WIDE);
+        s.open(PLAIN, view);
         s.sleep_ms(500);
         let all = lines(&s);
         let text = stored(&s.url("")).join("\n");
@@ -347,22 +369,31 @@ fn slip(part: usize, of: usize) {
         assert!(count("scroll") > 3 && count("edit") + count("change") > 3);
     }
     assert_eq!(silent, Vec::<String>::new(), "pages without a line");
-    println!("slip {part}: {} pages, {presses} presses", own.len());
+    assert_eq!(
+        left_over,
+        Vec::<String>::new(),
+        "pages with controls that were not pressed"
+    );
+    assert!(inside > 10, "nothing inside a sheet or a menu: {inside}");
+    println!(
+        "slip {part}: {} pages, {presses} presses, {inside} in a layer",
+        own.len()
+    );
 }
 
 #[test]
 fn no_text_of_a_page_slips_into_the_log_1() {
-    slip(0, 3);
+    slip(0, 3, WIDE);
 }
 
 #[test]
 fn no_text_of_a_page_slips_into_the_log_2() {
-    slip(1, 3);
+    slip(1, 3, WIDE);
 }
 
 #[test]
 fn no_text_of_a_page_slips_into_the_log_3() {
-    slip(2, 3);
+    slip(2, 3, EN);
 }
 
 /// The part of the slip test that has to fail when a name is taken without its check, and an address
@@ -876,11 +907,20 @@ fn quiet_takes_no_part_in_the_layout() {
 const COUNT: &str = r#"
 (() => {
   window.__ears = [];
+  const on = [];
   const add = EventTarget.prototype.addEventListener;
   EventTarget.prototype.addEventListener = function (type, f, o) {
-    if (o && typeof o === "object" && o.passive && o.capture) window.__ears.push(type);
+    if (o && typeof o === "object" && o.passive && o.capture) { window.__ears.push(type); on.push([type, f]); }
     return add.call(this, type, f, o);
   };
+  const remove = EventTarget.prototype.removeEventListener;
+  EventTarget.prototype.removeEventListener = function (type, f, o) {
+    const at = on.findIndex(one => one[0] === type && one[1] === f);
+    if (at >= 0) on.splice(at, 1);
+    return remove.call(this, type, f, o);
+  };
+  // The log's listeners that are still on.
+  window.__on = () => on.length;
   window.__eyes = 0;
   const see = MutationObserver.prototype.observe;
   MutationObserver.prototype.observe = function (what, o) {
@@ -928,9 +968,23 @@ fn without_the_mark_nothing_happens() {
     s.assert_clean();
 }
 
+/// Counts the writes of the "off" cookie from the page.
+const OFFS: &str = r#"
+(() => {
+  window.__offs = 0;
+  const cookie = Object.getOwnPropertyDescriptor(Document.prototype, "cookie");
+  Object.defineProperty(Document.prototype, "cookie", {
+    configurable: true,
+    get() { return cookie.get.call(this); },
+    set(v) { if (String(v).startsWith("aba_uilog=off")) window.__offs++; cookie.set.call(this, v); },
+  });
+})();
+"#;
+
 #[test]
 fn an_app_of_one_person_records_by_itself_from_its_first_page() {
     let mut s = Session::new();
+    s.add_init_script(OFFS);
     s.open(PLAIN, EN);
     let asks = "/?demo=uilog&asks=1";
     // Refused in every way: one question per start and nothing is written.
@@ -953,8 +1007,17 @@ fn an_app_of_one_person_records_by_itself_from_its_first_page() {
     assert_eq!(events(&lines(&s)), ["start", "press"]);
     // Switched off: the next start neither asks nor records.
     switch(&s, "off");
-    let kept = stored(&s.url("")).len();
+    open_app(&mut s, APP, EN);
+    assert_eq!(
+        s.eval::<u32>("window.__offs"),
+        0,
+        "an app that does not ask"
+    );
     open_app(&mut s, asks, EN);
+    assert!(
+        s.eval::<u32>("window.__offs") >= 1,
+        "the off is written again"
+    );
     tap(&s, "#count");
     s.sleep_ms(1_000);
     assert_eq!(asked(&s), Vec::<String>::new());
@@ -966,12 +1029,12 @@ fn an_app_of_one_person_records_by_itself_from_its_first_page() {
         0
     );
     assert!(cookies(&s).contains("aba_uilog=off"));
-    assert!(stored(&s.url("")).len() <= kept.max(2));
 }
 
 #[test]
 fn an_app_that_gets_a_second_person_ends_it() {
     let mut s = Session::new();
+    s.add_init_script(COUNT);
     s.open(PLAIN, EN);
     people(&s, "one");
     let asks = "/?demo=uilog&asks=1";
@@ -979,6 +1042,7 @@ fn an_app_that_gets_a_second_person_ends_it() {
     s.wait_until("document.cookie.includes('aba_uilog=itself')", 5_000);
     after(&s, || tap(&s, "#count"));
     assert!(!keys(&s).is_empty());
+    assert!(s.eval::<u32>("window.__on()") > 10);
     people(&s, "several");
     // The next send is refused, and the page says no more.
     s.wait_until(
@@ -986,11 +1050,16 @@ fn an_app_that_gets_a_second_person_ends_it() {
         45_000,
     );
     assert_eq!(after(&s, || tap(&s, "#count")), Vec::<Value>::new());
+    // A receiver that refuses takes nothing anyway: the listeners have to be gone. The page hears of
+    // the refusal with its next event.
+    assert_eq!(s.eval::<u32>("window.__on()"), 0);
     assert_eq!(stored(&s.url("")).len(), 0);
-    // A reload records nothing that stays.
+    // A reload records nothing: it does not even listen.
     open_app(&mut s, asks, EN);
     tap(&s, "#count");
     s.sleep_ms(1_000);
+    assert_eq!(ears(&s), Vec::<String>::new());
+    assert!(!keys(&s).iter().any(|k| k.starts_with("aba-uilog:")));
     s.open(PLAIN, EN);
     s.sleep_ms(500);
     assert_eq!(stored(&s.url("")).len(), 0);
@@ -1237,6 +1306,118 @@ fn an_error_ends_the_log_and_not_the_app() {
         "it stops at the first error"
     );
     assert_eq!(lines(&s).len(), before);
+    s.assert_clean();
+}
+
+// ---- what hides, what closes, what goes on ------------------------------------------------------
+
+#[test]
+fn a_filter_that_hides_a_closed_fold_closes_nothing() {
+    let s = recording(APP, EN);
+    let new = after(&s, || {
+        let _: bool = s.eval("(document.querySelector('#notes').hidden = true, true)");
+        s.sleep_ms(200);
+        let _: bool = s.eval("(document.querySelector('#notes').hidden = false, true)");
+    });
+    assert_eq!(new, Vec::<Value>::new());
+    s.assert_clean();
+}
+
+#[test]
+fn escape_in_a_password_field_closes_the_sheet_as_no_back_step() {
+    let s = recording(APP, EN);
+    tap(&s, "#open-form");
+    s.wait_for("dialog.sheet[open]", 3_000);
+    s.sleep_ms(900);
+    let _: bool = s.eval(
+        "(() => { const field = document.createElement('input'); field.type = 'password'; \
+         document.querySelector('dialog[open] .sheet-body').prepend(field); field.focus(); return true; })()",
+    );
+    let new = after(&s, || {
+        s.press("Escape");
+        s.wait_until("!document.querySelector('dialog[open]')", 3_000);
+    });
+    assert_eq!(word(only(&new, "close"), "how"), "code", "{new:#?}");
+    s.assert_clean();
+}
+
+#[test]
+fn a_step_back_right_after_a_fold_closed_is_a_step_back() {
+    let s = recording(APP, EN);
+    let nav = "nav a[href='/recipes']";
+    after(&s, || tap(&s, nav));
+    after(&s, || tap(&s, ".nav-link[href='/']"));
+    after(&s, || {
+        tap(&s, "#notes > summary");
+    });
+    let new = after(&s, || {
+        tap(&s, "#notes > summary");
+        s.sleep_ms(60);
+        let _: bool = s.eval("(history.back(), true)");
+    });
+    assert_eq!(word(only(&new, "go"), "how"), "back", "{new:#?}");
+    s.assert_clean();
+}
+
+#[test]
+fn a_refused_send_asks_once_and_goes_on_when_the_answer_is_good() {
+    let s = recording("/?demo=uilog&asks=1", EN);
+    post(&s, "/__harness/uilog/answer?status=403&once=1");
+    after(&s, || tap(&s, "#count"));
+    assert_eq!(asked(&s), Vec::<String>::new());
+    // The network comes back: what waits is sent, and refused once.
+    let mut s = s;
+    s.offline(true);
+    s.offline(false);
+    s.wait_until(
+        "performance.getEntriesByType('resource').some(e => e.name.includes('/aba/log/state'))",
+        45_000,
+    );
+    s.wait_until(
+        "!Object.keys(localStorage).some(k => k.startsWith('aba-uilog:'))",
+        45_000,
+    );
+    assert_eq!(events(&lines(&s)), ["start", "press"]);
+    let new = after(&s, || tap(&s, "#dead"));
+    assert_eq!(events(&new), ["press"], "{new:#?}");
+}
+
+#[test]
+fn a_refused_send_that_the_question_does_not_lift_ends_the_log() {
+    let mut s = Session::new();
+    s.add_init_script(COUNT);
+    s.open(PLAIN, EN);
+    switch(&s, "on");
+    open_app(&mut s, "/?demo=uilog&asks=1", EN);
+    assert!(s.eval::<u32>("window.__on()") > 10);
+    answer(&s, "403");
+    after(&s, || tap(&s, "#count"));
+    s.offline(true);
+    s.offline(false);
+    s.wait_until("window.__on() === 0", 45_000);
+    answer(&s, "real");
+}
+
+#[test]
+fn a_page_out_of_the_page_cache_begins_a_new_session() {
+    let s = recording("/?demo=uilog&page-cache", EN);
+    after(&s, || tap(&s, "#count"));
+    let _: bool =
+        s.eval("(window.__kept = true, location.assign('/flows/usage-log-outbox'), true)");
+    s.wait_until("location.pathname === '/flows/usage-log-outbox'", 10_000);
+    s.sleep_ms(1_000);
+    let _: bool = s.eval("(history.back(), true)");
+    s.wait_until("location.search.includes('demo=uilog')", 10_000);
+    s.sleep_ms(1_000);
+    assert!(
+        s.eval::<bool>("window.__kept === true"),
+        "the page came out of the page cache"
+    );
+    after(&s, || tap(&s, "#dead"));
+    let all = lines(&s);
+    let starts: Vec<&Value> = all.iter().filter(|l| word(l, "e") == "start").collect();
+    assert_eq!(starts.len(), 2, "{all:#?}");
+    assert_ne!(starts[0]["s"], starts[1]["s"]);
     s.assert_clean();
 }
 

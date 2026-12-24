@@ -4,7 +4,7 @@
 //! | Path | What |
 //! |---|---|
 //! | `POST /__harness/uilog/people?n=one\|several` | how many people the app has; the demo starts with `several`, so no other test records by accident |
-//! | `POST /__harness/uilog/answer?status=204\|403\|404\|409\|429\|500\|html\|real` | what `/aba/log` and `/aba/log/state` answer from now on; `html` is a 200 with a web page, as a static app gives, `real` the receiver again |
+//! | `POST /__harness/uilog/answer?status=204\|403\|404\|409\|429\|500\|html\|real` | what `/aba/log` and `/aba/log/state` answer from now on; `html` is a 200 with a web page, as a static app gives, `real` the receiver again; with `&once=1` only the next `POST /aba/log` gets it |
 //! | `GET /__harness/uilog/stored` | the lines the receiver keeps, one per text line |
 //! | `GET /__harness/uilog/sends` | how many `POST /aba/log` have arrived |
 //!
@@ -34,6 +34,8 @@ struct Demo {
     log: Receiver,
     folder: tempfile::TempDir,
     answer: Mutex<Option<String>>,
+    /// The next send only.
+    once: Mutex<Option<String>>,
     sends: AtomicU32,
 }
 
@@ -48,6 +50,7 @@ where
         log: log.clone(),
         folder,
         answer: Mutex::new(None),
+        once: Mutex::new(None),
         sends: AtomicU32::new(0),
     });
     let receiver = uilog::router::<Arc<Demo>>(log)
@@ -64,14 +67,21 @@ where
 /// Counts the sends and, while an answer is set, gives it instead of the receiver.
 async fn answered(State(demo): State<Arc<Demo>>, request: Request, next: Next) -> Response {
     let path = request.uri().path();
+    let mut once = None;
     if path == "/aba/log" && request.method() == Method::POST {
         demo.sends.fetch_add(1, Ordering::SeqCst);
+        once = demo
+            .once
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
     }
-    let set = demo
-        .answer
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .clone();
+    let set = once.or_else(|| {
+        demo.answer
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    });
     let Some(set) = set.filter(|_| path == "/aba/log" || path == "/aba/log/state") else {
         return next.run(request).await;
     };
@@ -113,8 +123,12 @@ async fn set_answer(State(demo): State<Arc<Demo>>, request: Request) -> StatusCo
     let Some(status) = query(&request, "status") else {
         return StatusCode::BAD_REQUEST;
     };
-    *demo.answer.lock().unwrap_or_else(PoisonError::into_inner) =
-        (status != "real").then_some(status);
+    let place = if query(&request, "once").is_some() {
+        &demo.once
+    } else {
+        &demo.answer
+    };
+    *place.lock().unwrap_or_else(PoisonError::into_inner) = (status != "real").then_some(status);
     StatusCode::NO_CONTENT
 }
 

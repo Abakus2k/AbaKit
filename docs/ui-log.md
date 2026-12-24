@@ -161,7 +161,8 @@ refused since the server started.
   this device records by itself. Right only where every visitor is somebody the server knows. On an address strangers can
   open it stays false: there a page without the mark sends nothing and stores nothing.
 - **`Quiet`** is `div.ui-quiet`, `display: contents`. Nothing is recorded for what starts inside it, nor in a password
-  field: no press, miss, change, edit, key, copy or paste. For what tells a secret by its place alone, such as an app's
+  field (`type="password"`, or shown as text with an `autocomplete` that ends in `password`): no press, miss, change,
+  edit, key, copy or paste. For what tells a secret by its place alone, such as an app's
   own number pad.
 - An app without `AppFrame` calls `aba_ui::uilog::start(routes, level, asks, path, nav)` once, in its root and before
   its widgets are built.
@@ -174,7 +175,7 @@ an event that a script made says nothing.
 |---|---|
 | a press | `click` with the `pointerdown` before it; without one it was a key. A button that is off, a held button and a swipe give no click: they are told by the finger |
 | what a press changed | one observer of the page, connected at a press and off again 10 s after the last one, so that the next press knows whether the page changes by itself. It keeps the time of a change and nothing else |
-| layers | one observer of the attributes `open` and `hidden`: dialogs, folds, More, menus. A dialog that is shown in another way is not seen |
+| layers | one observer of the attribute `open` (dialogs, folds, More) and of `hidden` (menus only: what an app hides did not close). A dialog that is shown in another way is not seen |
 | why a layer closed | the close button, a press outside, Escape, the back gesture, else the press inside it, else the program |
 | scrolling | read at most every 100 ms: where the box stands and how high it is |
 | the window | its size, once it rests |
@@ -244,12 +245,16 @@ places are found by the same tables, and what waits is kept and sent as above.
 - What a page shows as it loads is a `note` (a toast, a `.notice`, an `.error-box`). There are no `wait` lines and no
   `i` (icon) field on a server page.
 - A part that `aba-live.js` replaces changes by itself: it writes nothing, and a press near it ends `live`.
-- Nothing inside `ui::quiet(..)` and no password field is recorded.
+- Nothing inside `ui::quiet(..)` and no password field is recorded, also one that the page shows as text for a moment
+  (its `autocomplete` ends in `password`; a field of an own "show password" switch needs that attribute).
+- "Stop recording" ends the capture of a tab that is still open at its next line, and what waits there is dropped.
+  Lines that waited for an app whose pages are all closed stay on the device: such a page carries no tag any more, so
+  nothing reads them, and they are sent if recording is started again.
 - **Level:** a server page does not know the person's level. It always writes `full`; the receiver takes out what the
   level of the app does not keep before it stores a line. So the promises of `nokeys` about what leaves the device hold
   only in a browser app.
 - Without `fetch`, `sessionStorage` or `MutationObserver` the script does nothing. An error in it switches it off.
-- The script is about 35 KB without its comment lines (about 12 KB compressed, when the server compresses), loaded
+- The script is about 36 KB without its comment lines (about 12 KB compressed, when the server compresses), loaded
   only by a device that records.
 
 ### The settings section of a server page

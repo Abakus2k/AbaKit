@@ -144,6 +144,8 @@ fn gallery_pages(areas: &[&str]) -> Vec<String> {
         s.open(&format!("/{area}"), View::desktop().lang("en"));
         paths.extend(links(&s, &format!("/{area}/")));
     }
+    // It breaks the layout rules on purpose (v0130_layout).
+    paths.retain(|path| path != "/flows/layout-wrong");
     paths
 }
 

@@ -334,6 +334,11 @@ fn file_of(dist: &FilePath, path: &str) -> Option<PathBuf> {
 
 /// A file of `dist` as the answer.
 async fn serve_file(file: PathBuf, request: Request) -> Response {
+    // A test that needs a page the browser may keep in its page cache says so in the address.
+    let kept = request
+        .uri()
+        .query()
+        .is_some_and(|query| query.split('&').any(|part| part.starts_with("page-cache")));
     let mut response = match ServeFile::new(&file).try_call(request).await {
         Ok(response) => response.into_response(),
         Err(error) => {
@@ -341,9 +346,10 @@ async fn serve_file(file: PathBuf, request: Request) -> Response {
         }
     };
     // The gallery changes with every build: never cached.
+    let cache = if kept { "no-cache" } else { "no-store" };
     response
         .headers_mut()
-        .insert(header::CACHE_CONTROL, "no-store".parse().unwrap());
+        .insert(header::CACHE_CONTROL, cache.parse().unwrap());
     response
 }
 

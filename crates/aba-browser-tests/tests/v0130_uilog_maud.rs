@@ -5,10 +5,11 @@
 
 use std::collections::BTreeMap;
 
+use aba_browser_tests::maud_pages::v0130_live_parts::drive;
 use aba_browser_tests::{Session, View, js_string, repo_root, uilog_demo};
 use aba_core::uilog::Line;
 use chromiumoxide::cdp::browser_protocol::input::{
-    DispatchMouseEventParams, DispatchMouseEventType,
+    DispatchKeyEventParams, DispatchKeyEventType, DispatchMouseEventParams, DispatchMouseEventType,
 };
 use chromiumoxide::layout::Point;
 use serde_json::Value;
@@ -247,6 +248,8 @@ fn a_form_posted_back_to_its_page_is_no_page_change() {
     s.click("#pad-field");
     s.type_text("qzpin");
     s.click("#secret");
+    s.type_text("hidden");
+    s.click("#shown");
     s.type_text("hidden");
     s.click("#name");
     s.type_text("Oats");
@@ -513,11 +516,18 @@ fn try_eval<T: serde::de::DeserializeOwned>(s: &Session, js: &str) -> Option<T> 
 
 /// Presses what a page has, types in its fields and scrolls it.
 fn use_page(s: &Session) {
-    let count: usize = s.eval(
-        "(() => { const all = [...document.querySelectorAll('a, button, input, select, textarea, summary, \
-         label, [role], [tabindex], p, h2, .row')]; all.forEach((e, i) => e.dataset.slip = i); \
-         return Math.min(all.length, 70); })()",
-    );
+    let number = "(() => { const all = [...document.querySelectorAll('a, button, input, select, textarea, \
+                  summary, label, [role], [tabindex], p, h2, .row')]; all.forEach((e, i) => e.dataset.slip = i); \
+                  return Math.min(all.length, 70); })()";
+    // A page can still be on its way to itself (one that reloads): asked again when it is there.
+    let count: usize = (0..20)
+        .find_map(|_| {
+            try_eval(s, number).or_else(|| {
+                s.sleep_ms(250);
+                None
+            })
+        })
+        .unwrap_or_else(|| s.eval(number));
     for i in 0..count {
         let middle: Option<Option<(f64, f64)>> = try_eval(
             s,
@@ -612,9 +622,235 @@ fn every_maud_page_records_under_the_strict_policy() {
         10_000,
     );
     for page in &pages {
+        // A new session per page: its start line says that the page does record.
+        s.eval::<bool>("(() => { sessionStorage.clear(); return true; })()");
         s.open_url(&format!("http://{address}{page}?lang=en"), PHONE());
-        s.wait_until("!!window.abaLog", 10_000);
+        s.wait_until(
+            "!!window.abaLog && \
+             (JSON.parse(sessionStorage.getItem('aba-uilog.tab') || 'null')?.s.n || 0) >= 1",
+            10_000,
+        );
         s.sleep_ms(50);
         s.assert_clean();
+    }
+}
+
+// ---- what a field, a live part and a page of its own movement leave out --------------------------
+
+fn events_of(s: &Session, event: &str) -> usize {
+    written(s).iter().filter(|line| line["e"] == event).count()
+}
+
+/// A key as a real keyboard sends it, `repeat` for one that is held.
+fn key(s: &Session, kind: DispatchKeyEventType, name: &str, code: i64, repeat: bool) {
+    let event = DispatchKeyEventParams::builder()
+        .r#type(kind)
+        .key(name)
+        .code(name)
+        .windows_virtual_key_code(code)
+        .auto_repeat(repeat)
+        .build()
+        .expect("a key");
+    s.block_on(s.page().execute(event)).expect("the key");
+}
+
+#[test]
+fn a_text_area_that_follows_the_caret_gives_no_scroll() {
+    let mut s = session();
+    switch_on(&mut s);
+    s.open_page("/uilog/write", PHONE());
+    wait_lines(&s, 1);
+    s.click("#long");
+    for _ in 0..8 {
+        s.type_text("qzword");
+        s.press("Enter");
+    }
+    assert!(
+        s.eval::<bool>("document.querySelector('#long').scrollTop > 0"),
+        "the area followed the caret"
+    );
+    s.sleep_ms(1_600);
+    assert_eq!(events_of(&s, "press"), 1);
+    assert_eq!(events_of(&s, "scroll"), 0, "{:#?}", written(&s));
+    s.assert_clean();
+}
+
+#[test]
+fn a_held_key_counts_once_and_enter_and_space_are_no_shortcut() {
+    let mut s = session();
+    switch_on(&mut s);
+    s.open_page("/uilog/write", PHONE());
+    wait_lines(&s, 1);
+    // A page that takes Enter and Space itself.
+    s.eval::<bool>(
+        "(() => { addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') \
+         e.preventDefault(); }, true); return true; })()",
+    );
+    s.press("Enter");
+    s.press(" ");
+    key(&s, DispatchKeyEventType::RawKeyDown, "ArrowDown", 40, false);
+    for _ in 0..3 {
+        key(&s, DispatchKeyEventType::RawKeyDown, "ArrowDown", 40, true);
+    }
+    key(&s, DispatchKeyEventType::KeyUp, "ArrowDown", 40, false);
+    s.sleep_ms(2_400);
+    let lines = written(&s);
+    let keys: Vec<&Value> = lines.iter().filter(|line| line["e"] == "keys").collect();
+    assert_eq!(keys.len(), 1, "{lines:#?}");
+    assert_eq!(keys[0]["arrow"], 1, "{}", keys[0]);
+    assert_eq!(keys[0]["cut"].as_u64().unwrap_or(0), 0, "{}", keys[0]);
+    s.assert_clean();
+}
+
+#[test]
+fn an_open_fold_in_a_part_that_is_replaced_gives_no_line() {
+    const ID: &str = "uilog-fold";
+    drive(ID, |d| d.every = 5);
+    let mut s = session();
+    switch_on(&mut s);
+    s.open_page(&format!("/maud/live-driven/{ID}"), PHONE());
+    wait_lines(&s, 1);
+    s.click("#inner-fold > summary");
+    wait_lines(&s, 3);
+    assert_eq!(events_of(&s, "open"), 1);
+    // The part waits while the focus is in it.
+    s.eval::<bool>("(() => { document.activeElement.blur(); return true; })()");
+    drive(ID, |d| d.value = 2);
+    s.wait_until(
+        "document.querySelector('#value').textContent === 'Value 2'",
+        20_000,
+    );
+    assert!(s.eval::<bool>("document.querySelector('#inner-fold').open"));
+    s.sleep_ms(500);
+    assert_eq!(events_of(&s, "open"), 1, "{:#?}", written(&s));
+    s.assert_clean();
+}
+
+#[test]
+fn a_page_that_changes_by_itself_is_no_use_of_the_tab() {
+    let mut s = session();
+    switch_on(&mut s);
+    s.open_page("/uilog/start", PHONE());
+    wait_lines(&s, 1);
+    s.sleep_ms(300);
+    let seen = "JSON.parse(sessionStorage.getItem('aba-uilog.tab')).seen";
+    let before: u64 = s.eval(seen);
+    s.eval::<bool>(
+        "(() => { let n = 0; const tick = setInterval(() => { \
+         document.querySelector('#words').textContent = 'Now ' + ++n; \
+         if (n === 5) clearInterval(tick); }, 100); return true; })()",
+    );
+    s.wait_until(
+        "document.querySelector('#words').textContent === 'Now 5'",
+        5_000,
+    );
+    s.sleep_ms(200);
+    assert_eq!(s.eval::<u64>(seen), before, "a change kept the tab awake");
+    s.assert_clean();
+}
+
+#[test]
+fn switched_off_elsewhere_the_open_page_drops_what_waits() {
+    let mut s = session();
+    switch_on(&mut s);
+    s.open_page("/uilog/start", PHONE());
+    wait_lines(&s, 1);
+    s.wait_until(
+        "!Object.keys(localStorage).some(k => k.startsWith('aba-uilog:'))",
+        10_000,
+    );
+    s.offline(true);
+    miss(&s);
+    assert_eq!(waiting(&s), 1);
+    // "Stop recording" in another tab: its answer sets this cookie.
+    s.eval::<bool>("(() => { document.cookie = 'aba_uilog=off; Path=/'; return true; })()");
+    s.offline(false);
+    miss(&s);
+    assert_eq!(waiting(&s), 0);
+    let tab = "sessionStorage.getItem('aba-uilog.tab')";
+    let kept: String = s.eval(tab);
+    miss(&s);
+    assert_eq!(s.eval::<String>(tab), kept, "the capture ended");
+}
+
+#[test]
+fn a_refusal_that_a_question_does_not_lift_ends_the_capture() {
+    let mut s = session();
+    switch_on(&mut s);
+    answer(&s, "403");
+    s.open_page("/uilog/ask/start", PHONE());
+    s.wait_until(
+        "performance.getEntriesByType('resource').some(e => e.name.includes('/aba/log/state'))",
+        10_000,
+    );
+    s.sleep_ms(500);
+    assert_eq!(waiting(&s), 1, "the start line stays");
+    miss(&s);
+    assert_eq!(waiting(&s), 1, "nothing is added");
+    answer(&s, "real");
+}
+
+#[test]
+fn an_idle_page_tries_again_after_a_server_in_trouble() {
+    let mut s = session();
+    switch_on(&mut s);
+    answer(&s, "500");
+    s.open_page("/uilog/start", PHONE());
+    wait_lines(&s, 1);
+    s.sleep_ms(500);
+    assert_eq!(waiting(&s), 1);
+    answer(&s, "real");
+    // Nothing is touched and the network does not change: only the timer can do it.
+    s.wait_until(
+        "!Object.keys(localStorage).some(k => k.startsWith('aba-uilog:'))",
+        45_000,
+    );
+    assert_eq!(uilog_demo::stored(&s.url("/")).len(), 1);
+}
+
+// ---- both captures, one address ------------------------------------------------------------------
+
+#[test]
+fn a_browser_app_and_a_server_page_write_into_one_log() {
+    let mut s = session();
+    switch_on(&mut s);
+    s.open_page("/?demo=uilog", PHONE());
+    s.wait_until("document.documentElement.dataset.demoReady === '1'", 20_000);
+    s.sleep_ms(1_100);
+    s.click("#count");
+    s.sleep_ms(2_000);
+    s.open_page("/uilog/start", PHONE());
+    wait_lines(&s, 1);
+    s.click("#fold summary");
+    s.sleep_ms(2_000);
+    s.open_page("/__harness/covered", PHONE());
+    let mut lines = Vec::new();
+    for _ in 0..50 {
+        lines = uilog_demo::stored(&s.url("/"));
+        if lines
+            .iter()
+            .filter(|l| l.contains("\"e\":\"press\""))
+            .count()
+            >= 2
+        {
+            break;
+        }
+        s.sleep_ms(200);
+    }
+    let lines: Vec<Value> = lines
+        .iter()
+        .map(|line| serde_json::from_str(line).expect("json"))
+        .collect();
+    let of = |event: &str| -> Vec<&Value> { lines.iter().filter(|l| l["e"] == event).collect() };
+    let (starts, presses) = (of("start"), of("press"));
+    assert_eq!((starts.len(), presses.len()), (2, 2), "{lines:#?}");
+    assert_ne!(starts[0]["s"], starts[1]["s"], "two sessions");
+    assert_eq!(starts[0]["d"], starts[1]["d"], "one device");
+    for start in &starts {
+        assert_eq!(
+            presses.iter().filter(|p| p["s"] == start["s"]).count(),
+            1,
+            "{lines:#?}"
+        );
     }
 }

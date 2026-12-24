@@ -2686,7 +2686,7 @@ mod tests {
             .map(|line| line.len() + 1)
             .sum();
         assert!(
-            code <= 36_000,
+            code <= 36_500,
             "{code} bytes without comments and indentation"
         );
         // A strict policy allows no WebAssembly; the script needs none.

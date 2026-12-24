@@ -7,6 +7,7 @@
 //! | `/uilog/start` | a fold, a link, a form that posts back here, a quiet box |
 //! | `/uilog/item/{id}` | a page whose address and text hold an id |
 //! | `/uilog/third` | a third page |
+//! | `/uilog/write` | a low text area, and words |
 //! | `/uilog/ask/start`, `/uilog/ask/item/{id}` | the same behind `theme::log_asks` |
 //! | `/api/version` | the build, as `aba_kit::http::health_router` answers it |
 
@@ -90,6 +91,8 @@ fn start(path: &str, saved: bool) -> Markup {
                 }
             }))
             p { input type="password" id="secret" aria-label="Secret"; }
+            // As a page's own "show password" switch leaves it.
+            p { input type="text" id="shown" autocomplete="current-password" aria-label="Shown"; }
         },
     )
 }
@@ -116,6 +119,19 @@ fn third() -> Markup {
         html! {
             div class="page-head" { h1 { "Third" } }
             p { a class="btn" id="back" href="/uilog/start" { "Back" } }
+        },
+    )
+}
+
+fn write() -> Markup {
+    SHELL.page_current(
+        Lang::English,
+        "Write",
+        "/uilog/write",
+        html! {
+            div class="page-head" { h1 { "Write" } }
+            textarea class="input" id="long" rows="2" aria-label="Note" {}
+            p id="words" { "Words that do nothing." }
         },
     )
 }
@@ -157,6 +173,7 @@ where
             get(|Path(id): Path<String>| async move { item(&id) }),
         )
         .route("/uilog/third", get(|| async { third() }))
+        .route("/uilog/write", get(|| async { write() }))
         .route("/api/version", get(version))
         .merge(asking)
 }

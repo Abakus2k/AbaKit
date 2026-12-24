@@ -492,7 +492,8 @@ function batch(now) {
   }
   return {k: e.k, a: a, rest: e.a.length - a.length};
 }
-function free(now) { return !ended && !sending && now >= retryAt && records() && dayCount() <= 1e4; }
+function takes() { return !ended && !sending && records() && dayCount() <= 1e4; }
+function free(now) { return now >= retryAt && takes(); }
 function send(now) {
   var b = free(now) && batch(now);
   if (!b) return;
@@ -514,7 +515,7 @@ function answered(status, b) {
     ended = "unknown";
     if (asks && !asked403) {
       asked403 = true;
-      ask().then(function (ok) { if (ok) { ended = null; failures = retryAt = 0; send(Date.now()); } });
+      ask().then(function (ok) { if (ok) { ended = null; failures = retryAt = 0; send(Date.now()); } else stop(); });
     }
   } else if (status === 409) {
     forget();
@@ -528,6 +529,8 @@ function answered(status, b) {
   } else {
     ended = "end";
   }
+  // The next try, or the retry after a server in trouble: an idle page has nothing else that would set the timer.
+  safe(schedule);
 }
 // The state of the receiver, or null for anything that is not one.
 function state(method, path, body) {
@@ -616,7 +619,8 @@ function uiName(v) {
   for (i = 0; i < m[1].length; i++) x = (x * 31 + m[1].charCodeAt(i)) % 65521;
   return ("000" + x.toString(16)).slice(-4) === m[2] ? m[1] : undefined;
 }
-function quiet(el) { return el.closest(".ui-quiet,input[type=password]") !== null; }
+// A password field, also one that the page shows as text for a moment: its `autocomplete` still says what it is.
+function quiet(el) { return el.closest(".ui-quiet,input[type=password],input[autocomplete$=password]") !== null; }
 function typing(el) {
   return el.matches("textarea,select,input:not([type=button]):not([type=submit]):not([type=reset]):not([type=checkbox]):not([type=radio])") ||
     el.isContentEditable === true;
@@ -632,6 +636,13 @@ function keep() {
 }
 function flushOut() {
   var i, lost;
+  // Switched off in another tab or app: what waits goes, and this page records no more.
+  if (mark() === "off") {
+    out.length = 0;
+    forget();
+    stop();
+    return;
+  }
   for (i = 0; i < out.length; i++) {
     lost = push(out[i]);
     if (lost) rec.addLost(lost);
@@ -647,7 +658,7 @@ function schedule() {
   clearTimeout(timer);
   if (dead) return;
   var t = rec.nextTick(), now = Date.now();
-  if (free(now) && keys().length) {
+  if (takes() && keys().length) {
     var d = Math.max(sentAt + 3e4, retryAt);
     t = t === null ? d : Math.min(t, d);
   }
@@ -659,7 +670,7 @@ function run() {
     var now = Date.now();
     rec.tick(now, out);
     flushOut();
-    if (now - sentAt >= 3e4) { sentAt = now; send(now); }
+    if (now - sentAt >= 3e4 && now >= retryAt) { sentAt = now; send(now); }
     schedule();
   });
 }
@@ -735,6 +746,15 @@ function fact(name, f) {
     schedule();
   });
 }
+// The page changed by itself: that is no use of the tab, so it neither ends its rest nor writes. Only a line that
+// became due meanwhile is kept.
+function stirred() {
+  if (gone) return;
+  rec.feed(Date.now(), "mutated", {}, out);
+  if (!out.length) return;
+  flushOut();
+  schedule();
+}
 function notes() {
   var all = document.querySelectorAll(".toast,.notice,.error-box"), i;
   for (i = 0; i < all.length; i++) {
@@ -802,7 +822,8 @@ function changedField(e) {
   var el = e.target;
   if (el.nodeType !== 1 || quiet(el)) return;
   var found = control(el);
-  if (!found) return;
+  // Typing says nothing until the field is left; only a slider tells on its way.
+  if (!found || (e.type !== "change" && el.type !== "range")) return;
   var k = found[1], at = placeOf(found[0], k), u = uiName(found[0].getAttribute("data-ui"));
   var type = el.type, to, of;
   if (type === "range") {
@@ -810,7 +831,6 @@ function changedField(e) {
     fact("set", {at: at, k: k, u: u, to: Math.min(10, Math.floor((el.value - min) / (max - min) * 10) + 1), of: 10});
     return;
   }
-  if (e.type !== "change") return;
   if (type === "checkbox" || type === "radio" || el.tagName === "SELECT") {
     if (type === "checkbox") { to = el.checked ? 2 : 1; of = 2; }
     else if (type === "radio") {
@@ -827,6 +847,8 @@ function changedField(e) {
 function scrolled(e) {
   var el = e.target === document ? document.scrollingElement : e.target;
   if (el.nodeType !== 1 || el.abaWaits || quiet(el)) return;
+  // A field scrolls with what is typed into it: its length would show.
+  if (el !== document.scrollingElement && (el.matches("textarea,input") || el.isContentEditable === true)) return;
   el.abaWaits = true;
   var by = Date.now() - input[0] < 300 ? input[1] : undefined;
   setTimeout(function () {
@@ -877,7 +899,7 @@ function mutated(records) {
       changed = true;
       if (records[i].attributeName === "open" && t.tagName === "DIALOG" && !quiet(t)) layer(t, t.open);
     }
-    if (changed) fact("mutated", {});
+    if (changed) stirred();
   });
 }
 function resized() {
@@ -899,11 +921,14 @@ function leaving() {
 function keyDown(e) {
   var el = e.target;
   if (el.nodeType !== 1 || quiet(el)) return;
-  input = [Date.now(), "key"];
   var key = e.key === "Escape" ? "escape" : e.key === "Tab" ? "tab" : /^Arrow/.test(e.key) ? "arrow" : null;
   if (key === "escape") fact("cause", {cause: "escape"});
+  // A key in a field moves nothing that is recorded: the page may follow the caret.
   if (typing(el)) return;
-  if (!key && e.defaultPrevented && e.key !== "Shift") key = "shortcut";
+  input = [Date.now(), "key"];
+  // A held key counts once; Enter and Space press what has the focus.
+  if (e.repeat) return;
+  if (!key && e.defaultPrevented && !/^(Shift|Enter| )$/.test(e.key)) key = "shortcut";
   if (key) fact("key", {key: key});
 }
 function record() {
@@ -928,7 +953,12 @@ function record() {
   listen(document, "toggle", toggled);
   listen(document, "copy", function (e) { clipped(e, "copy"); });
   listen(document, "paste", function (e) { clipped(e, "paste"); });
-  listen(document, "aba:live", function () { rec.live(Date.now()); });
+  listen(document, "aba:live", function (e) {
+    rec.live(Date.now());
+    // The script of the live parts opens the folds of the new content again: that is no `open` of the person's.
+    // This runs before the browser's `toggle` for it.
+    [].forEach.call(e.target.querySelectorAll("details"), function (d) { d.abaOpen = d.open; });
+  });
   listen(window, "resize", resized);
   listen(window, "error", function (e) { fact("fault", {k: e.target && e.target !== window ? "file" : "script"}); });
   listen(window, "unhandledrejection", function () { fact("fault", {k: "script"}); });

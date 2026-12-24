@@ -351,6 +351,7 @@ pub(super) fn listen(level: Level) -> Look<Vec<Ear>> {
     let what = web_sys::MutationObserverInit::new();
     what.set_attributes(true);
     what.set_attribute_filter(&js_sys::Array::of2(&"open".into(), &"hidden".into()));
+    what.set_attribute_old_value(true);
     what.set_subtree(true);
     layers.observe_with_options(page::document()?.as_ref(), &what)?;
     ears.push(Box::new(move || layers.disconnect()));
@@ -763,13 +764,22 @@ impl Log {
             if let Some(el) = el
                 && let Some(k) = page::layer_kind(&el)?
             {
-                self.layer_changed(now, el, k)?;
+                // `hidden` opens and closes a menu only: an app hides closed folds and dialogs with
+                // it (a filter), and those did not close.
+                let hides = record
+                    .attribute_name()
+                    .is_some_and(|which| which == "hidden");
+                if hides == (k == LayerKind::Menu) {
+                    // It was open before this change: `open` stood there, `hidden` did not.
+                    let was_open = record.old_value().is_some() != hides;
+                    self.layer_changed(now, el, k, was_open)?;
+                }
             }
         }
         Ok(())
     }
 
-    fn layer_changed(&mut self, now: f64, el: Element, k: LayerKind) -> Look<()> {
+    fn layer_changed(&mut self, now: f64, el: Element, k: LayerKind, was_open: bool) -> Look<()> {
         let known = self.watch.layers.iter().position(|layer| layer.el == el);
         match (page::is_open(&el, k), known) {
             (true, None) => {
@@ -789,7 +799,7 @@ impl Log {
                 self.closed(now, &layer);
             }
             // It was open before the log began.
-            (false, None) if !page::is_quiet(&el)? => {
+            (false, None) if was_open && !page::is_quiet(&el)? => {
                 let at = page::layer_place(&el, k)?;
                 self.closed(now, &Layer { el, at, k });
             }
@@ -799,7 +809,13 @@ impl Log {
     }
 
     fn closed(&mut self, now: f64, layer: &Layer) {
-        if now - self.watch.popped > OWN_STEP_MS {
+        // Only these have a history entry that the kit takes back itself; after a fold or More a
+        // step back is the person's.
+        let steps = matches!(
+            layer.k,
+            LayerKind::Sheet | LayerKind::Menu | LayerKind::Viewer
+        );
+        if steps && now - self.watch.popped > OWN_STEP_MS {
             self.watch.own_step = now;
         }
         let (at, k) = (layer.at, layer.k);
@@ -941,15 +957,17 @@ impl Log {
             return Ok(());
         };
         self.watch.label = None;
+        let key = ev.key();
+        // Kept also from a quiet field, and it writes no line: the dialog around it asks to close
+        // next, and that is no back gesture then.
+        if key == "Escape" {
+            self.watch.escaped = now;
+        }
         if page::is_quiet(&target)? {
             return Ok(());
         }
-        let key = ev.key();
-        if key == "Escape" {
-            self.watch.escaped = now;
-            if !self.watch.layers.is_empty() {
-                self.feed(now, Raw::Cause(Cause::Escape));
-            }
+        if key == "Escape" && !self.watch.layers.is_empty() {
+            self.feed(now, Raw::Cause(Cause::Escape));
         }
         let arrow = key.starts_with("Arrow");
         if arrow {
