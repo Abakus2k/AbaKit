@@ -31,12 +31,14 @@ const run = (changes, options) => {
   const config = Object.assign({}, base, changes || {});
   const listeners = {};
   const out = { shown: [], opened: [], store: new Map(), fetched: [] };
+  // As the browser's cache: a file asked for with another query is another file.
+  const address = (key) => { const url = new URL(key.url); return url.pathname + url.search; };
   const cache = {
     match: async (key) => {
-      const hit = out.store.get(typeof key === 'string' ? key : new URL(key.url).pathname);
+      const hit = out.store.get(typeof key === 'string' ? key : address(key));
       return hit ? hit.clone() : undefined;
     },
-    put: async (key, value) => { out.store.set(typeof key === 'string' ? key : new URL(key.url).pathname, value); },
+    put: async (key, value) => { out.store.set(typeof key === 'string' ? key : address(key), value); },
     keys: async () => [],
     delete: async () => true,
   };
