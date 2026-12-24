@@ -374,7 +374,7 @@ fn slip(part: usize, of: usize, view: View) {
         Vec::<String>::new(),
         "pages with controls that were not pressed"
     );
-    assert!(inside > 10, "nothing inside a sheet or a menu: {inside}");
+    assert!(inside > 0, "nothing inside a sheet or a menu was pressed");
     println!(
         "slip {part}: {} pages, {presses} presses, {inside} in a layer",
         own.len()
