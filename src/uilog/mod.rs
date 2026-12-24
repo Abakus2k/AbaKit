@@ -328,25 +328,27 @@ struct Context {
     local: bool,
     /// The person, or anybody on a local receiver.
     may: bool,
+    /// The proxy names somebody who is not the person.
+    another: bool,
 }
 
 /// The app of a request: the local app (after the `Host` rule, 403), or `X-Aba-App` from a trusted peer (404 for
 /// none or one that was not named, 400 for two).
 fn context(log: &Receiver, caller: &Caller) -> Result<Context, StatusCode> {
     let setup = log.setup();
-    let (app, local, may) = match &setup.kind {
+    let (app, local, may, another) = match &setup.kind {
         Kind::Local { app, hosts } => {
             if !local_host(&caller.host(), hosts) {
                 return Err(StatusCode::FORBIDDEN);
             }
-            (app.clone(), true, true)
+            (app.clone(), true, true, false)
         }
         Kind::Shared {
             identity, person, ..
         } => {
             let app = header_app(identity, caller)?.ok_or(StatusCode::NOT_FOUND)?;
             let may = person.is_some() && caller.user == *person;
-            (app, false, may)
+            (app, false, may, caller.user.is_some() && !may)
         }
     };
     let rules = setup.apps.get(&app).copied().ok_or(StatusCode::NOT_FOUND)?;
@@ -356,6 +358,7 @@ fn context(log: &Receiver, caller: &Caller) -> Result<Context, StatusCode> {
         people: rules.people,
         local,
         may,
+        another,
     })
 }
 
@@ -490,7 +493,8 @@ fn field<'a>(body: &'a [u8], name: &str) -> Option<&'a str> {
     })
 }
 
-/// `POST /aba/log`: the lines of a page. The device cookie alone decides who sends, with or without a person.
+/// `POST /aba/log`: the lines of a page. The device cookie decides who sends, also where nobody is signed in. While
+/// somebody else than the person is signed in on that device, nothing is kept.
 async fn take(State(log): State<Receiver>, caller: Caller, body: Bytes) -> Response {
     let ctx = match context(&log, &caller) {
         Ok(ctx) => ctx,
@@ -510,6 +514,10 @@ async fn take(State(log): State<Receiver>, caller: Caller, body: Bytes) -> Respo
     };
     if mark == Mark::Itself && ctx.people == People::Several {
         return status(StatusCode::CONFLICT);
+    }
+    if ctx.another {
+        // Not a refusal: the page would keep the lines and send them when the person is back.
+        return status(StatusCode::NO_CONTENT);
     }
     let taken = match store.take(&ctx.app, ctx.level, sign, &body, now) {
         Ok(taken) => taken,

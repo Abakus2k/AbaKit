@@ -77,6 +77,12 @@ is told how many people an app has (`People`):
 A person is somebody who can sign in, not a visitor of a public page. "Stop recording" switches the whole device off, in
 every app.
 
+**Only the person who switched it on is recorded.** On a device that several people use, the cookies stay when somebody
+else signs in. A shared receiver keeps nothing of a request that names another person: it answers 204, so the page drops
+the lines and never sends them later under the person's name. There is nothing for the other person to stop, and
+the switch stays the person's. Where nobody signs in (a public address) the device alone decides: there the receiver cannot
+know who holds it.
+
 ## The receiver
 
 ```rust
@@ -109,7 +115,7 @@ let app = Router::new().merge(uilog::router(log));   // inside the app's guard a
 
 | Request | Answer | Who |
 |---|---|---|
-| `POST /aba/log` | 204 taken; 403 no known device or the mark is none or `off`; 409 the app has several people and the mark is `itself`; 413 above 64 KB or 400 lines; 429 today is full; 500 a file cannot be written | the device cookie (shared: a known one; local: a well-formed one) and the mark, with or without a person |
+| `POST /aba/log` | 204 taken; 403 no known device or the mark is none or `off`; 409 the app has several people and the mark is `itself`; 413 above 64 KB or 400 lines; 429 today is full; 500 a file cannot be written | the device cookie (shared: a known one; local: a well-formed one) and the mark, also where nobody is signed in. For another person than the receiver's: 204, and nothing is kept |
 | `GET /aba/log/state` | JSON, `no-store`; sets no cookie | person or local; else 403 `{"may":false}` |
 | `POST /aba/log/on` | sets both cookies, mark `on`; 303 to `/aba/log`, with `Accept: application/json` the state. With the form field `by=itself` the mark is `itself` (an `on` stays `on`), 409 without a cookie when the app has several people or the mark is `off` | person or local |
 | `POST /aba/log/off` | mark `off`, device cookie and device go; answers as `on` | person or local |

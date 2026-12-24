@@ -15,6 +15,11 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 - Fixed: two programs that open the same old database at once (a server and one of its commands) run a
   migration once. The second one looks at the version again when it has the write lock.
 
+- Fixed: **the usage log records only the person who switched the device on.** While somebody else is signed
+  in on that device, `POST /aba/log` keeps nothing and answers 204, so their page drops its lines. An
+  address where nobody signs in works as before. Nothing to change in an app; it takes effect with
+  the server that holds the receiver.
+
 ## Unreleased
 
 ## 0.13.0 (2026-12-25)

@@ -751,6 +751,32 @@ fn a_known_device_sends_without_a_person_and_can_do_nothing_else() {
 }
 
 #[test]
+fn somebody_else_on_a_recording_device_is_not_recorded() {
+    let server = shared();
+    let mut tablet = Device::gated(&server, "p1", "pantry");
+    tablet.start();
+    // The same tablet with the same cookies, somebody else signed in: in an app of several
+    // people and in one that has only one by the receiver's list.
+    for app in ["ledger", "pantry"] {
+        let mut other = Device::gated(&server, "p2", app);
+        other.cookies = tablet.cookies.clone();
+        let answer = other.lines(&[line("gggggg", 1, START), away("gggggg", 2)]);
+        // Taken as far as the page knows, so it drops them and never sends them again.
+        assert_eq!(answer.status, 204, "{app}");
+        assert!(answer.all("set-cookie").is_empty(), "{app}");
+    }
+    let everything = kept(&server.root);
+    assert!(!everything.contains("gggggg"), "{everything}");
+    // The person's own lines come in as before, in both apps.
+    for app in ["ledger", "pantry"] {
+        let mut own = Device::gated(&server, "p1", app);
+        own.cookies = tablet.cookies.clone();
+        assert_eq!(own.lines(&[away("hhhhhh", 1)]).status, 204, "{app}");
+        assert_eq!(stored(&server, app).len(), 1, "{app}");
+    }
+}
+
+#[test]
 fn headers_from_an_untrusted_peer_count_for_nothing() {
     // The proxy is elsewhere: this peer's headers are a client's own.
     let elsewhere: IpAddr = "10.1.2.3".parse().unwrap();
