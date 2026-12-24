@@ -321,7 +321,9 @@ pair; the kit's own badges and notices keep their colours.
 **The person's choice** is the `aba_theme` cookie (`scheme=dark&palette=ember`), shared by every
 app under abaserver.net (`Domain=abaserver.net`; host-only on any other host, so a local run keeps
 its own), `Path=/`, `SameSite=Lax`, `Secure` on https, a year. An app has a default look (its
-palette and scheme); a part the person never picked shows the app's default.
+palette and scheme); a part the person never picked shows the app's default. The picker's switch
+"Override the Aba theme" gives one app a theme of its own (the cookie `aba_theme_app`, for that address
+only): its picks change this app only, and the other apps' picks do not change it.
 
 Serve it:
 
@@ -340,7 +342,7 @@ let logged = Router::new()
 |---|---|
 | `GET /aba/aba-theme.css` | the stylesheet (`Cache-Control: no-cache` with an ETag; with `?v=` and `theme::files_version()`, as a `Shell` links it, kept for a year) |
 | `GET /aba/aba-boot.js` | the boot script: puts the cookie's look on `<html>` before the first paint (an external file, so the CSP needs no inline script); kept as the stylesheet is |
-| `POST /aba/theme` | the theme picker's form without a script: the posted `scheme` or `palette` over the cookie's choice, stored, `303` back to `back` (a path of the app; anything else goes to `/`). The app's `reject_cross_site_writes` guards it like any write |
+| `POST /aba/theme` | the theme picker's form without a script: the posted `scheme` or `palette` over the choice that counts in this app, or its switch (`own`), stored, `303` back to `back` (a path of the app; anything else goes to `/`). The app's `reject_cross_site_writes` guards it like any write |
 | `GET /aba/theme` | a theme page every app gets (`?back=<path>&lang=de\|en&default=<palette>`), rendered on the server in the person's theme |
 
 **A maud app** wraps every view in the shell, which also links the stylesheet:
@@ -412,7 +414,8 @@ layer needs no tokio of aba-kit's own, so it builds with `default-features = fal
 
 The picker of a maud page is the twin `aba_kit::ui::theme_picker(lang, back, scheme, palette)`, a
 form that posts to `/aba/theme`, or the whole theme section `aba_kit::ui::theme_section(lang,
-back, look)` (see [ui](#ui-the-maud-twins)).
+back, look)` (see [ui](#ui-the-maud-twins)). Its switch is there on a page answered inside
+`reject_cross_site_writes` or `with_look`.
 
 **Tokens an app sets.** One token is the app's to set, never the theme's: `--toasts-top`, the
 height of an app's own sticky header, on `:root` (`--toasts-top: 56px;` in its stylesheet). The
@@ -591,7 +594,7 @@ html! {
 | `Field::text`, `::number` (`.unit`), `::textarea`, `::select` (`.group(label, options)`), `::checkbox`, `::switch`, `::file` (`.accept(types)`, `.multiple()`), `::custom` (`.id`, `.value`, `.checked`, `.help`, `.error`, `.required`, `.native_required()`, `.maxlength(n)` (a number's too since 0.5.2), `.width(NumberWidth)` (a number's, since 0.9.0), `.autofocus()`, `.min`, `.max`, `.inputmode`, `.enterkeyhint`, `.hide_label()`, `.label_markup(markup)`, `.label_aside(markup)`) | `TextField`, `NumberField`, `TextArea`, `Select`, `Checkbox`, `Field` |
 | `markdown(source)` (the rules of 0.4) and `Markdown::new(lang, source)` (`.heading_ids()`, `.external_links()`, `.task_lists()`, `.text_hook(&fn)`, `.footnotes()`, `.drop_html_comments()`, `.address_hook(&fn)` (0.7.0), `.row_headers()`, `.id_prefix(..)`, `.content_lang(..)`, `.class(..)`): the same renderer as aba-ui (`aba_core::markdown`) | `Markdown` |
 | `settings_section(heading, body)`, `theme_section(lang, back, look)` (the theme picker under "Theme") | `SettingsSection`, `ThemeSection` |
-| `theme_picker(lang, back, scheme, palette)`: posts to `/aba/theme` (`THEME_PATH`) | `ThemePicker` |
+| `theme_picker(lang, back, scheme, palette)`: posts to `/aba/theme` (`THEME_PATH`); `theme_picker_with(lang, back, look, own)` says whether the switch "Override the Aba theme" is on, off or left out | `ThemePicker` |
 
 Also there: `icon(Icon)`, `Icon`, `Palette`, `Scheme`, `texts(lang)` and `Texts` (the built-in
 words, for a button of the page's own), `uid(prefix)` and `describedby`.
@@ -1429,7 +1432,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `Heart` | `bind: Bind<bool>`, (`label` built-in, `disabled`) | `.icon-btn.heart[aria-pressed]` |
 | `Badge`, `Badges` | `Badge` (`kind: BadgeKind` Default, Ok, Warn, Danger, Info; `icon`, `title`, `breaks` 0.5.2: a word wider than the badge breaks instead of being cut, `widest_of` 0.12.0: every word it can say, so it keeps the widest one's room), children; `Badges` children | `.badge` (+ kind, `.breaks`), `.badges`, `.kept` |
 | `DataTable<R>` | `caption`, `columns: Vec<Column<R>>` (`Column::text(title, cell)`, `Column::new(title, view)`, `.numeric()`, `.sortable(compare)`, `.sortable_by(key)`, `.width_chars(n)` 0.12.0: the column has room for n digits and the table a fixed layout, so a new value moves no column; `.one_line()`: no wrap, an ellipsis, the text as `title`; `.lines(n)` 0.13.0: 1 to 4 lines whose room is kept, in a `span` in the cell, a text one with its text as `title`), `rows: Signal<Vec<R>>`, (`sort`, `hide_caption`, `empty` built-in, `footer: Signal<Vec<R>>` (a `tfoot`, never sorted), `row_class: Callback<R, String>`, `stacked` (below 700 px each row a block of labelled cells), `key: Callback<R, String>` (a row keeps its element through a sort, an insert and a live update: focus, typed text and open folds stay with their record; give it wherever rows can move; a removed row passes its focus on), `version: Callback<R, String>` (with `key`: a row's cells are drawn again only when this text changes, so an open menu or an armed confirm in another row stays; `DayGroupList` has `key` and `version` too), `id` (of the caption)) | `.table-wrap` (`.stacked`), `.table` (`.fixed`, `.least-N`), `col.ch-N`, `.num`, `.one-line`, `.th-sort` |
-| `ThemePicker` | (`back`, `scheme_label`, `palette_label` built-in, `schemes`, `palettes`, `state`, `on_change`): the scheme as a segmented control (one Tab stop, the arrow keys choose), the palettes as swatches; a tap stores the cookie and changes `<html>` in place | `.theme-picker`, `.swatches`, `.swatch` |
+| `ThemePicker` | (`back`, `scheme_label`, `palette_label` built-in, `schemes`, `palettes`, `state`, `on_change`, `own_switch`: false leaves out the switch "Override the Aba theme"): the scheme as a segmented control (one Tab stop, the arrow keys choose), the palettes as swatches; a tap stores the cookie and changes `<html>` in place | `.theme-picker`, `.swatches`, `.swatch` |
 | `ThemeSwitch` | `storage_key` (0.3's key, moved into the cookie once), (`fallback`, `choices`, `label`, `system_label`, `light_label`, `dark_label` built-in, `hide_label`): 0.3's scheme switch | the segmented control's |
 | `Shell`, `Page` | see above; `NavLink::new(href, label)` with `.with_icon(icon)`, `.with_heading(text)` (a section heading before it), `.with_separator()`, `.in_more()`; `NavLink::settings()` is the settings entry and `five_places(links)` keeps a phone's bar to five places (see "Settings and five places"); `Page` takes `class` (one screen's own styles) | `.skip-link`, `.shell`, `.nav`, `.brand`, `.nav-list`, `.nav-link`, `.nav-label`, `.nav-section`, `.nav-heading`, `.nav-sep`, `.main`, `.page` |
 
@@ -1439,7 +1442,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 |---|---|---|
 | `AppFrame` | see "Add it to a client" | the app's root |
 | `SettingsSection` | `title`, children, (`danger`, `class`, `hidden: Signal<bool>`) | a region named by its heading; `danger` marks the one that deletes; maud twin `settings_section` |
-| `ThemeSection` | (`title` built-in) | `<ThemePicker/>` under "Theme"; maud twin `theme_section` |
+| `ThemeSection` | (`title` built-in, `own_switch`) | `<ThemePicker/>` under "Theme"; maud twin `theme_section` |
 | `LanguageSection` | `bind: Bind<Lang>`, (`title`) | the language as a segmented control, each language named in itself |
 | `DataSection` | (`on_export`, `on_import: Callback<ImportedFile>` (`name`, `text`), both optional since 0.5.3, `accept` `application/json`, `title`, `text`, `export_label`, `import_label`, children: the import's options, merge or replace, or the app's own words) | export and import; `download_text(file_name, mime, text)` makes the download, `try_download_text(..)` the same and tells whether the browser got the file; an app whose data lives on its own server gives neither (no buttons, no file input: its heading, its `text` and its children) and no `safety_copy` to `DeleteEverything`, and gives both its own `text` (the defaults speak of a file and of "this device"; the wipe's names the server's copy) |
 | `DeleteEverything` | `on_delete`, (`safety_copy: SafetyCopy` (`SafetyCopy::now(..)` or the async `SafetyCopy::new(..)`), `title`, `text`, `word`, `safety_copy_label` and `second_text` (the checkbox's text and the second sheet's explanation, since 0.9.0), `step`) | two confirmations: in place (focus on Cancel), then a sheet that asks to type a word ("DELETE" / "LÖSCHEN"); the safety copy runs first and a failed copy stops the wipe |
@@ -1463,7 +1466,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 `provide_theme(default)` (AppFrame does it) reads the cookie, puts the look on `<html>`, provides
 the `ThemeState` and reads the cookie again when the window gets the focus back, so a choice made
 meanwhile in another app shows. `use_theme()` gives the state (`look()`, `choice()`,
-`pick_scheme`, `pick_palette`, `pick`, `set_default`, `refresh`); `apply_look`, `document_look`,
+`pick_scheme`, `pick_palette`, `pick`, `is_own`, `set_own`, `set_default`, `refresh`); `apply_look`, `document_look`,
 `read_theme_cookie`, `write_theme_cookie` act directly; `migrate_legacy_theme(key)` moves 0.3's
 `localStorage` word into the cookie once (`aba-boot.js` does the same with `data-legacy-key`).
 `Look`, `Palette`, `Scheme` and `ThemeChoice` are at the crate root.
