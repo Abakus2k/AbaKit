@@ -20,6 +20,18 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   address where nobody signs in works as before. Nothing to change in an app; it takes effect with
   the server that holds the receiver.
 
+- Fixed: **the first page after a deploy has its own stylesheet.** The service worker that was still in charge
+  answered `/aba/aba-theme.css` from its cache, so new markup stood under the old rules until the next page.
+  Every page of a `Shell`, the theme page and the page of the usage log now link the stylesheet and the boot
+  script with a version (`/aba/aba-theme.css?v=<16 hex digits>`), which changes exactly when one of the two
+  files does. Asked for with it, `theme::router()` lets the browser keep the file for a year; without it
+  they are revalidated as before.
+  - **An app's own test that names the plain link** (`href="/aba/aba-theme.css"`) takes the version in:
+    `format!("/aba/aba-theme.css?v={}", aba_kit::theme::files_version())`.
+  - **An app with an `index.html` of its own** (a Leptos client) and a service worker writes
+    `theme::files_version()` into its two links when it serves the page. An app that already does so with a
+    function of its own (FNV-1a over both files, a zero byte between) gets the same digits and drops it.
+
 ## Unreleased
 
 ## 0.13.0 (2026-12-25)

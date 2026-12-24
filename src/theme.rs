@@ -178,6 +178,25 @@ pub const LOG_JS: &str = include_str!("../assets/aba-log.js");
 /// Where [`router`] serves [`LOG_JS`].
 pub const LOG_JS_PATH: &str = "/aba/aba-log.js";
 
+/// The version of the stylesheet and the boot script as this build serves them: 16 hex digits
+/// that change exactly when one of the two files does. A page of a [`Shell`] links both with it
+/// (`/aba/aba-theme.css?v=..`), so a page of a new build never gets the previous build's
+/// stylesheet from the service worker that is still in charge. An app with an `index.html` of
+/// its own writes it into its two links when it serves the page.
+pub fn files_version() -> &'static str {
+    static VERSION: LazyLock<String> = LazyLock::new(|| {
+        let both = [CSS.as_bytes(), BOOT_JS.as_bytes()].join(&0);
+        format!("{:016x}", fnv1a(&both))
+    });
+    &VERSION
+}
+
+/// [`CSS_PATH`] as a page links it.
+static CSS_LINK: LazyLock<String> = LazyLock::new(|| format!("{CSS_PATH}?v={}", files_version()));
+
+/// [`BOOT_PATH`] as a page links it.
+static BOOT_LINK: LazyLock<String> = LazyLock::new(|| format!("{BOOT_PATH}?v={}", files_version()));
+
 /// Changes with the stylesheet, so a browser revalidates with one cheap request.
 static ETAG: LazyLock<String> = LazyLock::new(|| format!("\"{:016x}\"", fnv1a(CSS.as_bytes())));
 
@@ -221,7 +240,8 @@ fn fnv1a(bytes: &[u8]) -> u64 {
 /// `GET /aba/aba-more.js` (the more script), `GET /aba/aba-pager.js` (the pager script),
 /// `GET /aba/aba-live.js` (the live script), `GET /aba/aba-log.js` (the usage log's script), each
 /// `Cache-Control: no-cache` with an ETag (the browser asks every time and gets a 304 while the
-/// file is the same), and [`THEME_PATH`]: `POST` stores the person's theme in the `aba_theme`
+/// file is the same; the first two are kept for a year when they are asked for with
+/// [`files_version`]), and [`THEME_PATH`]: `POST` stores the person's theme in the `aba_theme`
 /// cookie and answers `303 See Other` back to the form's `back` (a path of this app); `GET` is a
 /// page with the theme picker. The POST is a write, so the app's
 /// [`reject_cross_site_writes`](crate::http::reject_cross_site_writes) guards it like any other.
@@ -241,17 +261,32 @@ where
         .route(THEME_PATH, get(theme_page).post(store_theme))
 }
 
-async fn css(headers: HeaderMap) -> Response {
-    revalidated(&headers, ETAG.as_str(), "text/css; charset=utf-8", CSS)
+async fn css(uri: Uri, headers: HeaderMap) -> Response {
+    let response = revalidated(&headers, ETAG.as_str(), "text/css; charset=utf-8", CSS);
+    kept_under_its_version(&uri, response)
 }
 
-async fn boot_js(headers: HeaderMap) -> Response {
-    revalidated(
+async fn boot_js(uri: Uri, headers: HeaderMap) -> Response {
+    let response = revalidated(
         &headers,
         BOOT_ETAG.as_str(),
         "text/javascript; charset=utf-8",
         BOOT_JS,
-    )
+    );
+    kept_under_its_version(&uri, response)
+}
+
+/// Asked for with this build's [`files_version`], the file never changes under that address, so
+/// the browser keeps it: a page costs no request for it. Any other version (a page of another
+/// build) is revalidated.
+fn kept_under_its_version(uri: &Uri, mut response: Response) -> Response {
+    if uri.query().and_then(|query| query.strip_prefix("v=")) == Some(files_version()) {
+        response.headers_mut().insert(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("public, max-age=31536000, immutable"),
+        );
+    }
+    response
 }
 
 async fn chart_js(headers: HeaderMap) -> Response {
@@ -737,7 +772,7 @@ pub(crate) fn themed_head(look: Look, title: &str) -> Markup {
             meta name="theme-color" content=(color) media=[media];
         }
         title { (title) }
-        link rel="stylesheet" href=(CSS_PATH);
+        link rel="stylesheet" href=(*CSS_LINK);
     }
 }
 
@@ -1127,8 +1162,8 @@ impl<'a> Shell<'a> {
                     meta name="theme-color" content=(color) media=[media];
                 }
                 title { (full_title) }
-                script src=(BOOT_PATH) {}
-                link rel="stylesheet" href=(CSS_PATH);
+                script src=(*BOOT_LINK) {}
+                link rel="stylesheet" href=(*CSS_LINK);
             },
         };
         html! {
@@ -1563,6 +1598,38 @@ mod tests {
         assert_eq!(response.status(), StatusCode::OK);
     }
 
+    /// A page links the two files by their version. Under that address the browser may keep
+    /// them; a page of another build gets today's file and asks again.
+    #[tokio::test]
+    async fn a_file_asked_for_by_its_version_is_kept() {
+        let version = files_version();
+        assert!(version.len() == 16 && version.bytes().all(|b| b.is_ascii_hexdigit()));
+        for (path, body) in [(CSS_PATH, CSS), (BOOT_PATH, BOOT_JS)] {
+            for (query, caching) in [
+                (
+                    format!("?v={version}"),
+                    "public, max-age=31536000, immutable",
+                ),
+                ("?v=0123456789abcdef".to_owned(), "no-cache"),
+                ("?v=".to_owned(), "no-cache"),
+                (String::new(), "no-cache"),
+            ] {
+                let request = Request::builder()
+                    .uri(format!("{path}{query}"))
+                    .body(Body::empty())
+                    .unwrap();
+                let response = router::<()>().oneshot(request).await.unwrap();
+                assert_eq!(response.status(), StatusCode::OK);
+                assert_eq!(
+                    header_of(&response, "cache-control"),
+                    caching,
+                    "{path}{query}"
+                );
+                assert_eq!(body_string(response).await, body, "{path}{query}");
+            }
+        }
+    }
+
     #[tokio::test]
     async fn the_boot_script_is_served_as_javascript() {
         let response = router::<()>()
@@ -1773,11 +1840,9 @@ mod tests {
         for forbidden in ["<script>", "<style", "style=", "onclick", "javascript:"] {
             assert!(!page.contains(forbidden), "{forbidden}");
         }
+        let boot = format!(" src=\"/aba/aba-boot.js?v={}\"></script>", files_version());
         for script in page.split("<script").skip(1) {
-            assert!(
-                script.starts_with(" src=\"/aba/aba-boot.js\"></script>"),
-                "{script}"
-            );
+            assert!(script.starts_with(&boot), "{script}");
         }
     }
 
@@ -1797,8 +1862,11 @@ mod tests {
             r##"<meta name="theme-color" content="#2f6b3a" media="(prefers-color-scheme: light)">"##,
             r##"<meta name="theme-color" content="#141713" media="(prefers-color-scheme: dark)">"##,
             // The boot script before the stylesheet: the theme is on <html> before the first
-            // paint, and the script does not wait for the stylesheet.
-            r#"<title>Aufgaben · Planner</title><script src="/aba/aba-boot.js"></script><link rel="stylesheet" href="/aba/aba-theme.css">"#,
+            // paint, and the script does not wait for the stylesheet. Both with their version.
+            &format!(
+                r#"<title>Aufgaben · Planner</title><script src="/aba/aba-boot.js?v={0}"></script><link rel="stylesheet" href="/aba/aba-theme.css?v={0}">"#,
+                files_version()
+            ),
             // The app names no icon: an empty one, so the browser asks for no /favicon.ico.
             r#"<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="data:,"></head>"#,
             r##"<body><a class="skip-link" href="#main">Zum Inhalt springen</a>"##,
@@ -1917,7 +1985,10 @@ mod tests {
             r#"<meta name="color-scheme" content="dark">"#,
             // The bar follows the picked scheme, not the system's.
             r##"<meta name="theme-color" content="#0b0f14">"##,
-            r#"<title>Aufgaben · Planner</title><link rel="stylesheet" href="/aba/aba-theme.css">"#,
+            &format!(
+                r#"<title>Aufgaben · Planner</title><link rel="stylesheet" href="/aba/aba-theme.css?v={}">"#,
+                files_version()
+            ),
         ] {
             assert!(page.contains(part), "missing {part}\nin {page}");
         }
@@ -2340,7 +2411,7 @@ mod tests {
             .into_string();
         assert_eq!(page, plain);
         assert!(page.starts_with(r#"<!DOCTYPE html><html lang="de"><head>"#));
-        assert!(page.contains(r#"<script src="/aba/aba-boot.js"></script>"#));
+        assert!(page.contains(r#"<script src="/aba/aba-boot.js?v="#));
         assert_eq!(current_look(), None);
     }
 

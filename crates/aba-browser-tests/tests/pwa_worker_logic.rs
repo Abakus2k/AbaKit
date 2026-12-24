@@ -305,6 +305,9 @@ fn shell_files_follow_the_version_and_a_dev_worker_goes_to_the_network_first() {
         versioned.store.set('/aba/aba-theme.css', old());
         const fromCopy = await text(await visit(versioned, 'GET', 'no-cors', css));
         const askedVersioned = versioned.fetched.length;
+        // A page of a new build links the file with its version: the copy of the previous build
+        // has another address, so the network answers.
+        const fromNewPage = await text(await visit(versioned, 'GET', 'no-cors', css + '?v=0123456789abcdef'));
         // An unversioned ("dev") worker takes the new file and keeps it for offline.
         const dev = run({ version: 'dev' }, { network: () => Promise.resolve(basic('new')) });
         dev.store.set('/aba/aba-theme.css', old());
@@ -318,11 +321,12 @@ fn shell_files_follow_the_version_and_a_dev_worker_goes_to_the_network_first() {
         const gate = run({ version: 'dev' }, { network: () => Promise.resolve(new Response('x', { status: 502 })) });
         gate.store.set('/aba/aba-theme.css', old());
         const behindGate = await text(await visit(gate, 'GET', 'no-cors', css));
-        return { fromCopy, askedVersioned, fromNetwork, kept, offlineCopy, behindGate };
+        return { fromCopy, askedVersioned, fromNewPage, fromNetwork, kept, offlineCopy, behindGate };
         "#,
     );
     assert_eq!(got["fromCopy"], "old");
     assert_eq!(got["askedVersioned"], 0);
+    assert_eq!(got["fromNewPage"], "new");
     assert_eq!(got["fromNetwork"], "new");
     assert_eq!(got["kept"], "new");
     assert_eq!(got["offlineCopy"], "old");

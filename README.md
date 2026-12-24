@@ -335,8 +335,8 @@ let logged = Router::new()
 
 | Path | What |
 |---|---|
-| `GET /aba/aba-theme.css` | the stylesheet (`Cache-Control: no-cache` with an ETag) |
-| `GET /aba/aba-boot.js` | the boot script: puts the cookie's look on `<html>` before the first paint (an external file, so the CSP needs no inline script) |
+| `GET /aba/aba-theme.css` | the stylesheet (`Cache-Control: no-cache` with an ETag; with `?v=` and `theme::files_version()`, as a `Shell` links it, kept for a year) |
+| `GET /aba/aba-boot.js` | the boot script: puts the cookie's look on `<html>` before the first paint (an external file, so the CSP needs no inline script); kept as the stylesheet is |
 | `POST /aba/theme` | the theme picker's form without a script: the posted `scheme` or `palette` over the cookie's choice, stored, `303` back to `back` (a path of the app; anything else goes to `/`). The app's `reject_cross_site_writes` guards it like any write |
 | `GET /aba/theme` | a theme page every app gets (`?back=<path>&lang=de\|en&default=<palette>`), rendered on the server in the person's theme |
 
@@ -434,6 +434,10 @@ stylesheet (`data-palette` names the app's default palette; see
 <script src="/aba/aba-boot.js" data-palette="aba"></script>
 <link rel="stylesheet" href="/aba/aba-theme.css" />
 ```
+
+With a service worker, the app's server writes `?v=` and `aba_kit::theme::files_version()` after both
+addresses when it serves `index.html`. Otherwise the first page after a deploy gets the previous
+stylesheet from the worker's cache.
 
 **A static app** (no kit server) copies `aba-boot.js` and `aba-theme.css` from the tag and loads
 them the same way; its own script changes the theme through `window.abaTheme.set({ scheme:
@@ -836,6 +840,7 @@ server):
 | `/healthz`, `/api/version` | `no-store` from the cache middleware | They set `no-store` themselves. Give `health_router` the app's `method_not_allowed_fallback` and merge it outside the request log, so a wrong method keeps its JSON 405 and `/healthz` is not logged (under http, `health_router`) |
 | The version body | `VersionInfo` only | `health_router` takes any `Serialize + Clone` body, so an app with more to say (`personal_data`) flattens `VersionInfo` into its own struct instead of copying the router |
 | Cross-origin headers | None | `Cross-Origin-Resource-Policy: same-origin` and `Cross-Origin-Opener-Policy: same-origin` on every response: another site's page cannot load an answer as a subresource or share a window with a page |
+| Links to the stylesheet and the boot script | The plain addresses | With `?v=` and `theme::files_version()`, so the previous build's service worker does not answer them |
 | Navigation columns | Six, fixed | One per tab, all of one width where the words fit; a label of several words wraps inside its tab, and a word stays whole: a tab is at least as wide as its longest word (`minmax(min-content, 1fr)`, since 0.5.1; 0.4.1 to 0.5.0 broke a long word inside its tab) |
 | Long words | A long unbroken word widens the page unless the class has its own `overflow-wrap` (a few do); a `.kv` value like `12,34 €` is squeezed onto two lines at 320 px | `.main` breaks anywhere, and a `.kv` label and value go onto two lines when they do not fit on one (`flex-wrap`, `min-width: 0` on the value). Drop the original's copies of `.kv > div` and `.kv dd` when switching: they would come after the theme and override its `gap` and margin. **Check its other flex rows:** many of them do not wrap and have no `flex-shrink: 0` on the short side, and `.main`'s `overflow-wrap: anywhere` squeezes a short label or button in such a row apart next to an ordinary sentence. After the switch run `scripts/measure-layout.ps1 -NoFixture` on its pages and give each row that breaks `flex-wrap: wrap` or `flex-shrink: 0` on the label or button (see "Long words" under theme) |
 | Language of the shell texts and the three JSON error messages | German only | German by default, the same; `Language::English` is a setting (`Shell::page_in`, `Identity::with_language`, `http::reject_cross_site_writes_in`) |

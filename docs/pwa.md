@@ -66,6 +66,10 @@ changes them), and an icon list with the maskable icon on its own file (never `a
 - The cache name carries the version, and shell files are answered from it first. `.version(...)`
   must change with every build (a commit hash); an app that leaves the default `dev` gets the
   network first for shell files and the copy only offline, so it never serves a stale stylesheet.
+- After a deploy the first page comes from the network while the previous worker still answers shell files.
+  So a page links the stylesheet and the boot script with `?v=<theme::files_version()>`: the copy the
+  previous worker holds has another address. A `Shell` does it by itself; an app with an `index.html` of its
+  own writes it there. The offline page keeps the plain links, which its worker stored with it.
 - Older caches of this worker go on activate (an app's own caches stay); `skipWaiting` and `clients.claim`.
 
 ## Web Push
