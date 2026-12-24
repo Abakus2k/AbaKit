@@ -639,7 +639,8 @@ NORMAL`, `foreign_keys = ON`) and runs the missing migrations, each in its own `
 transaction with its `PRAGMA user_version`. It refuses a database newer than the build, and one
 where WAL does not take effect (an in-memory database, a network share). Before it upgrades an
 existing database it writes a checked copy next to it (`hello.db.pre-v2`) and keeps the newest
-three, so the previous build can still start after a rollback.
+three, so the previous build can still start after a rollback. When a later step of an upgrade fails
+and the server restarts by itself, the copy from before the first step stays as well.
 
 One connection writes. A server keeps it in a `Db` (`Db::open` is `open` plus the handle) and every
 handler goes through it. Every row is keyed by `AbaUser::id`. How the handle, the copies and the
@@ -838,9 +839,9 @@ server):
 | Navigation columns | Six, fixed | One per tab, all of one width where the words fit; a label of several words wraps inside its tab, and a word stays whole: a tab is at least as wide as its longest word (`minmax(min-content, 1fr)`, since 0.5.1; 0.4.1 to 0.5.0 broke a long word inside its tab) |
 | Long words | A long unbroken word widens the page unless the class has its own `overflow-wrap` (a few do); a `.kv` value like `12,34 €` is squeezed onto two lines at 320 px | `.main` breaks anywhere, and a `.kv` label and value go onto two lines when they do not fit on one (`flex-wrap`, `min-width: 0` on the value). Drop the original's copies of `.kv > div` and `.kv dd` when switching: they would come after the theme and override its `gap` and margin. **Check its other flex rows:** many of them do not wrap and have no `flex-shrink: 0` on the short side, and `.main`'s `overflow-wrap: anywhere` squeezes a short label or button in such a row apart next to an ordinary sentence. After the switch run `scripts/measure-layout.ps1 -NoFixture` on its pages and give each row that breaks `flex-wrap: wrap` or `flex-shrink: 0` on the label or button (see "Long words" under theme) |
 | Language of the shell texts and the three JSON error messages | German only | German by default, the same; `Language::English` is a setting (`Shell::page_in`, `Identity::with_language`, `http::reject_cross_site_writes_in`) |
-| Upgrade copies | Named with chrono; `VACUUM INTO`, made one file | Same names; `backup_to` (online backup, one file, `quick_check`, written as `.part` first): a damaged database is not upgraded |
+| Upgrade copies | Named with chrono; `VACUUM INTO`, made one file | Same names; `backup_to` (online backup, one file, `quick_check`, written as `.part` first): a damaged database is not upgraded; the copy with the oldest schema of an upgrade is never the one deleted |
 | WAL | Set, the answer not read | Checked: `open` fails when `PRAGMA journal_mode = WAL` does not answer `wal` |
-| Migration steps | `unchecked_transaction` (deferred) | `IMMEDIATE`; a step that starts with `PRAGMA foreign_keys = OFF;` runs as a table rebuild (`with_foreign_keys_off`); a `PRAGMA foreign_keys` elsewhere in a step is refused |
+| Migration steps | `unchecked_transaction` (deferred) | `IMMEDIATE`; a step that starts with `PRAGMA foreign_keys = OFF;` runs as a table rebuild (`with_foreign_keys_off`); a `PRAGMA foreign_keys` elsewhere in a step is refused; a step another program has done meanwhile is not run again |
 | The connection in the server | `Arc<Mutex<Connection>>` and a `db` helper of its own | `Db`: `read` (writes refused), `write` (`IMMEDIATE`), `with`; the closure keeps its own error type; a panic reaches the caller (where the original's helper answered a JSON 500, tower-http's `CatchPanicLayer::custom` does), a transaction left open is rolled back |
 | Backup and restore | `backup_to` private, for the copy before an adoption; a restore is a written procedure | `backup_to` and `restore_from` public, the `backup --to` and `restore --from` subcommands; all pages in one backup step (rusqlite's `Connection::backup` takes 100 per step, so another process's write in between restarts it). A damaged live database: `restore_over_damaged` (`--replace-damaged`) keeps its files byte for byte and restores over it |
 | Time | Its own `chrono` calls | `time`: instants as UTC RFC 3339 with milliseconds, days as `YYYY-MM-DD`; the copies' names use `chrono` too |

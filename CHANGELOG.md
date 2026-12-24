@@ -5,6 +5,16 @@ Each release is a tag (`vX.Y.Z`) that is never moved. An app moves to a new one 
 client), then its own tests. From 0.3.0 the repo holds two crates with one version and one tag:
 aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
+## Unreleased (after 0.13.0)
+
+- Fixed: **an upgrade that fails and restarts keeps the way back.** With two or more pending migrations a
+  step that worked stays when a later one fails, so each restart of the container copied a newer
+  schema, and the fourth start deleted the only copy the previous build can open. `sqlite::open` now
+  keeps, besides the newest three `.pre-v<N>` copies, the one with the oldest schema of this upgrade: at
+  most four files. Nothing to change in an app.
+- Fixed: two programs that open the same old database at once (a server and one of its commands) run a
+  migration once. The second one looks at the version again when it has the write lock.
+
 ## Unreleased
 
 ## 0.13.0 (2026-12-25)

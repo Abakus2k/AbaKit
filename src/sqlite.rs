@@ -70,8 +70,12 @@ const REPLACE_DAMAGED: &str = "to restore over it anyway, keeping its files as t
 /// - A database newer than `migrations` is refused: an old build must not write to it.
 /// - Before an existing database is upgraded, a checked copy ([`backup_to`]) is written next
 ///   to it as `<file>.pre-v<new version>`, so the previous build can still start after a
-///   rollback. The newest [`KEEP_UPGRADE_BACKUPS`] copies are kept. A failed copy, or one
-///   that fails `quick_check`, stops the upgrade.
+///   rollback. The newest [`KEEP_UPGRADE_BACKUPS`] copies are kept, and always the one with the
+///   oldest schema of this upgrade: when a later step fails and the server starts again and
+///   again, the newer copies already hold the steps that worked. A failed copy, or one that
+///   fails `quick_check`, stops the upgrade.
+/// - Two programs may open the same old database at once: a step the other one has done
+///   meanwhile is not run again.
 pub fn open(path: &Path, migrations: &[&str]) -> Result<Connection> {
     let conn =
         Connection::open(path).with_context(|| format!("opening database {}", path.display()))?;
@@ -448,7 +452,7 @@ fn is_side_file(name: &str) -> bool {
 }
 
 /// Takes a checked copy of the database before a schema upgrade and keeps the newest
-/// [`KEEP_UPGRADE_BACKUPS`] of them.
+/// [`KEEP_UPGRADE_BACKUPS`] of them, and the [`way_back`] of this upgrade.
 fn backup_before_upgrade(conn: &Connection, db: &Path, from: i64, to: i64) -> Result<()> {
     let target = upgrade_backup_path(db, to);
     let copy = backup_to(conn, &target).with_context(|| {
@@ -459,13 +463,37 @@ fn backup_before_upgrade(conn: &Connection, db: &Path, from: i64, to: i64) -> Re
         )
     })?;
     tracing::info!(from, to, backup = %copy.path.display(), bytes = copy.bytes, "database backed up before the upgrade");
-    prune_copies(db, "pre-v");
+    prune_copies(db, "pre-v", way_back(db, to).as_deref());
     Ok(())
 }
 
-/// Deletes all but the newest [`KEEP_UPGRADE_BACKUPS`] `<file>.<label>*` copies next to `db`.
-fn prune_copies(db: &Path, label: &str) {
-    let Some(dir) = db.parent() else { return };
+/// Of the copies taken before an upgrade to schema `to`, the one with the oldest schema (of
+/// several, the newest). A step that worked stays when a later one fails, so after a restart
+/// the next copy has a newer schema, which the previous build refuses.
+fn way_back(db: &Path, to: i64) -> Option<PathBuf> {
+    let label = format!("pre-v{to}");
+    let plain = format!("{}.{label}", file_name(db));
+    let stamped = format!("{plain}-");
+    copies_of(db, &label)
+        .into_iter()
+        // The name of a `pre-v12` begins like a `pre-v1`.
+        .filter(|copy| {
+            let name = file_name(copy);
+            name == plain || name.starts_with(&stamped)
+        })
+        .filter_map(|copy| {
+            let schema = schema_version(&open_read_only(&copy).ok()?).ok()?;
+            Some((schema, copy))
+        })
+        .min_by_key(|(schema, _)| *schema)
+        .map(|(_, copy)| copy)
+}
+
+/// The `<file>.<label>*` copies next to `db`, the newest first.
+fn copies_of(db: &Path, label: &str) -> Vec<PathBuf> {
+    let Some(dir) = db.parent() else {
+        return Vec::new();
+    };
     let dir = if dir.as_os_str().is_empty() {
         Path::new(".")
     } else {
@@ -473,7 +501,7 @@ fn prune_copies(db: &Path, label: &str) {
     };
     let prefix = format!("{}.{label}", file_name(db));
     let Ok(entries) = fs::read_dir(dir) else {
-        return;
+        return Vec::new();
     };
     let mut copies: Vec<(SystemTime, PathBuf)> = entries
         .filter_map(|e| e.ok())
@@ -487,7 +515,16 @@ fn prune_copies(db: &Path, label: &str) {
         })
         .collect();
     copies.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
-    for (_, old) in copies.into_iter().skip(KEEP_UPGRADE_BACKUPS) {
+    copies.into_iter().map(|(_, path)| path).collect()
+}
+
+/// Deletes all but the newest [`KEEP_UPGRADE_BACKUPS`] `<file>.<label>*` copies next to `db`,
+/// and never `kept`.
+fn prune_copies(db: &Path, label: &str, kept: Option<&Path>) {
+    for old in copies_of(db, label).into_iter().skip(KEEP_UPGRADE_BACKUPS) {
+        if kept == Some(old.as_path()) {
+            continue;
+        }
         match fs::remove_file(&old) {
             Ok(()) => tracing::info!(path = %old.display(), "old copy removed"),
             Err(error) => tracing::warn!(path = %old.display(), %error, "cannot remove old copy"),
@@ -784,7 +821,7 @@ pub fn restore_from(conn: &mut Connection, source: &Path, migrations: &[&str]) -
             )));
         }
     };
-    prune_copies(&db, "pre-restore-");
+    prune_copies(&db, "pre-restore-", None);
     {
         let from = open_read_only(source)?;
         copy_pages(&from, conn).with_context(|| {
@@ -1124,24 +1161,31 @@ fn migrate(conn: &Connection, path: &Path, migrations: &[&str]) -> Result<()> {
     }
     for (i, sql) in migrations.iter().enumerate().skip(version as usize) {
         let number = i + 1;
-        let step = |conn: &Connection| -> Result<()> {
+        let step = |conn: &Connection| -> Result<bool> {
+            // Asked again under the write lock: another program that opened the database at the
+            // same time may have done this step since the version was read above.
+            if schema_version(conn)? >= number as i64 {
+                return Ok(false);
+            }
             conn.execute_batch(sql)
                 .with_context(|| format!("migration {number}"))?;
             conn.execute_batch(&format!("PRAGMA user_version = {number}"))?;
-            Ok(())
+            Ok(true)
         };
-        if is_table_rebuild(sql) {
+        let done = if is_table_rebuild(sql) {
             with_foreign_keys_off(conn, step)
-                .with_context(|| format!("migration {number} (a table rebuild)"))?;
+                .with_context(|| format!("migration {number} (a table rebuild)"))?
         } else if sets_foreign_keys(sql) {
             bail!(
                 "migration {number} sets PRAGMA foreign_keys inside its transaction, where SQLite \
                  ignores it; a table rebuild starts with PRAGMA foreign_keys = OFF;"
             );
         } else {
-            write(conn, step)?;
+            write(conn, step)?
+        };
+        if done {
+            tracing::info!(version = number, db = %file_name(path), "database migrated");
         }
-        tracing::info!(version = number, db = %file_name(path), "database migrated");
     }
     Ok(())
 }
@@ -1404,6 +1448,84 @@ mod tests {
             open(&path, MIGRATIONS).unwrap();
         }
         assert_eq!(copies(dir.path()), KEEP_UPGRADE_BACKUPS);
+    }
+
+    /// The first of two steps works and the second fails, and the server is started again and
+    /// again: the copy the previous build can start from stays, and the number of copies does
+    /// not grow.
+    #[test]
+    fn a_failing_upgrade_that_restarts_keeps_the_way_back() {
+        const BROKEN: &[&str] = &[
+            MIGRATIONS[0],
+            MIGRATIONS[1],
+            "INSERT INTO nowhere VALUES (1);",
+        ];
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("state.db");
+        create_at(&path, 1);
+        // A copy for another version whose name begins alike (schema 0) is not of this upgrade.
+        Connection::open(dir.path().join("state.db.pre-v30"))
+            .unwrap()
+            .execute_batch("CREATE TABLE other (id INTEGER);")
+            .unwrap();
+        for start in 1..=6 {
+            thread::sleep(Duration::from_millis(30));
+            let error = open(&path, BROKEN).unwrap_err();
+            assert!(format!("{error:#}").contains("migration 3"), "{error:#}");
+            assert_eq!(version_of(&path), 2, "the first step stays");
+            assert!(copies(dir.path()) <= KEEP_UPGRADE_BACKUPS + 1, "{start}");
+        }
+        let way_back = dir.path().join("state.db.pre-v3");
+        assert!(way_back.is_file(), "the first copy is still there");
+        assert_eq!(version_of(&way_back), 1, "the schema from before");
+        assert_eq!(copies(dir.path()), KEEP_UPGRADE_BACKUPS + 1);
+        // The previous build starts on it, with its data.
+        let old = open(&way_back, &MIGRATIONS[..1]).unwrap();
+        assert_eq!(users(&old), ["default"]);
+    }
+
+    /// Two programs read the same old version. The one that gets the write lock second does not
+    /// run the step again: a second `ADD COLUMN` fails, a second `UPDATE` would go unnoticed.
+    #[test]
+    fn two_programs_that_open_an_old_database_at_once_run_a_step_once() {
+        const ONE: &str = "CREATE TABLE amounts (grams INTEGER NOT NULL);
+             INSERT INTO amounts VALUES (3);";
+        const PLAIN: &str = "UPDATE amounts SET grams = grams * 1000;";
+        const REBUILD: &str = "PRAGMA foreign_keys = OFF;
+             UPDATE amounts SET grams = grams * 1000;";
+        for step in [PLAIN, REBUILD] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("state.db");
+            drop(open(&path, &[ONE]).unwrap());
+            // The first program holds the write lock in its step while the second one has read
+            // the version (its copy is there) and waits.
+            let first = Connection::open(&path).unwrap();
+            first
+                .execute_batch(
+                    "BEGIN IMMEDIATE;
+                     UPDATE amounts SET grams = grams * 1000;
+                     PRAGMA user_version = 2;",
+                )
+                .unwrap();
+            let second = thread::spawn({
+                let path = path.clone();
+                move || open(&path, &[ONE, step]).map(drop)
+            });
+            let copy = dir.path().join("state.db.pre-v2");
+            let started = Instant::now();
+            while !taken(&copy) && started.elapsed() < Duration::from_secs(8) {
+                thread::sleep(Duration::from_millis(10));
+            }
+            assert!(taken(&copy), "the second program is past its look");
+            thread::sleep(Duration::from_millis(50));
+            first.execute_batch("COMMIT;").unwrap();
+            second.join().unwrap().unwrap();
+            let grams: i64 = first
+                .query_row("SELECT grams FROM amounts", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(grams, 3000, "{step}");
+            assert_eq!((version_of(&copy), version_of(&path)), (1, 2));
+        }
     }
 
     /// The copy before an upgrade is checked: a database that fails quick_check is not
