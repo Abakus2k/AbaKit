@@ -10,7 +10,9 @@
 //!   the boot script from its `index.html`; a maud app gets both from [`Shell::page`].
 //! - A theme is a palette times a scheme ([`Palette`], [`Scheme`], [`Look`]); the person's
 //!   choice is the `aba_theme` cookie, shared by every app under abaserver.net
-//!   ([`ThemeChoice`], docs/themes.md). [`ThemeCookie`] reads it from a request.
+//!   ([`ThemeChoice`], docs/themes.md). [`ThemeCookie`] reads it from a request. An app the person
+//!   gave a theme of its own ("Override the Aba theme") has a second cookie for its address alone,
+//!   which counts there instead ([`StoredTheme`], [`current_own`]).
 //! - [`Shell::page`] is the page every maud view is wrapped in: the head and the markup (skip
 //!   link, navigation, main) a Leptos client of the same look renders, so a maud app and a
 //!   Leptos app look and behave the same. The three texts the shell writes itself
@@ -105,8 +107,9 @@ pub use crate::ui::Density;
 // `scheme`, `palette` and `back`, and shows the theme page with `GET`, `?back=`, `?lang=` and
 // `?default=<palette>`), and the token table.
 pub use aba_core::theme::{
-    COOKIE_MAX_AGE, COOKIE_NAME, Look, Palette, SHARED_DOMAIN, Scheme, THEME_PATH, ThemeChoice,
-    cookie_domain, set_cookie_headers, wrapping_pill_rules,
+    COOKIE_MAX_AGE, COOKIE_NAME, Look, OWN_COOKIE_NAME, Palette, SHARED_DOMAIN, Scheme,
+    StoredTheme, THEME_PATH, ThemeChoice, cookie_domain, own_cookie_header, own_cookie_name,
+    set_cookie_headers, wrapping_pill_rules,
 };
 pub use aba_core::{contrast, tokens};
 
@@ -242,8 +245,8 @@ fn fnv1a(bytes: &[u8]) -> u64 {
 /// `Cache-Control: no-cache` with an ETag (the browser asks every time and gets a 304 while the
 /// file is the same; the first two are kept for a year when they are asked for with
 /// [`files_version`]), and [`THEME_PATH`]: `POST` stores the person's theme in the `aba_theme`
-/// cookie and answers `303 See Other` back to the form's `back` (a path of this app); `GET` is a
-/// page with the theme picker. The POST is a write, so the app's
+/// cookie (or in this app's own one, see [`StoredTheme`]) and answers `303 See Other` back to the
+/// form's `back` (a path of this app); `GET` is a page with the theme picker. The POST is a write, so the app's
 /// [`reject_cross_site_writes`](crate::http::reject_cross_site_writes) guards it like any other.
 pub fn router<S>() -> Router<S>
 where
@@ -368,8 +371,9 @@ fn revalidated(
     }
 }
 
-/// The person's theme choice from a request's `aba_theme` cookie ([`ThemeChoice::NONE`] without
-/// one). An extractor that never fails; [`ThemeCookie::look`] gives the look a page shows.
+/// The person's theme choice that counts in this app, from a request's cookies: the app's own theme
+/// when it has one, else the shared `aba_theme` ([`ThemeChoice::NONE`] without either). An extractor
+/// that never fails; [`ThemeCookie::look`] gives the look a page shows.
 ///
 /// ```
 /// use aba_kit::{Language, theme::{Look, Palette, Shell, ThemeCookie}};
@@ -387,14 +391,14 @@ fn revalidated(
 pub struct ThemeCookie(pub ThemeChoice);
 
 impl ThemeCookie {
-    /// The choice in `headers` (every `Cookie` header; HTTP/2 may split them).
+    /// The choice in `headers` (every `Cookie` header; HTTP/2 may split them). The `Host` header
+    /// says which app's own theme counts.
     pub fn from_headers(headers: &HeaderMap) -> ThemeCookie {
-        let cookies: Vec<&str> = headers
-            .get_all(header::COOKIE)
-            .iter()
-            .filter_map(|value| value.to_str().ok())
-            .collect();
-        ThemeCookie(aba_core::theme::choice_from_cookies(&cookies.join("; ")))
+        ThemeCookie::of(stored_theme(headers, &request_host(headers)))
+    }
+
+    fn of(stored: StoredTheme) -> ThemeCookie {
+        ThemeCookie(stored.choice().unwrap_or_default())
     }
 
     /// The look of a page in an app whose default is `default` (`Look::default()` for aba and
@@ -411,13 +415,26 @@ where
     type Rejection = Infallible;
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
-        Ok(ThemeCookie::from_headers(&parts.headers))
+        let host = host_of(&parts.headers, &parts.uri);
+        Ok(ThemeCookie::of(stored_theme(&parts.headers, &host)))
     }
+}
+
+/// Both themes the cookies of a request to `host` hold.
+fn stored_theme(headers: &HeaderMap, host: &str) -> StoredTheme {
+    let cookies: Vec<&str> = headers
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .collect();
+    StoredTheme::from_cookies(&cookies.join("; "), host)
 }
 
 thread_local! {
     /// The look of the request whose future runs on this thread right now ([`LookScope`]).
     static REQUEST_LOOK: Cell<Option<Look>> = const { Cell::new(None) };
+    /// Whether the app has a theme of its own in that request's browser.
+    static REQUEST_OWN: Cell<Option<bool>> = const { Cell::new(None) };
     /// What the same request means for the usage log.
     static REQUEST_LOG: Cell<Option<PageLog>> = const { Cell::new(None) };
 }
@@ -463,7 +480,7 @@ impl PageLog {
     }
 }
 
-/// Middleware: the person's look (the request's `aba_theme` cookie over the app's `default`) for
+/// Middleware: the person's look (the request's theme cookies over the app's `default`) for
 /// everything that answers the request, through [`current_look`]. With it every maud page of the
 /// app can be [`Shell::page_current`], also one built where no request is at hand: an error or a
 /// refusal in `IntoResponse`, an extractor's rejection, the router's fallback.
@@ -503,9 +520,37 @@ impl PageLog {
 /// an answer depends on a cookie: an app that caches its pages for several people must vary the
 /// cache by cookie.
 pub async fn with_look(State(default): State<Look>, request: Request, next: Next) -> Response {
-    let look = ThemeCookie::from_headers(request.headers()).look(default);
+    let stored = stored_theme(
+        request.headers(),
+        &host_of(request.headers(), request.uri()),
+    );
+    let look = ThemeCookie::of(stored).look(default);
     let log = PageLog::of(&request, false);
-    LookScope::new(Some(look), log, next.run(request)).await
+    LookScope::new(
+        Some(look),
+        Some(stored.is_own()),
+        Some(log),
+        next.run(request),
+    )
+    .await
+}
+
+/// Answers `request` with [`current_own`] known and nothing else: what
+/// [`reject_cross_site_writes`](crate::http::reject_cross_site_writes) puts around an app, so that
+/// the picker has its switch in an app without [`with_look`] too.
+pub(crate) async fn with_own(request: Request, next: Next) -> Response {
+    let host = host_of(request.headers(), request.uri());
+    let own = stored_theme(request.headers(), &host).is_own();
+    LookScope::new(None, Some(own), None, next.run(request)).await
+}
+
+/// Whether this app has a theme of its own in the browser being answered ("Override the Aba
+/// theme"): what the switch of [`theme_picker`](crate::ui::theme_picker) shows. Known inside
+/// [`with_look`] and inside [`reject_cross_site_writes`](crate::http::reject_cross_site_writes);
+/// `None` outside both, and then the picker has no switch. Like [`current_look`] it answers while
+/// the request's own future runs.
+pub fn current_own() -> Option<bool> {
+    REQUEST_OWN.get()
 }
 
 /// The route of the page being answered while the device records, inside [`with_look`] (or
@@ -538,13 +583,9 @@ pub fn current_log() -> Option<Route> {
 /// ```
 pub async fn log_asks(request: Request, next: Next) -> Response {
     let log = PageLog::of(&request, true);
-    let named = request_host(request.headers());
-    let host = match request.uri().authority() {
-        Some(authority) if named.is_empty() => authority.to_string(),
-        _ => named,
-    };
+    let host = host_of(request.headers(), request.uri());
     let secure = came_over_https(request.headers(), &host);
-    let mut response = LookScope::new(None, log, next.run(request)).await;
+    let mut response = LookScope::new(None, None, Some(log), next.run(request)).await;
     let page = response
         .headers()
         .get(header::CONTENT_TYPE)
@@ -560,38 +601,41 @@ pub async fn log_asks(request: Request, next: Next) -> Response {
     response
 }
 
-/// The look of the request being answered: the person's cookie over the app's default, inside
+/// The look of the request being answered: the person's choice over the app's default, inside
 /// [`with_look`]; `None` outside it (a unit test, a router without the layer).
 pub fn current_look() -> Option<Look> {
     REQUEST_LOOK.get()
 }
 
-/// A future that runs `inner` with [`current_look`] answering `look` (`None`: as before) and the
-/// usage log's view in place: on each poll they are set and what was there before is put back
-/// afterwards (also when `inner` panics).
+/// A future that runs `inner` with [`current_look`] answering `look`, [`current_own`] answering
+/// `own` and the usage log's view in place (each `None`: as before): on each poll they are set and
+/// what was there before is put back afterwards (also when `inner` panics).
 struct LookScope<F> {
     look: Option<Look>,
-    log: PageLog,
+    own: Option<bool>,
+    log: Option<PageLog>,
     inner: Pin<Box<F>>,
 }
 
 impl<F: Future> LookScope<F> {
-    fn new(look: Option<Look>, log: PageLog, inner: F) -> LookScope<F> {
+    fn new(look: Option<Look>, own: Option<bool>, log: Option<PageLog>, inner: F) -> LookScope<F> {
         LookScope {
             look,
+            own,
             log,
             inner: Box::pin(inner),
         }
     }
 }
 
-/// Puts the look and the log's view from before back when dropped.
-struct RestoreLook(Option<Look>, Option<PageLog>);
+/// Puts the look, the own theme's state and the log's view from before back when dropped.
+struct RestoreLook(Option<Look>, Option<bool>, Option<PageLog>);
 
 impl Drop for RestoreLook {
     fn drop(&mut self) {
         REQUEST_LOOK.set(self.0);
-        REQUEST_LOG.set(self.1);
+        REQUEST_OWN.set(self.1);
+        REQUEST_LOG.set(self.2);
     }
 }
 
@@ -599,14 +643,15 @@ impl<F: Future> Future for LookScope<F> {
     type Output = F::Output;
 
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<F::Output> {
-        let (look, mut log) = (REQUEST_LOOK.get(), REQUEST_LOG.get());
-        let _restore = RestoreLook(look, log);
+        let (look, own, log) = (REQUEST_LOOK.get(), REQUEST_OWN.get(), REQUEST_LOG.get());
+        let _restore = RestoreLook(look, own, log);
         REQUEST_LOOK.set(self.look.or(look));
-        // A layer outside may have said that the app asks: that holds for the whole request.
-        let asks = log.take().is_some_and(|before| before.asks);
-        let mut here = self.log;
-        here.asks |= asks;
-        REQUEST_LOG.set(Some(here));
+        REQUEST_OWN.set(self.own.or(own));
+        if let Some(mut here) = self.log {
+            // A layer outside may have said that the app asks: that holds for the whole request.
+            here.asks |= log.is_some_and(|before| before.asks);
+            REQUEST_LOG.set(Some(here));
+        }
         self.inner.as_mut().poll(cx)
     }
 }
@@ -619,6 +664,15 @@ pub(crate) fn request_host(headers: &HeaderMap) -> String {
         .unwrap_or("")
         .trim()
         .to_string()
+}
+
+/// [`request_host`], or the address of an HTTP/2 request, which may come without a `Host` header.
+fn host_of(headers: &HeaderMap, uri: &Uri) -> String {
+    let named = request_host(headers);
+    match uri.authority() {
+        Some(authority) if named.is_empty() => authority.to_string(),
+        _ => named,
+    }
 }
 
 /// Whether the browser's page came over https: the proxy's `X-Forwarded-Proto` or `Forwarded`
@@ -660,24 +714,55 @@ pub(crate) fn safe_back(back: Option<&str>) -> &str {
 }
 
 /// The form of the theme picker (docs/markup-contract.md, "Themes"): the button that was
-/// pressed sends `scheme` or `palette`; `back` is the page to go back to.
+/// pressed sends `scheme`, `palette` or `own` (`on` or `off`, the switch); `back` is the page to
+/// go back to, and `shown` the look that page shows, as the cookie writes it (the page knows the
+/// app's default, this handler does not).
 #[derive(Debug, Default, Deserialize)]
 struct ThemeForm {
     scheme: Option<String>,
     palette: Option<String>,
+    own: Option<String>,
+    shown: Option<String>,
     back: Option<String>,
 }
 
-/// `POST /aba/theme`: the picked part over the cookie's choice, stored for a year, then back.
-async fn store_theme(headers: HeaderMap, Form(form): Form<ThemeForm>) -> Response {
+/// `POST /aba/theme`, then back. A pick goes over the choice that counts in this app and is stored
+/// where that one is: for every app, or in this app's own theme. The switch gives the app a theme of
+/// its own (the look the page shows) or takes it away. For a year.
+async fn store_theme(headers: HeaderMap, uri: Uri, Form(form): Form<ThemeForm>) -> Response {
     let picked = ThemeChoice {
         scheme: form.scheme.as_deref().and_then(Scheme::parse),
         palette: form.palette.as_deref().and_then(Palette::parse),
     };
-    let choice = ThemeCookie::from_headers(&headers).0.merged(picked);
-    let host = request_host(&headers);
+    let host = host_of(&headers, &uri);
     let secure = came_over_https(&headers, &host);
-    let back = safe_back(form.back.as_deref()).to_string();
+    let stored = stored_theme(&headers, &host);
+    let shown = ThemeChoice::parse(form.shown.as_deref().unwrap_or(""));
+    // An own theme always holds both parts: what nobody named is the look the page shows.
+    let own = |choice: ThemeChoice| {
+        let look = shown.merged(choice).look(Look::default());
+        vec![own_cookie_header(Some(look), &host, secure)]
+    };
+    let switch = form.own.as_deref();
+    let lines = match (switch, stored.own) {
+        (Some("on"), _) => {
+            let now = stored.choice().unwrap_or_default().merged(shown);
+            own(now.merged(picked))
+        }
+        (Some("off"), _) => vec![own_cookie_header(None, &host, secure)],
+        (_, Some(mine)) => own(mine.merged(picked)),
+        (_, None) => {
+            let shared = stored.shared.unwrap_or_default();
+            set_cookie_headers(shared.merged(picked), &host, secure)
+        }
+    };
+    let mut back = safe_back(form.back.as_deref()).to_string();
+    if matches!(switch, Some("on" | "off")) {
+        // The page comes back at the switch, with the focus on it, not at its top.
+        back.truncate(back.find('#').unwrap_or(back.len()));
+        back.push('#');
+        back.push_str(crate::ui::OWN_SWITCH_ID);
+    }
     let mut response = (
         StatusCode::SEE_OTHER,
         [
@@ -686,7 +771,7 @@ async fn store_theme(headers: HeaderMap, Form(form): Form<ThemeForm>) -> Respons
         ],
     )
         .into_response();
-    for line in set_cookie_headers(choice, &host, secure) {
+    for line in lines {
         if let Ok(value) = HeaderValue::from_str(&line) {
             response.headers_mut().append(header::SET_COOKIE, value);
         }
@@ -716,12 +801,7 @@ fn accepted_language(headers: &HeaderMap) -> Option<Language> {
 
 /// `GET /aba/theme`: the theme page, in the person's theme, rendered by the server. Its picker
 /// comes back to the page itself (to pick the other part); its link goes `back`.
-async fn theme_page(
-    headers: HeaderMap,
-    theme: ThemeCookie,
-    uri: Uri,
-    Query(query): Query<ThemePageQuery>,
-) -> Response {
+async fn theme_page(headers: HeaderMap, uri: Uri, Query(query): Query<ThemePageQuery>) -> Response {
     let here = safe_back(uri.path_and_query().map(|pq| pq.as_str()));
     let language = query
         .lang
@@ -735,7 +815,8 @@ async fn theme_page(
         .and_then(Palette::parse)
         .unwrap_or_default();
     let back = safe_back(query.back.as_deref());
-    let look = theme.look(default);
+    let stored = stored_theme(&headers, &host_of(&headers, &uri));
+    let look = ThemeCookie::of(stored).look(default);
     let texts = aba_core::texts(language).themes;
     let page = html! {
         (DOCTYPE)
@@ -749,8 +830,7 @@ async fn theme_page(
                 main id="main" class="main" tabindex="-1" {
                     div class="page" {
                         h1 { (texts.theme) }
-                        p class="muted" { (texts.applies_everywhere) }
-                        (crate::ui::theme_picker(language, here, look.scheme, look.palette))
+                        (crate::ui::theme_picker_with(language, here, look, Some(stored.is_own())))
                         p { a class="btn" href=(back) { (texts.back) } }
                     }
                 }
@@ -1541,6 +1621,7 @@ mod tests {
         for selector in [
             ":focus-visible",
             ".check-line.toggle input:checked + .toggle-track",
+            ".theme-own-switch[aria-checked=\"true\"] > .toggle-track",
             ".toggle-track::after",
             ".segmented-options button[aria-pressed=\"true\"]",
             ".swatch[aria-pressed=\"true\"]",
@@ -1810,6 +1891,9 @@ mod tests {
     fn the_boot_script_knows_what_the_rust_side_knows() {
         // aba-boot.js repeats aba_core::theme's rules in JavaScript; these must agree.
         assert!(BOOT_JS.contains(&format!("var NAME = \"{COOKIE_NAME}\";")));
+        // How it builds the own cookie's name from this and the port, and every line it writes, is
+        // compared in a browser with aba_core (aba-browser-tests, tests/theme_own.rs).
+        assert!(BOOT_JS.contains(&format!("var OWN = \"{OWN_COOKIE_NAME}\";")));
         assert!(BOOT_JS.contains(&format!("var MAX_AGE = {COOKIE_MAX_AGE};")));
         assert!(BOOT_JS.contains(&format!("var SHARED = \"{SHARED_DOMAIN}\";")));
         let schemes: Vec<String> = Scheme::ALL
@@ -2147,12 +2231,256 @@ mod tests {
 
     #[test]
     fn the_picker_form_is_the_contracts() {
-        let html =
-            crate::ui::theme_picker(Language::English, "/settings", Scheme::Dark, Palette::Ember)
+        let look = Look::new(Scheme::Dark, Palette::Ember);
+        for (own, fixture) in [
+            (Some(false), "themes/theme-picker"),
+            (Some(true), "themes/theme-picker-own"),
+            (None, "themes/theme-picker-plain"),
+        ] {
+            let html = crate::ui::theme_picker_with(Language::English, "/settings", look, own)
                 .into_string();
-        aba_contract::assert_fixture("themes/theme-picker", &html);
-        aba_contract::assert_csp_clean(&html);
-        aba_contract::assert_styled(&html, CSS, &[]);
+            aba_contract::assert_fixture(fixture, &html);
+            aba_contract::assert_csp_clean(&html);
+            aba_contract::assert_styled(&html, CSS, &[]);
+        }
+    }
+
+    /// Posts `body` to an app at `host` whose browser holds `cookies`; the way back and the cookie
+    /// lines of the answer.
+    async fn post_at(host: &str, cookies: &str, body: &str) -> (String, Vec<String>) {
+        let response = post_theme(body, &[("host", host), ("cookie", cookies)]).await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER);
+        (
+            header_of(&response, "location").to_string(),
+            set_cookies(&response),
+        )
+    }
+
+    const YEAR: &str = "Path=/; Max-Age=31536000; SameSite=Lax";
+    const GONE: &str = "Path=/; Max-Age=0; SameSite=Lax";
+
+    #[tokio::test]
+    async fn the_switch_and_the_picks_store_where_they_belong() {
+        let here = "127.0.0.1:8329";
+        let mine = "aba_theme=scheme=light; aba_theme_app_8329=scheme=dark&palette=plum";
+        for (what, host, cookies, body, to, lines) in [
+            (
+                "on starts as the look the page shows, also the app's default",
+                here,
+                "aba_theme=scheme=dark",
+                "back=/settings&own=on&shown=scheme%3Ddark%26palette%3Dember",
+                "/settings#theme-own",
+                vec![format!(
+                    "aba_theme_app_8329=scheme=dark&palette=ember; {YEAR}"
+                )],
+            ),
+            (
+                "on without a look: both parts all the same",
+                here,
+                "aba_theme=scheme=dark",
+                "back=/&own=on",
+                "/#theme-own",
+                vec![format!(
+                    "aba_theme_app_8329=scheme=dark&palette=aba; {YEAR}"
+                )],
+            ),
+            (
+                "a pick changes the own theme only",
+                here,
+                mine,
+                "back=/settings&palette=ocean&shown=scheme%3Ddark%26palette%3Dplum",
+                "/settings",
+                vec![format!(
+                    "aba_theme_app_8329=scheme=dark&palette=ocean; {YEAR}"
+                )],
+            ),
+            (
+                "a part the own theme does not name is the one the page shows",
+                here,
+                "aba_theme=palette=ocean; aba_theme_app_8329=scheme=dark&palette=neon",
+                "back=/&scheme=light&shown=scheme%3Ddark%26palette%3Dember",
+                "/",
+                vec![format!(
+                    "aba_theme_app_8329=scheme=light&palette=ember; {YEAR}"
+                )],
+            ),
+            (
+                "off takes the own one away and leaves the shared one",
+                here,
+                mine,
+                "back=/settings?tab=2%23old&own=off&shown=scheme%3Ddark%26palette%3Dplum",
+                "/settings?tab=2#theme-own",
+                vec![format!("aba_theme_app_8329=; {GONE}")],
+            ),
+            (
+                "the app on the next port picks for all",
+                "127.0.0.1:8330",
+                mine,
+                "back=/&palette=ocean&shown=scheme%3Dlight%26palette%3Daba",
+                "/",
+                vec![format!("aba_theme=scheme=light&palette=ocean; {YEAR}")],
+            ),
+            (
+                "under the shared domain: no Domain on the own one",
+                "app.abaserver.net",
+                "aba_theme=palette=plum",
+                "back=/&own=on&shown=scheme%3Dsystem%26palette%3Dplum",
+                "/#theme-own",
+                vec![format!(
+                    "aba_theme_app=scheme=system&palette=plum; {YEAR}; Secure"
+                )],
+            ),
+            (
+                "and off there",
+                "app.abaserver.net",
+                "aba_theme=palette=plum; aba_theme_app=scheme=dark&palette=aba",
+                "back=/&own=off",
+                "/#theme-own",
+                vec![format!("aba_theme_app=; {GONE}; Secure")],
+            ),
+            (
+                "a word the switch does not know is no switch",
+                here,
+                "aba_theme=scheme=dark",
+                "back=/&own=maybe",
+                "/",
+                vec![format!("aba_theme=scheme=dark; {YEAR}")],
+            ),
+        ] {
+            let got = post_at(host, cookies, body).await;
+            assert_eq!(got, (to.to_string(), lines), "{what}");
+        }
+    }
+
+    #[tokio::test]
+    async fn the_switch_of_another_site_is_refused() {
+        for own in ["on", "off"] {
+            let request = Request::builder()
+                .method("POST")
+                .uri(THEME_PATH)
+                .header("content-type", "application/x-www-form-urlencoded")
+                .header("host", "app.abaserver.net")
+                .header("origin", "https://evil.example")
+                .header("sec-fetch-site", "cross-site")
+                .body(Body::from(format!("back=/&own={own}")))
+                .unwrap();
+            let response = app().oneshot(request).await.unwrap();
+            assert_eq!(response.status(), StatusCode::FORBIDDEN);
+            assert!(set_cookies(&response).is_empty());
+        }
+    }
+
+    #[tokio::test]
+    async fn the_server_writes_the_own_look_and_the_picker_knows_it() {
+        async fn page(theme: ThemeCookie) -> Markup {
+            let look = theme.look(Palette::Ember);
+            let picker = crate::ui::theme_section(Language::English, "/", look);
+            SHELL.page_themed(Language::English, look, "Settings", "/", picker)
+        }
+        async fn current() -> Markup {
+            let look = current_look().unwrap();
+            let picker = crate::ui::theme_section(Language::English, "/", look);
+            SHELL.page_current(Language::English, "Settings", "/", picker)
+        }
+        // An app that has only the guard (its pages ask ThemeCookie), and one with `with_look`.
+        let guarded = || {
+            Router::new()
+                .route("/", get(page))
+                .layer(middleware::from_fn(crate::http::reject_cross_site_writes))
+        };
+        let layered = || {
+            Router::new()
+                .route("/", get(current))
+                .layer(middleware::from_fn_with_state(
+                    Look::palette(Palette::Ember),
+                    with_look,
+                ))
+        };
+        let cookies = "aba_theme=scheme=light; aba_theme_app_8329=scheme=dark&palette=plum";
+        for (host, uri, look, checked) in [
+            (
+                Some("127.0.0.1:8329"),
+                "/",
+                r#"data-palette="plum" data-theme="dark""#,
+                true,
+            ),
+            (
+                Some("127.0.0.1:8330"),
+                "/",
+                r#"data-palette="ember" data-theme="light""#,
+                false,
+            ),
+            (
+                None,
+                "/",
+                r#"data-palette="ember" data-theme="light""#,
+                false,
+            ),
+            // HTTP/2: the address instead of a Host header.
+            (
+                None,
+                "http://127.0.0.1:8329/",
+                r#"data-palette="plum" data-theme="dark""#,
+                true,
+            ),
+        ] {
+            for app in [guarded(), layered()] {
+                let mut request = Request::builder().uri(uri).header("cookie", cookies);
+                if let Some(host) = host {
+                    request = request.header("host", host);
+                }
+                let request = request.body(Body::empty()).unwrap();
+                let html = body_string(app.oneshot(request).await.unwrap()).await;
+                assert!(
+                    html.contains(&format!(r#"<html lang="en" {look}>"#)),
+                    "{host:?} {uri}: {html}"
+                );
+                assert!(
+                    html.contains(&format!(r#"role="switch" aria-checked="{checked}""#)),
+                    "{host:?} {uri}: {html}"
+                );
+            }
+        }
+        // The state belongs to its own request; the guard alone tells nobody a look or a log.
+        assert_eq!(current_own(), None);
+        async fn known() -> String {
+            format!(
+                "{:?} {:?} {:?}",
+                current_own(),
+                current_look(),
+                current_log()
+            )
+        }
+        let app = Router::new()
+            .route("/", get(known))
+            .layer(middleware::from_fn(crate::http::reject_cross_site_writes));
+        let request = Request::builder()
+            .uri("/")
+            .header("cookie", "aba_uilog=itself")
+            .body(Body::empty())
+            .unwrap();
+        let said = body_string(app.oneshot(request).await.unwrap()).await;
+        assert_eq!(said, "Some(false) None None");
+    }
+
+    #[tokio::test]
+    async fn the_theme_page_has_the_switch() {
+        for (host, checked, palette) in [
+            ("127.0.0.1:8329", "true", "plum"),
+            ("127.0.0.1", "false", "aba"),
+        ] {
+            let page = get_theme_page(
+                "/aba/theme?lang=en",
+                &[
+                    ("host", host),
+                    ("cookie", "aba_theme_app_8329=scheme=dark&palette=plum"),
+                ],
+            )
+            .await;
+            assert!(page.contains(&format!(r#"data-palette="{palette}""#)));
+            let switch = format!(r#"role="switch" aria-checked="{checked}""#);
+            assert!(page.contains(&switch), "{host}: {page}");
+        }
     }
 
     #[test]
@@ -2428,42 +2756,43 @@ mod tests {
                 route: Route::from_matched(path),
                 asks: false,
             };
-            (Some(look), log)
+            (Some(look), Some(look == ember), Some(log))
         };
-        let now = || (current_look(), current_log());
+        let now = || (current_look(), current_own(), current_log());
         // Two requests on one thread, each giving the other a turn halfway: each sees its own.
         let seen = |look: Look| {
-            let (look, log) = scope(look);
-            LookScope::new(look, log, async move {
+            let (look, own, log) = scope(look);
+            LookScope::new(look, own, log, async move {
                 let before = now();
                 tokio::task::yield_now().await;
                 (before, now())
             })
         };
         let (a, b) = tokio::join!(seen(ember), seen(plum));
-        let of_ember = (Some(ember), Some(Route::from_matched("/ember")));
-        let of_plum = (Some(plum), Some(Route::from_matched("/plum")));
+        let of_ember = (Some(ember), Some(true), Some(Route::from_matched("/ember")));
+        let of_plum = (Some(plum), Some(false), Some(Route::from_matched("/plum")));
         assert_eq!(a, (of_ember, of_ember));
         assert_eq!(b, (of_plum, of_plum));
-        assert_eq!(now(), (None, None), "put back after the request");
+        assert_eq!(now(), (None, None, None), "put back after the request");
         // A scope inside a scope, and the outer one again after it.
-        let (look, log) = scope(ember);
-        let nested = LookScope::new(look, log, async move {
-            let (look, log) = scope(plum);
-            let inner = LookScope::new(look, log, async move { now() }).await;
+        let (look, own, log) = scope(ember);
+        let nested = LookScope::new(look, own, log, async move {
+            let (look, own, log) = scope(plum);
+            let inner = LookScope::new(look, own, log, async move { now() }).await;
             (inner, now())
         })
         .await;
         assert_eq!(nested, (of_plum, of_ember));
         // A panic in the request leaves neither behind on the thread.
         let panicked = std::panic::catch_unwind(|| {
-            let (look, log) = scope(plum);
-            let mut scope = std::pin::pin!(LookScope::new(look, log, async { panic!("boom") }));
+            let (look, own, log) = scope(plum);
+            let mut scope =
+                std::pin::pin!(LookScope::new(look, own, log, async { panic!("boom") }));
             let waker = std::task::Waker::noop();
             let _ = scope.as_mut().poll(&mut Context::from_waker(waker));
         });
         assert!(panicked.is_err());
-        assert_eq!(now(), (None, None));
+        assert_eq!(now(), (None, None, None));
     }
 
     async fn get_theme_page(uri: &str, headers: &[(&str, &str)]) -> String {

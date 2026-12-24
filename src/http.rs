@@ -327,7 +327,9 @@ pub async fn reject_cross_site_writes_in(
             language.cross_site_write(),
         );
     }
-    next.run(request).await
+    // The picker's form posts through this guard, so here every app with a picker is known to have
+    // one: its switch needs to know whether the app has a theme of its own.
+    crate::theme::with_own(request, next).await
 }
 
 /// Body of `GET /api/version`.

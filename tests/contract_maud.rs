@@ -16,7 +16,8 @@ use aba_kit::{
         BadgeKind, Button, ChoiceChip, EmptyState, ErrorBox, Field, Icon, IconButton, LinkChip,
         MessageKind, MessagePage, Meter, Notice, NoticeKind, Palette, ProgressBar, RadioGroup, Row,
         Scheme, Table, Tile, Toast, badge, button_form, card_head, check_chips, chips, disclosure,
-        error_box, link_chips, radio_chips, rows, spinner, stars, theme_picker, tiles,
+        error_box, link_chips, radio_chips, rows, spinner, stars, theme_picker, theme_picker_with,
+        tiles,
     },
 };
 use maud::{Markup, Render, html};
@@ -446,8 +447,17 @@ fn field_rows_match_their_fixtures() {
 
 #[test]
 fn theme_picker_matches_its_fixture() {
+    let look = aba_kit::theme::Look::new(Scheme::Dark, Palette::Ember);
+    for (fixture, own) in [
+        ("themes/theme-picker", Some(false)),
+        ("themes/theme-picker-own", Some(true)),
+        ("themes/theme-picker-plain", None),
+    ] {
+        check(fixture, theme_picker_with(EN, "/settings", look, own));
+    }
+    // Outside the kit layers the short form has no switch.
     check(
-        "themes/theme-picker",
+        "themes/theme-picker-plain",
         theme_picker(EN, "/settings", Scheme::Dark, Palette::Ember),
     );
 }
@@ -498,6 +508,8 @@ const TESTED: &[&str] = &[
     "existing/field-textarea",
     "existing/field-switch",
     "themes/theme-picker",
+    "themes/theme-picker-own",
+    "themes/theme-picker-plain",
 ];
 
 /// Section 6 of docs/markup-contract.md ("Which fixture each maud twin matches") is what the
