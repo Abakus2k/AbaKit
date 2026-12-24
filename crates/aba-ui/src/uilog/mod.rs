@@ -26,13 +26,13 @@ pub use told::probe;
 use std::cell::{Cell, RefCell};
 
 use aba_core::uilog::{Line, Mark, Raw, Recorder, Session, Start, UiRoutes, mark_lines};
-use leptos::leptos_dom::helpers::TimeoutHandle;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use wasm_bindgen::JsCast;
+use wasm_bindgen::closure::Closure;
 
 use crate::shell::NavLink;
-use crate::util::{after_cancellable, document_of_page, in_browser, monotonic_ms, now_ms};
+use crate::util::{document_of_page, in_browser, monotonic_ms, now_ms};
 use outbox::{End, Outbox};
 use page::{Look, Over};
 use watch::Watch;
@@ -98,7 +98,8 @@ struct Log {
     outbox: Outbox,
     /// When the outbox wants to be asked; `None` while nothing waits.
     outbox_due: Option<f64>,
-    timer: Option<(f64, TimeoutHandle)>,
+    /// When it is due, and its number for `clearTimeout`.
+    timer: Option<(f64, i32)>,
     /// The last time that was given out: the clock of a device can be set back.
     last: f64,
     watch: Watch,
@@ -116,6 +117,27 @@ thread_local! {
     static BEGIN: RefCell<Option<Box<dyn FnOnce()>>> = const { RefCell::new(None) };
     /// How long the app took to its first frame, once that is known.
     static USABLE: Cell<Option<u32>> = const { Cell::new(None) };
+    /// What every timer calls: one function for good. One per timer would leave a dead one behind each
+    /// time a timer is replaced, and the browser's clean-up of those runs a script in a page that has
+    /// just gone into the page cache: Chrome then drops the page, and the step back loads it again.
+    static RING: js_sys::Function =
+        Closure::<dyn FnMut()>::new(|| enter(Log::rang)).into_js_value().unchecked_into();
+}
+
+/// `setTimeout` for the log; `None` when the browser has no timer to give.
+fn ring_in(ms: f64) -> Option<i32> {
+    let ms = ms.clamp(0.0, f64::from(i32::MAX)) as i32;
+    RING.with(|ring| {
+        web_sys::window()?
+            .set_timeout_with_callback_and_timeout_and_arguments_0(ring, ms)
+            .ok()
+    })
+}
+
+fn clear_ring(timer: i32) {
+    if let Some(window) = web_sys::window() {
+        window.clear_timeout_with_handle(timer);
+    }
 }
 
 /// Starts the usage log of an app without an [`AppFrame`](crate::AppFrame) (which calls this
@@ -320,7 +342,7 @@ fn stop() {
     }
     let log = LOG.try_with(|slot| slot.try_borrow_mut().ok().and_then(|mut slot| slot.take()));
     if let Some((_, timer)) = log.ok().flatten().and_then(|log| log.timer) {
-        timer.clear();
+        clear_ring(timer);
     }
 }
 
@@ -417,10 +439,9 @@ impl Log {
                 self.timer = Some((set, timer));
                 return;
             }
-            timer.clear();
+            clear_ring(timer);
         }
-        self.timer = after_cancellable((due - now).max(0.0).ceil(), || enter(Log::rang))
-            .map(|timer| (due, timer));
+        self.timer = ring_in((due - now).ceil()).map(|timer| (due, timer));
     }
 
     /// The timer's end.

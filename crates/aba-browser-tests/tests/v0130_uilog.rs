@@ -1398,6 +1398,8 @@ fn a_refused_send_that_the_question_does_not_lift_ends_the_log() {
     answer(&s, "real");
 }
 
+/// Also that the log leaves nothing behind for which Chrome drops the page (a dead closure per
+/// timer did).
 #[test]
 fn a_page_out_of_the_page_cache_begins_a_new_session() {
     let s = recording("/?demo=uilog&page-cache", EN);
@@ -1411,7 +1413,10 @@ fn a_page_out_of_the_page_cache_begins_a_new_session() {
     s.sleep_ms(1_000);
     assert!(
         s.eval::<bool>("window.__kept === true"),
-        "the page came out of the page cache"
+        "Chrome did not keep the page: {}",
+        s.eval::<String>(
+            "JSON.stringify(performance.getEntriesByType('navigation')[0].notRestoredReasons ?? null)"
+        )
     );
     after(&s, || tap(&s, "#dead"));
     let all = lines(&s);
