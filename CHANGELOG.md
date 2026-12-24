@@ -20,6 +20,12 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   has no new route. See docs/ui-log.md. A new dependency of aba-kit (`getrandom`): an app that builds
   with `--locked` updates its `Cargo.lock`. `tokio` (`rt`, in axum's tree already) is now a dependency of aba-kit
   also without the feature `sqlite`: the page's export is read on it.
+- **The usage log in a browser app:** `AppFrame` starts it. On a device that is not switched on nothing changes: no
+  listener, no timer, no request, nothing stored. `ui_routes=UiRoutes::new(&["/", "/recipes/:id"])` names the pages,
+  `ui_log=UiLog::Strict` (also `NoKeys`, `Off`) says how much may be recorded, `ui_log_asks=true` lets the app ask its
+  own server once per start whether the device records by itself (only where every visitor is known to it). `<Quiet>`
+  keeps what is inside it out of the log, as a password field always is. An app without the frame calls
+  `aba_ui::uilog::start`. No text of a page can reach the log. See docs/ui-log.md, "In a browser app".
 - **The navigation has a settings entry.** `NavLink::settings()` (maud `NavItem::settings(lang)`):
   "Settings" or "Einstellungen" in the language of the frame or the page, the gear and `/settings`. It
   is drawn last wherever it stands in the list, with a line above it in the side navigation, and is the

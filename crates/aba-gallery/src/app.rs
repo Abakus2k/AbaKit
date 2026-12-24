@@ -123,12 +123,29 @@ pub fn App() -> impl IntoView {
     Effect::new(move |_| mark_ready());
     view! {
         <Router>
+            <UsageLog />
             <Routes fallback=|| view! { <Framed><p>"No such page."</p></Framed> }>
                 <Route path=path!("/") view=Index />
                 <Route path=path!("/:area") view=AreaIndex />
                 <Route path=path!("/:area/:slug") view=PageView />
             </Routes>
         </Router>
+    }
+}
+
+/// The gallery has no `AppFrame`, so it starts the usage log itself (0.13.0). Not on the pages where
+/// buttons drive what waits on the device, whose tests count every line, unless `?capture=1`.
+#[component]
+fn UsageLog() -> impl IntoView {
+    let path = use_location().pathname;
+    if query("capture").is_some() || !path.read_untracked().starts_with("/flows/usage-log-") {
+        aba_ui::uilog::start(
+            None,
+            aba_ui::UiLog::Full,
+            false,
+            path.into(),
+            Signal::stored(Vec::new()),
+        );
     }
 }
 

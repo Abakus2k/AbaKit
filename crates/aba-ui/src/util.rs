@@ -204,6 +204,29 @@ pub(crate) fn capture_for_good(event: &'static str, f: impl FnMut(web_sys::Event
     }
 }
 
+/// [`capture_for_good`] on `target`, and passive: the browser never waits for it before it scrolls.
+/// Gives what takes the listener off again.
+pub(crate) fn capture_passive(
+    target: &web_sys::EventTarget,
+    event: &'static str,
+    f: impl FnMut(web_sys::Event) + 'static,
+) -> Result<impl FnOnce() + 'static, wasm_bindgen::JsValue> {
+    // The browser keeps the closure as long as anything can call it: it may end itself.
+    let f = Capture::new(f).into_js_value();
+    let how = web_sys::AddEventListenerOptions::new();
+    how.set_capture(true);
+    how.set_passive(true);
+    target.add_event_listener_with_callback_and_add_event_listener_options(
+        event,
+        f.unchecked_ref(),
+        &how,
+    )?;
+    let target = target.clone();
+    Ok(move || {
+        let _ = target.remove_event_listener_with_callback_and_bool(event, f.unchecked_ref(), true);
+    })
+}
+
 /// [`capture_for_good`], until the calling view goes.
 pub(crate) fn capture(event: &'static str, f: impl FnMut(web_sys::Event) + 'static) {
     // Asked in this order: off the browser there is no window to ask for.

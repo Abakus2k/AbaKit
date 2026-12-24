@@ -74,6 +74,9 @@
 //! the pages, and the navigation is already there. The first `true` is final; a page's own loading is
 //! [`LoadView`](crate::LoadView).
 //!
+//! The usage log (0.13.0, docs/ui-log.md) starts here, before the pages are built: `ui_routes`, `ui_log` and
+//! `ui_log_asks`. On a device that is not switched on it does nothing.
+//!
 //! Markup: the shell's (docs/markup-contract.md, section 1, Leptos Shell) and the toast area's;
 //! `flows/app-frame-full-screen` (0.5.0) is the frame in full-screen mode; section 5n has
 //! `flows/offline-line-frame` and `flows/app-frame-one-screen` (0.13.0).
@@ -81,6 +84,7 @@
 use std::sync::{Arc, Mutex};
 
 use aba_core::theme::{Look, Palette, Scheme};
+use aba_core::uilog::UiRoutes;
 use leptos::prelude::*;
 
 use crate::feedback::Spinner;
@@ -90,6 +94,7 @@ use crate::lang::{Lang, provide_lang};
 use crate::shell::{NavLink, Shell, current_label, nav_active};
 use crate::theme::provide_theme;
 use crate::toast::{ToastArea, ToastPlace, Toasts};
+use crate::uilog::UiLog;
 use crate::util::{element_by_id, in_browser, root_element};
 use crate::widgets::data::Density;
 
@@ -174,6 +179,21 @@ pub fn AppFrame(
     /// spinner until this is true for the first time, then the children for good.
     #[prop(optional, into)]
     ready: Option<Signal<bool>>,
+    /// The app's route patterns (0.13.0), so that a line of the usage log names a page `/recipes/:`:
+    /// `UiRoutes::new(&["/", "/recipes/:id"])`. Without them a page is the number of its entry in
+    /// `nav`. An id is never written.
+    #[prop(optional)]
+    ui_routes: Option<UiRoutes>,
+    /// How much the usage log may record in this app (0.13.0, docs/ui-log.md); everything it knows by
+    /// default. It records nothing on a device that is not switched on.
+    #[prop(optional)]
+    ui_log: UiLog,
+    /// The app may ask its own server, once per start, whether this device records by itself (0.13.0).
+    /// Right only where every visitor is somebody the server knows: behind a sign-on, or on the
+    /// person's own computer. On an address that strangers can open it stays `false`: there a page
+    /// without the device's mark sends nothing and stores nothing.
+    #[prop(optional)]
+    ui_log_asks: bool,
     children: Children,
 ) -> impl IntoView {
     provide_lang(lang);
@@ -198,6 +218,8 @@ pub fn AppFrame(
     provide_theme(Look::new(scheme, palette));
     if in_browser() {
         crate::flows::keys::install();
+        // Before the children: a widget that is built earlier tells the log nothing.
+        crate::uilog::start_when(ui_routes, ui_log, ui_log_asks, path, nav, ready);
         // The frame is in the page now: the static start of index.html goes.
         Effect::new(|_| {
             if let Some(start) = element_by_id("aba-start") {

@@ -47,8 +47,6 @@ pub(crate) fn on() -> bool {
 
 /// Sets who hears. Once: a second call changes nothing. Call it before the widgets are built, a widget
 /// that was built earlier is not told.
-// Without the gallery's feature only the capture calls it.
-#[allow(dead_code)]
 pub(crate) fn listen(f: impl Fn(Told, Option<Element>) + 'static) {
     let _ = LISTENER.try_with(|l| l.set(Rc::new(f)));
 }

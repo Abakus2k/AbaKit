@@ -17,6 +17,9 @@ fn main() {
     // The layout check's demo app takes the whole document: its rules name `/` and `/settings`.
     if pages::v0130_layout::wanted() {
         leptos::mount::mount_to_body(pages::v0130_layout::Demo);
+    } else if pages::v0130_uilog::wanted() {
+        // So does the usage log's: it is one app with its own frame.
+        leptos::mount::mount_to_body(pages::v0130_uilog::Demo);
     } else {
         leptos::mount::mount_to_body(app::App);
     }

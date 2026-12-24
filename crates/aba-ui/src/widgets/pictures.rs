@@ -61,7 +61,7 @@ const SCROLL_MS: u64 = 1200;
 
 /// The step a press on a picture asks for that moved `dx`, `dy` px in `ms` milliseconds: clearly
 /// more sideways than vertical, and either a long way (at any pace) or a quick short flick.
-fn picture_swipe(dx: f64, dy: f64, ms: f64) -> Option<Step> {
+pub(crate) fn picture_swipe(dx: f64, dy: f64, ms: f64) -> Option<Step> {
     let far = dx.abs() >= SWIPE_PX;
     let flick = dx.abs() >= FLICK_PX && (0.0..FLICK_MS).contains(&ms);
     ((far || flick) && dx.abs() > 1.5 * dy.abs()).then_some(if dx < 0.0 {

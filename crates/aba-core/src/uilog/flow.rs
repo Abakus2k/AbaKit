@@ -859,17 +859,23 @@ impl Recorder {
     /// Writes everything that waits for the clock, the oldest first.
     fn drain(&mut self, now: f64, out: &mut Vec<Line>) {
         self.flush_press(now, out);
-        let mut waiting: Vec<(f64, Due)> = [
+        let mut waiting = [
             self.run.as_ref().map(|r| (r.first, Due::Scroll)),
             self.slide.as_ref().map(|s| (s.first, Due::Slide)),
             self.keys.as_ref().map(|k| (k.first, Due::Keys)),
             self.size.as_ref().map(|s| (s.last, Due::Size)),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
-        waiting.sort_by(|a, b| a.0.total_cmp(&b.0));
-        for (_, what) in waiting {
+        ];
+        // Four at most: a sort of the standard library would be 8 KB of the program of every app.
+        loop {
+            let next = waiting
+                .iter()
+                .enumerate()
+                .filter_map(|(place, one)| one.map(|(t, what)| (t, place, what)))
+                .min_by(|a, b| a.0.total_cmp(&b.0));
+            let Some((_, place, what)) = next else {
+                break;
+            };
+            waiting[place] = None;
             match what {
                 Due::Press => {}
                 Due::Scroll => self.end_run(now, out),

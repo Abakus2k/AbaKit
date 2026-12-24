@@ -37,6 +37,8 @@ use crate::util::{capture_for_good, document_of_page, in_browser, now_ms};
 
 /// The time between two sends.
 const SEND_EVERY_MS: f64 = 30_000.0;
+/// How soon a request that is on its way is looked after.
+const ANSWER_MS: f64 = 5_000.0;
 /// An entry of another session that no line was written to for this long belongs to nobody.
 const LEFT_MS: f64 = 60_000.0;
 /// The waits after a request without an answer; the last one again and again.
@@ -96,8 +98,6 @@ pub struct Outbox {
     key: String,
 }
 
-// G2's capture is the first to use these; until then the gallery's test page does.
-#[cfg_attr(not(feature = "uilog-probe"), allow(dead_code))]
 impl Outbox {
     /// `None` without a mark that records, with `itself` and [`PRESS_KEY`], without
     /// `localStorage`, off a browser. A device that was switched off elsewhere since it last
@@ -184,6 +184,27 @@ impl Outbox {
         if !(0.0..SEND_EVERY_MS).contains(&since) || batch.lines.len() + batch.rest >= SEND_LINES {
             start(&store, now);
         }
+    }
+
+    /// When [`tick`](Outbox::tick) has something to do next; `None` while nothing waits, and when
+    /// nothing is sent any more.
+    pub(crate) fn next_tick(&self, now: f64) -> Option<f64> {
+        let store = storage()?;
+        if keys(&store).is_empty() || day_full(&store) {
+            return None;
+        }
+        PAGE.with_borrow(|page| match page.ended {
+            Some(_) => None,
+            // Its answer comes soon.
+            None if page.sending => Some(now + ANSWER_MS),
+            // A clock that was set back does not hold the lines for ever.
+            None => Some(
+                (page.sent_at + SEND_EVERY_MS)
+                    .min(now + SEND_EVERY_MS)
+                    .max(page.retry_at)
+                    .max(now + 1_000.0),
+            ),
+        })
     }
 
     /// The page is hidden or goes: sends what waits, with `keepalive`. Does nothing while a
@@ -293,7 +314,6 @@ pub(crate) fn forget_if_off() {
 /// Asks [`STATE_PATH`] once, and switches the device on when the server says the app may by
 /// itself. `true`: lines of this device are taken here; [`PRESS_KEY`] is then gone. Everything
 /// else, and no answer, is `false`, and nothing is written. Only for an app that may ask.
-#[cfg_attr(not(feature = "uilog-probe"), allow(dead_code))]
 pub(crate) async fn ask() -> bool {
     let Some(store) = storage() else {
         return false;
@@ -732,7 +752,8 @@ fn write(store: &web_sys::Storage, key: &str, lines: &[String]) -> bool {
     store.set_item(key, &text).is_ok()
 }
 
-fn device_mark() -> Option<Mark> {
+/// What the device's readable cookie says.
+pub(crate) fn device_mark() -> Option<Mark> {
     let cookies = document_of_page()?
         .dyn_into::<web_sys::HtmlDocument>()
         .ok()?

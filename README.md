@@ -1068,6 +1068,19 @@ html! { (ui::quiet(pad)) }
 
 See docs/ui-log.md, "On server pages".
 
+## The usage log in a browser app (0.13.0)
+
+`AppFrame` starts it; there is nothing to call. It records only on a device that was switched on, and without that it adds
+no listener, sends no request and stores nothing.
+
+- `ui_routes=UiRoutes::new(&["/", "/recipes/:id"])`: the app's patterns, so that a line names a page `/recipes/:` and never
+  an id. Without them a page is the number of its navigation entry.
+- `ui_log=UiLog::Full` (default), `Strict` (private content), `NoKeys` (the page listens to no key), `Off`.
+- `ui_log_asks=true`: the app may ask its own server once per start whether this device records by itself. Only where every
+  visitor is somebody the server knows, never on a public address.
+- `<Quiet> .. </Quiet>` keeps what is inside out of the log.
+- An app without `AppFrame` calls `aba_ui::uilog::start(routes, level, asks, path, nav)` in its root.
+
 ## Names for the usage log, and what widgets tell it (0.13.0)
 
 - A button or link can have a name of its own in the usage log: `ui=ui_name!("save-week")` on aba-ui's
@@ -1257,7 +1270,8 @@ and installs the page-wide keyboard listeners. Its props: `app`, `nav`, `path`, 
 rule for the current entry), `class`, `full_screen` (a `Signal<bool>` for a view with its own
 composer: no tab bar on a phone, the shell one screen high, `main` scrolls by itself; the view
 fills it with `height: 100%`); from 0.13.0 `one_screen`, `offline_note` (with `offline`,
-`offline_text`, `on_reconnect`) and `ready`, all below.
+`offline_text`, `on_reconnect`) and `ready`, all below, and `ui_routes`, `ui_log` and `ui_log_asks`
+for the usage log (see "The usage log in a browser app").
 
 **A page exactly one screen high** (0.13.0): `one_screen=true`, or
 `one_screen=Signal::derive(move || path.get() == "/live")` for one page. On a phone held upright (below
@@ -1415,6 +1429,7 @@ bigger value. Every widget takes `class` (layout only) unless the table says oth
 | `DeleteEverything` | `on_delete`, (`safety_copy: SafetyCopy` (`SafetyCopy::now(..)` or the async `SafetyCopy::new(..)`), `title`, `text`, `word`, `safety_copy_label` and `second_text` (the checkbox's text and the second sheet's explanation, since 0.9.0), `step`) | two confirmations: in place (focus on Cancel), then a sheet that asks to type a word ("DELETE" / "LÖSCHEN"); the safety copy runs first and a failed copy stops the wipe |
 | `AboutSection` | `version`, (`build_id`, `title`, children) | version and build |
 | `UiLogSection` | (`asks`) | the usage log, last on the settings page: what is recorded, "Start recording" or "Stop recording", today's lines, what waits with "Send now", a link to `/aba/log`. Without the switch at this address it says that recording is on; on a device that does not record and without `asks` it draws and sends nothing (0.13.0; no maud twin of the switch) |
+| `Quiet` (0.13.0) | children | nothing inside is recorded by the usage log: for what tells a secret by its place alone, such as an app's own number pad. Takes no part in the layout; a password field needs none |
 | `ConfirmInline` | `label`, `on_confirm`, (`question`, `cancel_label`, `armed`, `timeout_ms` 6000, `disabled`) | a button that asks "Sure?" in place; Cancel or Escape go back; it disarms itself 6 s after the focus left it, never while the focus is in it (`timeout_ms` 0: never) |
 | `EditorFrame` | `dirty`, `on_save`, `on_discard`, children, (`saving`, `label`, `bar_when: BarWhen` Dirty (default) or Asking: only once a way out was held back, for a form with its own Save and Cancel) | `form.editor`; while dirty the `DiscardBar`; links, the back gesture of its layer, Escape and closing the tab ask first (`LeaveGuard`, `Leaving`) |
 | `LoadView<T, E: Failure>` | `load: Signal<Load<T, E>>`, children (`let:value`), (`on_retry`, `retry_label`, `actions` (after the retry and under the not-found line), `loading_label`, `not_found_title`, `not_found_text`) | spinner, error box with retry, not found, the content. An error type of another of the app's crates (no `impl Failure` possible: the orphan rule) goes in through `described(load, \|e\| Described::new(text(e)).with_not_found(e.status == 404))` |

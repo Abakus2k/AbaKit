@@ -147,6 +147,51 @@ refused since the server started.
 
 ## In a browser app
 
+```rust
+<AppFrame ... />                                   // enough: it records nothing on a device that is not switched on
+<AppFrame ... ui_routes=UiRoutes::new(&["/", "/recipes/:id"]) ui_log=UiLog::Strict />
+<AppFrame ... ui_log_asks=true />                  // the device may switch itself on
+<Quiet> <NumberPad /> </Quiet>
+```
+
+- **`ui_routes`** names the pages: a line says `/recipes/:`, never the id. Without it a page is the number of its entry
+  in the navigation, `nav2`, and `nav2/:` below it; a page that no pattern and no entry knows is `nav0`.
+- **`ui_log`**: `Full` (default), `Strict`, `NoKeys`, `Off`. The receiver has a level of its own; the stricter one counts.
+- **`ui_log_asks`**, false by default: the app may ask its own server, once per start and after its first frame, whether
+  this device records by itself. Right only where every visitor is somebody the server knows. On an address strangers can
+  open it stays false: there a page without the mark sends nothing and stores nothing.
+- **`Quiet`** is `div.ui-quiet`, `display: contents`. Nothing is recorded for what starts inside it, nor in a password
+  field: no press, miss, change, edit, key, copy or paste. For what tells a secret by its place alone, such as an app's
+  own number pad.
+- An app without `AppFrame` calls `aba_ui::uilog::start(routes, level, asks, path, nav)` once, in its root and before
+  its widgets are built.
+
+**Without the mark** there is no listener, no observer, no timer and no request, but for the one question of an app that
+asks. **With it** the capture listens on the window, in the capture phase and passively, and only to what the person did:
+an event that a script made says nothing.
+
+| What | How it is seen |
+|---|---|
+| a press | `click` with the `pointerdown` before it; without one it was a key. A button that is off, a held button and a swipe give no click: they are told by the finger |
+| what a press changed | one observer of the page, connected at a press and off again 10 s after the last one, so that the next press knows whether the page changes by itself. It keeps the time of a change and nothing else |
+| layers | one observer of the attributes `open` and `hidden`: dialogs, folds, More, menus. A dialog that is shown in another way is not seen |
+| why a layer closed | the close button, a press outside, Escape, the back gesture, else the press inside it, else the program |
+| scrolling | read at most every 100 ms: where the box stands and how high it is |
+| the window | its size, once it rests |
+| a fault | whether a script, the program itself or a file failed. Never its message |
+
+A place counts what matches the same line of the tables in `aba_core::uilog` in the same zone and block, in the order of
+the document. An input inside its label (a switch, a chip, a star) is the label. A toast's note stands at `toast`.
+
+At `NoKeys` the page does not listen to `keydown`, `keyup`, `beforeinput`, `input`, `copy` or `paste`, a key's press on a
+button gives no line, a filled text field gives none, and the window's size is not read while a text field has the focus.
+
+`uilog/page.rs` is the one file that reads the page, and its head lists the functions that read something that could hold
+a text, each to decide one thing. A test keeps such reads inside them, and a browser test writes a marker into every text,
+value and attribute of every gallery page, presses and types there, and looks for it in what is stored.
+
+**An error ends the log, never the app:** whatever is missing or fails takes the listeners off for this page.
+
 ## On server pages
 
 A server page records through a script of the kit, `/aba/aba-log.js` (`theme::LOG_JS`, `LOG_JS_PATH`, served with an
