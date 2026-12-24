@@ -18,6 +18,7 @@ use std::path::Path;
 pub const PARTS: [&[&str]; 4] = [
     &[
         "pwa_worker_logic",
+        "theme_own",
         "v0100_map",
         "v0100_tools",
         "v0110_charts",

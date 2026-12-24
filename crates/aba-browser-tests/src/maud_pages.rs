@@ -55,7 +55,7 @@ use aba_kit::ui::{
     MessageKind, MessagePage, Meter, Notice, NoticeKind, Palette, ProgressBar, RadioGroup, Row,
     Scheme, Table, Tile, Toast, badge, button_form, card_head, card_head_level, check_chips, chips,
     disclosure, error_box, link_chips, radio_chips, rows, spinner, spinner_text, stars, texts,
-    theme_picker, tiles, toasts,
+    theme_picker, theme_picker_with, tiles, toasts,
 };
 use axum::{
     Form, Router,
@@ -757,8 +757,8 @@ fn theme_page(ctx: &Ctx) -> Markup {
         (state("theme-picker", theme_picker(ctx.lang, &ctx.path, ctx.look.scheme, ctx.look.palette)))
         (state("theme-picker-in-card", html! {
             div class="card" {
-                (card_head("Appearance", html! {}))
-                (theme_picker(ctx.lang, &ctx.path, ctx.look.scheme, ctx.look.palette))
+                (card_head("Appearance, without the switch", html! {}))
+                (theme_picker_with(ctx.lang, &ctx.path, ctx.look, None))
             }
         }))
     }

@@ -844,12 +844,15 @@ fn the_theme_picker_names_its_buttons_and_says_which_is_chosen() {
             .as_deref(),
         Some("/maud/theme")
     );
-    // Keyboard: eight buttons, eight Tab stops, in the order of the page.
-    let stops = tab_stops(&s, "form.theme-picker button", 8);
+    // The switch that gives this app a theme of its own.
+    s.assert_ax("switch", "Override the Aba theme");
+    // Keyboard: eight buttons and the switch, nine Tab stops, in the order of the page.
+    let stops = tab_stops(&s, "form.theme-picker button", 9);
     assert_eq!(
         stops,
         [
-            "scheme", "scheme", "scheme", "palette", "palette", "palette", "palette", "palette"
+            "scheme", "scheme", "scheme", "palette", "palette", "palette", "palette", "palette",
+            "own"
         ]
     );
     // In German the legends and the names follow the page.

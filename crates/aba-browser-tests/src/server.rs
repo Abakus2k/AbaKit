@@ -13,6 +13,7 @@
 //! | `/tiles/{z}/{x}/{y}`, `/tiles/holes/{z}/{x}/{y}` | drawn map tiles that name themselves; every second one of the latter is missing (0.10.0) |
 //! | `/tiles/flaky/{fails}/{z}/{x}/{y}` | drawn map tiles that answer their first `fails` requests with nothing (0.11.0) |
 //! | `/pwa-demo`, `/sw.js`, `/manifest.webmanifest`, `/aba/pwa.js`, `/aba/offline.html` | an app on `aba_kit::pwa` (src/pwa_demo.rs, tests/pwa_worker.rs) |
+//! | `/__harness/boot-under-test.js` | the boot script as a function of its `document`, `location` and `window`, for tests/theme_own.rs (the CSP allows no `eval`) |
 //! | `/__harness/slow` | a page sent in two parts 800 ms apart (0.5.1) |
 //! | `/__harness/hyphens` | prose whose hyphenated words break after their hyphens (0.5.1) |
 //! | `/aba/log...`, `/__harness/uilog/...` | the receiver of the usage log for the app `demo` and its switches for tests (src/uilog_demo.rs, 0.13.0) |
@@ -194,6 +195,19 @@ fn harness_file(content_type: &'static str, body: &'static str) -> Response {
         .into_response()
 }
 
+/// The boot script inside a function, so that a test runs it for any address and cookie jar.
+async fn boot_under_test() -> Response {
+    let body = format!(
+        "window.abaBootUnderTest = function (document, location, window) {{\n{}\n}};\n",
+        aba_kit::theme::BOOT_JS
+    );
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        body,
+    )
+        .into_response()
+}
+
 /// A map tile that says which one it is, on two tones like a chess board.
 fn tile(z: u8, x: u32, y: u32) -> Response {
     let ground = if (x + y).is_multiple_of(2) {
@@ -298,6 +312,7 @@ pub fn router_with(dist: PathBuf, precedence: Precedence) -> Router {
             }),
         )
         .route("/tiles/flaky/{fails}/{z}/{x}/{y}", get(flaky_tile))
+        .route("/__harness/boot-under-test.js", get(boot_under_test))
         .route("/__harness/slow", get(slow_page))
         .route("/__harness/hyphens", get(|| async { Html(HYPHENS_PAGE) }))
         .route("/favicon.ico", get(|| async { StatusCode::NO_CONTENT }))

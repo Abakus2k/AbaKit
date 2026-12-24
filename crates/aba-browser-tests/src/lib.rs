@@ -648,6 +648,9 @@ impl Session {
                 .arg("--no-default-browser-check")
                 // A test of sounds is not heard in the room.
                 .arg("--mute-audio")
+                // The shared domain is this test server too: two apps on two host names, and no
+                // test ever asks the real one.
+                .arg(("host-resolver-rules", "MAP *.abaserver.net 127.0.0.1"))
                 .arg("--disable-gpu");
             if std::env::var_os("CI").is_some() && cfg!(target_os = "linux") {
                 config = config.no_sandbox();
@@ -691,6 +694,17 @@ impl Session {
     /// `http://127.0.0.1:<port><path>`.
     pub fn url(&self, path: &str) -> String {
         format!("http://{}{}", self.addr, path)
+    }
+
+    /// Starts the test server once more on a port of its own, as a second app on this computer, and
+    /// answers its address (`http://127.0.0.1:<port>`) for [`Session::open_url`]. It runs as long as
+    /// the session.
+    pub fn second_app(&self) -> String {
+        let addr = self
+            .rt
+            .block_on(server::start(run_dist(), 0))
+            .expect("the second test server starts");
+        format!("http://{addr}")
     }
 
     /// The page, for a DevTools command the helpers do not cover (`page().execute(...)` inside

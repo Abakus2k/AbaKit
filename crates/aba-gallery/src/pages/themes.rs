@@ -193,6 +193,7 @@ fn picker() -> impl IntoView {
         Look::default(),
         ThemeChoice::NONE.with_palette(Palette::Contrast),
     );
+    let own = ThemeState::new_own(Look::new(Scheme::Light, Palette::Plum));
     view! {
         {state(
             "live",
@@ -209,15 +210,27 @@ fn picker() -> impl IntoView {
             },
         )}
         {state(
+            "own",
+            view! {
+                <p class="muted">
+                    "The switch on: this app has a theme of its own, light and plum. In the states above it is off."
+                </p>
+                <ThemePicker state=own />
+            },
+        )}
+        {state(
             "subset",
             view! {
-                <p class="muted">"Two schemes and two palettes, with legends of the app's own."</p>
+                <p class="muted">
+                    "Two schemes and two palettes, with legends of the app's own, and no switch."
+                </p>
                 <ThemePicker
                     state=subset
                     schemes=vec![Scheme::Light, Scheme::Dark]
                     palettes=vec![Palette::Aba, Palette::Contrast]
                     scheme_label="Light or dark"
                     palette_label="Look"
+                    own_switch=false
                 />
             },
         )}
