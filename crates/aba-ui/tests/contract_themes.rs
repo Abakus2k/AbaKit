@@ -46,7 +46,7 @@ fn the_picker_with_a_theme_of_its_own_and_without_the_switch() {
         })
     };
     assert!(section(true).contains("Aba-Darstellung überschreiben"));
-    assert!(section(true).contains("Alle Aba-Apps teilen diese Darstellung."));
+    assert!(section(true).contains("Gilt für alle Aba-Apps"));
     assert!(!section(false).contains("role=\"switch\""));
 }
 
