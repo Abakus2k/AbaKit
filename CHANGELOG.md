@@ -7,41 +7,51 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
 
 ## Unreleased
 
-- **An app may have a theme of its own.** The theme picker has a switch "Override the Aba theme" ("Aba-Darstellung
-  überschreiben"), off by default, with a line that says what a pick changes now. On: the app keeps the look
-  it shows, and from then on a pick here changes this app only and a pick elsewhere does not change it. Off: the shared
-  theme is back at once. An app gets it with the bump: it is in `ThemePicker`, `ThemeSection`, their
-  maud twins and `/aba/theme`, and works without JavaScript. docs/themes.md, section 4.
-  - Stored in a second cookie for this address only, `aba_theme_app` (`aba_theme_app_<port>` where the address has a
-    port), read before `aba_theme`, by the server and by `aba-boot.js`, so nothing flashes. Apps on an older kit
-    see no difference.
-  - Left out with `own_switch=false` (`ThemePicker`, `ThemeSection`) or `theme_picker_with(lang, back, look, None)`.
-  - New: `ThemeState::{is_own, set_own, new_own}`; `aba_kit::ui::theme_picker_with`, `aba_kit::theme::current_own`;
-    `aba_core::theme::{StoredTheme, own_cookie_name, own_cookie_header, OWN_COOKIE_NAME}`;
-    `window.abaTheme.own()`, `setOwn(on)`, `ownName(host)` for a static app.
-  - `ThemeCookie`, `with_look`, `read_theme_cookie`, `write_theme_cookie` and `window.abaTheme.read` and `set` mean the
-    theme that counts in this app: its own one while it has one. Signatures are as before.
-  - **An app's own sentence** that a pick counts for every app is wrong while the switch is on: take it out, the
-    picker says it. The kit's `texts.themes.applies_everywhere` has new words that are true either way, and the page
-    `/aba/theme` no longer shows it.
-  - **An app's own test** that counts the picker's buttons finds one more.
-  - A page answered outside `http::reject_cross_site_writes` and `theme::with_look` shows the maud picker without the
-    switch.
-  - For the next adopt document: "The theme picker has a switch for a theme of this app only; delete your own
-    line about 'every app' beside the picker, and pass `own_switch=false` where an app must not have it."
+## 0.14.0 (2026-12-25)
+
+An app may have a theme of its own: the theme picker has a switch for it. And the first page after a deploy has
+its own stylesheet, an answer of the API is kept nowhere unless it says so, and an upgrade of a database that
+fails and restarts keeps the way back.
+No Breaking line: no signature changed. Moving an app: docs/adopt-v0.14.md.
+
+### Added: an app's own theme
+
+- **The theme picker has a switch "Override the Aba theme"** ("Aba-Darstellung überschreiben"), off by default, with
+  a line that says what a pick changes now ("Shared by all Aba apps", or "This app only"). On: the app keeps the look
+  it shows, and from then on a pick here changes this app only and a pick elsewhere does not change it. Off: the
+  shared theme is back at once. An app gets it with the bump: it is in `ThemePicker`, `ThemeSection`, their maud
+  twins and `/aba/theme`, and works without JavaScript. docs/themes.md, section 4.
+- Stored in a second cookie for this address only, `aba_theme_app` (`aba_theme_app_<port>` where the address has a
+  port), read before `aba_theme`, by the server and by `aba-boot.js`, so nothing flashes. Apps on an older kit
+  see no difference.
+- Left out with `own_switch=false` (`ThemePicker`, `ThemeSection`) or `theme_picker_with(lang, back, look, None)`.
+- New: `ThemeState::{is_own, set_own, new_own}`; `aba_kit::ui::theme_picker_with`, `aba_kit::theme::current_own`;
+  `aba_core::theme::{StoredTheme, own_cookie_name, own_cookie_header, OWN_COOKIE_NAME}`;
+  `window.abaTheme.own()`, `setOwn(on)`, `ownName(host)` for a static app.
+- `ThemeCookie`, `with_look`, `read_theme_cookie`, `write_theme_cookie` and `window.abaTheme.read` and `set` mean the
+  theme that counts in this app: its own one while it has one.
+- **An app's own sentence** that a pick counts for every app is wrong while the switch is on: take it out, the
+  picker says it. The kit's `texts.themes.applies_everywhere` has new words that are true either way ("All Aba apps
+  without an override"), and the page `/aba/theme` no longer shows it.
+- **An app's own test** that counts the picker's buttons finds one more.
+- A page answered outside `http::reject_cross_site_writes` and `theme::with_look` shows the maud picker without the
+  switch.
+
+### Fixed
+
 - Every swatch of the theme picker keeps the room of its check mark, so a pick no longer moves the others.
-- Fixed: **an upgrade that fails and restarts keeps the way back.** With two or more pending migrations a
+- **An upgrade that fails and restarts keeps the way back.** With two or more pending migrations a
   step that worked stays when a later one fails, so each restart of the container copied a newer
   schema, and the fourth start deleted the only copy the previous build can open. `sqlite::open` now
   keeps, besides the newest three `.pre-v<N>` copies, the one with the oldest schema of this upgrade: at
   most four files. Nothing to change in an app.
-- Fixed: two programs that open the same old database at once (a server and one of its commands) run a
+- Two programs that open the same old database at once (a server and one of its commands) run a
   migration once. The second one looks at the version again when it has the write lock.
-- Fixed: **the usage log records only the person who switched the device on.** While somebody else is signed
+- **The usage log records only the person who switched the device on.** While somebody else is signed
   in on that device, `POST /aba/log` keeps nothing and answers 204, so their page drops its lines. An
   address where nobody signs in works as before. Nothing to change in an app; it takes effect with
   the server that holds the receiver.
-- Fixed: **the first page after a deploy has its own stylesheet.** The service worker that was still in charge
+- **The first page after a deploy has its own stylesheet.** The service worker that was still in charge
   answered `/aba/aba-theme.css` from its cache, so new markup stood under the old rules until the next page.
   Every page of a `Shell`, the theme page and the page of the usage log now link the stylesheet and the boot
   script with a version (`/aba/aba-theme.css?v=<16 hex digits>`), which changes exactly when one of the two
@@ -57,6 +67,13 @@ aba-kit and aba-ui; from 0.4.0 also aba-core, which both depend on.
   `Cache-Control`, `ETag` and `Last-Modified`. An app that sets one of them, or has a cache layer inside
   this one, sees no change. An answer that should be kept says so itself. Pages (HTML) get no
   default: an app sets `no-store` on them as before.
+
+### Tests and docs
+
+- Browser test `theme_own.rs` (two ports and two host names, the focus, without JavaScript, the script against the
+  server).
+- docs/adopt-v0.14.md (new), docs/themes.md (section 4, "An app's own theme"), docs/markup-contract.md, docs/pwa.md,
+  docs/ui-log.md, README.
 
 ## 0.13.0 (2026-12-25)
 

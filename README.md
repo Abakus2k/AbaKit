@@ -48,9 +48,10 @@ change, [docs/adopt-v0.6.md](docs/adopt-v0.6.md) onto the 0.6.0 charts and data 
 [docs/adopt-v0.9.md](docs/adopt-v0.9.md) onto the 0.9.0 widgets,
 [docs/adopt-v0.10.md](docs/adopt-v0.10.md) onto the 0.10.0 live displays and tools,
 [docs/adopt-v0.11.md](docs/adopt-v0.11.md) onto 0.11.0, with what each of its Breaking lines means,
-[docs/adopt-v0.12.md](docs/adopt-v0.12.md) onto 0.12.0, where nothing moves as data comes in, and
+[docs/adopt-v0.12.md](docs/adopt-v0.12.md) onto 0.12.0, where nothing moves as data comes in,
 [docs/adopt-v0.13.md](docs/adopt-v0.13.md) onto 0.13.0: one layout for every app, server pages that
-refresh in place, and the usage log
+refresh in place, and the usage log, and
+[docs/adopt-v0.14.md](docs/adopt-v0.14.md) onto 0.14.0: an app's own theme
 ([docs/kit-requests.md](docs/kit-requests.md) says how an app asks for a kit change);
 [docs/conventions.md](docs/conventions.md) is the rule book for a widget,
 [docs/markup-contract.md](docs/markup-contract.md) its markup, [docs/themes.md](docs/themes.md)
@@ -72,7 +73,7 @@ check) are under Feather's MIT licence; its copyright line and permission notice
 
 ```toml
 [dependencies]
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.13.0" }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.14.0" }
 ```
 
 A Leptos client takes `aba-ui` from the same tag in its own crate (see
@@ -103,7 +104,7 @@ names no feature gets everything, as before. A server that keeps no database, ab
 for musl without a C toolchain (a gate, a static site's server), leaves it out:
 
 ```toml
-aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.13.0", default-features = false }
+aba-kit = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.14.0", default-features = false }
 ```
 
 What stays is pure Rust: identity (the id rule, `AbaUser`), http (security headers, the CSRF
@@ -1232,7 +1233,7 @@ tag and serves `/aba/` (`theme::router()`, under "theme" above):
 
 ```toml
 [dependencies]
-aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.13.0" }
+aba-ui = { git = "https://github.com/Abakus2k/AbaKit", tag = "v0.14.0" }
 leptos = { version = "0.8.23", features = ["csr"] }
 ```
 
@@ -1564,7 +1565,8 @@ places), `v0130_live_parts.rs` (parts of a server page that refresh in place), `
 and in a fold, fixed lines), `v0130_layout.rs` (the layout check on two demo apps), `v0130_hold.rs` (when the finger is off, a hold that the
 program ends, the keys that pass a sheet) and, for the usage log, `v0130_uilog.rs` (the capture in a browser app: no
 text of a page reaches a line), `v0130_uilog_maud.rs` (the script of server pages), `v0130_uilog_page.rs`,
-`v0130_uilog_section.rs` and `v0130_uilog_names.rs`. A page load that never finishes fails after 30 s with its address
+`v0130_uilog_section.rs` and `v0130_uilog_names.rs`. Of 0.14.0: `theme_own.rs` (an app with a theme of
+its own beside one that shares the Aba theme). A page load that never finishes fails after 30 s with its address
 instead of hanging the run.
 
 CI runs the files in four parts side by side (`cargo xtask browser-tests --part <1 to 4>`, the lists
