@@ -291,7 +291,7 @@ fn one_app_leaves_the_shared_theme(s: &mut Session, here: &str, there: &str, vie
     open_app(s, here, view);
     assert_eq!(
         (checked(s).as_str(), note(s).as_str()),
-        ("false", "All Aba apps share this theme.")
+        ("false", "Shared by all Aba apps")
     );
     let before = places(s);
     s.click(SWITCH);
@@ -302,7 +302,7 @@ fn one_app_leaves_the_shared_theme(s: &mut Session, here: &str, there: &str, vie
         "document.activeElement === document.querySelector({})",
         js_string(SWITCH)
     )));
-    assert_eq!(note(s), "Only this app. The others keep the Aba theme.");
+    assert_eq!(note(s), "This app only");
     assert_eq!(
         cookie(s, &own_name).as_deref(),
         Some("scheme=light&palette=ocean")
@@ -348,7 +348,7 @@ fn one_app_leaves_the_shared_theme(s: &mut Session, here: &str, there: &str, vie
     wait_shown(s, "ember light");
     wait_checked(s, false);
     assert_eq!(places(s), before, "the switch off moves nothing");
-    assert_eq!(note(s), "All Aba apps share this theme.");
+    assert_eq!(note(s), "Shared by all Aba apps");
     assert_eq!(cookie(s, &own_name), None);
     assert_eq!(
         cookie(s, "aba_theme").as_deref(),
@@ -465,7 +465,7 @@ fn the_maud_picker_does_it_without_a_script() {
         js_string(SWITCH)
     ));
     assert!(in_view);
-    assert_eq!(note(&s), "Only this app. The others keep the Aba theme.");
+    assert_eq!(note(&s), "This app only");
 
     pick(&s, "dark");
     wait_shown(&s, "ocean dark");
@@ -619,7 +619,7 @@ fn the_switch_is_a_switch_for_the_keyboard_and_a_screen_reader() {
         "document.getElementById(document.querySelector({}).getAttribute('aria-describedby')).textContent",
         js_string(SWITCH)
     ));
-    assert_eq!(described, "Only this app. The others keep the Aba theme.");
+    assert_eq!(described, "This app only");
     assert_eq!(
         s.attr(".theme-own-room", "aria-hidden").as_deref(),
         Some("true")

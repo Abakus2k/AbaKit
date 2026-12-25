@@ -56,7 +56,7 @@ pub(crate) const OWN_SWITCH_ID: &str = "theme-own";
 /// let look = Look::palette(Palette::Plum);
 /// let html = theme_picker_with(Lang::English, "/settings", look, Some(true)).into_string();
 /// assert!(html.contains(r#"role="switch" aria-checked="true""#), "{html}");
-/// assert!(html.contains("Only this app. The others keep the Aba theme."));
+/// assert!(html.contains("This app only"));
 /// let html = theme_picker_with(Lang::English, "/settings", look, None).into_string();
 /// assert!(!html.contains("switch"));
 /// ```
@@ -168,18 +168,8 @@ mod tests {
     fn the_switch_says_what_it_does_next_and_what_a_pick_changes_now() {
         let look = Look::new(Scheme::System, Palette::Plum);
         for (own, value, says, keeps) in [
-            (
-                false,
-                "on",
-                "Alle Aba-Apps teilen diese Darstellung.",
-                "Nur diese App. Die anderen behalten die Aba-Darstellung.",
-            ),
-            (
-                true,
-                "off",
-                "Nur diese App. Die anderen behalten die Aba-Darstellung.",
-                "Alle Aba-Apps teilen diese Darstellung.",
-            ),
+            (false, "on", "Gilt für alle Aba-Apps", "Nur diese App"),
+            (true, "off", "Nur diese App", "Gilt für alle Aba-Apps"),
         ] {
             let html = theme_picker_with(Lang::German, "/", look, Some(own)).into_string();
             for part in [
