@@ -71,7 +71,8 @@
 
 /* The switch that gives this app a theme of its own, and the line under it. A button, because it
    posts without a script; the track is the switch's of 40-existing.css. A page that comes back to
-   it (#theme-own) shows it in the middle of the window. */
+   it (#theme-own) shows it in the middle of the window. That room is the target's alone: on every
+   switch it would scroll the page whenever one takes the focus. */
 
 .theme-own {
   min-width: 0;
@@ -91,6 +92,9 @@
   font: inherit;
   text-align: start;
   cursor: pointer;
+}
+
+.theme-own-switch:target {
   scroll-margin-block: 45vh;
 }
 

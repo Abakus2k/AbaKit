@@ -503,6 +503,60 @@ fn the_maud_picker_does_it_without_a_script() {
     s.assert_clean();
 }
 
+// ---- focus and scroll -----------------------------------------------------------------------
+
+/// The room that brings the switch to the middle counts for the return to `#theme-own` alone: the
+/// keyboard's focus on a switch that is in full view scrolls nothing, on a server page and on a
+/// Leptos one, high and low in the window.
+#[test]
+fn a_tab_to_the_switch_scrolls_nothing() {
+    let mut s = Session::new();
+    for page in ["/maud/flows-settings", "/themes/app"] {
+        s.open_page(page, View::phone().lang("en"));
+        s.wait_until(
+            &format!(
+                "(location.pathname.startsWith('/maud') || document.documentElement.dataset.galleryReady === '1') \
+                 && document.querySelector({}) !== null",
+                js_string(SWITCH)
+            ),
+            20_000,
+        );
+        // Room above and below, so the window can have the switch anywhere.
+        let _: bool = s.eval("(document.body.style.paddingBlock = '100vh', true)");
+        for at in [0.2, 0.7] {
+            // The last swatch takes the focus without a scroll, then the switch is put there.
+            let (start, top): (f64, f64) = s.eval(&format!(
+                "(() => {{ document.querySelector(\"form.theme-picker button.swatch[value='contrast']\") \
+                 .focus({{ preventScroll: true }}); const e = document.querySelector({}); \
+                 scrollTo(0, e.getBoundingClientRect().top + scrollY - innerHeight * {at}); \
+                 return [scrollY, e.getBoundingClientRect().top / innerHeight]; }})()",
+                js_string(SWITCH)
+            ));
+            assert!(
+                (top - at).abs() < 0.01,
+                "{page}: the switch at {top}, not {at}"
+            );
+            s.press("Tab");
+            assert_eq!(s.focused().text, "Override the Aba theme");
+            let end: f64 = s.eval(
+                "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(scrollY))))",
+            );
+            assert_eq!(end, start, "{page}: the switch at {at} of the window");
+        }
+        // The server page's return (without a script) still lands with the switch mid-window.
+        if page.starts_with("/maud") {
+            let top: f64 = s.eval(&format!(
+                "new Promise((done) => {{ scrollTo(0, 0); location.hash = 'theme-own'; \
+                 requestAnimationFrame(() => requestAnimationFrame(() => \
+                 done(document.querySelector({}).getBoundingClientRect().top / innerHeight))); }})",
+                js_string(SWITCH)
+            ));
+            assert!((0.4..=0.55).contains(&top), "{top}");
+        }
+    }
+    s.assert_clean();
+}
+
 // ---- offline, and the script's own switch ---------------------------------------------------
 
 /// A page with the boot script (its own `window.abaTheme`), and the worker's offline page.
